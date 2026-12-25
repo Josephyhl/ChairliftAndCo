@@ -18,13 +18,13 @@ namespace ChairliftCo.Tests.EditMode
         /// Unity (Mono) shows the output does not depend on the runtime. If the algorithm changes on purpose,
         /// bump <see cref="MountainGenerator.Version"/> and record the new value here.
         /// </summary>
-        const ulong DefaultSeedChecksumV3 = 0x6406D4F553893372UL;
+        const ulong DefaultSeedChecksumV4 = 0x86E07B20962CA2A3UL;
 
-        /// <summary>Version 2 (landforms + detail); still produced with the base reservation turned off.</summary>
-        const ulong DefaultSeedChecksumV2 = 0x9C716A6FFB1C3E72UL;
+        /// <summary>Version 4 with the base reservation turned off (landforms + detail).</summary>
+        const ulong DefaultSeedChecksumV4BaseOff = 0x7B3F6BD74BC7A3AFUL;
 
-        /// <summary>Version 1 (landforms only); still produced with detail and base turned off.</summary>
-        const ulong DefaultSeedChecksumV1 = 0xD0FBCDDE58FDBD90UL;
+        /// <summary>Version 4 with detail and base turned off (landforms only).</summary>
+        const ulong DefaultSeedChecksumV4LandformsOnly = 0x395DB8E5248426A3UL;
 
         static GeneratedMountain Generate(int seed) => MountainGenerator.Generate(Frame, new MountainSettings { Seed = seed });
 
@@ -86,26 +86,26 @@ namespace ChairliftCo.Tests.EditMode
         {
             var mountain = Generate(MountainSettings.DefaultSeed);
 
-            Assert.AreEqual(3, mountain.GeneratorVersion);
+            Assert.AreEqual(4, mountain.GeneratorVersion);
             Assert.AreEqual(MountainSettings.DefaultSeed, mountain.Seed);
-            Assert.AreEqual(DefaultSeedChecksumV3, mountain.Field.ComputeChecksum(),
+            Assert.AreEqual(DefaultSeedChecksumV4, mountain.Field.ComputeChecksum(),
                 $"Got 0x{mountain.Field.ComputeChecksum():X16}. An intentional change needs a new generator version.");
         }
 
         [Test]
-        public void BaseOff_ReproducesVersion2Terrain()
+        public void BaseOff_MatchesRecordedChecksum()
         {
             var mountain = MountainGenerator.Generate(Frame, new MountainSettings { ReserveBase = false });
             Assert.IsNull(mountain.BaseSite);
-            Assert.AreEqual(DefaultSeedChecksumV2, mountain.Field.ComputeChecksum(),
+            Assert.AreEqual(DefaultSeedChecksumV4BaseOff, mountain.Field.ComputeChecksum(),
                 $"Got 0x{mountain.Field.ComputeChecksum():X16}.");
         }
 
         [Test]
-        public void DetailAndBaseOff_ReproduceVersion1Landforms()
+        public void DetailAndBaseOff_MatchesRecordedChecksum()
         {
             var mountain = MountainGenerator.Generate(Frame, new MountainSettings { DetailAmplitudeMeters = 0, ReserveBase = false });
-            Assert.AreEqual(DefaultSeedChecksumV1, mountain.Field.ComputeChecksum(),
+            Assert.AreEqual(DefaultSeedChecksumV4LandformsOnly, mountain.Field.ComputeChecksum(),
                 $"Got 0x{mountain.Field.ComputeChecksum():X16}.");
         }
 
@@ -135,7 +135,7 @@ namespace ChairliftCo.Tests.EditMode
                 Assert.GreaterOrEqual(min, 400f, $"seed {seed}");
                 Assert.LessOrEqual(max, 1100f, $"seed {seed}");
                 Assert.AreEqual(max, (float)mountain.PeakElevationMeters, $"seed {seed}");
-                Assert.That(mountain.PeakElevationMeters, Is.InRange(1059.99, 1090.0), $"seed {seed}");
+                Assert.That(mountain.PeakElevationMeters, Is.InRange(939.99, 970.0), $"seed {seed}");
             }
         }
 

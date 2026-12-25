@@ -19,9 +19,9 @@ namespace ChairliftCo.Core.Terrain
         public double BaseRiseMeters { get; set; } = 50.0;
 
         /// <summary>The summit elevation is drawn from [min, max).</summary>
-        public double PeakElevationMinMeters { get; set; } = 1060.0;
+        public double PeakElevationMinMeters { get; set; } = 940.0;
 
-        public double PeakElevationMaxMeters { get; set; } = 1090.0;
+        public double PeakElevationMaxMeters { get; set; } = 970.0;
 
         /// <summary>
         /// Approximate largest height of surface detail (bumps, knolls, gullies) added on the slopes, in
@@ -98,12 +98,14 @@ namespace ChairliftCo.Core.Terrain
         /// <summary>
         /// 1: landforms only (Step 1.3). 2: adds bounded surface detail (Step 1.4).
         /// 3: adds the reserved base pad (Step 1.5).
+        /// 4: peak 940–970 m (was 1,060–1,090), summit further north, valleys fade in below the summit
+        /// (M1 gate: a downhill corridor without double-diamond terrain).
         /// </summary>
-        public const int Version = 3;
+        public const int Version = 4;
 
         sealed class Feature
         {
-            public double StartU, StartV, EndU, EndV, HalfWidth, Strength, EndFactor;
+            public double StartU, StartV, EndU, EndV, HalfWidth, Strength, EndFactor, FadeIn;
         }
 
         public static GeneratedMountain Generate(MapFrame frame, MountainSettings settings)
@@ -117,7 +119,7 @@ namespace ChairliftCo.Core.Terrain
 
             // Layout in unit map coordinates: u east, v north, both 0..1.
             double summitU = 0.5 + random.Range(-0.08, 0.08);
-            double summitV = 0.80 + random.Range(-0.04, 0.04);
+            double summitV = 0.90 + random.Range(-0.02, 0.02);
             double peak = random.Range(settings.PeakElevationMinMeters, settings.PeakElevationMaxMeters);
             int ridgeCount = random.Range(2, 4);
 
@@ -148,12 +150,13 @@ namespace ChairliftCo.Core.Terrain
                 double valleyEndV = apron + 0.02;
                 valleys.Add(new Feature
                 {
-                    // Start a little below the summit so the peak itself is not carved.
-                    StartU = summitU + 0.35 * (endU - summitU), StartV = summitV - 0.12,
+                    // Start well below the summit (and fade in, see Segment) so no step forms under the peak.
+                    StartU = summitU + 0.35 * (endU - summitU), StartV = summitV - 0.20,
                     EndU = endU, EndV = valleyEndV,
                     HalfWidth = random.Range(0.07, 0.10),
                     Strength = random.Range(0.12, 0.18),
                     EndFactor = 0.6,
+                    FadeIn = 0.3,
                 });
                 valleyEnds.Add(new MapPoint(endU * frame.SizeMeters, valleyEndV * frame.SizeMeters));
             }
@@ -385,6 +388,7 @@ namespace ChairliftCo.Core.Terrain
             double dy = v - (f.StartV + s * ay);
             double across = Bump(Math.Sqrt(dx * dx + dy * dy) / f.HalfWidth);
             double along = 1.0 - (1.0 - f.EndFactor) * s;
+            if (f.FadeIn > 0.0) along *= SmoothStep(0.0, f.FadeIn, s); // valleys deepen gradually from their head
             return f.Strength * across * along;
         }
 

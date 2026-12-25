@@ -2,10 +2,10 @@
 
 ## Current state
 
-- **Last verified step:** 1.8 — Add terrain inspection and slope overlay
-- **Milestone:** M1 · Mountain generation — steps 1.1–1.8 Verified; gate open (M0 Verified 2026-12-25)
-- **Next assignment:** decide how to meet the M1 gate (see below), then M2 Step 2.1
-- **Blockers:** M1 gate needs an owner decision on terrain steepness
+- **Last verified step:** M1 gate — generator v4 and downhill corridor check
+- **Milestone:** M1 · Mountain generation — Verified 2026-12-25 (M0 Verified 2026-12-25)
+- **Next assignment:** M2 Step 2.1 — Add faceted snow shading
+- **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
 
@@ -16,17 +16,33 @@
 | How to repeat | README "Getting started" and "Running tests and checks" | Verified on a fresh clone |
 | In-editor check | Owner, 2026-12-25, Unity 6000.4.6f1 editor: the **Chairlift & Co.** menu appears and opened `Bootstrap` with Main Camera, Directional Light and SimulationRoot; in Play Mode the driver diagnostics showed Simulation Time 11 s, Tick Count 110, Speed 1, not paused, Backlog 0 (10 ticks/s) | Verified |
 
-### M1 gate (open): "Find a base site and a plausible downhill corridor on the default seed"
+### M1 gate (closed): "Find a base site and a plausible downhill corridor on the default seed"
 
 | Part | Evidence | Status |
 |---|---|---|
-| Base site | Step 1.5: level 140 × 56 m pad at map east 1,064–1,204 m, north 344–400 m, 427.4 m; lodge, lower station and lot fit level | Met |
-| Downhill corridor | Preview search (.NET, default seed v3, 30 m slope window, 8-connected, no climbing > 0.5 m) from the summit (1,085 m) to the lower station (427 m): the gentlest possible route still needs 31.1°; the shortest such route is 2,282 m with 14 % green, 8 % blue, 39 % black and 37 % double-diamond samples. No route exists under 20°, 25° or 30°. | Not met for green/blue; expert-only at best |
-| Cause | 658 m of drop over ~1.1 km between summit (north 1,531 m) and base (north 400 m) averages 30° down the fall line; the massif profile is steepest on its lower-middle slopes, so the whole south face is ≥ 30° (overlay render) | — |
+| Base site | Step 1.5: level 140 × 56 m pad at map east 1,064–1,204 m, north 344–400 m, 427.4 m; lodge, lower station and lot fit level (unchanged in v4) | Met |
+| Downhill corridor | `DownhillCorridorTests.M1Gate_DefaultSeed…` (Unity EditMode, generator v4, 30 m slope window, 8-connected, no climbing > 0.5 m): summit (965 m) to lower station (427 m), steepest sample 26.4°, 2,259 m, 537 m drop, average 23.8 %, no double-diamond samples; seeds 1–10 also under 30° | Met (advanced/black route; no green or blue top-to-bottom route yet) |
+| How it was met | With v3 (peak 1,085 m) the gentlest route needed 31.1° (37 % double-diamond); profile changes moved it ~1°. Owner chose a 940–970 m peak (D18): summit moved north to v 0.90, valley heads lowered and faded in | — |
+| Visual check | Batch render (temporary capture script, not committed): home view frames the whole mountain; overlay (8 m window) gentle 28.4 %, moderate 31.4 %, steep 31.3 %, extreme 9.0 % | Verified (batch) |
 
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### M1 gate · Generator v4 and downhill corridor check — Verified (batch)
+- `MountainGenerator` version 4: peak 940–970 m, summit v 0.90 ± 0.02, valleys start 400 m south of
+  the summit and fade in over 30 % of their length. `Core/Terrain/DownhillCorridor` (`FindShortest`,
+  `FindGentlest`, `CorridorRoute`).
+- Invariants (preview over 63 seeds, .NET 10): peak in range and highest sample ≤ 37.6 m from the
+  summit; apron ≤ 429.9 m and ≤ 10.7 % grade; base pad, valley floors, lift line and ridge crests pass
+  the existing checks; detail ≤ 17.6 m; worst corridor 28.6°.
+- Corridor tests: plane found under a higher cap and rejected under a lower one, `FindGentlest` lands
+  on the plane slope (±0.05°), no route uphill, detour around a 45° wall through a gap, argument checks;
+  M1 gate on the default seed and seeds 1–10.
+- Determinism: v4 checksums `0x86E07B20962CA2A3` (base off `0x7B3F6BD74BC7A3AF`, detail and base off
+  `0x395DB8E5248426A3`) from .NET 10 match Unity. Older versions' golden values were replaced.
+- `tools/verify.sh setup all`: EditMode 212/212, PlayMode 4/4, macOS build success, 0 warnings.
+- Not verified: how the lower mountain looks and plays in the editor (owner).
 
 ### 1.8 · Add terrain inspection and slope overlay — Verified (batch) · panel not yet used in the editor
 - Acceptance: match displayed samples to query results.

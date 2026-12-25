@@ -66,10 +66,12 @@ Lengths are meters, time is seconds; Core uses doubles.
 
 ### Mountain generator (`Core/Terrain/MountainGenerator.cs`, `Core/Randomness`)
 - `MountainGenerator.Generate(frame, settings)` → `GeneratedMountain` (height field, seed, generator
-  version, summit, peak elevation, ridge and valley end points). `MountainGenerator.Version` = 3 (1 = landforms only, 2 = with detail, 3 = with base pad).
+  version, summit, peak elevation, ridge and valley end points). `MountainGenerator.Version` = 4 (1 = landforms only, 2 = with detail, 3 = with base pad, 4 = lower
+  peak, summit further north, valleys fading in below the summit — for the M1 gate).
 - Layout from the seed (`DeterministicRandom.ForStream(seed, RandomStreams.Terrain)`): summit near the
-  north-centre (u 0.5 ± 0.08, v 0.80 ± 0.04) at 1,060–1,090 m; 2 or 3 ridges running from the summit
-  down to the south, with a valley between each pair.
+  north (u 0.5 ± 0.08, v 0.90 ± 0.02) at 940–970 m; 2 or 3 ridges running from the summit
+  down to the south, with a valley between each pair. Valleys start 0.20 (400 m) south of the summit and
+  deepen over the first 30 % of their length (smoothstep), so no wall forms just under the peak.
 - Shape, in unit map coordinates (u east, v north): a broad massif bump around the summit, a regional
   rise toward the north, ridges added as the **maximum** of tapered crests (so they never stack into a
   spike at the summit) and valleys subtracted as tapered troughs. A mask flattens everything south of the
@@ -81,7 +83,7 @@ Lengths are meters, time is seconds; Core uses doubles.
   relief / (relief + A): zero on the apron and valley floors, near 1 on the slopes, and never enough to
   push relief below zero (no clamping kink). The relief is then rescaled as before, so minimum, peak,
   summit and ridge layout are unchanged. The noise key is drawn after the layout, so amplitude 0
-  reproduces version 1 exactly.
+  gives exactly the landforms-only field.
 - Base pad (Step 1.5, `BaseSite`, `BaseSiteSettings`, `Core/Spatial/MapRect`): one row of footprints
   along the pad's north (uphill) edge, east to west: lower station 16 × 12 m, lodge 32 × 20 m, parking
   lot 60 × 40 m, 8 m clearance between them and to the pad edge (pad 140 × 56 m). The station is centered
@@ -91,15 +93,27 @@ Lengths are meters, time is seconds; Core uses doubles.
   max(24 m, 1.5 × cut/fill ÷ 0.10) = 45 m blends back to natural terrain, staying between natural and
   pad height. Cut/fill ≤ 3 m; the embankment on the apron side reaches about 26 % grade (15°), outside
   the footprints. Applied after scaling, so it never touches the peak or detail.
-- Default seed 20261225: 3 ridges, 400.0–1,085.2 m, apron grade ≤ 10.7 %, slope p50 21° / p90 36° /
-  max 52°; detail changes samples by at most 17 m.
+- Default seed 20261225: 3 ridges, 400.0–965.2 m, summit at map (964, 1,766) m, apron grade ≤ 10.7 %,
+  slope (8 m window) p50 17° / p90 30° / max 40°; detail changes samples by at most 13 m. Pad unchanged
+  from version 3 (427.4 m).
 - Determinism: own SplitMix64 generator (not `System.Random`, whose algorithm is not guaranteed across
   runtimes); the generator uses only +, −, ×, ÷ and `Math.Sqrt` (IEEE exact) — no `Sin`/`Exp`/`Pow`.
   `HeightField.ComputeChecksum()` (FNV-1a 64 over the float bits) identifies a result; the default
-  seed's checksums (v3 `0x6406D4F553893372`, v2 / base off `0x9C716A6FFB1C3E72`, v1 / detail and base
-  off `0xD0FBCDDE58FDBD90`) were computed with
-  .NET 10 and are reproduced in Unity (Mono).
+  seed's version 4 checksums (full `0x86E07B20962CA2A3`, base off `0x7B3F6BD74BC7A3AF`, detail and base
+  off `0x395DB8E5248426A3`) were computed with .NET 10 and are reproduced in Unity (Mono). Earlier
+  versions' terrain is not reproducible from the current code (the layout changed).
 - `TerrainView` holds a serialized `seed` (default 20261225) and calls `Generate()` on `Start`.
+
+### Downhill corridors (`Core/Terrain/DownhillCorridor.cs`)
+- `DownhillCorridor.FindShortest(field, slopes, start, goal, capDegrees, maxClimbMeters = 0.5)`: Dijkstra
+  over 8-connected samples (4 m / 5.66 m steps) that skips samples steeper than the cap in a
+  `SlopeOverlayMap` and moves that climb more than 0.5 m; returns a `CorridorRoute` (samples, length,
+  drop, steepest degrees, share per band) or null.
+- `FindGentlest(...)`: bisects the cap (to 0.1°) for the lowest cap at which a route exists.
+- Used with the 30 m trail window from the summit sample to the lower station's center sample to check
+  the M1 gate. Default seed: steepest 26.4°, 2,259 m long, 537 m drop, average grade 23.8 %, no
+  double-diamond samples; seeds 1–10 are tested under 30° (preview over 63 seeds: worst 28.6°).
+- It is a feasibility check, not trail design: trails, widths and grooming come in M5.
 
 ### Terrain queries (`Core/Terrain/TerrainQuery.cs`)
 - `HeightAt(MapPoint)` interpolates on the same two triangles per cell that the mesh renders (diagonal
@@ -213,6 +227,7 @@ Lengths are meters, time is seconds; Core uses doubles.
 | D15 | 2026-12-25 | Height queries interpolate on the mesh triangles, not bilinearly; slope from a configurable central-difference window; grade sign positive uphill | Placed objects match the visible surface exactly; one sign convention for every caller; window width decides how much one sample can matter |
 | D16 | 2026-12-25 | Camera math in an engine-free rig fed by a per-frame `CameraInput`; controller reads devices directly instead of an Input Actions asset; ground clamp raises the camera rather than pushing it back | Clipping and zoom behaviour are unit-tested without devices; fewer assets until key rebinding is needed; raising keeps the focus and the player's framing |
 | D17 | 2026-12-25 | Slope overlay as per-vertex band colors from `SlopeOverlayMap` with a small URP vertex-color shader; inspection panel in IMGUI | Colors are computed from the same query as the panel, so display and query cannot disagree; IMGUI keeps development tools out of the future game UI |
+| D18 | 2026-12-25 | Generator v4: peak 940–970 m (owner choice), summit at v 0.90, valley heads lowered and faded in; M1 gate checked by a corridor search with the 30 m slope window | At 1,060–1,090 m no summit-to-base route stayed under 30° (gentlest 31.1°); profile changes alone moved it by about 1°, while lowering the peak to 940–970 m gives 26.4° on the default seed and ≤ 28.6° on 63 seeds |
 
 ## Package dependencies
 

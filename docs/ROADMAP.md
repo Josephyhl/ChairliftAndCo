@@ -20,7 +20,7 @@ Milestone status: **Verified** (gate checked 2026-12-25, see PROGRESS.md) · est
 
 ## M1 · Mountain generation
 
-Milestone status: **In progress** — all steps verified; gate not met yet (no downhill corridor under 30° on the default seed, see PROGRESS.md) · estimate 6–10 h
+Milestone status: **Verified** (gate checked 2026-12-25 after generator v4, see PROGRESS.md) · estimate 6–10 h
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
