@@ -15,7 +15,7 @@
 # Every Unity run writes to Logs/Verification/<UTC timestamp>-<command>/:
 #   unity.log      full Unity log
 #   results.xml    NUnit results (test commands only)
-#   summary.txt    exit code, meaning, duration, test totals, compiler error count
+#   summary.txt    exit code, meaning, duration, test totals, compiler error counts
 # Logs/Verification/latest points at the most recent run, and every run appends
 # one line to Logs/Verification/history.tsv. Logs/ is ignored by Git.
 #
@@ -119,15 +119,27 @@ invoke_unity() {
     RUN_SECONDS=$((end - start))
 }
 
+# project_cs_errors <log>: compiler errors in project code (not Library/PackageCache).
+project_cs_errors() {
+    grep 'error CS' "$1" | grep -vc '^Library/PackageCache/'
+}
+
+# package_cs_errors <log>: compiler errors inside Unity packages. A fresh clone's first import
+# can log transient package errors (e.g. ShaderGraph) that Unity resolves itself; reported only.
+package_cs_errors() {
+    grep 'error CS' "$1" | grep -c '^Library/PackageCache/'
+}
+
 # summarize <name>: prints and stores summary.txt, appends to history.tsv.
 summarize() {
     local name=$1
     local log="$RUN_DIR/unity.log"
     local results="$RUN_DIR/results.xml"
-    local cs_errors=0 cs_warnings=0 tests="n/a" extra=""
+    local cs_errors=0 pkg_errors=0 cs_warnings=0 tests="n/a" extra=""
 
     if [[ -f "$log" ]]; then
-        cs_errors=$(grep -c 'error CS' "$log")
+        cs_errors=$(project_cs_errors "$log")
+        pkg_errors=$(package_cs_errors "$log")
         cs_warnings=$(grep -c 'warning CS' "$log")
     fi
 
@@ -150,7 +162,8 @@ summarize() {
         echo "exit code:    $RUN_CODE ($(exit_meaning "$RUN_CODE"))"
         echo "duration:     ${RUN_SECONDS}s"
         echo "tests:        $tests"
-        echo "cs errors:    $cs_errors"
+        echo "cs errors:    $cs_errors (project)"
+        [[ $pkg_errors -gt 0 ]] && echo "pkg errors:   $pkg_errors (in Library/PackageCache; transient on first import if exit code is 0)"
         echo "cs warnings:  $cs_warnings"
         [[ -n "$extra" ]] && echo "result:       $extra"
         echo "log:          ${log#$PROJECT_ROOT/}"
@@ -168,7 +181,7 @@ cmd_compile() {
     begin_run compile
     invoke_unity -quit
     # A clean exit with compiler errors would be a false pass; treat it as failure.
-    if [[ $RUN_CODE -eq 0 ]] && grep -q 'error CS' "$RUN_DIR/unity.log"; then RUN_CODE=1; fi
+    if [[ $RUN_CODE -eq 0 && $(project_cs_errors "$RUN_DIR/unity.log") -gt 0 ]]; then RUN_CODE=1; fi
     summarize compile
 }
 
