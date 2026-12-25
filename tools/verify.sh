@@ -1,0 +1,237 @@
+#!/usr/bin/env bash
+# Chairlift & Co. batch verification (macOS).
+#
+# Usage: tools/verify.sh <command> [<command> ...]
+#
+# Commands:
+#   compile    Open the project in batch mode and check for C# compiler errors
+#   editmode   Run EditMode tests
+#   playmode   Run PlayMode tests
+#   test       editmode + playmode
+#   setup      Run the bootstrap scene setup (may update Assets/_Project/Scenes/Bootstrap.unity)
+#   build      Build a macOS development player into Builds/macOS/
+#   all        editmode + playmode + build
+#
+# Every Unity run writes to Logs/Verification/<UTC timestamp>-<command>/:
+#   unity.log      full Unity log
+#   results.xml    NUnit results (test commands only)
+#   summary.txt    exit code, meaning, duration, test totals, compiler error count
+# Logs/Verification/latest points at the most recent run, and every run appends
+# one line to Logs/Verification/history.tsv. Logs/ is ignored by Git.
+#
+# Environment:
+#   UNITY_PATH          Unity executable to use (default: the Hub install matching
+#                       ProjectSettings/ProjectVersion.txt)
+#   CHAIRLIFT_START_HUB 1 (default) starts Unity Hub when it is not running; 0 fails instead
+#
+# Script exit codes:
+#   0   every command succeeded
+#   2   tests failed            3   test run error (no tests executed)
+#   1   other Unity failure (compiler errors, exception, build failure)
+#   10  Unity editor not found  11  Unity Hub not running / could not start
+#   12  the project is open in another Unity instance
+#   64  usage error
+#   198 Unity licensing failure (normally means Hub is not signed in)
+
+set -uo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LOG_ROOT="$PROJECT_ROOT/Logs/Verification"
+BUILD_APP="$PROJECT_ROOT/Builds/macOS/ChairliftAndCo.app"
+HUB_PROCESS="Unity Hub.app/Contents/MacOS/Unity Hub"
+
+usage() {
+    sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+die() {
+    local code=$1
+    shift
+    echo "error: $*" >&2
+    exit "$code"
+}
+
+editor_version() {
+    sed -n 's/^m_EditorVersion: //p' "$PROJECT_ROOT/ProjectSettings/ProjectVersion.txt"
+}
+
+resolve_unity() {
+    local version
+    version="$(editor_version)"
+    [[ -n "$version" ]] || die 10 "Cannot read the editor version from ProjectSettings/ProjectVersion.txt."
+    UNITY="${UNITY_PATH:-/Applications/Unity/Hub/Editor/$version/Unity.app/Contents/MacOS/Unity}"
+    [[ -x "$UNITY" ]] || die 10 "Unity $version not found at '$UNITY'. Install it with Unity Hub or set UNITY_PATH."
+    UNITY_VERSION="$version"
+}
+
+ensure_hub() {
+    pgrep -qf "$HUB_PROCESS" && return 0
+    [[ "${CHAIRLIFT_START_HUB:-1}" == 1 ]] ||
+        die 11 "Unity Hub is not running. Batch mode needs a running, signed-in Hub for licensing."
+
+    echo "Unity Hub is not running. Starting it, because batch mode gets its license token from Hub..."
+    open -g -a "Unity Hub" || die 11 "Could not start Unity Hub."
+    local i
+    for i in $(seq 1 60); do
+        if pgrep -qf "$HUB_PROCESS"; then
+            sleep 20 # give Hub time to restore the sign-in session
+            return 0
+        fi
+        sleep 1
+    done
+    die 11 "Unity Hub did not start within 60 seconds."
+}
+
+ensure_project_closed() {
+    if pgrep -fl "MacOS/Unity" | grep -v "Unity Hub" | grep -qiF -- "-projectpath $PROJECT_ROOT"; then
+        die 12 "The project is open in another Unity instance. Close that editor and retry."
+    fi
+}
+
+exit_meaning() {
+    case "$1" in
+        0) echo "success" ;;
+        1) echo "Unity failure (compiler errors, exception or build failure)" ;;
+        2) echo "tests failed" ;;
+        3) echo "test run error (tests did not execute)" ;;
+        198) echo "licensing failure (is Unity Hub running and signed in?)" ;;
+        *) echo "unexpected Unity exit code" ;;
+    esac
+}
+
+# begin_run <name>: creates the run folder and sets RUN_DIR.
+begin_run() {
+    local stamp
+    stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+    RUN_DIR="$LOG_ROOT/$stamp-$1"
+    mkdir -p "$RUN_DIR"
+    ln -sfn "$RUN_DIR" "$LOG_ROOT/latest"
+    echo "==> $1 (Unity $UNITY_VERSION) ... log: ${RUN_DIR#$PROJECT_ROOT/}/unity.log"
+}
+
+# invoke_unity [unity args...]: runs Unity in batch mode; sets RUN_CODE and RUN_SECONDS.
+invoke_unity() {
+    local start end
+    start=$(date +%s)
+    "$UNITY" -batchmode -nographics -projectPath "$PROJECT_ROOT" -logFile "$RUN_DIR/unity.log" "$@"
+    RUN_CODE=$?
+    end=$(date +%s)
+    RUN_SECONDS=$((end - start))
+}
+
+# summarize <name>: prints and stores summary.txt, appends to history.tsv.
+summarize() {
+    local name=$1
+    local log="$RUN_DIR/unity.log"
+    local results="$RUN_DIR/results.xml"
+    local cs_errors=0 cs_warnings=0 tests="n/a" extra=""
+
+    if [[ -f "$log" ]]; then
+        cs_errors=$(grep -c 'error CS' "$log")
+        cs_warnings=$(grep -c 'warning CS' "$log")
+    fi
+
+    if [[ -f "$results" ]]; then
+        tests=$(grep -oE '<test-run [^>]*>' "$results" |
+            grep -oE '(result|total|passed|failed|skipped|inconclusive)="[^"]*"' |
+            tr '\n' ' ' | sed 's/ $//')
+    elif [[ "$name" == editmode || "$name" == playmode ]]; then
+        tests="no results file written"
+    fi
+
+    case "$name" in
+        setup) extra=$(grep -m1 '\[Bootstrap setup\]' "$log" 2>/dev/null || echo "no setup result in log") ;;
+        build) extra=$(grep -m1 'Build Finished' "$log" 2>/dev/null || echo "no build result in log") ;;
+    esac
+
+    {
+        echo "command:      $name"
+        echo "unity:        $UNITY_VERSION"
+        echo "exit code:    $RUN_CODE ($(exit_meaning "$RUN_CODE"))"
+        echo "duration:     ${RUN_SECONDS}s"
+        echo "tests:        $tests"
+        echo "cs errors:    $cs_errors"
+        echo "cs warnings:  $cs_warnings"
+        [[ -n "$extra" ]] && echo "result:       $extra"
+        echo "log:          ${log#$PROJECT_ROOT/}"
+        [[ -f "$results" ]] && echo "results:      ${results#$PROJECT_ROOT/}"
+    } | tee "$RUN_DIR/summary.txt"
+
+    [[ -f "$LOG_ROOT/history.tsv" ]] ||
+        printf 'utc_run\tcommand\texit_code\tseconds\ttests\tcs_errors\n' >"$LOG_ROOT/history.tsv"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(basename "$RUN_DIR")" "$name" "$RUN_CODE" "$RUN_SECONDS" "$tests" "$cs_errors" \
+        >>"$LOG_ROOT/history.tsv"
+    echo
+}
+
+cmd_compile() {
+    begin_run compile
+    invoke_unity -quit
+    # A clean exit with compiler errors would be a false pass; treat it as failure.
+    if [[ $RUN_CODE -eq 0 ]] && grep -q 'error CS' "$RUN_DIR/unity.log"; then RUN_CODE=1; fi
+    summarize compile
+}
+
+cmd_tests() {
+    local platform=$1 name
+    name=$(echo "$platform" | tr '[:upper:]' '[:lower:]')
+    begin_run "$name"
+    invoke_unity -runTests -testPlatform "$platform" -testResults "$RUN_DIR/results.xml"
+    summarize "$name"
+}
+
+cmd_setup() {
+    begin_run setup
+    invoke_unity -quit -executeMethod ChairliftCo.Editor.Setup.BootstrapSceneSetup.CreateOrUpdateDefaultScene
+    summarize setup
+}
+
+cmd_build() {
+    rm -rf "$BUILD_APP"
+    mkdir -p "$(dirname "$BUILD_APP")"
+    begin_run build
+    invoke_unity -quit -buildTarget OSXUniversal -buildOSXUniversalPlayer "$BUILD_APP"
+    if [[ $RUN_CODE -eq 0 && ! -d "$BUILD_APP" ]]; then RUN_CODE=1; fi
+    summarize build
+    [[ $RUN_CODE -eq 0 ]] && echo "player:       ${BUILD_APP#$PROJECT_ROOT/}" && echo
+}
+
+main() {
+    [[ $# -gt 0 ]] || { usage; exit 64; }
+
+    local commands=() arg
+    for arg in "$@"; do
+        case "$arg" in
+            -h | --help) usage; exit 0 ;;
+            compile | editmode | playmode | setup | build) commands+=("$arg") ;;
+            test) commands+=(editmode playmode) ;;
+            all) commands+=(editmode playmode build) ;;
+            *) echo "error: unknown command '$arg'" >&2; usage >&2; exit 64 ;;
+        esac
+    done
+
+    resolve_unity
+    ensure_project_closed
+    ensure_hub
+    mkdir -p "$LOG_ROOT"
+
+    local overall=0 report=() cmd
+    for cmd in "${commands[@]}"; do
+        case "$cmd" in
+            compile) cmd_compile ;;
+            editmode) cmd_tests EditMode ;;
+            playmode) cmd_tests PlayMode ;;
+            setup) cmd_setup ;;
+            build) cmd_build ;;
+        esac
+        report+=("$(printf '%-9s exit %-3s %s' "$cmd" "$RUN_CODE" "$(exit_meaning "$RUN_CODE")")")
+        [[ $overall -eq 0 && $RUN_CODE -ne 0 ]] && overall=$RUN_CODE
+    done
+
+    echo "==> Summary"
+    printf '  %s\n' "${report[@]}"
+    echo "  logs: ${LOG_ROOT#$PROJECT_ROOT/}/ (latest -> $(basename "$(readlink "$LOG_ROOT/latest")"))"
+    exit "$overall"
+}
+
+main "$@"
