@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 1.3 — Generate seeded peaks, ridges and valleys
+- **Last verified step:** 1.4 — Add bounded terrain detail
 - **Milestone:** M1 · Mountain generation — In progress (M0 Verified 2026-12-25)
-- **Next assignment:** Step 1.4 — Add bounded terrain detail
+- **Next assignment:** Step 1.5 — Reserve a buildable base
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -19,6 +19,24 @@
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 1.4 · Add bounded terrain detail — Verified
+- Acceptance: preserve elevation limits and continuity.
+- `Core/Terrain/ValueNoise` (hash-based lattice value noise, quintic fade); `MountainSettings`
+  `DetailAmplitudeMeters` 15, `DetailWavelengthMeters` 256, `DetailOctaves` 3 (validated);
+  `MountainGenerator.Version` 2; `DeterministicRandom.Mix` made public for hashing.
+- Elevation limits, 63 seeds: minimum stays 400 m, peak elevation, summit, ridge and valley ends identical
+  to detail-off; highest sample still within 80 m of the summit (worst 36.5 m in preview).
+- Apron: every sample of the southern 400 m bit-identical to detail-off.
+- Bounds: detail changes each sample by 0.5 A–1.5 A at most per seed (preview: 9.6–17.1 m for A = 15);
+  RMS grows with amplitude (5, 15, 30 m). Noise stays in [−1, 1], axis slope ≤ 3.75 (measured 3.66).
+- Continuity: noise continuous across lattice lines (< 1e-7); change in any 4 m neighbour step ≤ 1.5 m
+  (preview worst 1.02 m). All Step 1.3 shape tests still pass with detail on.
+- Determinism: default seed v2 checksum `0x9C716A6FFB1C3E72` (.NET 10) matches Unity; detail off still
+  gives the v1 checksum `0xD0FBCDDE58FDBD90`.
+- `tools/verify.sh setup all`: setup "already up to date"; EditMode 121/121 (85 s), PlayMode 3/3,
+  macOS build success, 0 warnings.
+- Not verified: the look in the editor (hillshade preview from .NET only).
 
 ### 1.3 · Generate seeded peaks, ridges and valleys — Verified
 - Acceptance: compare two runs with the same seed.

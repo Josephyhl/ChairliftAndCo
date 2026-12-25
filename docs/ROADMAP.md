@@ -27,7 +27,7 @@ Milestone status: **In progress** · estimate 6–10 h
 | 1.1 | Define coordinates and units | Verified | `git log --grep 'Step 1.1'` |
 | 1.2 | Build the sampled grid and mesh chunks | Verified | `git log --grep 'Step 1.2'` |
 | 1.3 | Generate seeded peaks, ridges and valleys | Verified | `git log --grep 'Step 1.3'` |
-| 1.4 | Add bounded terrain detail | Planned |  |
+| 1.4 | Add bounded terrain detail | Verified | `git log --grep 'Step 1.4'` |
 | 1.5 | Reserve a buildable base | Planned |  |
 | 1.6 | Query height, slope and aspect | Planned |  |
 | 1.7 | Add camera controls | Planned |  |

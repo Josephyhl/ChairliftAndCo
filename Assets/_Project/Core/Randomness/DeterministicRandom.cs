@@ -42,7 +42,8 @@ namespace ChairliftCo.Core.Randomness
         public int Range(int minInclusive, int maxExclusive) =>
             minInclusive + (int)(NextULong() % (ulong)(maxExclusive - minInclusive));
 
-        static ulong Mix(ulong z)
+        /// <summary>SplitMix64 finalizer: a fast, well-mixed 64-bit hash.</summary>
+        public static ulong Mix(ulong z)
         {
             unchecked
             {

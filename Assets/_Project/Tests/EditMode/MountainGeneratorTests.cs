@@ -14,10 +14,13 @@ namespace ChairliftCo.Tests.EditMode
         static readonly MapFrame Frame = MapFrame.Default;
 
         /// <summary>
-        /// Checksum of the default seed with generator version 1, first computed with .NET 10 on macOS arm64.
-        /// Matching it inside Unity (Mono) shows the output does not depend on the runtime.
-        /// If the algorithm changes on purpose, bump <see cref="MountainGenerator.Version"/> and update this value.
+        /// Checksums of the default seed, first computed with .NET 10 on macOS arm64. Matching them inside
+        /// Unity (Mono) shows the output does not depend on the runtime. If the algorithm changes on purpose,
+        /// bump <see cref="MountainGenerator.Version"/> and record the new value here.
         /// </summary>
+        const ulong DefaultSeedChecksumV2 = 0x9C716A6FFB1C3E72UL;
+
+        /// <summary>Version 1 (landforms only); still produced with detail turned off.</summary>
         const ulong DefaultSeedChecksumV1 = 0xD0FBCDDE58FDBD90UL;
 
         static GeneratedMountain Generate(int seed) => MountainGenerator.Generate(Frame, new MountainSettings { Seed = seed });
@@ -80,10 +83,18 @@ namespace ChairliftCo.Tests.EditMode
         {
             var mountain = Generate(MountainSettings.DefaultSeed);
 
-            Assert.AreEqual(1, mountain.GeneratorVersion);
+            Assert.AreEqual(2, mountain.GeneratorVersion);
             Assert.AreEqual(MountainSettings.DefaultSeed, mountain.Seed);
-            Assert.AreEqual(DefaultSeedChecksumV1, mountain.Field.ComputeChecksum(),
+            Assert.AreEqual(DefaultSeedChecksumV2, mountain.Field.ComputeChecksum(),
                 $"Got 0x{mountain.Field.ComputeChecksum():X16}. An intentional change needs a new generator version.");
+        }
+
+        [Test]
+        public void DetailOff_ReproducesVersion1Landforms()
+        {
+            var mountain = MountainGenerator.Generate(Frame, new MountainSettings { DetailAmplitudeMeters = 0 });
+            Assert.AreEqual(DefaultSeedChecksumV1, mountain.Field.ComputeChecksum(),
+                $"Got 0x{mountain.Field.ComputeChecksum():X16}.");
         }
 
         [Test]
@@ -227,6 +238,13 @@ namespace ChairliftCo.Tests.EditMode
             Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { PeakElevationMaxMeters = 1200 }));
             Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { PeakElevationMinMeters = 1095 }));
             Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { BaseRiseMeters = -1 }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { DetailAmplitudeMeters = -1 }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { DetailAmplitudeMeters = 51 }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { DetailAmplitudeMeters = double.NaN }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { DetailWavelengthMeters = 8 }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { DetailOctaves = 0 }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { DetailOctaves = 7 }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { DetailWavelengthMeters = 32, DetailOctaves = 4 })); // finest 4 m < 2 samples
         }
     }
 }

@@ -66,7 +66,7 @@ Lengths are meters, time is seconds; Core uses doubles.
 
 ### Mountain generator (`Core/Terrain/MountainGenerator.cs`, `Core/Randomness`)
 - `MountainGenerator.Generate(frame, settings)` → `GeneratedMountain` (height field, seed, generator
-  version, summit, peak elevation, ridge and valley end points). `MountainGenerator.Version` = 1.
+  version, summit, peak elevation, ridge and valley end points). `MountainGenerator.Version` = 2 (1 = landforms only, 2 = with detail).
 - Layout from the seed (`DeterministicRandom.ForStream(seed, RandomStreams.Terrain)`): summit near the
   north-centre (u 0.5 ± 0.08, v 0.80 ± 0.04) at 1,060–1,090 m; 2 or 3 ridges running from the summit
   down to the south, with a valley between each pair.
@@ -75,12 +75,20 @@ Lengths are meters, time is seconds; Core uses doubles.
   spike at the summit) and valleys subtracted as tapered troughs. A mask flattens everything south of the
   base apron (`BaseApronFraction` 0.25, the southern 500 m), which only rises `BaseRiseMeters` (50 m)
   above the map minimum. Relief is scaled so the highest sample lands exactly on the chosen peak.
+- Surface detail (Step 1.4, `ValueNoise`): smooth lattice value noise in [−1, 1] (quintic fade, so slope
+  and curvature are continuous; axis slope ≤ 3.75 per lattice unit), 3 octaves of 256 / 128 / 64 m with
+  halving weights, amplitude `DetailAmplitudeMeters` (15 m). It is added to the relief with weight
+  relief / (relief + A): zero on the apron and valley floors, near 1 on the slopes, and never enough to
+  push relief below zero (no clamping kink). The relief is then rescaled as before, so minimum, peak,
+  summit and ridge layout are unchanged. The noise key is drawn after the layout, so amplitude 0
+  reproduces version 1 exactly.
 - Default seed 20261225: 3 ridges, 400.0–1,085.2 m, apron grade ≤ 10.7 %, slope p50 21° / p90 36° /
-  max 52°.
+  max 52°; detail changes samples by at most 17 m.
 - Determinism: own SplitMix64 generator (not `System.Random`, whose algorithm is not guaranteed across
   runtimes); the generator uses only +, −, ×, ÷ and `Math.Sqrt` (IEEE exact) — no `Sin`/`Exp`/`Pow`.
   `HeightField.ComputeChecksum()` (FNV-1a 64 over the float bits) identifies a result; the default
-  seed's checksum `0xD0FBCDDE58FDBD90` was computed with .NET 10 and is reproduced in Unity (Mono).
+  seed's checksums (v2 `0x9C716A6FFB1C3E72`, v1 / detail off `0xD0FBCDDE58FDBD90`) were computed with
+  .NET 10 and are reproduced in Unity (Mono).
 - `TerrainView` holds a serialized `seed` (default 20261225) and calls `Generate()` on `Start`.
 
 ### Simulation clock (`Core/Simulation/SimulationClock.cs`)
@@ -138,6 +146,7 @@ Lengths are meters, time is seconds; Core uses doubles.
 | D10 | 2026-12-25 | World origin at the map center, Y = elevation above sea level; map and grid spaces measured from the south-west corner | Camera and terrain share one frame; the bootstrap camera (y 450, z −650) will sit inside the terrain until Step 1.7 repositions it |
 | D11 | 2026-12-25 | Terrain randomness from an own SplitMix64 with named streams; generator limited to IEEE-exact operations; generator version + golden checksum test | The same seed gives bit-identical terrain on every runtime; any intentional change must bump `MountainGenerator.Version` and the golden value |
 | D12 | 2026-12-25 | Ridges combine by maximum, valleys subtract; mountain kept off the southern 25 % of the map | No summit spike from overlapping ridges; a gentle base area stays free for the base lodge and lift bottoms |
+| D13 | 2026-12-25 | Terrain detail is bounded value noise blended into the relief before scaling, weighted by relief, with the noise key drawn after the layout | Elevation limits, peak and layout stay exact; the apron stays buildable; detail can be turned off to reproduce version 1 |
 
 ## Package dependencies
 

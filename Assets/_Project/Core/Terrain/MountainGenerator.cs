@@ -22,6 +22,18 @@ namespace ChairliftCo.Core.Terrain
         public double PeakElevationMinMeters { get; set; } = 1060.0;
 
         public double PeakElevationMaxMeters { get; set; } = 1090.0;
+
+        /// <summary>
+        /// Approximate largest height of surface detail (bumps, knolls, gullies) added on the slopes, in
+        /// meters. 0 turns detail off and reproduces the generator version 1 landforms.
+        /// </summary>
+        public double DetailAmplitudeMeters { get; set; } = 15.0;
+
+        /// <summary>Wavelength of the coarsest detail octave; each further octave halves it.</summary>
+        public double DetailWavelengthMeters { get; set; } = 256.0;
+
+        /// <summary>Number of detail octaves (each with half the wavelength and amplitude of the previous).</summary>
+        public int DetailOctaves { get; set; } = 3;
     }
 
     /// <summary>A generated mountain and the layout facts later steps rely on.</summary>
@@ -60,7 +72,7 @@ namespace ChairliftCo.Core.Terrain
     /// <summary>
     /// Generates the large landforms of the mountain from a seed: a summit massif in the north,
     /// two or three ridges radiating south with valleys between them, and a gentle base apron
-    /// along the southern edge. Surface detail is Step 1.4.
+    /// along the southern edge, plus bounded surface detail on the slopes.
     /// </summary>
     /// <remarks>
     /// Reproducibility: the same seed, settings, frame and <see cref="Version"/> give bit-identical
@@ -71,7 +83,8 @@ namespace ChairliftCo.Core.Terrain
     /// </remarks>
     public static class MountainGenerator
     {
-        public const int Version = 1;
+        /// <summary>1: landforms only (Step 1.3). 2: adds bounded surface detail (Step 1.4).</summary>
+        public const int Version = 2;
 
         sealed class Feature
         {
@@ -130,11 +143,13 @@ namespace ChairliftCo.Core.Terrain
                 valleyEnds.Add(new MapPoint(endU * frame.SizeMeters, valleyEndV * frame.SizeMeters));
             }
 
+            // Drawn after the layout so the layout of a seed is the same with or without detail.
+            var noise = new ValueNoise(random.NextULong());
+
             // Pass 1: relief (0..~1.5) masked so mountain forms fade out over the apron.
             int n = frame.SamplesPerSide;
             var relief = new double[frame.SampleCount];
             double maxRelief = 0.0;
-            int peakIndex = 0;
             for (int r = 0; r < n; r++)
             {
                 double v = (double)r / frame.IntervalsPerSide;
@@ -164,18 +179,65 @@ namespace ChairliftCo.Core.Terrain
                         value = value > 0.0 ? value * mask : 0.0;
                     }
 
-                    int index = r * n + c;
-                    relief[index] = value;
-                    if (value > maxRelief)
+                    relief[r * n + c] = value;
+                    if (value > maxRelief) maxRelief = value;
+                }
+            }
+
+            // Pass 1b: surface detail, in relief units (amplitude converted with the landform scale).
+            // The weight w = relief / (relief + A) is 0 where relief is 0 (apron, valley floors) and
+            // approaches 1 on the slopes; since A·w ≤ relief, detail can never push relief below 0,
+            // so no clamping kink appears. Octave amplitudes sum to 1, so |detail| ≤ A everywhere.
+            int peakIndex = 0;
+            double baseTop = frame.MinElevationMeters + settings.BaseRiseMeters;
+            if (settings.DetailAmplitudeMeters > 0.0 && maxRelief > 0.0)
+            {
+                double amplitude = settings.DetailAmplitudeMeters * maxRelief / (peak - baseTop);
+                double sampleSpacing = frame.SampleSpacingMeters;
+                double octaveNorm = 1.0 - Pow2(-settings.DetailOctaves); // Σ 2^-(k+1)
+                maxRelief = 0.0;
+                for (int r = 0; r < n; r++)
+                {
+                    double y = r * sampleSpacing;
+                    for (int c = 0; c < n; c++)
                     {
-                        maxRelief = value;
-                        peakIndex = index;
+                        int index = r * n + c;
+                        double value = relief[index];
+                        if (value > 0.0)
+                        {
+                            double x = c * sampleSpacing;
+                            double detail = 0.0;
+                            double wavelength = settings.DetailWavelengthMeters;
+                            double weight = 0.5;
+                            for (int k = 0; k < settings.DetailOctaves; k++)
+                            {
+                                // Offset each octave so their lattices do not line up.
+                                detail += weight * noise.Sample(x / wavelength + 17.0 * k, y / wavelength + 31.0 * k);
+                                wavelength *= 0.5;
+                                weight *= 0.5;
+                            }
+
+                            value += amplitude * (value / (value + amplitude)) * (detail / octaveNorm);
+                            relief[index] = value;
+                        }
+
+                        if (value > maxRelief)
+                        {
+                            maxRelief = value;
+                            peakIndex = index;
+                        }
                     }
+                }
+            }
+            else
+            {
+                for (int i = 0; i < relief.Length; i++)
+                {
+                    if (relief[i] > relief[peakIndex]) peakIndex = i;
                 }
             }
 
             // Pass 2: elevation = apron base + scaled relief; the highest sample lands exactly on the peak.
-            double baseTop = frame.MinElevationMeters + settings.BaseRiseMeters;
             double scale = maxRelief > 0.0 ? (peak - baseTop) / maxRelief : 0.0;
             var field = new HeightField(frame, (float)frame.MinElevationMeters);
             for (int r = 0; r < n; r++)
@@ -204,6 +266,13 @@ namespace ChairliftCo.Core.Terrain
             if (t >= 1.0) return 0.0;
             double s = 1.0 - t * t;
             return s * s;
+        }
+
+        static double Pow2(int exponent)
+        {
+            double value = 1.0;
+            for (int i = 0; i < (exponent < 0 ? -exponent : exponent); i++) value *= 2.0;
+            return exponent < 0 ? 1.0 / value : value;
         }
 
         static double SmoothStep(double edge0, double edge1, double x)
@@ -242,6 +311,15 @@ namespace ChairliftCo.Core.Terrain
                 s.PeakElevationMinMeters <= frame.MinElevationMeters + s.BaseRiseMeters)
                 throw new ArgumentOutOfRangeException(nameof(s.PeakElevationMaxMeters),
                     "Peak range must lie above the base apron and within the frame's elevation range.");
+            if (!(s.DetailAmplitudeMeters >= 0.0 && s.DetailAmplitudeMeters <= 50.0))
+                throw new ArgumentOutOfRangeException(nameof(s.DetailAmplitudeMeters), s.DetailAmplitudeMeters, "Must be between 0 and 50 m.");
+            if (!(s.DetailWavelengthMeters >= 4.0 * frame.SampleSpacingMeters && s.DetailWavelengthMeters <= frame.SizeMeters))
+                throw new ArgumentOutOfRangeException(nameof(s.DetailWavelengthMeters), s.DetailWavelengthMeters,
+                    "Must be at least four sample spacings and at most the map size.");
+            if (s.DetailOctaves < 1 || s.DetailOctaves > 6 ||
+                s.DetailWavelengthMeters / Pow2(s.DetailOctaves - 1) < 2.0 * frame.SampleSpacingMeters)
+                throw new ArgumentOutOfRangeException(nameof(s.DetailOctaves), s.DetailOctaves,
+                    "Must be 1–6, and the finest octave's wavelength must be at least two sample spacings.");
         }
     }
 }
