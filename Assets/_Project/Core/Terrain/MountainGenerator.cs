@@ -34,14 +34,23 @@ namespace ChairliftCo.Core.Terrain
 
         /// <summary>Number of detail octaves (each with half the wavelength and amplitude of the previous).</summary>
         public int DetailOctaves { get; set; } = 3;
+
+        /// <summary>
+        /// Level a pad on the base apron for the starter lodge, lower station and lot. False reproduces the
+        /// generator version 2 terrain (and, with no detail, version 1).
+        /// </summary>
+        public bool ReserveBase { get; set; } = true;
+
+        public BaseSiteSettings Base { get; set; } = new BaseSiteSettings();
     }
 
     /// <summary>A generated mountain and the layout facts later steps rely on.</summary>
     public sealed class GeneratedMountain
     {
         internal GeneratedMountain(HeightField field, int seed, MapPoint summit, double peakElevation,
-            IReadOnlyList<MapPoint> ridgeEnds, IReadOnlyList<MapPoint> valleyEnds)
+            IReadOnlyList<MapPoint> ridgeEnds, IReadOnlyList<MapPoint> valleyEnds, BaseSite baseSite)
         {
+            BaseSite = baseSite;
             Field = field;
             Seed = seed;
             Summit = summit;
@@ -67,12 +76,15 @@ namespace ChairliftCo.Core.Terrain
         public IReadOnlyList<MapPoint> ValleyEnds { get; }
 
         public int RidgeCount => RidgeEnds.Count;
+
+        /// <summary>The reserved base area, or null when <see cref="MountainSettings.ReserveBase"/> is false.</summary>
+        public BaseSite BaseSite { get; }
     }
 
     /// <summary>
     /// Generates the large landforms of the mountain from a seed: a summit massif in the north,
     /// two or three ridges radiating south with valleys between them, and a gentle base apron
-    /// along the southern edge, plus bounded surface detail on the slopes.
+    /// along the southern edge, bounded surface detail on the slopes and a level base pad.
     /// </summary>
     /// <remarks>
     /// Reproducibility: the same seed, settings, frame and <see cref="Version"/> give bit-identical
@@ -83,8 +95,11 @@ namespace ChairliftCo.Core.Terrain
     /// </remarks>
     public static class MountainGenerator
     {
-        /// <summary>1: landforms only (Step 1.3). 2: adds bounded surface detail (Step 1.4).</summary>
-        public const int Version = 2;
+        /// <summary>
+        /// 1: landforms only (Step 1.3). 2: adds bounded surface detail (Step 1.4).
+        /// 3: adds the reserved base pad (Step 1.5).
+        /// </summary>
+        public const int Version = 3;
 
         sealed class Feature
         {
@@ -255,9 +270,82 @@ namespace ChairliftCo.Core.Terrain
                 }
             }
 
+            var baseSite = settings.ReserveBase
+                ? ReserveBase(frame, settings.Base, field, summitU * frame.SizeMeters, (apron - 0.05) * frame.SizeMeters, valleyEnds)
+                : null;
+
             return new GeneratedMountain(field, settings.Seed,
                 new MapPoint(summitU * frame.SizeMeters, summitV * frame.SizeMeters),
-                field.GetAtIndex(peakIndex), ridgeEnds, valleyEnds);
+                field.GetAtIndex(peakIndex), ridgeEnds, valleyEnds, baseSite);
+        }
+
+        /// <summary>
+        /// Levels the base pad with the lower station at the foot of the valley closest to the summit's east
+        /// position, where runs come back down. The pad's north edge sits where the mountain begins to rise out of the apron.
+        /// Inside the pad every sample is set to the pad elevation; across the blend ring the terrain eases
+        /// back to its natural height with a smoothstep, wide enough to add at most MaxBlendGrade.
+        /// Heights stay between the pad elevation and the natural height, so elevation limits hold.
+        /// </summary>
+        static BaseSite ReserveBase(MapFrame frame, BaseSiteSettings s, HeightField field, double summitEast, double northEdge,
+            IReadOnlyList<MapPoint> valleyEnds)
+        {
+            double centerEast = summitEast;
+            double best = double.MaxValue;
+            foreach (var end in valleyEnds)
+            {
+                double d = Math.Abs(end.East - summitEast);
+                if (d < best)
+                {
+                    best = d;
+                    centerEast = end.East;
+                }
+            }
+
+            // Keep the pad and its narrowest blend ring inside the map: shift the whole row if needed.
+            var plan = BaseSite.Plan(s, centerEast, northEdge);
+            if (plan.pad.WidthEast + 2.0 * s.MinBlendMeters > frame.SizeMeters || plan.pad.MinNorth < s.MinBlendMeters)
+                throw new ArgumentOutOfRangeException(nameof(MountainSettings.Base), "The base pad does not fit on the base apron.");
+            double shift = 0.0;
+            if (plan.pad.MinEast < s.MinBlendMeters) shift = s.MinBlendMeters - plan.pad.MinEast;
+            else if (plan.pad.MaxEast > frame.SizeMeters - s.MinBlendMeters) shift = frame.SizeMeters - s.MinBlendMeters - plan.pad.MaxEast;
+            if (shift != 0.0) plan = BaseSite.Plan(s, centerEast + shift, northEdge);
+
+            var pad = plan.pad;
+            float padElevation = field[frame.NearestSample(pad.Center)];
+
+            int n = frame.SamplesPerSide;
+            double spacing = frame.SampleSpacingMeters;
+            double maxDelta = 0.0;
+            for (int r = 0; r < n; r++)
+            for (int c = 0; c < n; c++)
+            {
+                var point = new MapPoint(c * spacing, r * spacing);
+                if (!pad.Contains(point)) continue;
+                double delta = Math.Abs(field[new GridCoord(c, r)] - padElevation);
+                if (delta > maxDelta) maxDelta = delta;
+            }
+
+            // Smoothstep's steepest slope is 1.5 / width, applied to at most maxDelta of height change.
+            double blend = Math.Max(s.MinBlendMeters, 1.5 * maxDelta / s.MaxBlendGrade);
+            for (int r = 0; r < n; r++)
+            for (int c = 0; c < n; c++)
+            {
+                var point = new MapPoint(c * spacing, r * spacing);
+                double d = pad.DistanceTo(point);
+                if (d >= blend) continue;
+                var sample = new GridCoord(c, r);
+                if (d == 0.0)
+                {
+                    field[sample] = padElevation;
+                    continue;
+                }
+
+                double weight = 1.0 - SmoothStep(0.0, blend, d);
+                double h = field[sample];
+                field[sample] = (float)(h + (padElevation - h) * weight);
+            }
+
+            return new BaseSite(pad, padElevation, blend, plan.station, plan.lodge, plan.lot);
         }
 
         /// <summary>Smooth bump: 1 at t = 0, falling to 0 at |t| ≥ 1 with zero slope at both ends.</summary>
@@ -311,6 +399,8 @@ namespace ChairliftCo.Core.Terrain
                 s.PeakElevationMinMeters <= frame.MinElevationMeters + s.BaseRiseMeters)
                 throw new ArgumentOutOfRangeException(nameof(s.PeakElevationMaxMeters),
                     "Peak range must lie above the base apron and within the frame's elevation range.");
+            if (s.Base == null) throw new ArgumentNullException(nameof(s.Base));
+            BaseSite.Validate(s.Base);
             if (!(s.DetailAmplitudeMeters >= 0.0 && s.DetailAmplitudeMeters <= 50.0))
                 throw new ArgumentOutOfRangeException(nameof(s.DetailAmplitudeMeters), s.DetailAmplitudeMeters, "Must be between 0 and 50 m.");
             if (!(s.DetailWavelengthMeters >= 4.0 * frame.SampleSpacingMeters && s.DetailWavelengthMeters <= frame.SizeMeters))

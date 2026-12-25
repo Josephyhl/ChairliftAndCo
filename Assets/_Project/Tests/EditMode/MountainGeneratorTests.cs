@@ -18,9 +18,12 @@ namespace ChairliftCo.Tests.EditMode
         /// Unity (Mono) shows the output does not depend on the runtime. If the algorithm changes on purpose,
         /// bump <see cref="MountainGenerator.Version"/> and record the new value here.
         /// </summary>
+        const ulong DefaultSeedChecksumV3 = 0x6406D4F553893372UL;
+
+        /// <summary>Version 2 (landforms + detail); still produced with the base reservation turned off.</summary>
         const ulong DefaultSeedChecksumV2 = 0x9C716A6FFB1C3E72UL;
 
-        /// <summary>Version 1 (landforms only); still produced with detail turned off.</summary>
+        /// <summary>Version 1 (landforms only); still produced with detail and base turned off.</summary>
         const ulong DefaultSeedChecksumV1 = 0xD0FBCDDE58FDBD90UL;
 
         static GeneratedMountain Generate(int seed) => MountainGenerator.Generate(Frame, new MountainSettings { Seed = seed });
@@ -83,16 +86,25 @@ namespace ChairliftCo.Tests.EditMode
         {
             var mountain = Generate(MountainSettings.DefaultSeed);
 
-            Assert.AreEqual(2, mountain.GeneratorVersion);
+            Assert.AreEqual(3, mountain.GeneratorVersion);
             Assert.AreEqual(MountainSettings.DefaultSeed, mountain.Seed);
-            Assert.AreEqual(DefaultSeedChecksumV2, mountain.Field.ComputeChecksum(),
+            Assert.AreEqual(DefaultSeedChecksumV3, mountain.Field.ComputeChecksum(),
                 $"Got 0x{mountain.Field.ComputeChecksum():X16}. An intentional change needs a new generator version.");
         }
 
         [Test]
-        public void DetailOff_ReproducesVersion1Landforms()
+        public void BaseOff_ReproducesVersion2Terrain()
         {
-            var mountain = MountainGenerator.Generate(Frame, new MountainSettings { DetailAmplitudeMeters = 0 });
+            var mountain = MountainGenerator.Generate(Frame, new MountainSettings { ReserveBase = false });
+            Assert.IsNull(mountain.BaseSite);
+            Assert.AreEqual(DefaultSeedChecksumV2, mountain.Field.ComputeChecksum(),
+                $"Got 0x{mountain.Field.ComputeChecksum():X16}.");
+        }
+
+        [Test]
+        public void DetailAndBaseOff_ReproduceVersion1Landforms()
+        {
+            var mountain = MountainGenerator.Generate(Frame, new MountainSettings { DetailAmplitudeMeters = 0, ReserveBase = false });
             Assert.AreEqual(DefaultSeedChecksumV1, mountain.Field.ComputeChecksum(),
                 $"Got 0x{mountain.Field.ComputeChecksum():X16}.");
         }
@@ -147,11 +159,12 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
-        public void BaseApron_IsLowAndGentle()
+        public void NaturalBaseApron_IsLowAndGentle()
         {
+            // The natural apron before the base pad is cut into it (BaseSiteTests cover the pad).
             foreach (int seed in SampleSeeds())
             {
-                var field = Generate(seed).Field;
+                var field = MountainGenerator.Generate(Frame, new MountainSettings { Seed = seed, ReserveBase = false }).Field;
                 double maxGrade = 0;
                 for (int r = 0; r < 100; r++) // southern 400 m
                 for (int c = 0; c < Frame.IntervalsPerSide; c++)
@@ -243,6 +256,13 @@ namespace ChairliftCo.Tests.EditMode
             Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { DetailAmplitudeMeters = double.NaN }));
             Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { DetailWavelengthMeters = 8 }));
             Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { DetailOctaves = 0 }));
+            Assert.Throws<ArgumentNullException>(() => MountainGenerator.Generate(Frame, new MountainSettings { Base = null }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { Base = new BaseSiteSettings { LodgeWidthMeters = 0 } }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { Base = new BaseSiteSettings { ClearanceMeters = 2 } }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { Base = new BaseSiteSettings { MaxBlendGrade = 0 } }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame,
+                new MountainSettings { Base = new BaseSiteSettings { LotWidthMeters = 500, LodgeWidthMeters = 500, StationWidthMeters = 500, ClearanceMeters = 300 } }),
+                "A base wider than the map must be rejected.");
             Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { DetailOctaves = 7 }));
             Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { DetailWavelengthMeters = 32, DetailOctaves = 4 })); // finest 4 m < 2 samples
         }

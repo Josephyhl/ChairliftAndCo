@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 1.4 — Add bounded terrain detail
+- **Last verified step:** 1.5 — Reserve a buildable base
 - **Milestone:** M1 · Mountain generation — In progress (M0 Verified 2026-12-25)
-- **Next assignment:** Step 1.5 — Reserve a buildable base
+- **Next assignment:** Step 1.6 — Query height, slope and aspect
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -19,6 +19,24 @@
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 1.5 · Reserve a buildable base — Verified
+- Acceptance: prove the starter lodge and lower station fit.
+- `Core/Spatial/MapRect`; `Core/Terrain/BaseSite` + `BaseSiteSettings` (lodge 32 × 20 m, lower station
+  16 × 12 m, lot 60 × 40 m, 8 m clearance); `MountainSettings.ReserveBase` / `Base`; generator version 3.
+- Fit, 63 seeds: lodge, station and lot lie inside the pad with 8 m clearance and at least 8 m apart;
+  every sample under each footprint (plus 4 m) is exactly the pad elevation; pad and ring inside the map.
+  A larger lodge (60 × 36 m) and lot (120 m) also fit level.
+- Placement: station on the foot of the central valley, facing the mountain with the lodge and lot to
+  the west; the straight station-to-summit line climbs at all 10 checkpoints (0 failures over 303 seeds
+  in preview). Default seed: pad east 1,064–1,204 m, north 344–400 m, 427.4 m.
+- Limits and continuity: changes only within the 45 m blend ring, each blended height between natural
+  and pad height; peak and summit unchanged; no 4 m step changes by more than 1.5 m (preview worst 0.79 m).
+- Determinism: v3 checksum `0x6406D4F553893372` matches Unity; base off gives v2, base and detail off v1.
+- `tools/verify.sh setup all`: setup "already up to date"; EditMode 129/129, PlayMode 3/3, macOS build
+  success, 0 warnings.
+- Known: the embankment on the apron side reaches about 26 % grade (15°); fine for earthworks, worth
+  revisiting when Step 1.6 slope queries and later construction rules exist. Not verified in the editor.
 
 ### 1.4 · Add bounded terrain detail — Verified
 - Acceptance: preserve elevation limits and continuity.

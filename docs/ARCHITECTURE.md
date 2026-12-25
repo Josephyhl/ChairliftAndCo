@@ -66,7 +66,7 @@ Lengths are meters, time is seconds; Core uses doubles.
 
 ### Mountain generator (`Core/Terrain/MountainGenerator.cs`, `Core/Randomness`)
 - `MountainGenerator.Generate(frame, settings)` → `GeneratedMountain` (height field, seed, generator
-  version, summit, peak elevation, ridge and valley end points). `MountainGenerator.Version` = 2 (1 = landforms only, 2 = with detail).
+  version, summit, peak elevation, ridge and valley end points). `MountainGenerator.Version` = 3 (1 = landforms only, 2 = with detail, 3 = with base pad).
 - Layout from the seed (`DeterministicRandom.ForStream(seed, RandomStreams.Terrain)`): summit near the
   north-centre (u 0.5 ± 0.08, v 0.80 ± 0.04) at 1,060–1,090 m; 2 or 3 ridges running from the summit
   down to the south, with a valley between each pair.
@@ -82,12 +82,22 @@ Lengths are meters, time is seconds; Core uses doubles.
   push relief below zero (no clamping kink). The relief is then rescaled as before, so minimum, peak,
   summit and ridge layout are unchanged. The noise key is drawn after the layout, so amplitude 0
   reproduces version 1 exactly.
+- Base pad (Step 1.5, `BaseSite`, `BaseSiteSettings`, `Core/Spatial/MapRect`): one row of footprints
+  along the pad's north (uphill) edge, east to west: lower station 16 × 12 m, lodge 32 × 20 m, parking
+  lot 60 × 40 m, 8 m clearance between them and to the pad edge (pad 140 × 56 m). The station is centered
+  on the foot of the valley nearest the summit's east position (shifted only if the pad would leave the
+  map); the pad's north edge sits at 400 m north, where the mountain starts rising. Every sample in the
+  pad is set to the natural height at its center (427.4 m on the default apron); a smoothstep ring of
+  max(24 m, 1.5 × cut/fill ÷ 0.10) = 45 m blends back to natural terrain, staying between natural and
+  pad height. Cut/fill ≤ 3 m; the embankment on the apron side reaches about 26 % grade (15°), outside
+  the footprints. Applied after scaling, so it never touches the peak or detail.
 - Default seed 20261225: 3 ridges, 400.0–1,085.2 m, apron grade ≤ 10.7 %, slope p50 21° / p90 36° /
   max 52°; detail changes samples by at most 17 m.
 - Determinism: own SplitMix64 generator (not `System.Random`, whose algorithm is not guaranteed across
   runtimes); the generator uses only +, −, ×, ÷ and `Math.Sqrt` (IEEE exact) — no `Sin`/`Exp`/`Pow`.
   `HeightField.ComputeChecksum()` (FNV-1a 64 over the float bits) identifies a result; the default
-  seed's checksums (v2 `0x9C716A6FFB1C3E72`, v1 / detail off `0xD0FBCDDE58FDBD90`) were computed with
+  seed's checksums (v3 `0x6406D4F553893372`, v2 / base off `0x9C716A6FFB1C3E72`, v1 / detail and base
+  off `0xD0FBCDDE58FDBD90`) were computed with
   .NET 10 and are reproduced in Unity (Mono).
 - `TerrainView` holds a serialized `seed` (default 20261225) and calls `Generate()` on `Start`.
 
@@ -147,6 +157,7 @@ Lengths are meters, time is seconds; Core uses doubles.
 | D11 | 2026-12-25 | Terrain randomness from an own SplitMix64 with named streams; generator limited to IEEE-exact operations; generator version + golden checksum test | The same seed gives bit-identical terrain on every runtime; any intentional change must bump `MountainGenerator.Version` and the golden value |
 | D12 | 2026-12-25 | Ridges combine by maximum, valleys subtract; mountain kept off the southern 25 % of the map | No summit spike from overlapping ridges; a gentle base area stays free for the base lodge and lift bottoms |
 | D13 | 2026-12-25 | Terrain detail is bounded value noise blended into the relief before scaling, weighted by relief, with the noise key drawn after the layout | Elevation limits, peak and layout stay exact; the apron stays buildable; detail can be turned off to reproduce version 1 |
+| D14 | 2026-12-25 | Base buildings in one east–west row on a level pad, blended by the narrowest ring that keeps added grade ≤ 10 % | A row keeps the pad shallow uphill (cut/fill 3 m instead of 5.5 m); wider rings measured worse because they flatten the mountain foot; footprint sizes are proposed defaults |
 
 ## Package dependencies
 
