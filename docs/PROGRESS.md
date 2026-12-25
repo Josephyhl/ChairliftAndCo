@@ -2,10 +2,10 @@
 
 ## Current state
 
-- **Last verified step:** 1.7 — Add camera controls
-- **Milestone:** M1 · Mountain generation — In progress (M0 Verified 2026-12-25)
-- **Next assignment:** Step 1.8 — Add terrain inspection and slope overlay
-- **Blockers:** none
+- **Last verified step:** 1.8 — Add terrain inspection and slope overlay
+- **Milestone:** M1 · Mountain generation — steps 1.1–1.8 Verified; gate open (M0 Verified 2026-12-25)
+- **Next assignment:** decide how to meet the M1 gate (see below), then M2 Step 2.1
+- **Blockers:** M1 gate needs an owner decision on terrain steepness
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
 
@@ -16,9 +16,36 @@
 | How to repeat | README "Getting started" and "Running tests and checks" | Verified on a fresh clone |
 | In-editor check | Owner, 2026-12-25, Unity 6000.4.6f1 editor: the **Chairlift & Co.** menu appears and opened `Bootstrap` with Main Camera, Directional Light and SimulationRoot; in Play Mode the driver diagnostics showed Simulation Time 11 s, Tick Count 110, Speed 1, not paused, Backlog 0 (10 ticks/s) | Verified |
 
+### M1 gate (open): "Find a base site and a plausible downhill corridor on the default seed"
+
+| Part | Evidence | Status |
+|---|---|---|
+| Base site | Step 1.5: level 140 × 56 m pad at map east 1,064–1,204 m, north 344–400 m, 427.4 m; lodge, lower station and lot fit level | Met |
+| Downhill corridor | Preview search (.NET, default seed v3, 30 m slope window, 8-connected, no climbing > 0.5 m) from the summit (1,085 m) to the lower station (427 m): the gentlest possible route still needs 31.1°; the shortest such route is 2,282 m with 14 % green, 8 % blue, 39 % black and 37 % double-diamond samples. No route exists under 20°, 25° or 30°. | Not met for green/blue; expert-only at best |
+| Cause | 658 m of drop over ~1.1 km between summit (north 1,531 m) and base (north 400 m) averages 30° down the fall line; the massif profile is steepest on its lower-middle slopes, so the whole south face is ≥ 30° (overlay render) | — |
+
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 1.8 · Add terrain inspection and slope overlay — Verified (batch) · panel not yet used in the editor
+- Acceptance: match displayed samples to query results.
+- `Core/Terrain/SlopeOverlay.cs` (`SlopeBand`, `SlopeBands`, `SlopeOverlayMap`, `TerrainInspector`);
+  `Shaders/TerrainSlopeOverlay.shader`; `TerrainView` vertex colors + `SetSlopeOverlayVisible`;
+  `Runtime/Inspection/TerrainInspectionPanel`; setup creates `Materials/TerrainSlopeOverlay.mat`, assigns
+  it and links the panel (rerun "already up to date").
+- Display = query: every vertex of four chunks (10,404 vertices) sits on its sample and carries the color
+  of that sample's query band; the overlay map equals `SlopeAt` at 2,000 random samples; the panel's
+  inspection equals the query (elevation, slope, aspect, band) and its text shows those values; picking
+  straight down at map (1,233, 1,567) returns sample (308, 392) whose band equals the overlay's.
+- Bands: lower bounds inclusive at 10/20/30°; flat field all gentle; planes at 5/15/25/35° fall entirely
+  in one band with degrees within 0.02°. Overlay material swaps on/off and survives rebuilds; without a
+  material it stays off. Compass names, sky picks return nothing.
+- Default seed (8 m window): gentle 24.1 %, moderate 19.7 %, steep 34.9 %, extreme 21.4 % of samples;
+  render (batch, temporary script) shows the bands draped correctly with lighting.
+- `tools/verify.sh setup all`: EditMode 195/195, PlayMode 4/4, macOS build success, 0 warnings
+  (one test's pick tolerance widened to 0.25 m: Unity's float ray lands ~5 cm off over 1.5 km).
+- Not verified: the panel and O/I keys in the editor (IMGUI is not captured by the batch render).
 
 ### 1.7 · Add camera controls — Verified (batch) · in-editor feel not yet checked
 - Acceptance: pan, rotate, zoom and reset without clipping.

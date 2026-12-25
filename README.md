@@ -45,6 +45,10 @@ Windows Build Support is not required until M14.
 
 The camera never goes below the terrain; tilt is limited to 10–85° and distance to 25–3,500 m.
 
+Terrain inspection: the panel at the top left shows elevation, slope, grade, aspect and slope band of
+the sample under the pointer. **O** toggles the slope overlay (green < 10°, blue 10–20°,
+black 20–30°, orange ≥ 30°), **I** toggles the panel.
+
 ## Running tests and checks
 
 From a terminal in the project root, with the Unity editor for this project **closed**:

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Setup;
 using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Terrain;
@@ -62,6 +63,11 @@ namespace ChairliftCo.Editor.Setup
         /// <summary>Placeholder snow material for terrain chunks. Created if missing, never overwritten.</summary>
         public const string TerrainMaterialPath = "Assets/_Project/Materials/TerrainPlaceholder.mat";
 
+        /// <summary>Vertex-color slope overlay material. Created if missing, never overwritten.</summary>
+        public const string OverlayMaterialPath = "Assets/_Project/Materials/TerrainSlopeOverlay.mat";
+
+        public const string OverlayShaderName = "ChairliftCo/Terrain Slope Overlay";
+
         [MenuItem(MenuPath, priority = 0)]
         static void CreateOrUpdateFromMenu()
         {
@@ -107,6 +113,7 @@ namespace ChairliftCo.Editor.Setup
             EnsureSimulationRoot(scene, result);
             EnsureTerrain(scene, result);
             EnsureCameraControls(scene, result);
+            EnsureInspection(scene, result);
             CheckAudioListeners(scene, result);
 
             if (result.Changed)
@@ -195,6 +202,17 @@ namespace ChairliftCo.Editor.Setup
                     result.Repaired.Add($"{go.name}: assigned terrain material");
                 }
             }
+
+            if (view.OverlayMaterial == null)
+            {
+                var serialized = new SerializedObject(view);
+                serialized.FindProperty("overlayMaterial").objectReferenceValue = EnsureOverlayMaterial(result);
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                if (!createdObject)
+                {
+                    result.Repaired.Add($"{go.name}: assigned slope overlay material");
+                }
+            }
         }
 
         /// <summary>Adds the orbit camera controller to the main camera and points it at the terrain.</summary>
@@ -216,6 +234,63 @@ namespace ChairliftCo.Editor.Setup
                     result.Repaired.Add($"{cameraObject.name}: assigned terrain to camera controls");
                 }
             }
+        }
+
+        /// <summary>Adds the inspection panel to the terrain object and links it to the terrain and camera.</summary>
+        static void EnsureInspection(Scene scene, BootstrapSetupResult result)
+        {
+            var terrainObject = EnsureObject(scene, TerrainId, TerrainName, result, out _);
+            var cameraObject = EnsureObject(scene, CameraId, CameraName, result, out _);
+            bool terrainIsNew = result.Created.Contains(TerrainName);
+            var panel = EnsureComponent<TerrainInspectionPanel>(terrainObject, terrainIsNew, result, out bool added);
+
+            var serialized = new SerializedObject(panel);
+            bool linked = false;
+            var terrainProperty = serialized.FindProperty("terrain");
+            if (terrainProperty.objectReferenceValue == null)
+            {
+                terrainProperty.objectReferenceValue = terrainObject.GetComponent<TerrainView>();
+                linked = true;
+            }
+
+            var cameraProperty = serialized.FindProperty("viewCamera");
+            if (cameraProperty.objectReferenceValue == null)
+            {
+                cameraProperty.objectReferenceValue = cameraObject.GetComponent<Camera>();
+                linked = true;
+            }
+
+            if (linked)
+            {
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                if (!added && !terrainIsNew)
+                {
+                    result.Repaired.Add($"{terrainObject.name}: linked inspection panel");
+                }
+            }
+        }
+
+        /// <summary>Loads the slope overlay material, creating it from the overlay shader if it does not exist.</summary>
+        public static Material EnsureOverlayMaterial(BootstrapSetupResult result = null)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(OverlayMaterialPath);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            var shader = Shader.Find(OverlayShaderName);
+            if (shader == null)
+            {
+                throw new InvalidOperationException($"Shader '{OverlayShaderName}' not found; cannot create the overlay material.");
+            }
+
+            var material = new Material(shader) { name = "TerrainSlopeOverlay" };
+            EnsureFolder(OverlayMaterialPath.Substring(0, OverlayMaterialPath.LastIndexOf('/')));
+            AssetDatabase.CreateAsset(material, OverlayMaterialPath);
+            AssetDatabase.SaveAssets();
+            result?.Created.Add(OverlayMaterialPath);
+            return material;
         }
 
         /// <summary>Loads the placeholder terrain material, creating it with URP Lit if it does not exist.</summary>

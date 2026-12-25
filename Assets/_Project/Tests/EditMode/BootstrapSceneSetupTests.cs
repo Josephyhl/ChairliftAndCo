@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using ChairliftCo.Editor.Setup;
+using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Setup;
 using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Terrain;
@@ -220,6 +221,23 @@ namespace ChairliftCo.Tests.EditMode
 
             Assert.AreEqual(1, result.Repaired.Count, string.Join("; ", result.Repaired));
             Assert.IsNotNull(All<OrbitCameraController>(Active).Single().Terrain);
+        }
+
+        [Test]
+        public void RunTwice_TerrainHasOverlayMaterialAndLinkedInspectionPanel()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            var second = BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            Assert.IsFalse(second.Changed);
+            var view = All<TerrainView>(Active).Single();
+            Assert.AreEqual(BootstrapSceneSetup.OverlayMaterialPath, AssetDatabase.GetAssetPath(view.OverlayMaterial));
+            Assert.AreEqual(BootstrapSceneSetup.OverlayShaderName, view.OverlayMaterial.shader.name);
+
+            var panels = All<TerrainInspectionPanel>(Active);
+            Assert.AreEqual(1, panels.Length);
+            Assert.AreSame(view, panels[0].Terrain);
+            Assert.AreSame(Managed(Active, BootstrapSceneSetup.CameraId).GetComponent<Camera>(), panels[0].ViewCamera);
         }
 
         [Test]

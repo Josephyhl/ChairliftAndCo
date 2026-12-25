@@ -132,7 +132,24 @@ Lengths are meters, time is seconds; Core uses doubles.
   right-drag, Option/Alt + left-drag, Q/E turn, R/F tilt. Zoom: scroll / two-finger swipe toward the
   pointer, Z/X or +/− toward the screen centre. Reset: Home or H. Home view: focus at map (1,000, 900) m,
   yaw 0, pitch 40°, distance 2,000 m — the whole mountain from the south. Not yet: ignoring clicks over
-  UI (no UI exists; Step 3.1), north indicator and scale reference (inspection UI).
+  UI (no UI exists; Step 3.1). Heading/north and a scale reference are in the inspection panel (Step 1.8).
+
+### Slope overlay and inspection (`Core/Terrain/SlopeOverlay.cs`, `Runtime/Inspection`)
+- `SlopeBand` / `SlopeBands`: provisional bands from the design doc — gentle < 10°, moderate 10–20°,
+  steep 20–30°, extreme ≥ 30° (each includes its lower bound).
+- `SlopeOverlayMap.Compute(query, window)`: inclination and band of every sample from
+  `TerrainQuery.SlopeAt` at the sample (≈ 90 ms for 251,001 samples). `TerrainView` builds it on every
+  `Build` (window `slopeWindowMeters`, 8 m) and writes the band color of each sample into the matching
+  mesh vertex (green, blue, near-black, orange-red), so the drawn color at a sample is that sample's
+  query result.
+- `Shaders/TerrainSlopeOverlay.shader` ("ChairliftCo/Terrain Slope Overlay"): URP vertex color with
+  main-light diffuse; material `Materials/TerrainSlopeOverlay.mat` (created by setup).
+  `TerrainView.SetSlopeOverlayVisible` swaps chunk materials; rebuilt chunks keep the current choice.
+- `TerrainInspector.Inspect(query, point, window)` → `TerrainInspection`: point height (rendered
+  surface), nearest sample, its elevation, slope (grade, inclination, aspect) and band.
+- `TerrainInspectionPanel` (on `Terrain`, IMGUI development panel): raycasts the pointer, shows the
+  inspection, marks the inspected sample with a crosshair, shows view heading / where north is and a
+  "100 px ≈ N m" scale, and the overlay legend. Keys: O overlay, I panel.
 
 ### Simulation clock (`Core/Simulation/SimulationClock.cs`)
 - Fixed tick, default 0.1 simulated seconds; speed default 1.0, range (0, 100]; `Pause()` stops time.
@@ -157,7 +174,7 @@ Lengths are meters, time is seconds; Core uses doubles.
 - Ensures `Main Camera` (perspective, AudioListener, URP camera data, `OrbitCameraController` pointed at
   the terrain — reconnected if the reference is lost), `Directional Light`
   (soft shadows, URP light data), `SimulationRoot` (clock driver) and `Terrain` (terrain view with the
-  placeholder material) in
+  placeholder and slope overlay materials, inspection panel linked to the camera) in
   `Assets/_Project/Scenes/Bootstrap.unity`.
 - Objects are identified by `BootstrapMarker` id (`bootstrap.main-camera`, `bootstrap.directional-light`,
   `bootstrap.simulation-root`, `bootstrap.terrain`), not by name. Missing objects or components are added; existing
@@ -168,8 +185,9 @@ Lengths are meters, time is seconds; Core uses doubles.
 
 | Fixture | Stands in for | Replace when |
 |---|---|---|
+| IMGUI terrain inspection panel | Inspector in the game UI | M11 (management interface) |
 | Flat terrain (`HeightField.Flat`) | Generated mountain, in mesh tests only | Kept as a test fixture; no longer shown in the scene since Step 1.3 |
-| Terrain visible only in Play Mode | Edit-mode terrain preview | When inspection tools need it (Step 1.8) |
+| Terrain visible only in Play Mode | Edit-mode terrain preview | When an editing tool needs it (inspection works in Play Mode) |
 | Fixed-step clock with no calendar | Dates, weekends, business hours | M9 (calendar and weather) |
 | `Assets/Scenes/SampleScene.unity` (template) | Still the only scene in Build Settings | When the bootstrap scene becomes the build entry point |
 | `MapFrame.Default` and `MountainSettings` defaults in code; seed on `TerrainView` | An authored map configuration asset | When the map size or seed must be chosen outside code (new-game setup) |
@@ -194,6 +212,7 @@ Lengths are meters, time is seconds; Core uses doubles.
 | D14 | 2026-12-25 | Base buildings in one east–west row on a level pad, blended by the narrowest ring that keeps added grade ≤ 10 % | A row keeps the pad shallow uphill (cut/fill 3 m instead of 5.5 m); wider rings measured worse because they flatten the mountain foot; footprint sizes are proposed defaults |
 | D15 | 2026-12-25 | Height queries interpolate on the mesh triangles, not bilinearly; slope from a configurable central-difference window; grade sign positive uphill | Placed objects match the visible surface exactly; one sign convention for every caller; window width decides how much one sample can matter |
 | D16 | 2026-12-25 | Camera math in an engine-free rig fed by a per-frame `CameraInput`; controller reads devices directly instead of an Input Actions asset; ground clamp raises the camera rather than pushing it back | Clipping and zoom behaviour are unit-tested without devices; fewer assets until key rebinding is needed; raising keeps the focus and the player's framing |
+| D17 | 2026-12-25 | Slope overlay as per-vertex band colors from `SlopeOverlayMap` with a small URP vertex-color shader; inspection panel in IMGUI | Colors are computed from the same query as the panel, so display and query cannot disagree; IMGUI keeps development tools out of the future game UI |
 
 ## Package dependencies
 

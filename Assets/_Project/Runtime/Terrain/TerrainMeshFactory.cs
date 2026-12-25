@@ -7,7 +7,8 @@ namespace ChairliftCo.Runtime.Terrain
     /// <summary>Converts Core <see cref="ChunkMeshData"/> into a Unity <see cref="Mesh"/>.</summary>
     public static class TerrainMeshFactory
     {
-        public static Mesh CreateMesh(ChunkMeshData data)
+        /// <param name="colors">Optional per-vertex colors (same order as the chunk's vertices).</param>
+        public static Mesh CreateMesh(ChunkMeshData data, Color32[] colors = null)
         {
             int count = data.VertexCount;
             var vertices = new Vector3[count];
@@ -26,6 +27,12 @@ namespace ChairliftCo.Runtime.Terrain
             };
             mesh.SetVertices(vertices);
             mesh.SetNormals(normals);
+            if (colors != null)
+            {
+                if (colors.Length != count) throw new System.ArgumentException("One color per vertex is required.", nameof(colors));
+                mesh.SetColors(colors);
+            }
+
             mesh.SetTriangles(data.Triangles, 0, calculateBounds: true);
             return mesh;
         }

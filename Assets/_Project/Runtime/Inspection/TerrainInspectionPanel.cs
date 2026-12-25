@@ -1,0 +1,191 @@
+using System.Collections.Generic;
+using System.Globalization;
+using ChairliftCo.Core.Spatial;
+using ChairliftCo.Core.Terrain;
+using ChairliftCo.Core.Viewing;
+using ChairliftCo.Runtime.Spatial;
+using ChairliftCo.Runtime.Terrain;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace ChairliftCo.Runtime.Inspection
+{
+    /// <summary>
+    /// Development inspection panel: shows the terrain under the pointer (its nearest sample's elevation,
+    /// slope, grade, aspect and band, exactly as <see cref="TerrainQuery"/> reports them), marks that
+    /// sample on screen, and toggles the slope overlay. Also shows the view heading and a scale reference.
+    /// </summary>
+    /// <remarks>Keys: O toggles the slope overlay, I toggles this panel.</remarks>
+    [AddComponentMenu("Chairlift & Co./Terrain Inspection Panel")]
+    public sealed class TerrainInspectionPanel : MonoBehaviour
+    {
+        [SerializeField] TerrainView terrain;
+        [Tooltip("Camera used for picking; the main camera when empty.")]
+        [SerializeField] Camera viewCamera;
+        [SerializeField] bool showPanel = true;
+
+        static readonly string[] CompassPoints = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+
+        GUIStyle _style;
+        Texture2D _swatch;
+
+        public TerrainView Terrain
+        {
+            get => terrain;
+            set => terrain = value;
+        }
+
+        public Camera ViewCamera
+        {
+            get => viewCamera;
+            set => viewCamera = value;
+        }
+
+        public bool ShowPanel
+        {
+            get => showPanel;
+            set => showPanel = value;
+        }
+
+        /// <summary>Inspection of the point under the pointer this frame; null when the pointer is off the terrain.</summary>
+        public TerrainInspection? Current { get; private set; }
+
+        void Update()
+        {
+            var keyboard = Keyboard.current;
+            if (keyboard != null)
+            {
+                if (keyboard.oKey.wasPressedThisFrame && terrain != null) terrain.SetSlopeOverlayVisible(!terrain.SlopeOverlayVisible);
+                if (keyboard.iKey.wasPressedThisFrame) showPanel = !showPanel;
+            }
+
+            var mouse = Mouse.current;
+            Current = mouse != null ? Pick(mouse.position.ReadValue()) : null;
+        }
+
+        /// <summary>Inspects the terrain under a screen position (pixels, origin bottom-left).</summary>
+        public TerrainInspection? Pick(Vector2 screenPosition)
+        {
+            var camera = viewCamera != null ? viewCamera : Camera.main;
+            if (camera == null || terrain == null || terrain.Query == null) return null;
+
+            var ray = camera.ScreenPointToRay(screenPosition);
+            if (!TerrainRaycast.TryCast(ray.origin.ToVector3d(), ray.direction.ToVector3d(), GroundHeight, camera.farClipPlane, out var hit))
+                return null;
+
+            var map = terrain.HeightField.Frame.WorldToMap(new WorldPosition(hit.X, hit.Y, hit.Z));
+            return terrain.Query.Field.Frame.Contains(map) ? InspectAt(map) : (TerrainInspection?)null;
+        }
+
+        /// <summary>Inspection of a map point with the terrain's slope window (what the panel and overlay show).</summary>
+        public TerrainInspection InspectAt(MapPoint point) => TerrainInspector.Inspect(terrain.Query, point, terrain.SlopeWindowMeters);
+
+        double GroundHeight(double x, double z)
+        {
+            var map = terrain.HeightField.Frame.WorldToMap(new WorldPosition(x, 0.0, z));
+            return terrain.Query.TryGetHeight(map, out double h) ? h : double.NaN;
+        }
+
+        /// <summary>The panel's text lines for an inspection (also used by tests to compare with query results).</summary>
+        public static List<string> Describe(TerrainInspection inspection, double windowMeters)
+        {
+            var c = CultureInfo.InvariantCulture;
+            var s = inspection.Slope;
+            var lines = new List<string>
+            {
+                string.Format(c, "Pointer   E {0:0.0} m  N {1:0.0} m  height {2:0.0} m", inspection.Point.East, inspection.Point.North, inspection.HeightAtPoint),
+                string.Format(c, "Sample    ({0}, {1}) at E {2:0} m  N {3:0} m", inspection.Sample.Column, inspection.Sample.Row, inspection.SamplePoint.East, inspection.SamplePoint.North),
+                string.Format(c, "Elevation {0:0.0} m", inspection.SampleElevation),
+                string.Format(c, "Slope     {0:0.0}°  ({1:0.0} % grade, {2:0} m window)", s.InclinationDegrees, s.GradePercent, windowMeters),
+                s.HasAspect
+                    ? string.Format(c, "Aspect    {0:0}° {1} (faces downhill)", s.AspectDegrees, Compass(s.AspectDegrees))
+                    : "Aspect    flat, none",
+                "Band      " + SlopeBands.Label(inspection.Band),
+            };
+            return lines;
+        }
+
+        public static string Compass(double bearingDegrees)
+        {
+            int index = (int)System.Math.Floor((bearingDegrees + 22.5) / 45.0) % 8;
+            return CompassPoints[index < 0 ? index + 8 : index];
+        }
+
+        void OnGUI()
+        {
+            if (!showPanel || terrain == null || terrain.Query == null) return;
+            if (_style == null)
+            {
+                _style = new GUIStyle(GUI.skin.label) { fontSize = 13, richText = false };
+                _swatch = Texture2D.whiteTexture;
+            }
+
+            var camera = viewCamera != null ? viewCamera : Camera.main;
+            GUILayout.BeginArea(new Rect(12, 12, 400, 360), GUI.skin.box);
+            GUILayout.Label("Terrain inspection", _style);
+
+            if (Current.HasValue)
+            {
+                foreach (var line in Describe(Current.Value, terrain.SlopeWindowMeters)) GUILayout.Label(line, _style);
+            }
+            else
+            {
+                GUILayout.Label("Point at the terrain to inspect it.", _style);
+            }
+
+            if (camera != null)
+            {
+                float heading = camera.transform.eulerAngles.y;
+                GUILayout.Label(string.Format(CultureInfo.InvariantCulture, "View      heading {0:0}° {1}; north is {2:0}° {3}",
+                    heading, Compass(heading), Mathf.Abs(Mathf.DeltaAngle(heading, 0f)), Mathf.DeltaAngle(heading, 0f) <= 0 ? "to the left" : "to the right"), _style);
+                GUILayout.Label(ScaleLine(camera), _style);
+            }
+
+            GUILayout.Label(string.Format("Slope overlay {0}  [O]   panel [I]", terrain.SlopeOverlayVisible ? "on" : "off"), _style);
+            if (terrain.SlopeOverlayVisible)
+            {
+                for (int band = 0; band < 4; band++)
+                {
+                    GUILayout.BeginHorizontal();
+                    var previous = GUI.color;
+                    GUI.color = TerrainView.BandColors[band];
+                    GUILayout.Label(_swatch, GUILayout.Width(14), GUILayout.Height(14));
+                    GUI.color = previous;
+                    GUILayout.Label(SlopeBands.Label((SlopeBand)band), _style);
+                    GUILayout.EndHorizontal();
+                }
+            }
+
+            GUILayout.EndArea();
+
+            if (Current.HasValue && camera != null) DrawMarker(camera, Current.Value);
+        }
+
+        string ScaleLine(Camera camera)
+        {
+            // Ground distance covered by 100 pixels at the distance of the screen center's terrain point.
+            var center = camera.ScreenPointToRay(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f));
+            if (!TerrainRaycast.TryCast(center.origin.ToVector3d(), center.direction.ToVector3d(), GroundHeight, camera.farClipPlane, out var hit))
+                return "Scale     (screen center is off the terrain)";
+            double distance = (hit - camera.transform.position.ToVector3d()).Length;
+            double metersPer100 = 100.0 * 2.0 * distance * System.Math.Tan(camera.fieldOfView * 0.5 * Mathf.Deg2Rad) / Mathf.Max(1, Screen.height);
+            return string.Format(CultureInfo.InvariantCulture, "Scale     100 px ≈ {0:0} m at screen center", metersPer100);
+        }
+
+        void DrawMarker(Camera camera, TerrainInspection inspection)
+        {
+            var world = terrain.HeightField.Frame.MapToWorld(inspection.SamplePoint, inspection.SampleElevation).ToVector3();
+            var screen = camera.WorldToScreenPoint(world);
+            if (screen.z <= 0f) return;
+            float x = screen.x, y = Screen.height - screen.y;
+            var previous = GUI.color;
+            GUI.color = Color.black;
+            GUI.DrawTexture(new Rect(x - 7, y - 1, 15, 3), _swatch);
+            GUI.DrawTexture(new Rect(x - 1, y - 7, 3, 15), _swatch);
+            GUI.color = Color.yellow;
+            GUI.DrawTexture(new Rect(x - 6, y, 13, 1), _swatch);
+            GUI.DrawTexture(new Rect(x, y - 6, 1, 13), _swatch);
+            GUI.color = previous;
+        }
+    }
+}

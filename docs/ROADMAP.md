@@ -20,7 +20,7 @@ Milestone status: **Verified** (gate checked 2026-12-25, see PROGRESS.md) · est
 
 ## M1 · Mountain generation
 
-Milestone status: **In progress** · estimate 6–10 h
+Milestone status: **In progress** — all steps verified; gate not met yet (no downhill corridor under 30° on the default seed, see PROGRESS.md) · estimate 6–10 h
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
@@ -31,7 +31,7 @@ Milestone status: **In progress** · estimate 6–10 h
 | 1.5 | Reserve a buildable base | Verified | `git log --grep 'Step 1.5'` |
 | 1.6 | Query height, slope and aspect | Verified | `git log --grep 'Step 1.6'` |
 | 1.7 | Add camera controls | Verified | `git log --grep 'Step 1.7'` |
-| 1.8 | Add terrain inspection and slope overlay | Planned |  |
+| 1.8 | Add terrain inspection and slope overlay | Verified | `git log --grep 'Step 1.8'` |
 
 ## M2 · Landscape and art direction
 
