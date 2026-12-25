@@ -49,6 +49,21 @@ Lengths are meters, time is seconds; Core uses doubles.
 
 ## Implemented systems
 
+### Terrain grid and chunks (`Core/Terrain`, `Runtime/Terrain`)
+- `HeightField`: one float elevation per `MapFrame` sample (251,001 on the default map), row-major in
+  the frame's index order. This is the simulation terrain; meshes are derived from it, never written back.
+  `NormalAt` uses central differences (one-sided at map edges) across chunk boundaries.
+- `TerrainChunkLayout`: chunks of up to 50 × 50 intervals by default (10 × 10 chunks of 51 × 51 vertices);
+  an uneven split makes the last chunk smaller. Chunks share their boundary row/column of samples.
+  At most 254 intervals per side so a chunk fits a 16-bit index buffer.
+- `ChunkMeshBuilder` → `ChunkMeshData`: chunk-local float positions (origin = the chunk's south-west
+  sample at elevation 0; Y is absolute elevation), normals from the full field, and triangles
+  (a, c, b), (c, d, b) per quad — clockwise from above, Unity's front face.
+- `TerrainView` (on the bootstrap `Terrain` object) builds one child per chunk on `Start` with
+  `HideFlags.DontSave`; nothing is stored in the scene. `TerrainMeshFactory` copies the data into a `Mesh`.
+- Material: `Assets/_Project/Materials/TerrainPlaceholder.mat` (URP Lit, snow white), created by the
+  bootstrap setup if missing and never overwritten.
+
 ### Simulation clock (`Core/Simulation/SimulationClock.cs`)
 - Fixed tick, default 0.1 simulated seconds; speed default 1.0, range (0, 100]; `Pause()` stops time.
 - Bookkeeping in whole simulated nanoseconds (`long`). Each `Advance(realSeconds)` converts
@@ -70,10 +85,11 @@ Lengths are meters, time is seconds; Core uses doubles.
 - Menu **Chairlift & Co. → Setup → Create or Update Bootstrap Scene**, API
   `BootstrapSceneSetup.CreateOrUpdate(path)`, batch entry `CreateOrUpdateDefaultScene`.
 - Ensures `Main Camera` (perspective, AudioListener, URP camera data), `Directional Light`
-  (soft shadows, URP light data) and `SimulationRoot` (clock driver) in
+  (soft shadows, URP light data), `SimulationRoot` (clock driver) and `Terrain` (terrain view with the
+  placeholder material) in
   `Assets/_Project/Scenes/Bootstrap.unity`.
 - Objects are identified by `BootstrapMarker` id (`bootstrap.main-camera`, `bootstrap.directional-light`,
-  `bootstrap.simulation-root`), not by name. Missing objects or components are added; existing
+  `bootstrap.simulation-root`, `bootstrap.terrain`), not by name. Missing objects or components are added; existing
   settings and unrelated objects are left alone; the file is saved only when something changed.
 - Refuses to run while any open scene has unsaved changes (the menu first offers to save).
 
@@ -81,6 +97,8 @@ Lengths are meters, time is seconds; Core uses doubles.
 
 | Fixture | Stands in for | Replace when |
 |---|---|---|
+| Flat terrain (`HeightField.Flat`, 400 m) shown by `TerrainView` on Start | Generated mountain | Step 1.3 (seeded peaks, ridges and valleys) |
+| Terrain visible only in Play Mode | Edit-mode terrain preview | When inspection tools need it (Step 1.8) |
 | Fixed-step clock with no calendar | Dates, weekends, business hours | M9 (calendar and weather) |
 | `Assets/Scenes/SampleScene.unity` (template) | Still the only scene in Build Settings | When the bootstrap scene becomes the build entry point |
 | `MapFrame.Default` constants in code | An authored map configuration asset | When terrain generation needs adjustable settings (Step 1.2/1.3) |

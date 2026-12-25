@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using ChairliftCo.Runtime.Setup;
 using ChairliftCo.Runtime.Simulation;
+using ChairliftCo.Runtime.Terrain;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -50,10 +51,15 @@ namespace ChairliftCo.Editor.Setup
         public const string CameraId = "bootstrap.main-camera";
         public const string LightId = "bootstrap.directional-light";
         public const string SimulationRootId = "bootstrap.simulation-root";
+        public const string TerrainId = "bootstrap.terrain";
 
         public const string CameraName = "Main Camera";
         public const string LightName = "Directional Light";
         public const string SimulationRootName = "SimulationRoot";
+        public const string TerrainName = "Terrain";
+
+        /// <summary>Placeholder snow material for terrain chunks. Created if missing, never overwritten.</summary>
+        public const string TerrainMaterialPath = "Assets/_Project/Materials/TerrainPlaceholder.mat";
 
         [MenuItem(MenuPath, priority = 0)]
         static void CreateOrUpdateFromMenu()
@@ -98,6 +104,7 @@ namespace ChairliftCo.Editor.Setup
             EnsureCamera(scene, result);
             EnsureLight(scene, result);
             EnsureSimulationRoot(scene, result);
+            EnsureTerrain(scene, result);
             CheckAudioListeners(scene, result);
 
             if (result.Changed)
@@ -169,6 +176,48 @@ namespace ChairliftCo.Editor.Setup
         {
             var go = EnsureObject(scene, SimulationRootId, SimulationRootName, result, out bool createdObject);
             EnsureComponent<SimulationClockDriver>(go, createdObject, result, out _);
+        }
+
+        static void EnsureTerrain(Scene scene, BootstrapSetupResult result)
+        {
+            var go = EnsureObject(scene, TerrainId, TerrainName, result, out bool createdObject);
+            var view = EnsureComponent<TerrainView>(go, createdObject, result, out _);
+
+            if (view.Material == null)
+            {
+                var serialized = new SerializedObject(view);
+                serialized.FindProperty("material").objectReferenceValue = EnsureTerrainMaterial(result);
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                if (!createdObject)
+                {
+                    result.Repaired.Add($"{go.name}: assigned terrain material");
+                }
+            }
+        }
+
+        /// <summary>Loads the placeholder terrain material, creating it with URP Lit if it does not exist.</summary>
+        public static Material EnsureTerrainMaterial(BootstrapSetupResult result = null)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(TerrainMaterialPath);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null)
+            {
+                throw new InvalidOperationException("URP Lit shader not found; cannot create the terrain material.");
+            }
+
+            var material = new Material(shader) { name = "TerrainPlaceholder" };
+            material.SetColor("_BaseColor", new Color(0.92f, 0.94f, 0.97f)); // cool snow white
+            material.SetFloat("_Smoothness", 0.2f);
+            EnsureFolder(TerrainMaterialPath.Substring(0, TerrainMaterialPath.LastIndexOf('/')));
+            AssetDatabase.CreateAsset(material, TerrainMaterialPath);
+            AssetDatabase.SaveAssets();
+            result?.Created.Add(TerrainMaterialPath);
+            return material;
         }
 
         static void CheckAudioListeners(Scene scene, BootstrapSetupResult result)

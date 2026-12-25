@@ -4,6 +4,7 @@ using System.Linq;
 using ChairliftCo.Editor.Setup;
 using ChairliftCo.Runtime.Setup;
 using ChairliftCo.Runtime.Simulation;
+using ChairliftCo.Runtime.Terrain;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -57,7 +58,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsTrue(File.Exists(_scenePath));
             Assert.AreEqual(_scenePath, Active.path);
             CollectionAssert.AreEquivalent(
-                new[] { BootstrapSceneSetup.CameraName, BootstrapSceneSetup.LightName, BootstrapSceneSetup.SimulationRootName },
+                new[] { BootstrapSceneSetup.CameraName, BootstrapSceneSetup.LightName, BootstrapSceneSetup.SimulationRootName, BootstrapSceneSetup.TerrainName },
                 Active.GetRootGameObjects().Select(g => g.name));
         }
 
@@ -74,8 +75,8 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsFalse(second.Saved);
             CollectionAssert.IsEmpty(second.Warnings);
             CollectionAssert.AreEqual(before, File.ReadAllBytes(_scenePath), "Scene file was rewritten.");
-            Assert.AreEqual(3, Active.rootCount);
-            Assert.AreEqual(3, All<BootstrapMarker>(Active).Length);
+            Assert.AreEqual(4, Active.rootCount);
+            Assert.AreEqual(4, All<BootstrapMarker>(Active).Length);
         }
 
         [Test]
@@ -160,7 +161,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsNotNull(GameObject.Find("Renamed Camera"));
             Assert.IsNull(GameObject.Find(BootstrapSceneSetup.CameraName), "A renamed managed camera must not be recreated.");
             Assert.AreEqual(1, All<Camera>(Active).Length);
-            Assert.AreEqual(4, Active.rootCount);
+            Assert.AreEqual(5, Active.rootCount);
         }
 
         [Test]
@@ -176,7 +177,21 @@ namespace ChairliftCo.Tests.EditMode
             CollectionAssert.IsEmpty(result.Created);
             Assert.AreEqual(1, result.Repaired.Count);
             Assert.AreEqual(1, All<SimulationClockDriver>(Active).Length);
-            Assert.AreEqual(3, Active.rootCount);
+            Assert.AreEqual(4, Active.rootCount);
+        }
+
+        [Test]
+        public void RunTwice_HasOneTerrainViewWithMaterial()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            var views = All<TerrainView>(Active);
+            Assert.AreEqual(1, views.Length);
+            Assert.AreSame(Managed(Active, BootstrapSceneSetup.TerrainId), views[0].gameObject);
+            Assert.IsNotNull(views[0].Material);
+            Assert.AreEqual(BootstrapSceneSetup.TerrainMaterialPath, AssetDatabase.GetAssetPath(views[0].Material));
+            Assert.AreEqual(0, views[0].transform.childCount, "Chunks are built at runtime, not saved in the scene.");
         }
 
         [Test]

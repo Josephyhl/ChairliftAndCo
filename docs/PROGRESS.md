@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 1.1 — Define coordinates and units
+- **Last verified step:** 1.2 — Build the sampled grid and mesh chunks
 - **Milestone:** M1 · Mountain generation — In progress (M0 Verified 2026-12-25)
-- **Next assignment:** Step 1.2 — Build the sampled grid and mesh chunks
+- **Next assignment:** Step 1.3 — Generate seeded peaks, ridges and valleys
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -19,6 +19,23 @@
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 1.2 · Build the sampled grid and mesh chunks — Verified
+- Acceptance: verify dimensions, winding, indices and shared edges.
+- `Core/Terrain`: `HeightField` (flat development fixture via `HeightField.Flat`), `TerrainChunkLayout`,
+  `ChunkMeshBuilder`; `Core/Spatial/Vector3d`; `Runtime/Terrain`: `TerrainMeshFactory`, `TerrainView`.
+  Bootstrap setup adds a `Terrain` object and `Materials/TerrainPlaceholder.mat`.
+- Dimensions: 251,001 samples; default layout 10 × 10 chunks of 51 × 51 vertices / 5,000 triangles;
+  chunk sizes 1, 50, 64 (uneven, last chunk 52) and 254 cover every interval exactly once.
+- Winding: every triangle's cross product points up with area 8 m² on flat, tilted and uneven fields;
+  Unity's `RecalculateNormals` agrees. Indices: all in range, every vertex used, first quad (0, 51, 1, 51, 52, 1).
+- Shared edges: all 112 adjacent pairs (64-interval layout, uneven terrain) have bit-identical edge
+  world positions and normals. Tilted-plane normals exact at interior and edge samples.
+- Unity: 2,601-vertex meshes with 16-bit indices and correct bounds; `TerrainView` makes 100 unsaved
+  children, rebuilds without duplicates; PlayMode test builds the fixture on Start.
+- `tools/verify.sh setup all`: setup added Terrain + material, rerun "already up to date"; EditMode 101/101,
+  PlayMode 3/3, macOS build success. The scene file stores no chunk meshes.
+- Not verified: how the terrain looks in the editor (flat white plane expected in Play Mode).
 
 ### 1.1 · Define coordinates and units — Verified
 - Acceptance: round-trip a known map point.
