@@ -1,4 +1,4 @@
-# Peak Empire
+# Chairlift & Co.
 ## Game design and development plan
 
 **Working title · Design baseline 1.0 · December 2026**  
@@ -478,7 +478,7 @@ Use Planned, In progress, Blocked, Needs verification and Verified as status val
 Copy this prompt into Claude Code with the brief in the repository root.
 
 ~~~text
-Read Peak_Empire.md in full as the design baseline for Peak Empire.
+Read Chairlift_and_Co.md in full as the design baseline for Chairlift & Co.
 This is a read-only planning pass. Do not create or modify files,
 initialize a project, install packages, launch Unity or run builds.
 
@@ -498,7 +498,7 @@ and any decisions that genuinely block setup. Stop after the plan.
 ### Prompt B · Start only after the intake has been reviewed
 
 ~~~text
-Implement only Step 0.1 from Peak_Empire.md using the reviewed intake.
+Implement only Step 0.1 from Chairlift_and_Co.md using the reviewed intake.
 Preserve existing files and reuse a compatible Unity project if present.
 If a new project is needed, use the agreed location and installed Unity 6
 URP setup. Avoid nesting a second project inside an existing Unity project.
@@ -514,7 +514,7 @@ Stop before Step 0.2. Do not create future gameplay systems.
 ### Prompt C · Reusable assignment
 
 ~~~text
-Read Peak_Empire.md, applicable project instructions and the latest
+Read Chairlift_and_Co.md, applicable project instructions and the latest
 progress entry. Work only on Step <ID>. Quote its acceptance check.
 Verify prerequisites from the repository and note temporary fixtures.
 
