@@ -30,7 +30,7 @@ Milestone status: **In progress** · estimate 6–10 h
 | 1.4 | Add bounded terrain detail | Verified | `git log --grep 'Step 1.4'` |
 | 1.5 | Reserve a buildable base | Verified | `git log --grep 'Step 1.5'` |
 | 1.6 | Query height, slope and aspect | Verified | `git log --grep 'Step 1.6'` |
-| 1.7 | Add camera controls | Planned |  |
+| 1.7 | Add camera controls | Verified | `git log --grep 'Step 1.7'` |
 | 1.8 | Add terrain inspection and slope overlay | Planned |  |
 
 ## M2 · Landscape and art direction

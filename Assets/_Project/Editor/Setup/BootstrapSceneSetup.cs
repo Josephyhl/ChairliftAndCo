@@ -5,6 +5,7 @@ using System.Text;
 using ChairliftCo.Runtime.Setup;
 using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Terrain;
+using ChairliftCo.Runtime.Viewing;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -105,6 +106,7 @@ namespace ChairliftCo.Editor.Setup
             EnsureLight(scene, result);
             EnsureSimulationRoot(scene, result);
             EnsureTerrain(scene, result);
+            EnsureCameraControls(scene, result);
             CheckAudioListeners(scene, result);
 
             if (result.Changed)
@@ -191,6 +193,27 @@ namespace ChairliftCo.Editor.Setup
                 if (!createdObject)
                 {
                     result.Repaired.Add($"{go.name}: assigned terrain material");
+                }
+            }
+        }
+
+        /// <summary>Adds the orbit camera controller to the main camera and points it at the terrain.</summary>
+        static void EnsureCameraControls(Scene scene, BootstrapSetupResult result)
+        {
+            var cameraObject = EnsureObject(scene, CameraId, CameraName, result, out _);
+            var terrainObject = EnsureObject(scene, TerrainId, TerrainName, result, out _);
+            bool cameraIsNew = result.Created.Contains(CameraName);
+            var controller = EnsureComponent<OrbitCameraController>(cameraObject, cameraIsNew, result, out bool added);
+
+            var serialized = new SerializedObject(controller);
+            var terrainProperty = serialized.FindProperty("terrain");
+            if (terrainProperty.objectReferenceValue == null)
+            {
+                terrainProperty.objectReferenceValue = terrainObject.GetComponent<TerrainView>();
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                if (!added && !cameraIsNew)
+                {
+                    result.Repaired.Add($"{cameraObject.name}: assigned terrain to camera controls");
                 }
             }
         }

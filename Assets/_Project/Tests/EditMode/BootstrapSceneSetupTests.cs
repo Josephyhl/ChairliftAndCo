@@ -5,6 +5,7 @@ using ChairliftCo.Editor.Setup;
 using ChairliftCo.Runtime.Setup;
 using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Terrain;
+using ChairliftCo.Runtime.Viewing;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -192,6 +193,33 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsNotNull(views[0].Material);
             Assert.AreEqual(BootstrapSceneSetup.TerrainMaterialPath, AssetDatabase.GetAssetPath(views[0].Material));
             Assert.AreEqual(0, views[0].transform.childCount, "Chunks are built at runtime, not saved in the scene.");
+        }
+
+        [Test]
+        public void RunTwice_CameraHasControlsPointingAtTheTerrain()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            var second = BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            Assert.IsFalse(second.Changed, "a rerun changes nothing");
+            var controllers = All<OrbitCameraController>(Active);
+            Assert.AreEqual(1, controllers.Length);
+            Assert.AreSame(Managed(Active, BootstrapSceneSetup.CameraId), controllers[0].gameObject);
+            Assert.AreSame(Managed(Active, BootstrapSceneSetup.TerrainId).GetComponent<TerrainView>(), controllers[0].Terrain);
+        }
+
+        [Test]
+        public void Rerun_ReconnectsCameraControlsToTheTerrain()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            All<OrbitCameraController>(Active).Single().Terrain = null;
+            EditorSceneManager.MarkSceneDirty(Active);
+            SaveActive();
+
+            var result = BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            Assert.AreEqual(1, result.Repaired.Count, string.Join("; ", result.Repaired));
+            Assert.IsNotNull(All<OrbitCameraController>(Active).Single().Terrain);
         }
 
         [Test]

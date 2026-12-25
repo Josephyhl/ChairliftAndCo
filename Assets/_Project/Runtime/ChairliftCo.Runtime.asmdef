@@ -2,7 +2,8 @@
     "name": "ChairliftCo.Runtime",
     "rootNamespace": "ChairliftCo.Runtime",
     "references": [
-        "ChairliftCo.Core"
+        "ChairliftCo.Core",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

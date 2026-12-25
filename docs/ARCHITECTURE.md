@@ -14,7 +14,7 @@ ChairliftCo.Core (plain C#)  ←  ChairliftCo.Runtime (UnityEngine)  ←  Chairl
 | Assembly | Folder | In player builds | Rules |
 |---|---|---|---|
 | `ChairliftCo.Core` | `Assets/_Project/Core` | yes | `noEngineReferences: true`; no UnityEngine, no UnityEditor, no other project assembly |
-| `ChairliftCo.Runtime` | `Assets/_Project/Runtime` | yes | UnityEngine + Core; no UnityEditor outside `#if UNITY_EDITOR` |
+| `ChairliftCo.Runtime` | `Assets/_Project/Runtime` | yes | UnityEngine + Core + `Unity.InputSystem`; no UnityEditor outside `#if UNITY_EDITOR` |
 | `ChairliftCo.Editor` | `Assets/_Project/Editor` | no | `includePlatforms: Editor`; references Core, Runtime, URP Core/Universal runtime |
 | `ChairliftCo.Tests.EditMode` | `Assets/_Project/Tests/EditMode` | no | Editor-only test assembly (`UNITY_INCLUDE_TESTS`) |
 | `ChairliftCo.Tests.PlayMode` | `Assets/_Project/Tests/PlayMode` | no | Test assembly for the real Update loop (`UNITY_INCLUDE_TESTS`) |
@@ -115,6 +115,25 @@ Lengths are meters, time is seconds; Core uses doubles.
   downhill; a zero horizontal span throws before dividing.
 - `TerrainView.Query` wraps the displayed field.
 
+### Camera (`Core/Viewing`, `Runtime/Viewing`)
+- `OrbitCameraRig` (Core, engine-free): pose = focus point, yaw (clockwise from north), pitch (below
+  the horizon) and distance — the same angles as `Quaternion.Euler(pitch, yaw, 0)`. Pan moves the focus
+  along the ground relative to the view and settles it on the terrain; rotate wraps yaw and clamps pitch
+  to 10–85°; zoom scales distance (25–3,500 m), and with a target scales camera and focus about that
+  point so it stays under the pointer; reset returns to the home pose. The focus stays on the map.
+- No clipping: after every operation the camera is kept ≥ 6 m above the highest ground within 4 m of
+  it (near plane 0.5 m), by raising it straight up — steepening the pitch, and moving in at 85° if
+  needed — while keeping the focus. Ground comes from a delegate (NaN off the map).
+- `TerrainRaycast`: marches a ray in 2 m steps and bisects to ~1 mm; used to find the zoom target.
+- `CameraInput`: one frame of commands in meters/degrees (reset → rotate → pan → zoom), so tests drive
+  the rig and controller without devices.
+- `OrbitCameraController` (Runtime, on `Main Camera`, `DefaultExecutionOrder(100)`): reads the Input
+  System directly. Pan: WASD / arrows (Shift faster), left- or middle-drag (grab the ground). Rotate:
+  right-drag, Option/Alt + left-drag, Q/E turn, R/F tilt. Zoom: scroll / two-finger swipe toward the
+  pointer, Z/X or +/− toward the screen centre. Reset: Home or H. Home view: focus at map (1,000, 900) m,
+  yaw 0, pitch 40°, distance 2,000 m — the whole mountain from the south. Not yet: ignoring clicks over
+  UI (no UI exists; Step 3.1), north indicator and scale reference (inspection UI).
+
 ### Simulation clock (`Core/Simulation/SimulationClock.cs`)
 - Fixed tick, default 0.1 simulated seconds; speed default 1.0, range (0, 100]; `Pause()` stops time.
 - Bookkeeping in whole simulated nanoseconds (`long`). Each `Advance(realSeconds)` converts
@@ -135,7 +154,8 @@ Lengths are meters, time is seconds; Core uses doubles.
 ### Bootstrap scene setup (`Editor/Setup/BootstrapSceneSetup.cs`)
 - Menu **Chairlift & Co. → Setup → Create or Update Bootstrap Scene**, API
   `BootstrapSceneSetup.CreateOrUpdate(path)`, batch entry `CreateOrUpdateDefaultScene`.
-- Ensures `Main Camera` (perspective, AudioListener, URP camera data), `Directional Light`
+- Ensures `Main Camera` (perspective, AudioListener, URP camera data, `OrbitCameraController` pointed at
+  the terrain — reconnected if the reference is lost), `Directional Light`
   (soft shadows, URP light data), `SimulationRoot` (clock driver) and `Terrain` (terrain view with the
   placeholder material) in
   `Assets/_Project/Scenes/Bootstrap.unity`.
@@ -167,12 +187,13 @@ Lengths are meters, time is seconds; Core uses doubles.
 | D7 | 2026-12-25 | Batch verification through `tools/verify.sh` (macOS bash 3.2 compatible) | Windows equivalent deferred to M14 |
 | D8 | 2026-12-25 | `verify.sh` fails only on compiler errors in project code; errors under `Library/PackageCache` are reported separately | A fresh clone's transient ShaderGraph import errors no longer fail `compile` |
 | D9 | 2026-12-25 | Committed the URP 17.4 upgrade of `Mobile_RPAsset.asset` (missed in d962acd) and added `.gitattributes` | A fresh clone opens with no modified files |
-| D10 | 2026-12-25 | World origin at the map center, Y = elevation above sea level; map and grid spaces measured from the south-west corner | Camera and terrain share one frame; the bootstrap camera (y 450, z −650) will sit inside the terrain until Step 1.7 repositions it |
+| D10 | 2026-12-25 | World origin at the map center, Y = elevation above sea level; map and grid spaces measured from the south-west corner | Camera and terrain share one frame; the bootstrap camera's stored pose (y 450, z −650) is replaced at runtime by the orbit controller's home view since Step 1.7 |
 | D11 | 2026-12-25 | Terrain randomness from an own SplitMix64 with named streams; generator limited to IEEE-exact operations; generator version + golden checksum test | The same seed gives bit-identical terrain on every runtime; any intentional change must bump `MountainGenerator.Version` and the golden value |
 | D12 | 2026-12-25 | Ridges combine by maximum, valleys subtract; mountain kept off the southern 25 % of the map | No summit spike from overlapping ridges; a gentle base area stays free for the base lodge and lift bottoms |
 | D13 | 2026-12-25 | Terrain detail is bounded value noise blended into the relief before scaling, weighted by relief, with the noise key drawn after the layout | Elevation limits, peak and layout stay exact; the apron stays buildable; detail can be turned off to reproduce version 1 |
 | D14 | 2026-12-25 | Base buildings in one east–west row on a level pad, blended by the narrowest ring that keeps added grade ≤ 10 % | A row keeps the pad shallow uphill (cut/fill 3 m instead of 5.5 m); wider rings measured worse because they flatten the mountain foot; footprint sizes are proposed defaults |
 | D15 | 2026-12-25 | Height queries interpolate on the mesh triangles, not bilinearly; slope from a configurable central-difference window; grade sign positive uphill | Placed objects match the visible surface exactly; one sign convention for every caller; window width decides how much one sample can matter |
+| D16 | 2026-12-25 | Camera math in an engine-free rig fed by a per-frame `CameraInput`; controller reads devices directly instead of an Input Actions asset; ground clamp raises the camera rather than pushing it back | Clipping and zoom behaviour are unit-tested without devices; fewer assets until key rebinding is needed; raising keeps the focus and the player's framing |
 
 ## Package dependencies
 

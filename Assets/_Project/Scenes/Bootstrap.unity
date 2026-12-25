@@ -213,6 +213,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ChairliftCo.Runtime::ChairliftCo.Runtime.Terrain.TerrainView
   material: {fileID: 2100000, guid: 92e2d84e7866d4defbd1c6b855eab441, type: 2}
   chunkIntervals: 50
+  seed: 20261225
 --- !u!114 &605959328
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -395,6 +396,7 @@ GameObject:
   - component: {fileID: 1916707259}
   - component: {fileID: 1916707258}
   - component: {fileID: 1916707257}
+  - component: {fileID: 1916707262}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -533,6 +535,30 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1916707262
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1916707256}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4cc4a7bec19714bd7a36ce881bff27bd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ChairliftCo.Runtime::ChairliftCo.Runtime.Viewing.OrbitCameraController
+  terrain: {fileID: 605959327}
+  homeFocusMap: {x: 1000, y: 900}
+  homeYaw: 0
+  homePitch: 40
+  homeDistance: 2000
+  keyPanSpeed: 0.8
+  keyTurnDegreesPerSecond: 90
+  keyTiltDegreesPerSecond: 45
+  keyZoomRate: 1.2
+  dragTurnDegreesPerPixel: 0.25
+  dragTiltDegreesPerPixel: 0.2
+  scrollZoomSensitivity: 0.0015
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

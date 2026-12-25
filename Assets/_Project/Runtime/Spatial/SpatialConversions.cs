@@ -15,5 +15,11 @@ namespace ChairliftCo.Runtime.Spatial
 
         public static WorldPosition ToWorldPosition(this Vector3 vector) =>
             new WorldPosition(vector.x, vector.y, vector.z);
+
+        public static Vector3 ToVector3(this Vector3d vector) =>
+            new Vector3((float)vector.X, (float)vector.Y, (float)vector.Z);
+
+        public static Vector3d ToVector3d(this Vector3 vector) =>
+            new Vector3d(vector.x, vector.y, vector.z);
     }
 }

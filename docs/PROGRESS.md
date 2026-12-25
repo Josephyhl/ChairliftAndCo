@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 1.6 — Query height, slope and aspect
+- **Last verified step:** 1.7 — Add camera controls
 - **Milestone:** M1 · Mountain generation — In progress (M0 Verified 2026-12-25)
-- **Next assignment:** Step 1.7 — Add camera controls
+- **Next assignment:** Step 1.8 — Add terrain inspection and slope overlay
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -19,6 +19,30 @@
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 1.7 · Add camera controls — Verified (batch) · in-editor feel not yet checked
+- Acceptance: pan, rotate, zoom and reset without clipping.
+- `Core/Viewing`: `OrbitCameraRig`, `CameraPose`, `CameraInput`, `OrbitCameraSettings`, `TerrainRaycast`;
+  `Runtime/Viewing/OrbitCameraController` (Input System); Runtime references `Unity.InputSystem`;
+  bootstrap setup adds the controller to `Main Camera` and links the terrain (rerun "already up to date").
+- Rig tests: pose matches Unity's Euler convention; pan is view-relative and lands on the ground and
+  stays on the map; yaw wraps, pitch clamps 10–85°, rotation keeps focus and distance; zoom toward a
+  target keeps its direction from the camera (1e-9) and clamps 25–3,500 m; reset restores home exactly;
+  input order reset → rotate → pan → zoom.
+- No clipping: a camera behind a 300 m plateau is raised to clear it by 6 m while keeping the focus;
+  3,000 random pans, rotations, zooms (with and without targets) and resets over the default mountain
+  never put the camera below 6 m above the highest ground within 4 m, nor the focus below ground.
+- Raycast hits flat ground and slopes (2 mm), misses sky, off-map and underground starts.
+- Controller: waits until the terrain exists; home view from the south above the summit; transform
+  matches the rig pose; reset returns home. PlayMode: camera created before the terrain still starts
+  at the home view above the ground.
+- Rendered check (batch, 1280 × 720, temporary capture script, not committed): home view shows the whole
+  mountain with the base pad; rotated/zoomed and from-north views correct; forcing the camera down at
+  the base stops it 14 m above the ground at the 10° pitch limit with nothing cut.
+- `tools/verify.sh setup all`: EditMode 167/167, PlayMode 4/4, macOS build success, 0 warnings.
+- Not verified: mouse/trackpad feel and speeds in the editor (needs the owner); clicks over UI are not
+  filtered yet (no UI exists). Snow material renders nearly white, flattening close views — art
+  direction (M2).
 
 ### 1.6 · Query height, slope and aspect — Verified
 - Acceptance: check flat and known inclined planes.

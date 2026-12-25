@@ -34,6 +34,17 @@ Windows Build Support is not required until M14.
 4. Select `SimulationRoot` and press Play. The **Diagnostics** section of the Simulation Clock Driver
    inspector shows simulation time and tick count increasing (10 ticks per second at speed 1).
 
+## Camera controls (Play Mode)
+
+| Action | Mouse / trackpad | Keyboard |
+|---|---|---|
+| Pan | Left-drag or middle-drag | WASD or arrow keys (Shift = faster) |
+| Rotate | Right-drag, or Option/Alt + left-drag | Q / E turn, R / F tilt |
+| Zoom | Scroll or two-finger swipe (toward the pointer) | Z / X or + / − |
+| Reset view | — | Home or H |
+
+The camera never goes below the terrain; tilt is limited to 10–85° and distance to 25–3,500 m.
+
 ## Running tests and checks
 
 From a terminal in the project root, with the Unity editor for this project **closed**:
