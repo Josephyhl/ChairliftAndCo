@@ -25,6 +25,28 @@ code (the editor compiles player assemblies with UnityEditor available, so only 
 unguarded use). Core must reference nothing Unity. Editor and test assemblies must be absent from
 the player assembly set. A deliberate violation was confirmed to fail the IL test.
 
+## Coordinates and units
+
+Implemented in `Core/Spatial` (`MapFrame`, `WorldPosition`, `MapPoint`, `GridPoint`, `GridCoord`).
+Lengths are meters, time is seconds; Core uses doubles.
+
+| Space | Type | Axes and range (default map) |
+|---|---|---|
+| World | `WorldPosition` | X east, Y up, Z north (same as Unity). Y is elevation above sea level. Map centered on the origin: X, Z in [−1000, 1000] m |
+| Map | `MapPoint` | (east, north) meters from the south-west corner, in [0, 2000] m. No elevation |
+| Grid | `GridPoint` (fractional), `GridCoord` (sample) | Sample (c, r) at map (4c, 4r) m; 501 × 501 samples including both edges |
+| Sample storage | `int` index | Row-major from the south-west corner: `row × 501 + column` |
+
+- `MapFrame.Default`: 2,000 m square, 4 m spacing, 400–1,100 m elevation (proposed gameplay defaults; a
+  frame with other values can be constructed). Size must be a whole multiple of the spacing.
+- `NearestSample` rounds exact halves toward the north-east and rejects points outside the map;
+  bounds are inclusive.
+- Precision: world → map → grid → world is exact for binary-exact values and within 1e-9 m otherwise.
+  `Runtime/Spatial/SpatialConversions` converts to Unity's float `Vector3`, which resolves about 0.06 mm
+  near the map edge.
+- Compass conventions for later steps: north is +Z, east is +X. Slope, grade sign and aspect are defined
+  in Step 1.6.
+
 ## Implemented systems
 
 ### Simulation clock (`Core/Simulation/SimulationClock.cs`)
@@ -61,6 +83,7 @@ the player assembly set. A deliberate violation was confirmed to fail the IL tes
 |---|---|---|
 | Fixed-step clock with no calendar | Dates, weekends, business hours | M9 (calendar and weather) |
 | `Assets/Scenes/SampleScene.unity` (template) | Still the only scene in Build Settings | When the bootstrap scene becomes the build entry point |
+| `MapFrame.Default` constants in code | An authored map configuration asset | When terrain generation needs adjustable settings (Step 1.2/1.3) |
 
 ## Decision log
 
@@ -75,6 +98,7 @@ the player assembly set. A deliberate violation was confirmed to fail the IL tes
 | D7 | 2026-12-25 | Batch verification through `tools/verify.sh` (macOS bash 3.2 compatible) | Windows equivalent deferred to M14 |
 | D8 | 2026-12-25 | `verify.sh` fails only on compiler errors in project code; errors under `Library/PackageCache` are reported separately | A fresh clone's transient ShaderGraph import errors no longer fail `compile` |
 | D9 | 2026-12-25 | Committed the URP 17.4 upgrade of `Mobile_RPAsset.asset` (missed in d962acd) and added `.gitattributes` | A fresh clone opens with no modified files |
+| D10 | 2026-12-25 | World origin at the map center, Y = elevation above sea level; map and grid spaces measured from the south-west corner | Camera and terrain share one frame; the bootstrap camera (y 450, z −650) will sit inside the terrain until Step 1.7 repositions it |
 
 ## Package dependencies
 

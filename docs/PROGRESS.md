@@ -2,12 +2,12 @@
 
 ## Current state
 
-- **Last verified step:** 0.5 — Document onboarding, repository hygiene and progress tracking
-- **Milestone:** M0 · Project foundation — **Verified** (gate checked in the editor on 2026-12-25)
-- **Next assignment:** Step 1.1 — Define coordinates and units (M1 · Mountain generation)
+- **Last verified step:** 1.1 — Define coordinates and units
+- **Milestone:** M1 · Mountain generation — In progress (M0 Verified 2026-12-25)
+- **Next assignment:** Step 1.2 — Build the sampled grid and mesh chunks
 - **Blockers:** none
 
-### M0 gate: "Open the baseline scene, run a smoke test and explain how to repeat it"
+### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
 
 | Part | Evidence | Status |
 |---|---|---|
@@ -19,6 +19,16 @@
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 1.1 · Define coordinates and units — Verified
+- Acceptance: round-trip a known map point.
+- `Core/Spatial`: `MapFrame` (default 2,000 m, 4 m spacing, 501 × 501 samples, 400–1,100 m) and the
+  `WorldPosition`, `MapPoint`, `GridPoint`, `GridCoord` types; `Runtime/Spatial/SpatialConversions` for `Vector3`.
+- Known point world (250.5, 812.25, −337.75) → map (1250.5, 662.25) → grid (312.625, 165.5625) → back: exact.
+  Arbitrary points within 1e-9 m; all 251,001 sample indices round-trip; corners and center land on
+  samples (0,0), (500,0), (0,500), (500,500), (250,250); Unity `Vector3` round trip within 0.1 mm; axes match Unity.
+- `tools/verify.sh all`: EditMode 78/78 (20 new), PlayMode 2/2, macOS build success, 0 compiler errors.
+- Follow-up noted: the bootstrap camera (y 450) will sit inside 400–1,100 m terrain until Step 1.7.
 
 ### 0.5 · Document onboarding, repository hygiene and progress tracking — Verified
 - Acceptance: a fresh checkout has reproducible setup instructions.
@@ -37,7 +47,7 @@ Newest first. Logs referenced below live in `Logs/Verification/` of the machine 
 - `tools/verify.sh` with compile, editmode, playmode, test, setup, build, all.
 - All commands exit 0. Failure paths checked: bad `UNITY_PATH` → 10, injected compile error → 1,
   injected failing test → 2 (59 total, 1 failed), unknown command → 64.
-- Not exercised: Hub-not-running (11) and project-open (12) paths.
+- Project-open path verified 2026-12-25 with the editor open: exit 12. Not exercised: Hub-not-running (11).
 
 ### 0.3 · Repeatable scene setup and minimal clock fixture — Verified · 449c94e
 - Setup run twice on the real scene path: identical SHA-1, second run "already up to date"; scene has

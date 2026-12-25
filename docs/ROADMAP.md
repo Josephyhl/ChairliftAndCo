@@ -20,11 +20,11 @@ Milestone status: **Verified** (gate checked 2026-12-25, see PROGRESS.md) · est
 
 ## M1 · Mountain generation
 
-Milestone status: **Planned** · estimate 6–10 h
+Milestone status: **In progress** · estimate 6–10 h
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
-| 1.1 | Define coordinates and units | Planned |  |
+| 1.1 | Define coordinates and units | Verified | `git log --grep 'Step 1.1'` |
 | 1.2 | Build the sampled grid and mesh chunks | Planned |  |
 | 1.3 | Generate seeded peaks, ridges and valleys | Planned |  |
 | 1.4 | Add bounded terrain detail | Planned |  |
