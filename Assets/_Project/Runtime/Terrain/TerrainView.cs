@@ -30,6 +30,9 @@ namespace ChairliftCo.Runtime.Terrain
         public int Seed => seed;
         public HeightField HeightField { get; private set; }
 
+        /// <summary>Height, slope and aspect queries on the displayed terrain; null before the first build.</summary>
+        public TerrainQuery Query { get; private set; }
+
         /// <summary>The generated mountain shown on Start, or null if <see cref="Build"/> was given a field directly.</summary>
         public GeneratedMountain Mountain { get; private set; }
         public TerrainChunkLayout Layout { get; private set; }
@@ -60,6 +63,7 @@ namespace ChairliftCo.Runtime.Terrain
             Clear();
             Mountain = null;
             HeightField = field;
+            Query = new TerrainQuery(field);
             Layout = new TerrainChunkLayout(field.Frame, chunkIntervals);
 
             foreach (var chunk in Layout.Chunks)

@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 1.5 — Reserve a buildable base
+- **Last verified step:** 1.6 — Query height, slope and aspect
 - **Milestone:** M1 · Mountain generation — In progress (M0 Verified 2026-12-25)
-- **Next assignment:** Step 1.6 — Query height, slope and aspect
+- **Next assignment:** Step 1.7 — Add camera controls
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -19,6 +19,23 @@
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 1.6 · Query height, slope and aspect — Verified
+- Acceptance: check flat and known inclined planes.
+- `Core/Terrain/TerrainQuery` (+ `TerrainQuerySettings`, `SlopeSample`); `TerrainView.Query`.
+- Flat field: height 400 m everywhere, grade 0, inclination 0, no aspect, signed grade 0, for 60 points
+  (corners, edges, sample, cell edge and diagonal) and windows 1, 8, 30, 400 m.
+- Inclined planes (rising N, S, E, W, NE, NW): height within 1 mm, gradient within 1e-4, inclination
+  within 0.01°, aspect = expected downhill bearing (180, 0, 270, 90, 225, 112.62°) at every point and
+  window, including map corners (one-sided windows). Known inclinations 10°, 30°, 45° exact.
+- Signed grade: +10 % climbing, −10 % descending, 0 across the fall line, 8 % on a diagonal; zero span
+  rejected. Outside points and invalid windows/settings rejected.
+- Windows: a 10 m spike dominates an 8 m window ending on it but leaves a 30 m window exactly at the
+  plane's 20 %; default window and flat threshold are configurable.
+- Mesh consistency: on the default mountain, `HeightAt` equals the height on the rendered chunk triangle
+  at 40 random points (1 mm) and the sample height at samples.
+- `tools/verify.sh setup all`: setup "already up to date"; EditMode 148/148, PlayMode 3/3, macOS build
+  success, 0 warnings.
 
 ### 1.5 · Reserve a buildable base — Verified
 - Acceptance: prove the starter lodge and lower station fit.
@@ -36,7 +53,7 @@ Newest first. Logs referenced below live in `Logs/Verification/` of the machine 
 - `tools/verify.sh setup all`: setup "already up to date"; EditMode 129/129, PlayMode 3/3, macOS build
   success, 0 warnings.
 - Known: the embankment on the apron side reaches about 26 % grade (15°); fine for earthworks, worth
-  revisiting when Step 1.6 slope queries and later construction rules exist. Not verified in the editor.
+  revisiting once construction rules exist (slope queries arrived in Step 1.6). Not verified in the editor.
 
 ### 1.4 · Add bounded terrain detail — Verified
 - Acceptance: preserve elevation limits and continuity.

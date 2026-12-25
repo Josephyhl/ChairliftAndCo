@@ -101,6 +101,20 @@ Lengths are meters, time is seconds; Core uses doubles.
   .NET 10 and are reproduced in Unity (Mono).
 - `TerrainView` holds a serialized `seed` (default 20261225) and calls `Generate()` on `Start`.
 
+### Terrain queries (`Core/Terrain/TerrainQuery.cs`)
+- `HeightAt(MapPoint)` interpolates on the same two triangles per cell that the mesh renders (diagonal
+  north-west–south-east), so anything placed with it sits exactly on the visible surface; points outside
+  the map throw (`TryGetHeight` returns false).
+- `SlopeAt(point, windowMeters)` → `SlopeSample`: central differences of `HeightAt` over the window in
+  each axis (shifted inward at the map edge), giving gradient east/north, unsigned grade, inclination
+  in degrees (atan of the grade) and aspect. Default window 8 m (`TerrainQuerySettings`); trail rating
+  will pass 30 m so a single noisy sample cannot decide difficulty. Exact on planes for any window.
+- Aspect = compass bearing of the downhill direction (0 N, 90 E, 180 S, 270 W); undefined (NaN,
+  `HasAspect` false) below 0.5 % grade.
+- `GradePercent(from, to)` = 100 × (h(to) − h(from)) / horizontal distance: positive uphill, negative
+  downhill; a zero horizontal span throws before dividing.
+- `TerrainView.Query` wraps the displayed field.
+
 ### Simulation clock (`Core/Simulation/SimulationClock.cs`)
 - Fixed tick, default 0.1 simulated seconds; speed default 1.0, range (0, 100]; `Pause()` stops time.
 - Bookkeeping in whole simulated nanoseconds (`long`). Each `Advance(realSeconds)` converts
@@ -158,6 +172,7 @@ Lengths are meters, time is seconds; Core uses doubles.
 | D12 | 2026-12-25 | Ridges combine by maximum, valleys subtract; mountain kept off the southern 25 % of the map | No summit spike from overlapping ridges; a gentle base area stays free for the base lodge and lift bottoms |
 | D13 | 2026-12-25 | Terrain detail is bounded value noise blended into the relief before scaling, weighted by relief, with the noise key drawn after the layout | Elevation limits, peak and layout stay exact; the apron stays buildable; detail can be turned off to reproduce version 1 |
 | D14 | 2026-12-25 | Base buildings in one east–west row on a level pad, blended by the narrowest ring that keeps added grade ≤ 10 % | A row keeps the pad shallow uphill (cut/fill 3 m instead of 5.5 m); wider rings measured worse because they flatten the mountain foot; footprint sizes are proposed defaults |
+| D15 | 2026-12-25 | Height queries interpolate on the mesh triangles, not bilinearly; slope from a configurable central-difference window; grade sign positive uphill | Placed objects match the visible surface exactly; one sign convention for every caller; window width decides how much one sample can matter |
 
 ## Package dependencies
 
