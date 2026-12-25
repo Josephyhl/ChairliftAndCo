@@ -1,0 +1,19 @@
+{
+    "name": "ChairliftCo.Editor",
+    "rootNamespace": "ChairliftCo.Editor",
+    "references": [
+        "ChairliftCo.Core",
+        "ChairliftCo.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
