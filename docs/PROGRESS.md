@@ -3,8 +3,8 @@
 ## Current state
 
 - **Last verified step:** 0.5 — Document onboarding, repository hygiene and progress tracking
-- **Milestone:** M0 · Project foundation — **Needs verification** (all steps verified in batch mode; the gate's in-editor check is pending, see below)
-- **Next assignment:** close the M0 gate, then Step 1.1 — Define coordinates and units
+- **Milestone:** M0 · Project foundation — **Verified** (gate checked in the editor on 2026-12-25)
+- **Next assignment:** Step 1.1 — Define coordinates and units (M1 · Mountain generation)
 - **Blockers:** none
 
 ### M0 gate: "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -14,7 +14,7 @@
 | Baseline scene opens | `tools/verify.sh setup` opens `Assets/_Project/Scenes/Bootstrap.unity` in batch mode: "existing scene, already up to date" | Verified (batch) |
 | Smoke test | `tools/verify.sh test`: 58 EditMode + 2 PlayMode passed, exit 0, on the working copy and on a fresh clone | Verified |
 | How to repeat | README "Getting started" and "Running tests and checks" | Verified on a fresh clone |
-| In-editor check | Open the project in Unity, run the setup menu, press Play, watch the clock diagnostics (README step 3–4) | **Pending owner check** — not possible from batch mode |
+| In-editor check | Owner, 2026-12-25, Unity 6000.4.6f1 editor: the **Chairlift & Co.** menu appears and opened `Bootstrap` with Main Camera, Directional Light and SimulationRoot; in Play Mode the driver diagnostics showed Simulation Time 11 s, Tick Count 110, Speed 1, not paused, Backlog 0 (10 ticks/s) | Verified |
 
 ## Step log
 
@@ -43,7 +43,7 @@ Newest first. Logs referenced below live in `Logs/Verification/` of the machine 
 - Setup run twice on the real scene path: identical SHA-1, second run "already up to date"; scene has
   3 GameObjects, 1 Camera, 1 Light, 1 AudioListener, 1 clock driver.
 - EditMode 58/58, PlayMode 2/2 (clock advances with `Time.timeScale = 0`, stops while paused), macOS build succeeds.
-- Not verified: menu, save prompt and inspector diagnostics in the editor UI.
+- Editor UI checked by the owner at the M0 gate (menu and Play Mode diagnostics). The unsaved-changes save prompt was not exercised.
 
 ### 0.2 · Runtime, editor and test boundaries — Verified · 2b3e9f8
 - Core, Runtime, Editor and EditMode test assemblies; boundary tests; deliberate editor reference in Runtime

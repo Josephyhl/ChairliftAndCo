@@ -8,7 +8,7 @@ A milestone stays open until its integrated gate is checked. Evidence for finish
 
 ## M0 · Project foundation
 
-Milestone status: **Needs verification** (in-editor gate check pending, see PROGRESS.md) · estimate 2–4 h
+Milestone status: **Verified** (gate checked 2026-12-25, see PROGRESS.md) · estimate 2–4 h
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
