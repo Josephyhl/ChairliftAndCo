@@ -20,14 +20,18 @@ namespace ChairliftCo.Runtime.Terrain
         [SerializeField, Range(1, TerrainChunkLayout.MaxChunkIntervals)]
         int chunkIntervals = TerrainChunkLayout.DefaultChunkIntervals;
 
-        [Tooltip("Development fixture: elevation of the flat terrain shown until Step 1.3 generates the mountain.")]
-        [SerializeField] float flatFixtureElevation = (float)MapFrame.DefaultMinElevationMeters;
+        [Tooltip("Terrain seed. The same seed and generator version always produce the same mountain.")]
+        [SerializeField] int seed = MountainSettings.DefaultSeed;
 
         readonly List<GameObject> _chunkObjects = new List<GameObject>();
         readonly List<Mesh> _meshes = new List<Mesh>();
 
         public Material Material => material;
+        public int Seed => seed;
         public HeightField HeightField { get; private set; }
+
+        /// <summary>The generated mountain shown on Start, or null if <see cref="Build"/> was given a field directly.</summary>
+        public GeneratedMountain Mountain { get; private set; }
         public TerrainChunkLayout Layout { get; private set; }
         public IReadOnlyList<GameObject> ChunkObjects => _chunkObjects;
 
@@ -35,16 +39,26 @@ namespace ChairliftCo.Runtime.Terrain
         {
             if (HeightField == null)
             {
-                Build(HeightField.Flat(MapFrame.Default, flatFixtureElevation));
+                Generate();
             }
         }
 
         void OnDestroy() => Clear();
 
+        /// <summary>Generates the mountain for <see cref="Seed"/> on the default map and displays it.</summary>
+        public GeneratedMountain Generate()
+        {
+            var mountain = MountainGenerator.Generate(MapFrame.Default, new MountainSettings { Seed = seed });
+            Build(mountain.Field);
+            Mountain = mountain;
+            return mountain;
+        }
+
         /// <summary>Replaces any existing chunks with meshes for <paramref name="field"/>.</summary>
         public void Build(HeightField field)
         {
             Clear();
+            Mountain = null;
             HeightField = field;
             Layout = new TerrainChunkLayout(field.Frame, chunkIntervals);
 
@@ -70,19 +84,19 @@ namespace ChairliftCo.Runtime.Terrain
         {
             foreach (var go in _chunkObjects)
             {
-                DestroyObject(go);
+                DestroyOwned(go);
             }
 
             foreach (var mesh in _meshes)
             {
-                DestroyObject(mesh);
+                DestroyOwned(mesh);
             }
 
             _chunkObjects.Clear();
             _meshes.Clear();
         }
 
-        static void DestroyObject(Object target)
+        static void DestroyOwned(Object target)
         {
             if (target == null)
             {

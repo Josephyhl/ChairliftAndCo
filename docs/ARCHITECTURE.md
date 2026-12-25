@@ -64,6 +64,25 @@ Lengths are meters, time is seconds; Core uses doubles.
 - Material: `Assets/_Project/Materials/TerrainPlaceholder.mat` (URP Lit, snow white), created by the
   bootstrap setup if missing and never overwritten.
 
+### Mountain generator (`Core/Terrain/MountainGenerator.cs`, `Core/Randomness`)
+- `MountainGenerator.Generate(frame, settings)` → `GeneratedMountain` (height field, seed, generator
+  version, summit, peak elevation, ridge and valley end points). `MountainGenerator.Version` = 1.
+- Layout from the seed (`DeterministicRandom.ForStream(seed, RandomStreams.Terrain)`): summit near the
+  north-centre (u 0.5 ± 0.08, v 0.80 ± 0.04) at 1,060–1,090 m; 2 or 3 ridges running from the summit
+  down to the south, with a valley between each pair.
+- Shape, in unit map coordinates (u east, v north): a broad massif bump around the summit, a regional
+  rise toward the north, ridges added as the **maximum** of tapered crests (so they never stack into a
+  spike at the summit) and valleys subtracted as tapered troughs. A mask flattens everything south of the
+  base apron (`BaseApronFraction` 0.25, the southern 500 m), which only rises `BaseRiseMeters` (50 m)
+  above the map minimum. Relief is scaled so the highest sample lands exactly on the chosen peak.
+- Default seed 20261225: 3 ridges, 400.0–1,085.2 m, apron grade ≤ 10.7 %, slope p50 21° / p90 36° /
+  max 52°.
+- Determinism: own SplitMix64 generator (not `System.Random`, whose algorithm is not guaranteed across
+  runtimes); the generator uses only +, −, ×, ÷ and `Math.Sqrt` (IEEE exact) — no `Sin`/`Exp`/`Pow`.
+  `HeightField.ComputeChecksum()` (FNV-1a 64 over the float bits) identifies a result; the default
+  seed's checksum `0xD0FBCDDE58FDBD90` was computed with .NET 10 and is reproduced in Unity (Mono).
+- `TerrainView` holds a serialized `seed` (default 20261225) and calls `Generate()` on `Start`.
+
 ### Simulation clock (`Core/Simulation/SimulationClock.cs`)
 - Fixed tick, default 0.1 simulated seconds; speed default 1.0, range (0, 100]; `Pause()` stops time.
 - Bookkeeping in whole simulated nanoseconds (`long`). Each `Advance(realSeconds)` converts
@@ -97,11 +116,11 @@ Lengths are meters, time is seconds; Core uses doubles.
 
 | Fixture | Stands in for | Replace when |
 |---|---|---|
-| Flat terrain (`HeightField.Flat`, 400 m) shown by `TerrainView` on Start | Generated mountain | Step 1.3 (seeded peaks, ridges and valleys) |
+| Flat terrain (`HeightField.Flat`) | Generated mountain, in mesh tests only | Kept as a test fixture; no longer shown in the scene since Step 1.3 |
 | Terrain visible only in Play Mode | Edit-mode terrain preview | When inspection tools need it (Step 1.8) |
 | Fixed-step clock with no calendar | Dates, weekends, business hours | M9 (calendar and weather) |
 | `Assets/Scenes/SampleScene.unity` (template) | Still the only scene in Build Settings | When the bootstrap scene becomes the build entry point |
-| `MapFrame.Default` constants in code | An authored map configuration asset | When terrain generation needs adjustable settings (Step 1.2/1.3) |
+| `MapFrame.Default` and `MountainSettings` defaults in code; seed on `TerrainView` | An authored map configuration asset | When the map size or seed must be chosen outside code (new-game setup) |
 
 ## Decision log
 
@@ -117,6 +136,8 @@ Lengths are meters, time is seconds; Core uses doubles.
 | D8 | 2026-12-25 | `verify.sh` fails only on compiler errors in project code; errors under `Library/PackageCache` are reported separately | A fresh clone's transient ShaderGraph import errors no longer fail `compile` |
 | D9 | 2026-12-25 | Committed the URP 17.4 upgrade of `Mobile_RPAsset.asset` (missed in d962acd) and added `.gitattributes` | A fresh clone opens with no modified files |
 | D10 | 2026-12-25 | World origin at the map center, Y = elevation above sea level; map and grid spaces measured from the south-west corner | Camera and terrain share one frame; the bootstrap camera (y 450, z −650) will sit inside the terrain until Step 1.7 repositions it |
+| D11 | 2026-12-25 | Terrain randomness from an own SplitMix64 with named streams; generator limited to IEEE-exact operations; generator version + golden checksum test | The same seed gives bit-identical terrain on every runtime; any intentional change must bump `MountainGenerator.Version` and the golden value |
+| D12 | 2026-12-25 | Ridges combine by maximum, valleys subtract; mountain kept off the southern 25 % of the map | No summit spike from overlapping ridges; a gentle base area stays free for the base lodge and lift bottoms |
 
 ## Package dependencies
 

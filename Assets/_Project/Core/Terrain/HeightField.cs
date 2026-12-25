@@ -58,6 +58,29 @@ namespace ChairliftCo.Core.Terrain
             }
         }
 
+        /// <summary>
+        /// FNV-1a 64-bit hash of every height's bit pattern, in index order. Equal checksums mean
+        /// bit-identical terrain (barring a hash collision).
+        /// </summary>
+        public ulong ComputeChecksum()
+        {
+            unchecked
+            {
+                ulong hash = 14695981039346656037UL;
+                foreach (float height in _heights)
+                {
+                    int bits = BitConverter.SingleToInt32Bits(height);
+                    for (int shift = 0; shift < 32; shift += 8)
+                    {
+                        hash ^= (byte)(bits >> shift);
+                        hash *= 1099511628211UL;
+                    }
+                }
+
+                return hash;
+            }
+        }
+
         /// <summary>World position of a sample, including its elevation.</summary>
         public WorldPosition SampleWorldPosition(GridCoord sample) =>
             Frame.MapToWorld(Frame.SampleToMap(sample), this[sample]);

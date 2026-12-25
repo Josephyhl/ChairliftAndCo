@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 1.2 — Build the sampled grid and mesh chunks
+- **Last verified step:** 1.3 — Generate seeded peaks, ridges and valleys
 - **Milestone:** M1 · Mountain generation — In progress (M0 Verified 2026-12-25)
-- **Next assignment:** Step 1.3 — Generate seeded peaks, ridges and valleys
+- **Next assignment:** Step 1.4 — Add bounded terrain detail
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -19,6 +19,25 @@
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 1.3 · Generate seeded peaks, ridges and valleys — Verified
+- Acceptance: compare two runs with the same seed.
+- `Core/Randomness/DeterministicRandom` (SplitMix64, streams Terrain/Guests/Weather),
+  `Core/Terrain/MountainGenerator` (version 1), `HeightField.ComputeChecksum`. `TerrainView` now
+  generates the mountain from a serialized seed on Start instead of the flat fixture.
+- Same seed twice: every one of the 251,001 samples bit-identical, same summit and ridge ends.
+- Cross-runtime: default seed checksum `0xD0FBCDDE58FDBD90` from .NET 10 matches Unity's EditMode run;
+  SplitMix64 matches the published reference vector (seed 0 → `E220A8397B1DCDAF`, `6E789E6AA1B965F4`).
+- Shape over 63 seeds (1–60, default, −123456, int.MaxValue): all distinct; elevations within 400–1,100 m,
+  highest sample = reported peak (1,060–1,090 m), ≤ 3.3 m from the planned summit and north of 1,500 m;
+  southern 400 m ≤ 430 m with grade ≤ 10.7 %; one cross-section crest per ridge (prominence ≥ 15 m);
+  every valley ≥ 20 m below the ridges beside it; both 2- and 3-ridge mountains occur. Settings validated.
+- Also renamed `TerrainView.DestroyObject` → `DestroyOwned` (CS0108 warning from 1.2; build now 0 warnings).
+- `tools/verify.sh setup all`: setup "already up to date"; EditMode 112/112, PlayMode 3/3 (generated
+  mountain matches a direct generator run), macOS build success; rerun of editmode + build after the rename
+  112/112, 0 warnings.
+- Not verified: how the mountain looks in the editor. The bootstrap camera (y 450, z −650) sits at apron
+  level and looks north at the slope; Step 1.7 repositions it.
 
 ### 1.2 · Build the sampled grid and mesh chunks — Verified
 - Acceptance: verify dimensions, winding, indices and shared edges.

@@ -1,0 +1,55 @@
+namespace ChairliftCo.Core.Randomness
+{
+    /// <summary>Stream ids, so terrain, guests and weather never share a random sequence.</summary>
+    public static class RandomStreams
+    {
+        public const ulong Terrain = 1;
+        public const ulong Guests = 2;
+        public const ulong Weather = 3;
+    }
+
+    /// <summary>
+    /// SplitMix64 pseudo-random generator. Implemented here, not via <see cref="System.Random"/>,
+    /// because the framework's algorithm has changed between .NET versions; this one produces the
+    /// same sequence on every platform and runtime for a given seed and stream.
+    /// </summary>
+    public sealed class DeterministicRandom
+    {
+        ulong _state;
+
+        public DeterministicRandom(ulong seed) => _state = seed;
+
+        /// <summary>Independent stream for <paramref name="streamId"/> derived from a game seed.</summary>
+        public static DeterministicRandom ForStream(int seed, ulong streamId) =>
+            new DeterministicRandom(Mix(unchecked((ulong)(uint)seed) ^ Mix(streamId + 0x9E3779B97F4A7C15UL)));
+
+        public ulong NextULong()
+        {
+            unchecked
+            {
+                _state += 0x9E3779B97F4A7C15UL;
+                return Mix(_state);
+            }
+        }
+
+        /// <summary>Uniform double in [0, 1) with 53 random bits.</summary>
+        public double NextDouble() => (NextULong() >> 11) * (1.0 / (1UL << 53));
+
+        /// <summary>Uniform double in [min, max).</summary>
+        public double Range(double min, double max) => min + (max - min) * NextDouble();
+
+        /// <summary>Uniform integer in [minInclusive, maxExclusive).</summary>
+        public int Range(int minInclusive, int maxExclusive) =>
+            minInclusive + (int)(NextULong() % (ulong)(maxExclusive - minInclusive));
+
+        static ulong Mix(ulong z)
+        {
+            unchecked
+            {
+                z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+                z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+                return z ^ (z >> 31);
+            }
+        }
+    }
+}
