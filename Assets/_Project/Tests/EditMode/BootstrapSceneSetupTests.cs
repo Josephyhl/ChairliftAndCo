@@ -1,0 +1,195 @@
+using System;
+using System.IO;
+using System.Linq;
+using ChairliftCo.Editor.Setup;
+using ChairliftCo.Runtime.Setup;
+using ChairliftCo.Runtime.Simulation;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+namespace ChairliftCo.Tests.EditMode
+{
+    /// <summary>
+    /// Runs the bootstrap setup against throwaway scenes under a temporary folder,
+    /// never against <see cref="BootstrapSceneSetup.DefaultScenePath"/>.
+    /// </summary>
+    public class BootstrapSceneSetupTests
+    {
+        const string TempRoot = "Assets/__ChairliftCoTestTemp";
+        string _scenePath;
+
+        [SetUp]
+        public void SetUp()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            _scenePath = $"{TempRoot}/{Guid.NewGuid():N}/Bootstrap.unity";
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            AssetDatabase.DeleteAsset(TempRoot);
+        }
+
+        static Scene Active => SceneManager.GetActiveScene();
+
+        static T[] All<T>(Scene scene) where T : Component =>
+            scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<T>(true)).ToArray();
+
+        static GameObject Managed(Scene scene, string id) =>
+            All<BootstrapMarker>(scene).Single(m => m.Id == id).gameObject;
+
+        static void SaveActive() => Assert.IsTrue(EditorSceneManager.SaveScene(Active));
+
+        [Test]
+        public void FirstRun_CreatesAndSavesBootstrapScene()
+        {
+            var result = BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            Assert.IsTrue(result.SceneCreated);
+            Assert.IsTrue(result.Saved);
+            CollectionAssert.IsEmpty(result.Warnings);
+            Assert.IsTrue(File.Exists(_scenePath));
+            Assert.AreEqual(_scenePath, Active.path);
+            CollectionAssert.AreEquivalent(
+                new[] { BootstrapSceneSetup.CameraName, BootstrapSceneSetup.LightName, BootstrapSceneSetup.SimulationRootName },
+                Active.GetRootGameObjects().Select(g => g.name));
+        }
+
+        [Test]
+        public void SecondRun_ChangesNothing()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            byte[] before = File.ReadAllBytes(_scenePath);
+
+            var second = BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            Assert.IsFalse(second.SceneCreated);
+            Assert.IsFalse(second.Changed);
+            Assert.IsFalse(second.Saved);
+            CollectionAssert.IsEmpty(second.Warnings);
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(_scenePath), "Scene file was rewritten.");
+            Assert.AreEqual(3, Active.rootCount);
+            Assert.AreEqual(3, All<BootstrapMarker>(Active).Length);
+        }
+
+        [Test]
+        public void RunTwice_HasExactlyOneManagedCamera()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            var cameras = All<Camera>(Active);
+            Assert.AreEqual(1, cameras.Length);
+            var camera = cameras[0];
+            Assert.AreSame(Managed(Active, BootstrapSceneSetup.CameraId), camera.gameObject);
+            Assert.IsFalse(camera.orthographic);
+            Assert.AreEqual("MainCamera", camera.tag);
+            Assert.Less(camera.nearClipPlane, camera.farClipPlane);
+            Assert.Greater(camera.transform.position.y, 0f, "Camera should look down from above.");
+            Assert.Greater(camera.transform.forward.y, -1f);
+            Assert.Less(camera.transform.forward.y, 0f, "Camera should be angled downward.");
+        }
+
+        [Test]
+        public void RunTwice_HasExactlyOneManagedDirectionalLight()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            var lights = All<Light>(Active);
+            Assert.AreEqual(1, lights.Length);
+            Assert.AreEqual(LightType.Directional, lights[0].type);
+            Assert.AreEqual(LightShadows.Soft, lights[0].shadows);
+            Assert.AreSame(Managed(Active, BootstrapSceneSetup.LightId), lights[0].gameObject);
+        }
+
+        [Test]
+        public void RunTwice_HasExactlyOneSimulationRoot()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            var roots = All<BootstrapMarker>(Active).Where(m => m.Id == BootstrapSceneSetup.SimulationRootId).ToArray();
+            Assert.AreEqual(1, roots.Length);
+            Assert.AreEqual(BootstrapSceneSetup.SimulationRootName, roots[0].name);
+        }
+
+        [Test]
+        public void RunTwice_HasExactlyOneClockDriverOnSimulationRoot()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            var drivers = All<SimulationClockDriver>(Active);
+            Assert.AreEqual(1, drivers.Length);
+            Assert.AreSame(Managed(Active, BootstrapSceneSetup.SimulationRootId), drivers[0].gameObject);
+        }
+
+        [Test]
+        public void CleanScene_HasExactlyOneActiveAudioListener()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            var second = BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            var active = All<AudioListener>(Active).Where(l => l.enabled && l.gameObject.activeInHierarchy).ToArray();
+            Assert.AreEqual(1, active.Length);
+            Assert.AreSame(Managed(Active, BootstrapSceneSetup.CameraId), active[0].gameObject);
+            CollectionAssert.IsEmpty(second.Warnings);
+        }
+
+        [Test]
+        public void Rerun_PreservesUnrelatedObjectsAndRenamedManagedObjects()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            new GameObject("UserObject");
+            new GameObject("UserChild").transform.SetParent(Managed(Active, BootstrapSceneSetup.SimulationRootId).transform);
+            Managed(Active, BootstrapSceneSetup.CameraId).name = "Renamed Camera";
+            SaveActive();
+
+            var result = BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            Assert.IsFalse(result.Changed);
+            Assert.IsNotNull(GameObject.Find("UserObject"));
+            Assert.IsNotNull(GameObject.Find("SimulationRoot/UserChild"));
+            Assert.IsNotNull(GameObject.Find("Renamed Camera"));
+            Assert.IsNull(GameObject.Find(BootstrapSceneSetup.CameraName), "A renamed managed camera must not be recreated.");
+            Assert.AreEqual(1, All<Camera>(Active).Length);
+            Assert.AreEqual(4, Active.rootCount);
+        }
+
+        [Test]
+        public void Rerun_RestoresMissingComponentWithoutDuplicatingObjects()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            Object.DestroyImmediate(All<SimulationClockDriver>(Active).Single());
+            SaveActive();
+
+            var result = BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            Assert.IsTrue(result.Saved);
+            CollectionAssert.IsEmpty(result.Created);
+            Assert.AreEqual(1, result.Repaired.Count);
+            Assert.AreEqual(1, All<SimulationClockDriver>(Active).Length);
+            Assert.AreEqual(3, Active.rootCount);
+        }
+
+        [Test]
+        public void UnsavedChanges_AreNeverDiscarded()
+        {
+            var unsaved = new GameObject("Unsaved Work");
+            EditorSceneManager.MarkSceneDirty(Active);
+
+            Assert.Throws<InvalidOperationException>(() => BootstrapSceneSetup.CreateOrUpdate(_scenePath));
+
+            Assert.IsTrue(unsaved != null, "The unsaved object must still exist.");
+            Assert.IsTrue(Active.isDirty);
+            Assert.IsFalse(File.Exists(_scenePath));
+        }
+    }
+}

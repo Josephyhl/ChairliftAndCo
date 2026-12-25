@@ -50,3 +50,7 @@ crashlytics-build.properties
 # OS files
 .DS_Store
 Thumbs.db
+
+# Temporary scenes created by EditMode tests (normally deleted in TearDown)
+/[Aa]ssets/__ChairliftCoTestTemp/
+/[Aa]ssets/__ChairliftCoTestTemp.meta

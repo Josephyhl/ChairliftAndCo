@@ -16,7 +16,7 @@ namespace ChairliftCo.Tests.EditMode
     public class AssemblyBoundaryTests
     {
         static readonly string[] PlayerAssemblies = { CoreAssembly.Name, RuntimeAssembly.Name };
-        static readonly string[] EditorOnlyAssemblies = { "ChairliftCo.Editor", "ChairliftCo.Tests.EditMode" };
+        static readonly string[] EditorOnlyAssemblies = { "ChairliftCo.Editor", "ChairliftCo.Tests.EditMode", "ChairliftCo.Tests.PlayMode" };
 
         static CompilationAssembly[] PlayerBuildAssemblies() =>
             CompilationPipeline.GetAssemblies(AssembliesType.PlayerWithoutTestAssemblies);

@@ -1,0 +1,279 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using ChairliftCo.Runtime.Setup;
+using ChairliftCo.Runtime.Simulation;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+
+namespace ChairliftCo.Editor.Setup
+{
+    /// <summary>What a bootstrap setup run created, repaired or warned about.</summary>
+    public sealed class BootstrapSetupResult
+    {
+        public string ScenePath;
+        public bool SceneCreated;
+        public bool Saved;
+        public readonly List<string> Created = new List<string>();
+        public readonly List<string> Repaired = new List<string>();
+        public readonly List<string> Warnings = new List<string>();
+
+        public bool Changed => SceneCreated || Created.Count > 0 || Repaired.Count > 0;
+
+        public override string ToString()
+        {
+            var text = new StringBuilder();
+            text.Append("[Bootstrap setup] ").Append(ScenePath)
+                .Append(SceneCreated ? " (new scene)" : " (existing scene)")
+                .Append(Saved ? ", saved" : ", already up to date");
+            if (Created.Count > 0) text.Append(". Created: ").Append(string.Join(", ", Created));
+            if (Repaired.Count > 0) text.Append(". Repaired: ").Append(string.Join(", ", Repaired));
+            if (Warnings.Count > 0) text.Append(". Warnings: ").Append(string.Join(" | ", Warnings));
+            return text.Append('.').ToString();
+        }
+    }
+
+    /// <summary>
+    /// Creates or updates the bootstrap scene. Idempotent: setup-owned objects are found by
+    /// <see cref="BootstrapMarker"/> id, missing pieces are added, existing ones and any
+    /// unrelated content are left as they are, and the scene is saved only if something changed.
+    /// </summary>
+    public static class BootstrapSceneSetup
+    {
+        public const string MenuPath = "Chairlift & Co./Setup/Create or Update Bootstrap Scene";
+        public const string DefaultScenePath = "Assets/_Project/Scenes/Bootstrap.unity";
+
+        public const string CameraId = "bootstrap.main-camera";
+        public const string LightId = "bootstrap.directional-light";
+        public const string SimulationRootId = "bootstrap.simulation-root";
+
+        public const string CameraName = "Main Camera";
+        public const string LightName = "Directional Light";
+        public const string SimulationRootName = "SimulationRoot";
+
+        [MenuItem(MenuPath, priority = 0)]
+        static void CreateOrUpdateFromMenu()
+        {
+            // Lets the user save or explicitly discard changes; Cancel keeps everything untouched.
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                Debug.Log("[Bootstrap setup] Cancelled. Open scenes were left unchanged.");
+                return;
+            }
+
+            LogResult(CreateOrUpdate(DefaultScenePath));
+        }
+
+        /// <summary>Entry point for <c>-executeMethod ChairliftCo.Editor.Setup.BootstrapSceneSetup.CreateOrUpdateDefaultScene</c>.</summary>
+        public static void CreateOrUpdateDefaultScene() => LogResult(CreateOrUpdate(DefaultScenePath));
+
+        /// <summary>
+        /// Opens (or creates) the scene at <paramref name="scenePath"/>, ensures the setup-owned
+        /// objects exist and saves it if anything changed. The scene stays open afterwards.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">An open scene has unsaved changes.</exception>
+        public static BootstrapSetupResult CreateOrUpdate(string scenePath)
+        {
+            ValidateScenePath(scenePath);
+            ThrowIfAnyOpenSceneIsDirty();
+
+            var result = new BootstrapSetupResult { ScenePath = scenePath };
+            Scene scene;
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(scenePath) != null)
+            {
+                scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            }
+            else
+            {
+                EnsureFolder(scenePath.Substring(0, scenePath.LastIndexOf('/')));
+                scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                result.SceneCreated = true;
+            }
+
+            SceneManager.SetActiveScene(scene);
+            EnsureCamera(scene, result);
+            EnsureLight(scene, result);
+            EnsureSimulationRoot(scene, result);
+            CheckAudioListeners(scene, result);
+
+            if (result.Changed)
+            {
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene, scenePath))
+                {
+                    throw new InvalidOperationException($"Could not save bootstrap scene to '{scenePath}'.");
+                }
+
+                result.Saved = true;
+            }
+
+            return result;
+        }
+
+        static void EnsureCamera(Scene scene, BootstrapSetupResult result)
+        {
+            var go = EnsureObject(scene, CameraId, CameraName, result, out bool createdObject);
+            if (createdObject)
+            {
+                go.tag = "MainCamera";
+                // Elevated, angled overview of a future ~2 km mountain.
+                go.transform.SetPositionAndRotation(new Vector3(0f, 450f, -650f), Quaternion.Euler(35f, 0f, 0f));
+            }
+
+            var camera = EnsureComponent<Camera>(go, createdObject, result, out bool addedCamera);
+            if (addedCamera)
+            {
+                camera.orthographic = false;
+                camera.fieldOfView = 50f;
+                camera.nearClipPlane = 0.5f;
+                camera.farClipPlane = 5000f;
+                camera.clearFlags = CameraClearFlags.Skybox;
+            }
+
+            EnsureComponent<AudioListener>(go, createdObject, result, out _);
+            EnsureComponent<UniversalAdditionalCameraData>(go, createdObject, result, out _);
+        }
+
+        static void EnsureLight(Scene scene, BootstrapSetupResult result)
+        {
+            var go = EnsureObject(scene, LightId, LightName, result, out bool createdObject);
+            if (createdObject)
+            {
+                go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(50f, -30f, 0f));
+            }
+
+            var light = EnsureComponent<Light>(go, createdObject, result, out bool addedLight);
+            if (addedLight)
+            {
+                light.type = LightType.Directional;
+                light.color = new Color(1f, 0.97f, 0.93f); // neutral daylight, slightly warm against blue snow shadows
+                light.intensity = 1.1f;
+                light.shadows = LightShadows.Soft;
+                light.shadowStrength = 0.85f;
+
+                // Only alongside a change that is saved anyway, so a rerun never leaves the scene dirty.
+                if (RenderSettings.sun == null)
+                {
+                    RenderSettings.sun = light;
+                }
+            }
+
+            EnsureComponent<UniversalAdditionalLightData>(go, createdObject, result, out _);
+        }
+
+        static void EnsureSimulationRoot(Scene scene, BootstrapSetupResult result)
+        {
+            var go = EnsureObject(scene, SimulationRootId, SimulationRootName, result, out bool createdObject);
+            EnsureComponent<SimulationClockDriver>(go, createdObject, result, out _);
+        }
+
+        static void CheckAudioListeners(Scene scene, BootstrapSetupResult result)
+        {
+            var active = FindInScene<AudioListener>(scene)
+                .Where(l => l.enabled && l.gameObject.activeInHierarchy)
+                .ToList();
+            if (active.Count != 1)
+            {
+                result.Warnings.Add($"Scene has {active.Count} active AudioListeners (expected 1): " +
+                                    string.Join(", ", active.Select(l => l.gameObject.name)));
+            }
+        }
+
+        static GameObject EnsureObject(Scene scene, string id, string defaultName, BootstrapSetupResult result, out bool created)
+        {
+            var markers = FindInScene<BootstrapMarker>(scene).Where(m => m.Id == id).ToList();
+            if (markers.Count > 1)
+            {
+                result.Warnings.Add($"{markers.Count} objects carry setup id '{id}'; using '{markers[0].name}'. Remove the duplicates.");
+            }
+
+            if (markers.Count > 0)
+            {
+                created = false;
+                return markers[0].gameObject;
+            }
+
+            var go = new GameObject(defaultName);
+            SceneManager.MoveGameObjectToScene(go, scene);
+            go.AddComponent<BootstrapMarker>().Assign(id);
+            result.Created.Add(defaultName);
+            created = true;
+            return go;
+        }
+
+        static T EnsureComponent<T>(GameObject go, bool objectIsNew, BootstrapSetupResult result, out bool added)
+            where T : Component
+        {
+            if (go.TryGetComponent(out T existing))
+            {
+                added = false;
+                return existing;
+            }
+
+            var component = go.AddComponent<T>();
+            if (!objectIsNew)
+            {
+                result.Repaired.Add($"{go.name}: added {typeof(T).Name}");
+            }
+
+            added = true;
+            return component;
+        }
+
+        static IEnumerable<T> FindInScene<T>(Scene scene) where T : Component =>
+            scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<T>(true));
+
+        static void ThrowIfAnyOpenSceneIsDirty()
+        {
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                var open = SceneManager.GetSceneAt(i);
+                if (open.isDirty)
+                {
+                    string name = string.IsNullOrEmpty(open.path) ? "Untitled" : open.path;
+                    throw new InvalidOperationException(
+                        $"Scene '{name}' has unsaved changes. Save or discard them before running bootstrap setup.");
+                }
+            }
+        }
+
+        static void ValidateScenePath(string scenePath)
+        {
+            if (string.IsNullOrEmpty(scenePath) ||
+                !scenePath.StartsWith("Assets/", StringComparison.Ordinal) ||
+                !scenePath.EndsWith(".unity", StringComparison.Ordinal))
+            {
+                throw new ArgumentException($"Scene path must be under Assets/ and end in .unity: '{scenePath}'.", nameof(scenePath));
+            }
+        }
+
+        static void EnsureFolder(string folder)
+        {
+            if (AssetDatabase.IsValidFolder(folder))
+            {
+                return;
+            }
+
+            int slash = folder.LastIndexOf('/');
+            string parent = folder.Substring(0, slash);
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, folder.Substring(slash + 1));
+        }
+
+        static void LogResult(BootstrapSetupResult result)
+        {
+            if (result.Warnings.Count > 0)
+            {
+                Debug.LogWarning(result.ToString());
+            }
+            else
+            {
+                Debug.Log(result.ToString());
+            }
+        }
+    }
+}
