@@ -1,0 +1,39 @@
+# Normalize line endings for text files committed from any platform.
+* text=auto
+
+# Code and project text
+*.cs        text diff=csharp
+*.asmdef    text
+*.json      text
+*.md        text
+*.sh        text eol=lf
+
+# Unity serialized YAML (Force Text). Unity writes LF on every platform.
+*.unity     text eol=lf
+*.prefab    text eol=lf
+*.asset     text eol=lf
+*.meta      text eol=lf
+*.mat       text eol=lf
+*.anim      text eol=lf
+*.controller text eol=lf
+*.inputactions text eol=lf
+
+# Binary assets
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.tga  binary
+*.psd  binary
+*.exr  binary
+*.hdr  binary
+*.fbx  binary
+*.obj  binary
+*.blend binary
+*.wav  binary
+*.mp3  binary
+*.ogg  binary
+*.ttf  binary
+*.otf  binary
+*.dll  binary
+*.so   binary
+*.a    binary

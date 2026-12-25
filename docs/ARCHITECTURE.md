@@ -1,0 +1,85 @@
+# Architecture
+
+What is actually implemented, the decisions behind it and the fixtures in use.
+Target boundaries are described in [Chairlift_and_Co.md §6](../Chairlift_and_Co.md#6-engineering-plan); this file records only what exists.
+
+## Assemblies
+
+```
+ChairliftCo.Core (plain C#)  ←  ChairliftCo.Runtime (UnityEngine)  ←  ChairliftCo.Editor (editor only, + URP runtime)
+        ↑                               ↑                                       ↑
+        └──── ChairliftCo.Tests.PlayMode ┘          ChairliftCo.Tests.EditMode ──┘ (references all three)
+```
+
+| Assembly | Folder | In player builds | Rules |
+|---|---|---|---|
+| `ChairliftCo.Core` | `Assets/_Project/Core` | yes | `noEngineReferences: true`; no UnityEngine, no UnityEditor, no other project assembly |
+| `ChairliftCo.Runtime` | `Assets/_Project/Runtime` | yes | UnityEngine + Core; no UnityEditor outside `#if UNITY_EDITOR` |
+| `ChairliftCo.Editor` | `Assets/_Project/Editor` | no | `includePlatforms: Editor`; references Core, Runtime, URP Core/Universal runtime |
+| `ChairliftCo.Tests.EditMode` | `Assets/_Project/Tests/EditMode` | no | Editor-only test assembly (`UNITY_INCLUDE_TESTS`) |
+| `ChairliftCo.Tests.PlayMode` | `Assets/_Project/Tests/PlayMode` | no | Test assembly for the real Update loop (`UNITY_INCLUDE_TESTS`) |
+
+`AssemblyBoundaryTests` enforces this: player assemblies must not be editor assemblies, must not
+reference editor assemblies or `UnityEditor*` DLLs, and their compiled IL must not reference editor
+code (the editor compiles player assemblies with UnityEditor available, so only the IL check catches
+unguarded use). Core must reference nothing Unity. Editor and test assemblies must be absent from
+the player assembly set. A deliberate violation was confirmed to fail the IL test.
+
+## Implemented systems
+
+### Simulation clock (`Core/Simulation/SimulationClock.cs`)
+- Fixed tick, default 0.1 simulated seconds; speed default 1.0, range (0, 100]; `Pause()` stops time.
+- Bookkeeping in whole simulated nanoseconds (`long`). Each `Advance(realSeconds)` converts
+  `realSeconds × speed` to nanoseconds, rounds to the nearest whole nanosecond and carries the
+  sub-nanosecond residue forward. Tick decisions are integer arithmetic, so the tick count depends on
+  the total time fed in, not on frame boundaries (differences only within ~1 ns of a tick boundary).
+- `ElapsedSeconds` is derived as `TickCount × tick`, so it cannot drift; exact to 1 ns as a double for
+  about 104 simulated days.
+- Large deltas are never discarded. With `MaxTicksPerAdvance` set, extra ticks stay in a backlog.
+- Rejects negative, NaN, infinite or > 1 day deltas, invalid speeds and tick durations outside 1 ms–1 h.
+
+### Clock driver (`Runtime/Simulation/SimulationClockDriver.cs`)
+- MonoBehaviour on `SimulationRoot`; calls `Step(Time.unscaledDeltaTime)` every frame, so simulation
+  speed is independent of `Time.timeScale`. No per-frame allocation, no per-tick logging.
+- Inspector: tick duration (applied on creation), speed (live), start paused, max ticks per frame.
+  `SimulationClockDriverEditor` shows read-only diagnostics in Play Mode.
+
+### Bootstrap scene setup (`Editor/Setup/BootstrapSceneSetup.cs`)
+- Menu **Chairlift & Co. → Setup → Create or Update Bootstrap Scene**, API
+  `BootstrapSceneSetup.CreateOrUpdate(path)`, batch entry `CreateOrUpdateDefaultScene`.
+- Ensures `Main Camera` (perspective, AudioListener, URP camera data), `Directional Light`
+  (soft shadows, URP light data) and `SimulationRoot` (clock driver) in
+  `Assets/_Project/Scenes/Bootstrap.unity`.
+- Objects are identified by `BootstrapMarker` id (`bootstrap.main-camera`, `bootstrap.directional-light`,
+  `bootstrap.simulation-root`), not by name. Missing objects or components are added; existing
+  settings and unrelated objects are left alone; the file is saved only when something changed.
+- Refuses to run while any open scene has unsaved changes (the menu first offers to save).
+
+## Development fixtures
+
+| Fixture | Stands in for | Replace when |
+|---|---|---|
+| Fixed-step clock with no calendar | Dates, weekends, business hours | M9 (calendar and weather) |
+| `Assets/Scenes/SampleScene.unity` (template) | Still the only scene in Build Settings | When the bootstrap scene becomes the build entry point |
+
+## Decision log
+
+| # | Date | Decision | Impact |
+|---|---|---|---|
+| D1 | 2026-12-25 | Unity 6000.4.6f1 (installed) with URP from the Universal 3D template; packages resolved to URP 17.4.0, Test Framework 1.6.0, Input System 1.19.0 | Pinned in `ProjectVersion.txt` and `packages-lock.json` |
+| D2 | 2026-12-25 | Removed auto-added Ads, Purchasing, Analytics and Multiplayer Center packages and template tutorial assets | Smaller baseline; no services dependencies |
+| D3 | 2026-12-25 | Project renamed from "Peak Empire" to **Chairlift & Co.** (repo/folder `ChairliftAndCo`, namespace `ChairliftCo`, design doc `Chairlift_and_Co.md`) | Material change to the brief's title only; design content unchanged |
+| D4 | 2026-12-25 | Core is engine-free; it will need its own small math types instead of `Vector3`/`Mathf` | Simulation testable without Unity; deterministic by construction |
+| D5 | 2026-12-25 | Clock counts integer nanoseconds with carried rounding residue | Frame-rate-independent tick counts; documented ~1 ns limit |
+| D6 | 2026-12-25 | Added a PlayMode test assembly in Step 0.3 | Allows checks inside the real Update loop; excluded from players |
+| D7 | 2026-12-25 | Batch verification through `tools/verify.sh` (macOS bash 3.2 compatible) | Windows equivalent deferred to M14 |
+| D8 | 2026-12-25 | `verify.sh` fails only on compiler errors in project code; errors under `Library/PackageCache` are reported separately | A fresh clone's transient ShaderGraph import errors no longer fail `compile` |
+| D9 | 2026-12-25 | Committed the URP 17.4 upgrade of `Mobile_RPAsset.asset` (missed in d962acd) and added `.gitattributes` | A fresh clone opens with no modified files |
+
+## Package dependencies
+
+From `Packages/manifest.json` (non-module packages): URP 17.4.0, Test Framework 1.6.0,
+Input System 1.19.0, uGUI 2.0.0, Timeline 1.8.12, AI Navigation 2.0.12, Visual Scripting 1.9.11,
+2D Sprite/Tilemap 1.0.0, XR Legacy Input Helpers 3.0.1, Collab Proxy 2.12.4, Rider 3.0.39 and
+Visual Studio 2.0.27 IDE integrations. No third-party packages. External art and audio must be logged
+in [ASSET_LICENSES.md](ASSET_LICENSES.md).

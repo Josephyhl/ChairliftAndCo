@@ -1,0 +1,236 @@
+# Roadmap
+
+Step tracking for the delivery roadmap in [Chairlift_and_Co.md §7](../Chairlift_and_Co.md#7-delivery-roadmap).
+Step titles are abbreviated; the minimum evidence for each step and every milestone gate is in the design baseline.
+
+Status values: Planned, In progress, Blocked, Needs verification, Verified.
+A milestone stays open until its integrated gate is checked. Evidence for finished steps is in [PROGRESS.md](PROGRESS.md).
+
+## M0 · Project foundation
+
+Milestone status: **Needs verification** (in-editor gate check pending, see PROGRESS.md) · estimate 2–4 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 0.1 | Inspect the workspace and establish the Unity project | Verified | fb6d7e4 |
+| 0.2 | Establish minimal runtime, editor and test boundaries | Verified | 2b3e9f8 |
+| 0.3 | Add a repeatable scene setup command and a minimal clock fixture | Verified | 449c94e |
+| 0.4 | Add test and batch verification commands | Verified | 778cd7c |
+| 0.5 | Document onboarding, repository hygiene and progress tracking | Verified | `git log --grep 'Step 0.5'` |
+
+## M1 · Mountain generation
+
+Milestone status: **Planned** · estimate 6–10 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 1.1 | Define coordinates and units | Planned |  |
+| 1.2 | Build the sampled grid and mesh chunks | Planned |  |
+| 1.3 | Generate seeded peaks, ridges and valleys | Planned |  |
+| 1.4 | Add bounded terrain detail | Planned |  |
+| 1.5 | Reserve a buildable base | Planned |  |
+| 1.6 | Query height, slope and aspect | Planned |  |
+| 1.7 | Add camera controls | Planned |  |
+| 1.8 | Add terrain inspection and slope overlay | Planned |  |
+
+## M2 · Landscape and art direction
+
+Milestone status: **Planned** · estimate 5–8 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 2.1 | Add faceted snow shading | Planned |  |
+| 2.2 | Expose steep rock | Planned |  |
+| 2.3 | Create original conifer variations | Planned |  |
+| 2.4 | Distribute trees by slope and elevation | Planned |  |
+| 2.5 | Create clearings and protect starter sites | Planned |  |
+| 2.6 | Tune light, sky, shadows and haze | Planned |  |
+| 2.7 | Batch vegetation | Planned |  |
+
+## M3 · Trail construction
+
+Milestone status: **Planned** · estimate 8–14 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 3.1 | Pick terrain under the pointer | Planned |  |
+| 3.2 | Draw and edit a centerline | Planned |  |
+| 3.3 | Smooth and resample curves | Planned |  |
+| 3.4 | Set width | Planned |  |
+| 3.5 | Project the trail ribbon | Planned |  |
+| 3.6 | Apply tree clearing on confirmation | Planned |  |
+| 3.7 | Calculate distance, descent and sustained pitch | Planned |  |
+| 3.8 | Assign difficulty | Planned |  |
+| 3.9 | Complete preview, quote, commit and removal | Planned |  |
+
+## M4 · Chairlifts
+
+Milestone status: **Planned** · estimate 10–16 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 4.1 | Select terminals | Planned |  |
+| 4.2 | Sample line clearance | Planned |  |
+| 4.3 | Place towers | Planned |  |
+| 4.4 | Generate cable loops | Planned |  |
+| 4.5 | Orient stations | Planned |  |
+| 4.6 | Build seat variants | Planned |  |
+| 4.7 | Animate circulation | Planned |  |
+| 4.8 | Derive dispatch and capacity | Planned |  |
+| 4.9 | Validate placement and quote construction | Planned |  |
+| 4.10 | Add controls and status | Planned |  |
+
+## M5 · NPC movement
+
+Milestone status: **Planned** · estimate 10–18 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 5.1 | Generate a seeded guest roster | Planned |  |
+| 5.2 | Add miniature skiers and snowboarders | Planned |  |
+| 5.3 | Move by path distance | Planned |  |
+| 5.4 | Add varied turns | Planned |  |
+| 5.5 | Adjust speed by pitch and skill | Planned |  |
+| 5.6 | Add local spacing | Planned |  |
+| 5.7 | Form a boarding queue | Planned |  |
+| 5.8 | Board and ride | Planned |  |
+| 5.9 | Unload and descend | Planned |  |
+| 5.10 | Run 100 and 500 guest trials | Planned |  |
+
+## M6 · Decisions and routing
+
+Milestone status: **Planned** · estimate 8–15 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 6.1 | Define guest profiles | Planned |  |
+| 6.2 | Build directed connections | Planned |  |
+| 6.3 | Find reachable paths | Planned |  |
+| 6.4 | Select suitable runs | Planned |  |
+| 6.5 | Estimate waits and choose alternatives | Planned |  |
+| 6.6 | Evolve hunger, fatigue and spending intent | Planned |  |
+| 6.7 | Record satisfaction drivers | Planned |  |
+| 6.8 | Manage arrivals, closures and exits | Planned |  |
+| 6.9 | Inspect a guest | Planned |  |
+
+## M7 · Facilities
+
+Milestone status: **Planned** · estimate 6–12 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 7.1 | Place footprints | Planned |  |
+| 7.2 | Validate grounding and overlap | Planned |  |
+| 7.3 | Create the base lodge | Planned |  |
+| 7.4 | Serve meals | Planned |  |
+| 7.5 | Process ticket requests | Planned |  |
+| 7.6 | Rent equipment | Planned |  |
+| 7.7 | Handle parking | Planned |  |
+| 7.8 | Integrate staffing and queues | Planned |  |
+
+## M8 · Business simulation
+
+Milestone status: **Planned** · estimate 8–14 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 8.1 | Implement the ledger | Planned |  |
+| 8.2 | Load the inherited scenario and enforce construction budgets | Planned |  |
+| 8.3 | Sell day tickets | Planned |  |
+| 8.4 | Sell and scan passes | Planned |  |
+| 8.5 | Post food sales and costs | Planned |  |
+| 8.6 | Post rentals and parking | Planned |  |
+| 8.7 | Pay staff | Planned |  |
+| 8.8 | Meter lift energy, grooming, overhead and depreciation | Planned |  |
+| 8.9 | Settle and report periods | Planned |  |
+| 8.10 | Handle financing, recovery and scenario results | Planned |  |
+
+## M9 · Calendar and weather
+
+Milestone status: **Planned** · estimate 6–12 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 9.1 | Extend the clock with dates | Planned |  |
+| 9.2 | Add pause and speed controls | Planned |  |
+| 9.3 | Schedule opening, last rides and close | Planned |  |
+| 9.4 | Apply weekend and holiday demand | Planned |  |
+| 9.5 | Generate seeded weather sequences | Planned |  |
+| 9.6 | Expose temperature, precipitation and wind | Planned |  |
+| 9.7 | Apply weather effects | Planned |  |
+| 9.8 | Present a seven-day forecast | Planned |  |
+
+## M10 · Snow operations
+
+Milestone status: **Planned** · estimate 8–15 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 10.1 | Add a snow grid | Planned |  |
+| 10.2 | Adjust temperature by elevation | Planned |  |
+| 10.3 | Accumulate natural snow | Planned |  |
+| 10.4 | Model exposure and melt | Planned |  |
+| 10.5 | Apply traffic compaction | Planned |  |
+| 10.6 | Place snow guns | Planned |  |
+| 10.7 | Enforce production constraints | Planned |  |
+| 10.8 | Schedule groomers | Planned |  |
+| 10.9 | Apply opening rules | Planned |  |
+
+## M11 · Management interface
+
+Milestone status: **Planned** · estimate 8–14 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 11.1 | Integrate the HUD | Planned |  |
+| 11.2 | Consolidate build tools | Planned |  |
+| 11.3 | Add financial trends | Planned |  |
+| 11.4 | Show guest segments | Planned |  |
+| 11.5 | Map waits | Planned |  |
+| 11.6 | Map crowding | Planned |  |
+| 11.7 | Integrate terrain, connectivity and snow overlays | Planned |  |
+| 11.8 | Prioritize alerts | Planned |  |
+
+## M12 · Saves and progression
+
+Milestone status: **Planned** · estimate 5–10 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 12.1 | Version the save schema | Planned |  |
+| 12.2 | Restore construction | Planned |  |
+| 12.3 | Restore finances and calendar | Planned |  |
+| 12.4 | Restore guests, weather and snow | Planned |  |
+| 12.5 | Add rotating autosaves | Planned |  |
+| 12.6 | Unlock upgrades | Planned |  |
+| 12.7 | Add new game, continue and sandbox | Planned |  |
+
+## M13 · Scale and stability
+
+Milestone status: **Planned** · estimate 8–16 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 13.1 | Establish reproducible benchmarks | Planned |  |
+| 13.2 | Pool frequently recreated guest views | Planned |  |
+| 13.3 | Batch repeated geometry where profiling warrants it | Planned |  |
+| 13.4 | Add distance-based detail | Planned |  |
+| 13.5 | Reduce distant visual updates | Planned |  |
+| 13.6 | Cache routes | Planned |  |
+| 13.7 | Stress increasing loads | Planned |  |
+| 13.8 | Run a multi-day soak test | Planned |  |
+
+## M14 · Demo preparation
+
+Milestone status: **Planned** · estimate 12–25 h
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 14.1 | Refine buildings | Planned |  |
+| 14.2 | Refine lifts | Planned |  |
+| 14.3 | Refine guests | Planned |  |
+| 14.4 | Add weather effects | Planned |  |
+| 14.5 | Add bounded tracks | Planned |  |
+| 14.6 | Mix audio | Planned |  |
+| 14.7 | Guide the first session | Planned |  |
+| 14.8 | Produce desktop builds | Planned |  |
