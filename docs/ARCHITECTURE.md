@@ -47,6 +47,26 @@ Lengths are meters, time is seconds; Core uses doubles.
 - Compass conventions for later steps: north is +Z, east is +X. Slope, grade sign and aspect are defined
   in Step 1.6.
 
+## Art direction
+
+Owner's target (2026-12-26): a bright, clean, cheerful miniature mountain. The feel matters, not any one
+reference; every model, palette and interface stays original (design doc §1). Rules for each step:
+
+- **Snow** — bright, nearly pure white in sunlight; shadows cool blue-violet and soft, never grey or
+  dirty; gentle faceting that reads as planes, not as hard low-poly. Contrast is moderate: slopes are
+  readable from shading alone, but the overall image stays light.
+- **Light and sky** — a clear day by default: warm sun, cool skylight, a vertical sky gradient and
+  soft shadows. Distance haze tints far terrain towards the sky colour so the mountain reads as large.
+- **Rock and trees** — rock a muted warm grey-brown; conifers dark, saturated green, simple faceted
+  shapes. Both give strong contrast with the snow and readable silhouettes at every zoom.
+- **Guests** — small, rounded, chunky figures without facial detail; plain bright jackets and trousers
+  from a varied palette, so each guest reads as a coloured dot on white from far away and as a
+  character close up. Motion carries the life (turns, pole plants, chairs swinging).
+- **Lifts and buildings** — simple, clear construction; mostly neutral (steel, wood, white) with one or
+  two strong accent colours per kind (for example red chairs, a coloured roof).
+- **Readability first** — anything the player manages (queues, runs, lifts, guests) must stand out
+  against snow without overlays; decoration never hides it. Effects (fog, bloom, snowfall) stay subtle.
+
 ## Implemented systems
 
 ### Terrain grid and chunks (`Core/Terrain`, `Runtime/Terrain`)
@@ -219,9 +239,27 @@ Lengths are meters, time is seconds; Core uses doubles.
   `ForestLayout.Version` = 1; default seed: 7,813 trees, checksum `0x8E576B25103B2FD8` (.NET 10 = Unity).
 - `ForestView` (on the bootstrap `Terrain` object, added by setup with `Materials/Conifer.mat`,
   instancing on) rebuilds on `TerrainView.Built`: one runtime object per tree under a `Forest` child
-  (`DontSave`), sharing six variant meshes and one material. Terrain + forest build ≈ 0.35 s. Not yet
-  excluded from the base pad (34 trees on it) — clearings and protected sites are Step 2.5; batching is
-  Step 2.7.
+  (`DontSave`), sharing six variant meshes and one material. Terrain + forest build ≈ 0.35 s. Batching
+  is Step 2.7.
+
+### Exclusion masks and starter sites (`Core/Spatial/ExclusionMask.cs`, `Core/Terrain/StarterSites.cs`)
+- `ExclusionZone`: a named rectangle or straight corridor (segment + width, round ends), `Protected`
+  (starter assets) or `Clearing` (cut land), with a feather width; `DistanceTo` is 0 inside (IEEE-exact).
+  `ExclusionMask.TreeFactorAt(point, clearance)` = the smallest over zones of smoothstep(clearance,
+  clearance + feather, distance): 0 inside a zone and within `ForestSettings.ExclusionClearanceMeters`
+  (4 m, so no canopy overhangs it), 1 beyond the feather. `TryFindZone` reports protected zones first.
+- `ForestLayout.Generate(..., exclusions)` multiplies the keep probability by the factor; the draws per
+  cell are unchanged, so a mask only removes trees (unmasked forest and its golden value unchanged), and
+  trees beyond every zone's clearance + feather are exactly the unmasked ones.
+- `StarterSites.Plan(mountain)` (provisional defaults in `StarterSiteSettings`): the base pad (feather
+  12 m); the starter double chair's lift line, 20 m wide, straight north from the lower station center
+  for 600 m (feather 6 m); the top station footprint 16 × 12 m with 8 m clearance (feather 10 m). Default
+  seed: top at map (1,188, 986) m, 648.9 m, rise 222 m (seeds 1–10: 145–197 m). The top site is not
+  levelled — that is construction (M4). The exact starter lift and runs come with Step 8.2.
+- `ForestView` builds the mask from the starter sites (when the terrain came from the generator and
+  `protectStarterSites` is on) plus `AddClearing` / `RemoveClearing` zones, which survive terrain rebuilds.
+  Default seed: 80 of 7,813 trees removed (7,733 left, checksum `0xA1F9D84B1C131AE1`, .NET 10 = Unity).
+- The inspection panel shows "Land protected — <zone>", "cleared — <zone>" or "open" under the pointer.
 
 ### Simulation clock (`Core/Simulation/SimulationClock.cs`)
 - Fixed tick, default 0.1 simulated seconds; speed default 1.0, range (0, 100]; `Pause()` stops time.
@@ -292,6 +330,8 @@ Lengths are meters, time is seconds; Core uses doubles.
 | D21 | 2026-12-26 | Rock decided per sample from the overlay slope with a threshold (32°) and soft band, shown per facet through the terrain texture | One rule for display and any future query (coverage = share of samples ≥ threshold, so raising it never adds rock); per-facet mixing keeps the low-poly look; the threshold changes at runtime without new meshes |
 | D22 | 2026-12-26 | Conifers generated procedurally in Core from a variant number (three forms, six standard variations), flat-shaded with per-part vertex colors and one shared vertex-color shader | Original shapes with no external assets or licenses; mesh data is testable without Unity; one material for every tree keeps batching simple later |
 | D23 | 2026-12-26 | Trees placed on a jittered cell grid with a fixed number of random draws per cell, using grades and IEEE-exact arithmetic, with a golden checksum | Positions will matter to trails and clearings, so they must reproduce on every runtime; fixed draws make thinning and local edits stable; one tree per cell gives a guaranteed minimum spacing without a costly Poisson search |
+| D24 | 2026-12-26 | Art direction: bright, clean miniature mountain — white snow with soft blue shadows, warm sun, sky gradient and haze, rounded brightly dressed guests, simple lifts with accent colours | Owner's choice of feel; all models, palettes and interfaces stay original. Snow contrast and brightness are retuned together with lighting in Step 2.6; guests, lifts and buildings follow it from their first version |
+| D25 | 2026-12-26 | Tree exclusion as named zones (rectangles, corridors) scaling the keep probability, with a 4 m trunk clearance; starter sites protected by default: base pad, a 600 m lift line straight north from the lower station and its top station | Clearings and protected sites can only remove trees, never shift the forest; trails and buildings later add zones of the same kind; the starter lift layout is a provisional default for the inherited scenario (Step 8.2) |
 
 ## Package dependencies
 

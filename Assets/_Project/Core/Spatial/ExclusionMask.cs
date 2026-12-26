@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+
+namespace ChairliftCo.Core.Spatial
+{
+    /// <summary>Why an area is kept free.</summary>
+    public enum ExclusionKind
+    {
+        /// <summary>Reserved for a starter asset (base pad, lift line, top station); never planted.</summary>
+        Protected,
+
+        /// <summary>Cleared land (a trail, a meadow cut by the player); trees removed.</summary>
+        Clearing,
+    }
+
+    /// <summary>
+    /// One area kept free of trees: an axis-aligned rectangle or a straight corridor (a segment with a
+    /// half width, round at the ends). Distances use only IEEE-exact arithmetic.
+    /// </summary>
+    public readonly struct ExclusionZone
+    {
+        readonly bool _isCorridor;
+        readonly MapRect _rect;
+        readonly MapPoint _start;
+        readonly MapPoint _end;
+        readonly double _halfWidth;
+
+        ExclusionZone(string name, ExclusionKind kind, bool isCorridor, MapRect rect, MapPoint start, MapPoint end, double halfWidth, double feather)
+        {
+            if (!(feather >= 0.0 && feather <= 200.0)) throw new ArgumentOutOfRangeException(nameof(feather), feather, "Must be 0–200 m.");
+            Name = name ?? throw new ArgumentNullException(nameof(name));
+            Kind = kind;
+            _isCorridor = isCorridor;
+            _rect = rect;
+            _start = start;
+            _end = end;
+            _halfWidth = halfWidth;
+            FeatherMeters = feather;
+        }
+
+        /// <summary>A rectangle kept free; trees thin out over <paramref name="featherMeters"/> beyond its edge.</summary>
+        public static ExclusionZone Rect(string name, ExclusionKind kind, MapRect rect, double featherMeters) =>
+            new ExclusionZone(name, kind, false, rect, default, default, 0.0, featherMeters);
+
+        /// <summary>A corridor of total width <paramref name="widthMeters"/> centered on the segment start–end.</summary>
+        public static ExclusionZone Corridor(string name, ExclusionKind kind, MapPoint start, MapPoint end, double widthMeters, double featherMeters)
+        {
+            if (!(widthMeters > 0.0 && widthMeters <= 500.0)) throw new ArgumentOutOfRangeException(nameof(widthMeters), widthMeters, "Must be 0–500 m.");
+            return new ExclusionZone(name, kind, true, default, start, end, 0.5 * widthMeters, featherMeters);
+        }
+
+        public string Name { get; }
+        public ExclusionKind Kind { get; }
+        public bool IsCorridor => _isCorridor;
+
+        /// <summary>The rectangle (rectangles only).</summary>
+        public MapRect Bounds => _rect;
+
+        /// <summary>Corridor center line (corridors only).</summary>
+        public MapPoint Start => _start;
+        public MapPoint End => _end;
+        public double WidthMeters => 2.0 * _halfWidth;
+
+        /// <summary>Width of the soft edge outside the zone over which trees thin out.</summary>
+        public double FeatherMeters { get; }
+
+        /// <summary>Distance from the zone's edge; 0 inside.</summary>
+        public double DistanceTo(MapPoint point)
+        {
+            if (!_isCorridor) return _rect.DistanceTo(point);
+
+            double dx = _end.East - _start.East, dy = _end.North - _start.North;
+            double px = point.East - _start.East, py = point.North - _start.North;
+            double lengthSquared = dx * dx + dy * dy;
+            double t = lengthSquared > 0.0 ? (px * dx + py * dy) / lengthSquared : 0.0;
+            if (t < 0.0) t = 0.0;
+            else if (t > 1.0) t = 1.0;
+            double ex = px - t * dx, ey = py - t * dy;
+            double d = Math.Sqrt(ex * ex + ey * ey) - _halfWidth;
+            return d > 0.0 ? d : 0.0;
+        }
+
+        public bool Contains(MapPoint point) => DistanceTo(point) <= 0.0;
+    }
+
+    /// <summary>
+    /// Areas kept free of trees. <see cref="TreeFactorAt"/> multiplies tree density: 0 inside a zone and
+    /// within a clearance beyond its edge (so no canopy overhangs it), rising smoothly to 1 across the zone's
+    /// feather. Adding a zone can only remove trees, never move or add them.
+    /// </summary>
+    public sealed class ExclusionMask
+    {
+        readonly List<ExclusionZone> _zones = new List<ExclusionZone>();
+
+        public ExclusionMask() { }
+
+        public ExclusionMask(IEnumerable<ExclusionZone> zones)
+        {
+            if (zones == null) throw new ArgumentNullException(nameof(zones));
+            _zones.AddRange(zones);
+        }
+
+        public IReadOnlyList<ExclusionZone> Zones => _zones;
+
+        public void Add(ExclusionZone zone) => _zones.Add(zone);
+
+        /// <summary>Removes every zone with this name; returns how many were removed.</summary>
+        public int Remove(string name) => _zones.RemoveAll(z => z.Name == name);
+
+        /// <summary>
+        /// Tree density factor in [0, 1]: smoothstep from <paramref name="clearanceMeters"/> to clearance +
+        /// feather of the distance to each zone, taking the smallest over all zones.
+        /// </summary>
+        public double TreeFactorAt(MapPoint point, double clearanceMeters)
+        {
+            double factor = 1.0;
+            foreach (var zone in _zones)
+            {
+                double d = zone.DistanceTo(point) - clearanceMeters;
+                double f;
+                if (d <= 0.0) f = 0.0;
+                else if (d >= zone.FeatherMeters) f = 1.0;
+                else
+                {
+                    double t = d / zone.FeatherMeters;
+                    f = t * t * (3.0 - 2.0 * t);
+                }
+
+                if (f < factor) factor = f;
+                if (factor <= 0.0) return 0.0;
+            }
+
+            return factor;
+        }
+
+        /// <summary>The first zone containing the point, if any (protected zones first).</summary>
+        public bool TryFindZone(MapPoint point, out ExclusionZone zone)
+        {
+            foreach (var kind in new[] { ExclusionKind.Protected, ExclusionKind.Clearing })
+            foreach (var z in _zones)
+            {
+                if (z.Kind != kind || !z.Contains(point)) continue;
+                zone = z;
+                return true;
+            }
+
+            zone = default;
+            return false;
+        }
+
+        public bool IsProtected(MapPoint point) => TryFindZone(point, out var zone) && zone.Kind == ExclusionKind.Protected;
+    }
+}

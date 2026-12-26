@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 2.4 — Distribute trees by slope and elevation
+- **Last verified step:** 2.5 — Create clearings and protect starter sites
 - **Milestone:** M2 · Landscape and art direction — in progress (M0, M1 Verified 2026-12-25)
-- **Next assignment:** M2 Step 2.5 — Create clearings and protect starter sites
+- **Next assignment:** M2 Step 2.6 — Tune light, sky, shadows and haze (with the snow retune from D24)
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -28,6 +28,31 @@
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 2.5 · Create clearings and protect starter sites — Verified (batch) · not yet looked at in the editor
+- Acceptance: check exclusion masks.
+- `Core/Spatial/ExclusionMask` (`ExclusionZone`, `ExclusionKind`), `Core/Terrain/StarterSites`
+  (`StarterSiteSettings`); `ForestLayout.Generate` takes a mask; `ForestView` protects starter sites and
+  takes clearings; inspection panel line "Land …". Art direction section and D24 added to ARCHITECTURE.
+- Masks: rectangle and corridor distances (inside, beside, round ends, diagonal, zero length); tree factor
+  0 within the clearance, 0.5 mid-feather, monotonic, strictest zone wins, zero feather is a sharp edge;
+  protected zones reported first; invalid zones throw.
+- Starter sites (default seed): lift line straight north from the lower station center, top 600 m north
+  at 648.9 m (rise 222 m); pad, station, lodge, lot and top station corners and the whole lift line are
+  protected; 40 m beside the upper line is open; reproducible; seeds 1–10 stay on the map, clear of the
+  base, rising > 100 m.
+- Forest: starter forest 7,733 trees, checksum `0xA1F9D84B1C131AE1` (.NET 10 = Unity); the mask only
+  removes trees (80 of 7,813; 34 stood on the pad before); nearest trunk 7.1 m from a site (> 4 m
+  clearance); beyond every feather the forest is identical; a test trail corridor removes exactly the
+  trees inside it, keeping order. `ForestView`: no tree object in any zone; clearings survive terrain
+  rebuilds and removing one restores the original checksum; starter protection off or a plain height
+  field gives the unmasked forest.
+- Renders (batch, temporary capture script, not committed): base, lift line from below, from above and
+  top station — the pad and a straight cleared strip up the slope are visible among the trees.
+- `tools/verify.sh setup all`: EditMode 278/278, PlayMode 4/4, macOS build success, 0 warnings; setup
+  "already up to date".
+- Not verified: editor look. The lift line reads clearly near the base but faintly from high above,
+  because the forest is sparse (one tree per 14 m cell); revisit density with batching (Step 2.7).
 
 ### 2.4 · Distribute trees by slope and elevation — Verified (batch) · not yet looked at in the editor
 - Acceptance: reproduce positions from the seed.

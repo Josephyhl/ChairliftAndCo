@@ -5,6 +5,7 @@ using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Viewing;
 using ChairliftCo.Runtime.Spatial;
 using ChairliftCo.Runtime.Terrain;
+using ChairliftCo.Runtime.Vegetation;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -105,6 +106,13 @@ namespace ChairliftCo.Runtime.Inspection
             return lines;
         }
 
+        /// <summary>Whether the point lies in a protected starter site, a clearing or open land.</summary>
+        public static string DescribeLand(ExclusionMask mask, MapPoint point)
+        {
+            if (mask == null || !mask.TryFindZone(point, out var zone)) return "Land      open";
+            return (zone.Kind == ExclusionKind.Protected ? "Land      protected — " : "Land      cleared — ") + zone.Name;
+        }
+
         public static string Compass(double bearingDegrees)
         {
             int index = (int)System.Math.Floor((bearingDegrees + 22.5) / 45.0) % 8;
@@ -121,12 +129,14 @@ namespace ChairliftCo.Runtime.Inspection
             }
 
             var camera = viewCamera != null ? viewCamera : Camera.main;
-            GUILayout.BeginArea(new Rect(12, 12, 400, 360), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(12, 12, 400, 380), GUI.skin.box);
             GUILayout.Label("Terrain inspection", _style);
 
             if (Current.HasValue)
             {
                 foreach (var line in Describe(Current.Value, terrain.SlopeWindowMeters)) GUILayout.Label(line, _style);
+                var forest = terrain.GetComponent<ForestView>();
+                if (forest != null) GUILayout.Label(DescribeLand(forest.Exclusions, Current.Value.Point), _style);
             }
             else
             {

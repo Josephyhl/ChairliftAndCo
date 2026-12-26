@@ -39,6 +39,9 @@ namespace ChairliftCo.Core.Vegetation
         /// <summary>Window over which the slope at a tree is measured (as the slope overlay).</summary>
         public double SlopeWindowMeters { get; set; } = 8.0;
 
+        /// <summary>No trunk this close to an exclusion zone, so no canopy overhangs it.</summary>
+        public double ExclusionClearanceMeters { get; set; } = 4.0;
+
         internal void Validate()
         {
             if (!(CellMeters >= 4.0 && CellMeters <= 100.0)) throw new ArgumentOutOfRangeException(nameof(CellMeters), CellMeters, "Must be 4–100 m.");
@@ -49,6 +52,7 @@ namespace ChairliftCo.Core.Vegetation
             if (!(PatchWavelengthMeters > 0.0)) throw new ArgumentOutOfRangeException(nameof(PatchWavelengthMeters), PatchWavelengthMeters, "Must be positive.");
             if (!(PatchCover >= 0.0 && PatchCover <= 1.0)) throw new ArgumentOutOfRangeException(nameof(PatchCover), PatchCover, "Must be 0–1.");
             if (!(SlopeWindowMeters > 0.0)) throw new ArgumentOutOfRangeException(nameof(SlopeWindowMeters), SlopeWindowMeters, "Must be positive.");
+            if (!(ExclusionClearanceMeters >= 0.0 && ExclusionClearanceMeters <= 20.0)) throw new ArgumentOutOfRangeException(nameof(ExclusionClearanceMeters), ExclusionClearanceMeters, "Must be 0–20 m.");
         }
     }
 
@@ -82,14 +86,16 @@ namespace ChairliftCo.Core.Vegetation
     /// arithmetic (no trig or exp), the terrain's own height interpolation and the
     /// <see cref="RandomStreams.Forest"/> stream, so a seed gives the same trees bit for bit on every
     /// runtime. Every cell draws the same number of random values whether or not it gets a tree, so a
-    /// local change (e.g. terrain edited later) never shifts trees elsewhere.
+    /// local change (e.g. terrain edited later) never shifts trees elsewhere. An
+    /// <see cref="ExclusionMask"/> scales the keep probability, so clearings and protected sites only ever
+    /// remove trees from the unmasked forest.
     /// </summary>
     public static class ForestLayout
     {
         /// <summary>Increase when the placement rule changes on purpose (and update the golden checksum).</summary>
         public const int Version = 1;
 
-        public static IReadOnlyList<PlacedTree> Generate(TerrainQuery query, int seed, ForestSettings settings = null)
+        public static IReadOnlyList<PlacedTree> Generate(TerrainQuery query, int seed, ForestSettings settings = null, ExclusionMask exclusions = null)
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             settings ??= new ForestSettings();
@@ -128,6 +134,7 @@ namespace ChairliftCo.Core.Vegetation
                 double grade = query.SlopeAt(point, settings.SlopeWindowMeters).Grade;
                 double patch = patches.Sample(east / settings.PatchWavelengthMeters, north / settings.PatchWavelengthMeters);
                 double density = DensityAt(settings, grade, elevation, patch);
+                if (exclusions != null && density > 0.0) density *= exclusions.TreeFactorAt(point, settings.ExclusionClearanceMeters);
                 if (!(keep < density)) continue;
 
                 var form = PickForm(formRoll, (elevation - minElevation) / (settings.TreelineMeters - minElevation));
