@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 2.1 — Add faceted snow shading
+- **Last verified step:** 2.2 — Expose steep rock
 - **Milestone:** M2 · Landscape and art direction — in progress (M0, M1 Verified 2026-12-25)
-- **Next assignment:** M2 Step 2.2 — Expose steep rock
+- **Next assignment:** M2 Step 2.3 — Create original conifer variations
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -28,6 +28,26 @@
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 2.2 · Expose steep rock — Verified (batch) · not yet looked at in the editor
+- Acceptance: changing the threshold changes coverage predictably.
+- `Core/Terrain/RockCover.cs` (`RockSettings`, `RockCover`), `SlopeOverlayMap.DegreesAtIndex`;
+  `TerrainView` rock threshold/blend fields, `Rock`, `SetRockThreshold`; terrain texture now RGFloat
+  (height, rock weight); snow shader mixes `_RockColor` per facet.
+- Predictable coverage (default seed, every threshold 0–90°): rock samples equal the count of samples
+  at least that steep, coverage never rises with the threshold, 100 % at 0° and 0 % at 90°, and the blend
+  width does not change it. Weights: 0 below the band, 1 above, 0.5 at the threshold, monotonic; planes
+  are all rock below their slope and none above. Default seed: 5.14 % at 32° (28° 13.59 %, 36° 0.90 %);
+  base pad all snow.
+- Rendered (real shader, top-down): a 35° plane is rock in every pixel at a 30° threshold and
+  pixel-identical to plain snow at 40°; on a ramp whose slope grows eastward the rock edge appears at
+  993.3 m for 25° (predicted 994.7 m) and 1,009.2 m for 30° (predicted 1,008.2 m), rock share of view
+  57.5 % / 37.5 %.
+- Renders (batch, temporary capture script, not committed): home and south face at 28°, 32°, 36° — rock
+  on the steepest walls where the overlay shows extreme ground, grey snow-dusted facets at the edges.
+- `tools/verify.sh setup all`: EditMode 229/229, PlayMode 4/4, macOS build success, 0 warnings.
+- Not verified: the look in the editor; the inspection panel does not show rock yet; rock color and
+  amount may be retuned with light and haze in Step 2.6.
 
 ### 2.1 · Add faceted snow shading — Verified (batch) · not yet looked at in the editor
 - Acceptance: inspect adjacent chunks in sunlight.

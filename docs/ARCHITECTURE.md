@@ -75,6 +75,16 @@ Lengths are meters, time is seconds; Core uses doubles.
   `_Faceting` 0 returns to smooth vertex normals. Passes: forward (main-light shadows, fog),
   ShadowCaster, DepthOnly, DepthNormals. Per-renderer property blocks keep chunks out of the SRP
   Batcher (100 draws; revisit with batching in Step 2.7).
+- Exposed rock (Step 2.2, `Core/Terrain/RockCover.cs`): `RockSettings` (threshold 32°, blend 4°) give
+  each sample a rock weight from the overlay's slope (8 m window): 0 below threshold − 2°, 1 above
+  threshold + 2°, smoothstep between, exactly 0.5 at the threshold. A sample is rock when its slope is
+  ≥ the threshold, so `RockCover.Coverage` at threshold t is exactly the share of samples at least t steep
+  (blend only softens the look). The weights go into the green channel of `TerrainView.HeightTexture`
+  (now RGFloat: height, rock); a facet mixes `_RockColor` in by the mean weight of its three corners, so
+  rock follows the facets and edge facets read as snow-dusted rock. `TerrainView.SetRockThreshold`
+  recomputes the weights and refills the texture without rebuilding meshes (also from the inspector
+  while the terrain is shown). Default seed: 5.14 % rock at 32° (13.59 % at 28°, 0.90 % at 36°); the base
+  pad stays snow.
 
 ### Mountain generator (`Core/Terrain/MountainGenerator.cs`, `Core/Randomness`)
 - `MountainGenerator.Generate(frame, settings)` → `GeneratedMountain` (height field, seed, generator
@@ -242,6 +252,7 @@ Lengths are meters, time is seconds; Core uses doubles.
 | D18 | 2026-12-25 | Generator v4: peak 940–970 m (owner choice), summit at v 0.90, valley heads lowered and faded in; M1 gate checked by a corridor search with the 30 m slope window | At 1,060–1,090 m no summit-to-base route stayed under 30° (gentlest 31.1°); profile changes alone moved it by about 1°, while lowering the peak to 940–970 m gives 26.4° on the default seed and ≤ 28.6° on 63 seeds |
 | D19 | 2026-12-25 | Faceted snow as lighting from a jittered coarse facet lattice read from a per-view height texture, not by changing the mesh | The 4 m mesh is too smooth for visible facets, and the mesh must stay exactly what `TerrainQuery` interpolates; whole-sample lattice corners keep facets on true heights, and one global lattice makes chunk borders seamless by construction |
 | D20 | 2026-12-25 | `verify.sh` runs tests with the GPU (`-nographics` only for compile, setup and build); rendering tests assume a graphics device | Shading can only be checked by rendering; with the Null device the tests are inconclusive instead of failing |
+| D21 | 2026-12-26 | Rock decided per sample from the overlay slope with a threshold (32°) and soft band, shown per facet through the terrain texture | One rule for display and any future query (coverage = share of samples ≥ threshold, so raising it never adds rock); per-facet mixing keeps the low-poly look; the threshold changes at runtime without new meshes |
 
 ## Package dependencies
 

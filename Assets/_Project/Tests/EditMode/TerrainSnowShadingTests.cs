@@ -14,6 +14,7 @@ namespace ChairliftCo.Tests.EditMode
     /// <summary>
     /// Step 2.1: faceted snow shading. Acceptance: "inspect adjacent chunks in sunlight" — rendered
     /// with the real shader through URP, looking straight down at the corner where four chunks meet.
+    /// Step 2.2: exposed rock on the same renders. Snow-only checks turn rock off (threshold 90°).
     /// </summary>
     public class TerrainSnowShadingTests
     {
@@ -174,12 +175,13 @@ namespace ChairliftCo.Tests.EditMode
 
             Assert.AreEqual(frame.SamplesPerSide, texture.width);
             Assert.AreEqual(frame.SamplesPerSide, texture.height);
-            Assert.AreEqual(TextureFormat.RFloat, texture.format);
+            Assert.AreEqual(TextureFormat.RGFloat, texture.format);
             Assert.AreEqual(FilterMode.Point, texture.filterMode);
             var texels = texture.GetPixelData<float>(0);
             for (int i = 0; i < view.HeightField.SampleCount; i++)
             {
-                if (texels[i] != view.HeightField.GetAtIndex(i)) Assert.Fail($"texel {i} differs from its sample");
+                if (texels[2 * i] != view.HeightField.GetAtIndex(i)) Assert.Fail($"texel {i}: height differs from its sample");
+                if (texels[2 * i + 1] != view.Rock.WeightAtIndex(i)) Assert.Fail($"texel {i}: rock differs from the rock cover");
             }
 
             var properties = new MaterialPropertyBlock();
@@ -195,6 +197,85 @@ namespace ChairliftCo.Tests.EditMode
             view.Clear();
             Assert.IsNull(view.HeightTexture);
             Assert.IsTrue(texture == null, "the texture is destroyed with the chunks");
+        }
+
+        // Step 2.2 · rock
+
+        [Test]
+        public void SteepPlane_IsRockBelowItsSlopeAndSnowAbove()
+        {
+            var view = BuildTerrain(map => 200.0 + Math.Tan(35.0 * Math.PI / 180.0) * map.North, rockThreshold: 90.0);
+            var snow = RenderTopDown();
+            Object.DestroyImmediate(_camera);
+            view.SetRockThreshold(30.0);
+            var rock = RenderTopDown();
+            Object.DestroyImmediate(_camera);
+            view.SetRockThreshold(40.0);
+            var snowAgain = RenderTopDown();
+
+            int rockPixels = CountRockPixels(rock, snow), snowPixels = CountRockPixels(snowAgain, snow);
+            CollectionAssert.AreEqual(snow.GetPixels32(), snowAgain.GetPixels32(), "above its slope the plane is plain snow");
+            Object.DestroyImmediate(snow);
+            Object.DestroyImmediate(rock);
+            Object.DestroyImmediate(snowAgain);
+
+            Assert.AreEqual(ImageSize * ImageSize, rockPixels, "a 35° plane is all rock at a 30° threshold");
+            Assert.AreEqual(0, snowPixels);
+        }
+
+        [Test]
+        public void RockEdge_MovesToWhereTheThresholdPredicts([Values(25.0, 30.0)] double threshold)
+        {
+            // Slope grows eastward: grade 0.18 at the west edge of the view to 0.84 at the east edge.
+            var view = BuildTerrain(Ramp, facetSamples: 1, jitter: 0f, rockThreshold: 90.0);
+            var snow = RenderTopDown();
+            Object.DestroyImmediate(_camera);
+            view.SetRockThreshold(threshold, 0.0);
+            var image = RenderTopDown();
+
+            double predictedEast = RampEastAtDegrees(threshold);
+            int row = ImageSize / 2 + 9;
+            int firstRock = -1;
+            for (int x = 0; x < ImageSize; x++)
+            {
+                if (IsRock(image.GetPixel(x, row), snow.GetPixel(x, row))) { firstRock = x; break; }
+            }
+            int rockPixels = CountRockPixels(image, snow);
+            Object.DestroyImmediate(snow);
+            Object.DestroyImmediate(image);
+
+            double foundEast = ChunkCornerMeters - HalfViewMeters + (firstRock + 0.5) * (2.0 * HalfViewMeters / ImageSize);
+            TestContext.WriteLine($"{threshold}°: rock from east {foundEast:0.0} m, predicted {predictedEast:0.0} m, rock share of view {rockPixels / (double)(ImageSize * ImageSize):P1}");
+            Assert.That(firstRock, Is.GreaterThan(0), "snow on the gentle west side");
+            Assert.AreEqual(predictedEast, foundEast, MapFrame.Default.SampleSpacingMeters + 0.5, "edge within one sample of the prediction");
+
+            double predictedShare = (ChunkCornerMeters + HalfViewMeters - predictedEast) / (2.0 * HalfViewMeters);
+            Assert.AreEqual(predictedShare, rockPixels / (double)(ImageSize * ImageSize), 0.06, "rock share of the view");
+            Assert.AreEqual(threshold, view.Rock.Settings.ThresholdDegrees);
+        }
+
+        static double Ramp(MapPoint map)
+        {
+            double d = map.East - (ChunkCornerMeters - HalfViewMeters);
+            return 300.0 + 0.18 * d + 0.004125 * d * d; // grade 0.18 + 0.00825 d
+        }
+
+        static double RampEastAtDegrees(double degrees) =>
+            ChunkCornerMeters - HalfViewMeters + (Math.Tan(degrees * Math.PI / 180.0) - 0.18) / 0.00825;
+
+        /// <summary>Rock is dark: much less light than plain snow rendered at the same pixel.</summary>
+        static bool IsRock(Color pixel, Color snow) => pixel.r + pixel.g + pixel.b < 0.75f * (snow.r + snow.g + snow.b);
+
+        static int CountRockPixels(Texture2D image, Texture2D snow)
+        {
+            var a = image.GetPixels();
+            var b = snow.GetPixels();
+            int count = 0;
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (IsRock(a[i], b[i])) count++;
+            }
+            return count;
         }
 
         // Fixture
@@ -238,7 +319,8 @@ namespace ChairliftCo.Tests.EditMode
 
         static double Tent(MapPoint map) => 600.0 - 0.4 * Math.Abs(map.North - CrestNorthMeters);
 
-        TerrainView BuildTerrain(Func<MapPoint, double> height, float faceting = 1f, int facetSamples = -1, float jitter = -1f)
+        TerrainView BuildTerrain(Func<MapPoint, double> height, float faceting = 1f, int facetSamples = -1, float jitter = -1f,
+            double rockThreshold = 90.0, double rockBlend = 0.0)
         {
             var frame = MapFrame.Default;
             var field = HeightField.Flat(frame, 0f);
@@ -258,6 +340,7 @@ namespace ChairliftCo.Tests.EditMode
             serialized.FindProperty("material").objectReferenceValue = _material;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             view.Build(field);
+            view.SetRockThreshold(rockThreshold, rockBlend);
 
             _light = new GameObject("Sun");
             var light = _light.AddComponent<Light>();

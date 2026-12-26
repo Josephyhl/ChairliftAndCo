@@ -9,6 +9,10 @@
 // TerrainView with _ChunkGrid = first column, first row, spacing, last sample index); the lattice is
 // global, so adjacent chunks cannot disagree at their border. Geometry, shadows and TerrainQuery are
 // unchanged; the offsets are cosmetic and use no simulation randomness.
+// Exposed rock (Step 2.2): _TerrainHeights.g holds each sample's rock weight (RockCover: 0 below the
+// slope threshold band, 1 above, 0.5 at the threshold). A facet takes the mean weight of its three
+// corners and mixes _RockColor in by that amount, so rock follows the facets (part-rock facets read as
+// snow-dusted rock). The threshold is set on TerrainView, not here.
 // Sunlit snow takes the main light's warm color; faces turned from the sun and cast shadows fall to a
 // cool blue shade color (art direction: "faceted snowy slopes ... blue shadows"). _Faceting blends back
 // to the smooth vertex normals (0 = smooth).
@@ -18,6 +22,7 @@ Shader "ChairliftCo/Terrain Snow"
     {
         _SnowColor ("Snow color", Color) = (0.94, 0.96, 1.0, 1)
         _ShadeColor ("Shade color (blue shadows)", Color) = (0.42, 0.55, 0.78, 1)
+        _RockColor ("Rock color", Color) = (0.30, 0.28, 0.27, 1)
         _Faceting ("Faceting (0 smooth, 1 flat facets)", Range(0, 1)) = 1
         [IntRange] _FacetSamples ("Facet size (sample cells)", Range(1, 16)) = 8
         _FacetJitter ("Facet irregularity", Range(0, 0.3)) = 0.25
@@ -35,6 +40,7 @@ Shader "ChairliftCo/Terrain Snow"
         CBUFFER_START(UnityPerMaterial)
             half4 _SnowColor;
             half4 _ShadeColor;
+            half4 _RockColor;
             half _Faceting;
             float _FacetSamples;
             float _FacetJitter;
@@ -133,8 +139,24 @@ Shader "ChairliftCo/Terrain Snow"
                 return normalize(n.y < 0.0 ? -n : n);
             }
 
-            // Object-space normal of the coarse facet containing this fragment.
-            float3 FacetNormalOS(float2 positionOS)
+            struct Facet
+            {
+                float3 normal; // object space, pointing up
+                float rock;    // mean rock weight of the three corners
+            };
+
+            float SampleRock(int2 s) { return LOAD_TEXTURE2D(_TerrainHeights, s).g; }
+
+            Facet MakeFacet(int2 a, int2 b, int2 c, float spacing)
+            {
+                Facet f;
+                f.normal = PlaneNormal(a, b, c, spacing);
+                f.rock = (SampleRock(a) + SampleRock(b) + SampleRock(c)) / 3.0;
+                return f;
+            }
+
+            // The coarse facet containing this fragment.
+            Facet FacetAt(float2 positionOS)
             {
                 float spacing = _ChunkGrid.z;
                 int last = (int)_ChunkGrid.w;
@@ -154,17 +176,21 @@ Shader "ChairliftCo/Terrain Snow"
                     int2 se = LatticeVertex(ij + int2(1, 0), k, reach, last);
                     int2 nw = LatticeVertex(ij + int2(0, 1), k, reach, last);
                     int2 ne = LatticeVertex(ij + int2(1, 1), k, reach, last);
-                    if (InTriangle(p, sw, nw, se)) return PlaneNormal(sw, nw, se, spacing);
-                    if (InTriangle(p, nw, ne, se)) return PlaneNormal(nw, ne, se, spacing);
+                    if (InTriangle(p, sw, nw, se)) return MakeFacet(sw, nw, se, spacing);
+                    if (InTriangle(p, nw, ne, se)) return MakeFacet(nw, ne, se, spacing);
                 }
 
-                return float3(0.0, 1.0, 0.0); // not reached for points on the map
+                Facet none; // not reached for points on the map
+                none.normal = float3(0.0, 1.0, 0.0);
+                none.rock = 0.0;
+                return none;
             }
 
             half4 Frag(Varyings input) : SV_Target
             {
                 half3 smooth = normalize(input.normalWS);
-                half3 facet = (half3)normalize(TransformObjectToWorldNormal(FacetNormalOS(input.positionOS)));
+                Facet f = FacetAt(input.positionOS);
+                half3 facet = (half3)normalize(TransformObjectToWorldNormal(f.normal));
                 half3 normal = normalize(lerp(smooth, facet, _Faceting));
 
                 Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
@@ -173,7 +199,8 @@ Shader "ChairliftCo/Terrain Snow"
                 half lambert = pow(saturate(dot(normal, light.direction)), _Contrast);
                 half sun = lambert * light.shadowAttenuation;
 
-                half3 color = _SnowColor.rgb * lerp(_ShadeColor.rgb, light.color, sun);
+                half3 albedo = lerp(_SnowColor.rgb, _RockColor.rgb, (half)saturate(f.rock));
+                half3 color = albedo * lerp(_ShadeColor.rgb, light.color, sun);
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1.0h);
             }

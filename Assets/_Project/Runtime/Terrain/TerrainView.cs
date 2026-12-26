@@ -30,6 +30,13 @@ namespace ChairliftCo.Runtime.Terrain
         [Tooltip("Horizontal window (meters) over which the overlay and inspection measure slope.")]
         [SerializeField, Min(1f)] float slopeWindowMeters = 8f;
 
+        [Header("Rock")]
+        [Tooltip("Slope (degrees, same window as the overlay) at which snow gives way to exposed rock.")]
+        [SerializeField, Range(0f, 90f)] float rockThresholdDegrees = (float)RockSettings.DefaultThresholdDegrees;
+
+        [Tooltip("Width (degrees) of the soft band around the rock threshold.")]
+        [SerializeField, Range(0f, 30f)] float rockBlendDegrees = (float)RockSettings.DefaultBlendDegrees;
+
         readonly List<GameObject> _chunkObjects = new List<GameObject>();
         readonly List<Mesh> _meshes = new List<Mesh>();
 
@@ -37,10 +44,15 @@ namespace ChairliftCo.Runtime.Terrain
         static readonly int ChunkGridId = Shader.PropertyToID("_ChunkGrid");
 
         /// <summary>
-        /// Every sample's elevation (one float texel per sample, row 0 = south), given to the terrain
-        /// shaders so lighting can use facet planes spanning several cells without changing the mesh.
+        /// Per-sample terrain data for the shaders, one texel per sample (row 0 = south): R = elevation
+        /// (facet planes, Step 2.1), G = rock weight (Step 2.2).
         /// </summary>
         public Texture2D HeightTexture { get; private set; }
+
+        /// <summary>Rock weight of every sample under the current threshold; null before the first build.</summary>
+        public RockCover Rock { get; private set; }
+
+        public RockSettings RockSettings => new RockSettings(rockThresholdDegrees, rockBlendDegrees);
 
         public Material Material => material;
         public Material OverlayMaterial => overlayMaterial;
@@ -80,6 +92,16 @@ namespace ChairliftCo.Runtime.Terrain
 
         void OnDestroy() => Clear();
 
+        // Lets the threshold be tuned in the inspector while the terrain is shown.
+        void OnValidate()
+        {
+            if (HeightTexture != null && Rock != null &&
+                (Rock.Settings.ThresholdDegrees != rockThresholdDegrees || Rock.Settings.BlendDegrees != rockBlendDegrees))
+            {
+                SetRockThreshold(rockThresholdDegrees, rockBlendDegrees);
+            }
+        }
+
         /// <summary>Generates the mountain for <see cref="Seed"/> on the default map and displays it.</summary>
         public GeneratedMountain Generate()
         {
@@ -98,7 +120,8 @@ namespace ChairliftCo.Runtime.Terrain
             Query = new TerrainQuery(field);
             SlopeMap = SlopeOverlayMap.Compute(Query, slopeWindowMeters);
             Layout = new TerrainChunkLayout(field.Frame, chunkIntervals);
-            HeightTexture = CreateHeightTexture(field);
+            Rock = RockCover.Compute(SlopeMap, RockSettings);
+            HeightTexture = CreateHeightTexture(field, Rock);
             var properties = new MaterialPropertyBlock();
 
             foreach (var chunk in Layout.Chunks)
@@ -151,25 +174,46 @@ namespace ChairliftCo.Runtime.Terrain
             return colors;
         }
 
-        static Texture2D CreateHeightTexture(HeightField field)
+        /// <summary>
+        /// Changes where rock shows and updates the displayed terrain at once (no mesh rebuild). The
+        /// coverage is <see cref="RockCover.Coverage"/>: the share of samples at least this steep.
+        /// </summary>
+        public void SetRockThreshold(double thresholdDegrees, double? blendDegrees = null)
+        {
+            var settings = new RockSettings(thresholdDegrees, blendDegrees ?? rockBlendDegrees);
+            rockThresholdDegrees = (float)settings.ThresholdDegrees;
+            rockBlendDegrees = (float)settings.BlendDegrees;
+            if (HeightField == null || HeightTexture == null) return;
+
+            Rock = RockCover.Compute(SlopeMap, settings);
+            FillTerrainTexture(HeightTexture, HeightField, Rock);
+        }
+
+        static Texture2D CreateHeightTexture(HeightField field, RockCover rock)
         {
             int n = field.Frame.SamplesPerSide;
-            var heights = new float[field.SampleCount];
-            for (int i = 0; i < heights.Length; i++)
+            var texture = new Texture2D(n, n, TextureFormat.RGFloat, mipChain: false, linear: true)
             {
-                heights[i] = field.GetAtIndex(i);
-            }
-
-            var texture = new Texture2D(n, n, TextureFormat.RFloat, mipChain: false, linear: true)
-            {
-                name = "Terrain Heights",
+                name = "Terrain Heights and Rock",
                 filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Clamp,
                 hideFlags = HideFlags.DontSave,
             };
-            texture.SetPixelData(heights, 0);
-            texture.Apply(updateMipmaps: false, makeNoLongerReadable: false);
+            FillTerrainTexture(texture, field, rock);
             return texture;
+        }
+
+        static void FillTerrainTexture(Texture2D texture, HeightField field, RockCover rock)
+        {
+            var texels = new float[2 * field.SampleCount];
+            for (int i = 0; i < field.SampleCount; i++)
+            {
+                texels[2 * i] = field.GetAtIndex(i);
+                texels[2 * i + 1] = rock.WeightAtIndex(i);
+            }
+
+            texture.SetPixelData(texels, 0);
+            texture.Apply(updateMipmaps: false, makeNoLongerReadable: false);
         }
 
         public void Clear()
@@ -188,6 +232,7 @@ namespace ChairliftCo.Runtime.Terrain
             _meshes.Clear();
             DestroyOwned(HeightTexture);
             HeightTexture = null;
+            Rock = null;
         }
 
         static void DestroyOwned(Object target)

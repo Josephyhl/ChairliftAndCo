@@ -88,6 +88,7 @@ namespace ChairliftCo.Core.Terrain
         }
 
         public float DegreesAt(GridCoord sample) => _degrees[Frame.ToIndex(sample)];
+        public float DegreesAtIndex(int index) => _degrees[index];
         public SlopeBand BandAt(GridCoord sample) => _bands[Frame.ToIndex(sample)];
         public SlopeBand BandAtIndex(int index) => _bands[index];
 
