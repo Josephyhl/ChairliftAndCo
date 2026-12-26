@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
+using ChairliftCo.Core.Viewing;
 using ChairliftCo.Runtime.Spatial;
 using UnityEngine;
 
@@ -77,6 +78,9 @@ namespace ChairliftCo.Runtime.Terrain
         /// <summary>Height, slope and aspect queries on the displayed terrain; null before the first build.</summary>
         public TerrainQuery Query { get; private set; }
 
+        /// <summary>The shared terrain picker for the displayed terrain (D30); null before the first build.</summary>
+        public TerrainPicker Picker { get; private set; }
+
         /// <summary>The generated mountain shown on Start, or null if <see cref="Build"/> was given a field directly.</summary>
         public GeneratedMountain Mountain { get; private set; }
         public TerrainChunkLayout Layout { get; private set; }
@@ -128,6 +132,7 @@ namespace ChairliftCo.Runtime.Terrain
             Mountain = null;
             HeightField = field;
             Query = new TerrainQuery(field);
+            Picker = new TerrainPicker(Query, slopeWindowMeters);
             SlopeMap = SlopeOverlayMap.Compute(Query, slopeWindowMeters);
             Layout = new TerrainChunkLayout(field.Frame, chunkIntervals);
             Rock = RockCover.Compute(SlopeMap, RockSettings);

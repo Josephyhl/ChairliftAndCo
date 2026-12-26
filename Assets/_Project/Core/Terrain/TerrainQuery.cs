@@ -173,26 +173,54 @@ namespace ChairliftCo.Core.Terrain
             }
         }
 
-        double Interpolate(MapPoint point)
+        /// <summary>
+        /// Upward unit normal of the rendered triangle under <paramref name="point"/> (world axes: X east,
+        /// Y up, Z north). On a triangle edge the triangle <see cref="HeightAt"/> uses is chosen.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">The point lies outside the map.</exception>
+        public Vector3d SurfaceNormalAt(MapPoint point)
+        {
+            if (!_frame.Contains(point))
+                throw new ArgumentOutOfRangeException(nameof(point), point, "Point lies outside the map.");
+            Cell(point, out double a, out double b, out double c, out double d, out double fx, out double fy);
+            double spacing = _frame.SampleSpacingMeters;
+            double gradientEast, gradientNorth;
+            if (fx + fy <= 1.0)
+            {
+                gradientEast = (b - a) / spacing;
+                gradientNorth = (c - a) / spacing;
+            }
+            else
+            {
+                gradientEast = (d - c) / spacing;
+                gradientNorth = (d - b) / spacing;
+            }
+
+            return new Vector3d(-gradientEast, 1.0, -gradientNorth).Normalized();
+        }
+
+        void Cell(MapPoint point, out double a, out double b, out double c, out double d, out double fx, out double fy)
         {
             double spacing = _frame.SampleSpacingMeters;
             int last = _frame.IntervalsPerSide;
             double gx = point.East / spacing;
             double gy = point.North / spacing;
-
             int i = (int)gx;
             int j = (int)gy;
-            if (i >= last) i = last - 1; // points on the north or east map edge use the last cell
+            if (i >= last) i = last - 1;
             if (j >= last) j = last - 1;
-            double fx = gx - i;
-            double fy = gy - j;
+            fx = gx - i;
+            fy = gy - j;
+            a = _field[new GridCoord(i, j)];
+            b = _field[new GridCoord(i + 1, j)];
+            c = _field[new GridCoord(i, j + 1)];
+            d = _field[new GridCoord(i + 1, j + 1)];
+        }
 
+        double Interpolate(MapPoint point)
+        {
             // Quad corners, named as in ChunkMeshBuilder: a SW, b SE, c NW, d NE; diagonal c–b.
-            double a = _field[new GridCoord(i, j)];
-            double b = _field[new GridCoord(i + 1, j)];
-            double c = _field[new GridCoord(i, j + 1)];
-            double d = _field[new GridCoord(i + 1, j + 1)];
-
+            Cell(point, out double a, out double b, out double c, out double d, out double fx, out double fy);
             if (fx + fy <= 1.0)
                 return a + (b - a) * fx + (c - a) * fy;        // triangle (a, c, b)
             return d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fy); // triangle (c, d, b)

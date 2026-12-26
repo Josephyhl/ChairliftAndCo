@@ -14,7 +14,7 @@ ChairliftCo.Core (plain C#)  ←  ChairliftCo.Runtime (UnityEngine)  ←  Chairl
 | Assembly | Folder | In player builds | Rules |
 |---|---|---|---|
 | `ChairliftCo.Core` | `Assets/_Project/Core` | yes | `noEngineReferences: true`; no UnityEngine, no UnityEditor, no other project assembly |
-| `ChairliftCo.Runtime` | `Assets/_Project/Runtime` | yes | UnityEngine + Core + `Unity.InputSystem`; no UnityEditor outside `#if UNITY_EDITOR` |
+| `ChairliftCo.Runtime` | `Assets/_Project/Runtime` | yes | UnityEngine + Core + `Unity.InputSystem` + `UnityEngine.UI` (pointer-over-UI check); no UnityEditor outside `#if UNITY_EDITOR` |
 | `ChairliftCo.Editor` | `Assets/_Project/Editor` | no | `includePlatforms: Editor`; references Core, Runtime, URP Core/Universal runtime |
 | `ChairliftCo.Tests.EditMode` | `Assets/_Project/Tests/EditMode` | no | Editor-only test assembly (`UNITY_INCLUDE_TESTS`) |
 | `ChairliftCo.Tests.PlayMode` | `Assets/_Project/Tests/PlayMode` | no | Test assembly for the real Update loop (`UNITY_INCLUDE_TESTS`) |
@@ -180,15 +180,16 @@ reference; every model, palette and interface stays original (design doc §1). R
 - No clipping: after every operation the camera is kept ≥ 6 m above the highest ground within 4 m of
   it (near plane 0.5 m), by raising it straight up — steepening the pitch, and moving in at 85° if
   needed — while keeping the focus. Ground comes from a delegate (NaN off the map).
-- `TerrainRaycast`: marches a ray in 2 m steps and bisects to ~1 mm; used to find the zoom target.
+- `TerrainRaycast`: marches a ray in 2 m steps and bisects to ~1 mm; called through the shared
+  `TerrainPicker` (zoom target, picking, inspection).
 - `CameraInput`: one frame of commands in meters/degrees (reset → rotate → pan → zoom), so tests drive
   the rig and controller without devices.
 - `OrbitCameraController` (Runtime, on `Main Camera`, `DefaultExecutionOrder(100)`): reads the Input
   System directly. Pan: WASD / arrows (Shift faster), left- or middle-drag (grab the ground). Rotate:
   right-drag, Option/Alt + left-drag, Q/E turn, R/F tilt. Zoom: scroll / two-finger swipe toward the
   pointer, Z/X or +/− toward the screen centre. Reset: Home or H. Home view: focus at map (1,000, 900) m,
-  yaw 0, pitch 40°, distance 2,000 m — the whole mountain from the south. Not yet: ignoring clicks over
-  UI (no UI exists; Step 3.1). Heading/north and a scale reference are in the inspection panel (Step 1.8).
+  yaw 0, pitch 40°, distance 2,000 m — the whole mountain from the south. Camera drags are not blocked
+  over UI (only terrain picking is, Step 3.1). Heading/north and a scale reference are in the inspection panel (Step 1.8).
 
 ### Slope overlay and inspection (`Core/Terrain/SlopeOverlay.cs`, `Runtime/Inspection`)
 - `SlopeBand` / `SlopeBands`: provisional bands from the design doc — gentle < 10°, moderate 10–20°,
@@ -203,9 +204,33 @@ reference; every model, palette and interface stays original (design doc §1). R
   `TerrainView.SetSlopeOverlayVisible` swaps chunk materials; rebuilt chunks keep the current choice.
 - `TerrainInspector.Inspect(query, point, window)` → `TerrainInspection`: point height (rendered
   surface), nearest sample, its elevation, slope (grade, inclination, aspect) and band.
-- `TerrainInspectionPanel` (on `Terrain`, IMGUI development panel): raycasts the pointer, shows the
+- `TerrainInspectionPanel` (on `Terrain`, IMGUI development panel): picks the pointer through the shared
+  picker (or reuses `TerrainPickingMode.Hover` when linked, plus Hover/Selected lines), shows the
   inspection, marks the inspected sample with a crosshair, shows view heading / where north is and a
   "100 px ≈ N m" scale, and the overlay legend. Keys: O overlay, I panel.
+
+### Terrain picking and construction input (Step 3.1: `Core/Viewing/TerrainPicker.cs`, `Runtime/Construction`)
+- `TerrainPicker` (Core, one per built terrain, `TerrainView.Picker`): `Pick(origin, direction, maxDistance,
+  exclusions)` and `PickAt(mapPoint, exclusions)` → `TerrainPick`. A miss is an explicit invalid pick with
+  a `PickFailure` (NoTerrain, Miss, BlockedByUi), never the previous result. A valid pick has world and map
+  position, `Elevation` (= `TerrainQuery.HeightAt`, the rendered surface), `Normal` (the rendered
+  triangle, `TerrainQuery.SurfaceNormalAt`), the panel's `TerrainInspection` (nearest sample, slope,
+  aspect, band) and `Land` (open / protected / cleared + zone name from the exclusion mask). Valid means
+  "hit the terrain", not "may build": protected land is pickable (`IsOnProtectedLand`). No allocation
+  per pick (the ground-height delegate is cached).
+- `TerrainPointer.Pick(terrain, camera, screen, exclusions)`: camera ray → picker, far clip as range.
+  Used by `TerrainInspectionPanel.Pick`, the panel's scale line and the camera zoom target.
+- `TerrainPickingMode` (Runtime, on `Terrain`, `DefaultExecutionOrder(200)` so it runs after the camera):
+  input arrives as a `PointerFrame` per frame (`Step`), read from the Input System or built by tests.
+  Hover is re-picked only when pointer, camera (pose, FOV, viewport) or terrain change. Click = press and
+  release within `ClickSlopPixels` (6) with no Alt and neither end over UI; longer is a camera drag.
+  Escape clears; an invalid click keeps the selection; a new terrain clears it. UI = the shown
+  inspection panel's rect (`TerrainInspectionPanel.BlocksPointer`) or `EventSystem.IsPointerOverGameObject`.
+  `SelectionChanged` event for later tools.
+- `PickMarkers` (temporary): code-built ring (hover: white, red on protected land) and ring + upright pin
+  (selection: orange), aligned to the pick normal, radius 1.2 % of camera distance (≥ 1.5 m);
+  `Shaders/PickMarker.shader` draws unlit, faint where terrain hides it; `Materials/PickMarker.mat` from
+  setup. No colliders; picking never uses physics. `ShowMarkers` turns them off.
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -372,6 +397,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D27 | 2026-12-26 | Trees drawn with GPU instancing (one draw per variant per 500 m cell, submitted per camera), not combined meshes or per-tree objects | Draw calls fall 24× in the home view with little memory; per-tree objects stay as a fallback; coarse cells trade some extra triangles for few draws |
 | D28 | 2026-12-26 | Forest layout v2 for the M2 gate: 10 m cells, density 0.9, 65 % groves (17,968 trees on the default seed, was 7,813) | At v1 the starter lift line was cleared but forest beside it covered only 5.4 % of the home-view pixels, too faint to read; v2 doubles it (9.9 %) and costs one extra instanced draw |
 | D29 | 2026-12-26 | Gameplay before art polish (owner): complete the playable loop M3–M8 first; new models (lifts, guests, buildings) start as simple readable placeholders in the art direction's palette | Faster path to a playable resort; art detail is refined later without changing simulation code, since visuals stay separate from Core |
+| D30 | 2026-12-26 | One terrain picking path: an engine-free `TerrainPicker` returning a `TerrainPick` value (explicit invalid on a miss), shared by inspection, camera zoom and construction input; input modes take a per-frame `PointerFrame` and distinguish click from drag by pointer travel | Every tool sees the same point, elevation and land; hover can never show a stale result; construction tools are unit-tested without devices; left-drag panning and click-to-select coexist |
 
 ## Package dependencies
 

@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M2 gate (after 2.7)
-- **Milestone:** M2 · Landscape and art direction — Verified 2026-12-26 (M0, M1 Verified 2026-12-25)
-- **Next assignment:** M3 Step 3.1 — Pick terrain under the pointer
+- **Last verified step:** M3 Step 3.1 — Pick terrain under the pointer (batch)
+- **Milestone:** M3 · Trail construction — In progress (M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Next assignment:** M3 Step 3.2 — Draw and edit a centerline
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -44,6 +44,26 @@ when the forest is removed and are dark (tree shadows on snow do not count).
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 3.1 · Pick terrain under the pointer — Verified (batch) · not yet looked at in the editor
+- One picking path (D30): Core `TerrainPicker` → `TerrainPick` (valid flag with a miss reason, world and
+  map position, exact surface elevation, triangle normal, nearest-sample slope/aspect/band, land use
+  open/protected/cleared with the zone name). `TerrainView.Picker`, `TerrainPointer.Pick(terrain, camera,
+  screen)`; the inspection panel and the camera's zoom-to-pointer now use it. New
+  `TerrainQuery.SurfaceNormalAt`.
+- Construction input test mode `TerrainPickingMode` (on `Terrain`, added by setup): hover follows the
+  pointer, left click selects (≤ 6 px travel, not with Alt, not over UI), Escape clears, an invalid click
+  keeps the current selection, a terrain rebuild clears it. Blocked over the inspection panel and any uGUI
+  element. Temporary markers: white ring (red on protected land) for hover, orange ring with a pin for the
+  selection, sized by camera distance, faint where hidden by terrain; no colliders. Panel shows
+  "Hover" / "Selected" lines.
+- Tests: `TerrainPickerTests` (7) and `TerrainPickingModeTests` (13). `tools/verify.sh setup all`:
+  EditMode 313/313, PlayMode 5/5, macOS build success, 0 warnings.
+- Cost (batch, home view, 2,000 pointer positions): 132 µs per pick, 0 bytes allocated; idle frames
+  pick nothing and allocate nothing.
+- Batch renders (temporary capture script): base pad, a 25° slope, the summit and the far home view show
+  both markers on the terrain; the base-pad selection reads "protected — Base pad".
+- Not checked: real mouse input in the editor (owner check: Play, move the pointer, click, drag, Esc).
 
 ### M2 gate · Forest layout v2 and distinguishability check — Verified (batch)
 - Added `M2GateTests`; forest layout v2 (10 m cells, density 0.9, groves 65 %): default seed 17,968 trees

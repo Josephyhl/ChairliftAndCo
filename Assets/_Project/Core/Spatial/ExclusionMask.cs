@@ -133,10 +133,12 @@ namespace ChairliftCo.Core.Spatial
             return factor;
         }
 
+        static readonly ExclusionKind[] SearchOrder = { ExclusionKind.Protected, ExclusionKind.Clearing };
+
         /// <summary>The first zone containing the point, if any (protected zones first).</summary>
         public bool TryFindZone(MapPoint point, out ExclusionZone zone)
         {
-            foreach (var kind in new[] { ExclusionKind.Protected, ExclusionKind.Clearing })
+            foreach (var kind in SearchOrder)
             foreach (var z in _zones)
             {
                 if (z.Kind != kind || !z.Contains(point)) continue;

@@ -171,7 +171,8 @@ namespace ChairliftCo.Runtime.Viewing
                     double factor = System.Math.Exp(-scrollZoomSensitivity * scroll);
                     input.ZoomFactor = input.ZoomFactor == 0.0 ? factor : input.ZoomFactor * factor;
                     var ray = _camera.ScreenPointToRay(mouse.position.ReadValue());
-                    if (TerrainRaycast.TryCast(ray.origin.ToVector3d(), ray.direction.ToVector3d(), GroundHeight, _camera.farClipPlane, out var hit))
+                    var picker = terrain.Picker;
+                    if (picker != null && picker.TryRaycast(ray.origin.ToVector3d(), ray.direction.ToVector3d(), _camera.farClipPlane, out var hit))
                         input.ZoomTarget = hit;
                 }
             }

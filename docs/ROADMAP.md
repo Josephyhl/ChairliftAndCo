@@ -53,11 +53,11 @@ Milestone status: **Verified** (gate checked 2026-12-26 with forest layout v2, s
 
 ## M3 · Trail construction
 
-Milestone status: **Planned** · estimate 8–14 h
+Milestone status: **In progress** · estimate 8–14 h
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
-| 3.1 | Pick terrain under the pointer | Planned |  |
+| 3.1 | Pick terrain under the pointer | Verified | `git log --grep 'Step 3.1'` |
 | 3.2 | Draw and edit a centerline | Planned |  |
 | 3.3 | Smooth and resample curves | Planned |  |
 | 3.4 | Set width | Planned |  |

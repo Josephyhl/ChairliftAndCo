@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Setup;
 using ChairliftCo.Runtime.Simulation;
@@ -85,6 +86,9 @@ namespace ChairliftCo.Editor.Setup
         /// <summary>Cloud material (faceted vertex color with a light shade), created if missing.</summary>
         public const string CloudMaterialPath = "Assets/_Project/Materials/Cloud.mat";
 
+        /// <summary>Temporary construction-input marker material (Step 3.1), created if missing.</summary>
+        public const string PickMarkerMaterialPath = "Assets/_Project/Materials/PickMarker.mat";
+
         [MenuItem(MenuPath, priority = 0)]
         static void CreateOrUpdateFromMenu()
         {
@@ -133,6 +137,7 @@ namespace ChairliftCo.Editor.Setup
             EnsureCameraControls(scene, result);
             EnsureInspection(scene, result);
             EnsureForest(scene, result);
+            EnsurePickingMode(scene, result);
             CheckAudioListeners(scene, result);
 
             if (result.Changed)
@@ -377,6 +382,72 @@ namespace ChairliftCo.Editor.Setup
                     result.Repaired.Add($"{terrainObject.name}: linked forest view");
                 }
             }
+        }
+
+        /// <summary>
+        /// Adds the construction input test mode (Step 3.1) to the terrain object and links it to the
+        /// terrain, camera, inspection panel and marker material; links the panel back to it.
+        /// </summary>
+        static void EnsurePickingMode(Scene scene, BootstrapSetupResult result)
+        {
+            var terrainObject = EnsureObject(scene, TerrainId, TerrainName, result, out _);
+            var cameraObject = EnsureObject(scene, CameraId, CameraName, result, out _);
+            bool terrainIsNew = result.Created.Contains(TerrainName);
+            var mode = EnsureComponent<TerrainPickingMode>(terrainObject, terrainIsNew, result, out bool added);
+
+            var serialized = new SerializedObject(mode);
+            bool linked = false;
+            linked |= LinkIfEmpty(serialized, "terrain", terrainObject.GetComponent<TerrainView>());
+            linked |= LinkIfEmpty(serialized, "viewCamera", cameraObject.GetComponent<Camera>());
+            linked |= LinkIfEmpty(serialized, "panel", terrainObject.GetComponent<TerrainInspectionPanel>());
+            if (serialized.FindProperty("markerMaterial").objectReferenceValue == null)
+                linked |= LinkIfEmpty(serialized, "markerMaterial", EnsurePickMarkerMaterial(result));
+            if (linked) serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var panel = terrainObject.GetComponent<TerrainInspectionPanel>();
+            bool panelLinked = false;
+            if (panel != null)
+            {
+                var panelSerialized = new SerializedObject(panel);
+                panelLinked = LinkIfEmpty(panelSerialized, "picking", mode);
+                if (panelLinked) panelSerialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            if ((linked || panelLinked) && !added && !terrainIsNew)
+            {
+                result.Repaired.Add($"{terrainObject.name}: linked terrain picking mode");
+            }
+        }
+
+        static bool LinkIfEmpty(SerializedObject serialized, string property, UnityEngine.Object value)
+        {
+            var p = serialized.FindProperty(property);
+            if (p.objectReferenceValue != null || value == null) return false;
+            p.objectReferenceValue = value;
+            return true;
+        }
+
+        /// <summary>Loads the pick marker material, creating it from the marker shader if it does not exist.</summary>
+        public static Material EnsurePickMarkerMaterial(BootstrapSetupResult result = null)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(PickMarkerMaterialPath);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            var shader = Shader.Find(PickMarkers.ShaderName);
+            if (shader == null)
+            {
+                throw new InvalidOperationException($"Shader '{PickMarkers.ShaderName}' not found; cannot create the pick marker material.");
+            }
+
+            var material = new Material(shader) { name = "PickMarker" };
+            EnsureFolder(PickMarkerMaterialPath.Substring(0, PickMarkerMaterialPath.LastIndexOf('/')));
+            AssetDatabase.CreateAsset(material, PickMarkerMaterialPath);
+            AssetDatabase.SaveAssets();
+            result?.Created.Add(PickMarkerMaterialPath);
+            return material;
         }
 
         /// <summary>Loads the shared conifer material, creating it (GPU instancing on) if it does not exist.</summary>
