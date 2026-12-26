@@ -8,11 +8,11 @@ using UnityEngine.Rendering;
 namespace ChairliftCo.Runtime.Construction
 {
     /// <summary>
-    /// Temporary preview of a <see cref="TrailDraft"/>: both edges of its corridor (Step 3.4) and a thin
-    /// centerline (the smoothed path, 3.3), laid on the terrain; red over the stretches where the corridor
-    /// intersects itself; a ring at each control point (start green, the point under the pointer or being
-    /// dragged orange). The trail ribbon (3.5) replaces the lines later. No colliders; it never intercepts
-    /// picking.
+    /// Preview of a <see cref="TrailDraft"/>: the groomed trail surface draped on the terrain (Step 3.5,
+    /// cool-tinted while it is a draft), both edges of its corridor (3.4) and a faint centerline (the
+    /// smoothed path, 3.3) just above it; red over the stretches where the corridor intersects itself; a
+    /// ring at each control point (start green, the point under the pointer or being dragged orange). No
+    /// colliders; it never intercepts picking.
     /// </summary>
     public sealed class TrailDraftView
     {
@@ -20,7 +20,12 @@ namespace ChairliftCo.Runtime.Construction
         public const float LiftMeters = 0.4f;
 
         public static readonly Color EdgeColor = new Color(0.12f, 0.50f, 0.95f, 0.95f);
-        public static readonly Color CenterColor = new Color(1f, 1f, 1f, 0.75f);
+        public static readonly Color CenterColor = new Color(0.12f, 0.50f, 0.95f, 0.45f);
+
+        /// <summary>Tint of the trail surface while it is a draft (cool, so it reads as not yet built).</summary>
+        public static readonly Color DraftTint = new Color(0.86f, 0.92f, 1f, 1f);
+
+        public const string RibbonShaderName = "ChairliftCo/Trail Ribbon";
         public static readonly Color ProblemColor = new Color(0.95f, 0.22f, 0.18f, 1f);
         public static readonly Color PointColor = new Color(0.12f, 0.50f, 0.95f, 1f);
         public static readonly Color StartColor = new Color(0.25f, 0.75f, 0.35f, 1f);
@@ -29,6 +34,9 @@ namespace ChairliftCo.Runtime.Construction
         static readonly int ColorId = Shader.PropertyToID("_Color");
 
         readonly Material _material;
+        readonly Material _ribbonMaterial;
+        readonly bool _ownsRibbonMaterial;
+        TrailRibbonMesh _ribbon;
         readonly Mesh _ring;
         readonly LineRenderer _center;
         readonly LineRenderer _left;
@@ -42,9 +50,20 @@ namespace ChairliftCo.Runtime.Construction
         int _builtVersion = -1;
         TrailDraft _builtDraft;
 
-        public TrailDraftView(Transform parent, Material material)
+        public TrailDraftView(Transform parent, Material material, Material ribbonMaterial = null)
         {
             _material = material;
+            _ribbonMaterial = ribbonMaterial;
+            if (_ribbonMaterial == null)
+            {
+                var shader = Shader.Find(RibbonShaderName);
+                if (shader != null)
+                {
+                    _ribbonMaterial = new Material(shader) { name = "Trail Ribbon (runtime)", hideFlags = HideFlags.DontSave };
+                    _ownsRibbonMaterial = true;
+                }
+            }
+
             _ring = PickMarkers.CreateRing(0.55f, 1f, 32);
             Root = new GameObject("Trail draft preview") { hideFlags = HideFlags.DontSave };
             Root.transform.SetParent(parent, false);
@@ -54,6 +73,9 @@ namespace ChairliftCo.Runtime.Construction
         }
 
         public GameObject Root { get; }
+
+        /// <summary>The draped trail surface; null until the first draft is shown, or without a material.</summary>
+        public TrailRibbonMesh Ribbon => _ribbon;
 
         /// <summary>The centerline (the smoothed path).</summary>
         public LineRenderer Line => _center;
@@ -71,13 +93,13 @@ namespace ChairliftCo.Runtime.Construction
         public IReadOnlyList<Vector3> PointPositions => _pointPositions;
 
         /// <summary>Rebuilds the lines and rings if the draft changed, then sizes and colors them for the camera.</summary>
-        public void Update(TrailDraft draft, TrailPath path, TrailCorridor corridor, TerrainQuery query, Camera camera, int activePoint, bool visible)
+        public void Update(TrailDraft draft, TrailPath path, TrailCorridor corridor, TrailRibbon ribbon, TerrainQuery query, Camera camera, int activePoint, bool visible)
         {
             bool show = visible && draft != null && path != null && corridor != null && query != null && camera != null && _material != null && !draft.IsEmpty;
             if (Root.activeSelf != show) Root.SetActive(show);
             if (!show) return;
 
-            if (!ReferenceEquals(draft, _builtDraft) || draft.Version != _builtVersion) Rebuild(draft, path, corridor, query);
+            if (!ReferenceEquals(draft, _builtDraft) || draft.Version != _builtVersion) Rebuild(draft, path, corridor, ribbon, query);
 
             float nearest = float.MaxValue;
             var cameraPosition = camera.transform.position;
@@ -85,7 +107,7 @@ namespace ChairliftCo.Runtime.Construction
             float width = Mathf.Clamp(nearest * 0.004f, 0.5f, 16f);
             _left.widthMultiplier = width;
             _right.widthMultiplier = width;
-            _center.widthMultiplier = width * 0.5f;
+            _center.widthMultiplier = width * 0.4f;
             for (int i = 0; i < _activeProblemLines; i++) _problemLines[i].widthMultiplier = width * 1.6f;
 
             for (int i = 0; i < _pointPositions.Count; i++)
@@ -101,8 +123,19 @@ namespace ChairliftCo.Runtime.Construction
             }
         }
 
-        void Rebuild(TrailDraft draft, TrailPath path, TrailCorridor corridor, TerrainQuery query)
+        void Rebuild(TrailDraft draft, TrailPath path, TrailCorridor corridor, TrailRibbon ribbon, TerrainQuery query)
         {
+            if (ribbon != null && _ribbonMaterial != null)
+            {
+                if (_ribbon == null)
+                {
+                    _ribbon = new TrailRibbonMesh(Root.transform, _ribbonMaterial);
+                    _ribbon.SetTint(DraftTint);
+                }
+
+                _ribbon.Apply(ribbon, corridor.WidthMeters);
+            }
+
             _builtDraft = draft;
             _builtVersion = draft.Version;
             var points = draft.Points;
@@ -195,8 +228,11 @@ namespace ChairliftCo.Runtime.Construction
 
         public void Destroy()
         {
+            _ribbon?.Destroy();
+            _ribbon = null;
             Destroy(Root);
             Destroy(_ring);
+            if (_ownsRibbonMaterial) Destroy(_ribbonMaterial);
         }
 
         static void Destroy(Object o)

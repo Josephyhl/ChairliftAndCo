@@ -343,6 +343,35 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void Preview_DrapesTheTrailSurface_AndFollowsWidth()
+        {
+            Click(Clicks[0]);
+            Click(Clicks[1]);
+            _tool.UpdateVisuals();
+            var ribbonMesh = _tool.View.Ribbon;
+            Assert.IsNotNull(ribbonMesh, "the draft shows its surface (material made from the shader when unset)");
+            Assert.AreEqual(TrailDraftView.RibbonShaderName, ribbonMesh.Renderer.sharedMaterial.shader.name);
+            Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.Off, ribbonMesh.Renderer.shadowCastingMode);
+            Assert.IsTrue(ribbonMesh.Renderer.receiveShadows);
+            Assert.IsEmpty(_tool.View.Root.GetComponentsInChildren<Collider>(true));
+            Assert.AreEqual(_tool.Ribbon.Positions.Count, ribbonMesh.Mesh.vertexCount);
+            Assert.AreEqual(_tool.Ribbon.Triangles.Count, ribbonMesh.Mesh.triangles.Length);
+            int narrow = ribbonMesh.Mesh.vertexCount;
+
+            _tool.Step(new PointerFrame { Position = Center, HasPointer = true, WidthStep = 1 });
+            _tool.UpdateVisuals();
+            Assert.Greater(ribbonMesh.Mesh.vertexCount, narrow, "a wider trail gets more vertices across");
+            Assert.AreEqual(_tool.Ribbon.Positions.Count, ribbonMesh.Mesh.vertexCount);
+
+            // Picking still hits the terrain under the surface.
+            _tool.Step(PointerFrame.At(Center));
+            Assert.IsTrue(_tool.Hover.IsValid);
+
+            _tool.Deactivate();
+            Assert.IsFalse(_tool.View.Root.activeSelf, "no surface after leaving the tool");
+        }
+
+        [Test]
         public void Leaving_DiscardsTheDraft_AndAFreshOneStartsNextTime()
         {
             Click(Clicks[0]);

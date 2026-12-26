@@ -39,6 +39,8 @@ namespace ChairliftCo.Runtime.Construction
         [SerializeField] TerrainPickingMode picking;
         [Tooltip("Marker material (ChairliftCo/Pick Marker). Created at runtime from the shader when empty.")]
         [SerializeField] Material markerMaterial;
+        [Tooltip("Trail surface material (ChairliftCo/Trail Ribbon). Created at runtime from the shader when empty.")]
+        [SerializeField] Material ribbonMaterial;
         [SerializeField, Min(0f)] float clickSlopPixels = 6f;
         [Tooltip("How close (pixels) the pointer must be to a control point to grab it.")]
         [SerializeField, Min(1f)] float grabRadiusPixels = 12f;
@@ -52,6 +54,7 @@ namespace ChairliftCo.Runtime.Construction
 
         readonly TrailPath _path = new TrailPath();
         readonly TrailCorridor _corridor = new TrailCorridor();
+        readonly TrailRibbon _ribbon = new TrailRibbon();
         double _preferredWidth = TrailDraft.DefaultWidthMeters;
         TrailDraft _pathDraft;
         int _pathVersion = -1;
@@ -68,6 +71,7 @@ namespace ChairliftCo.Runtime.Construction
         public TerrainInspectionPanel Panel { get => panel; set => panel = value; }
         public TerrainPickingMode Picking { get => picking; set => picking = value; }
         public Material MarkerMaterial { get => markerMaterial; set => markerMaterial = value; }
+        public Material RibbonMaterial { get => ribbonMaterial; set => ribbonMaterial = value; }
         public float ClickSlopPixels { get => clickSlopPixels; set => clickSlopPixels = Mathf.Max(0f, value); }
         public float GrabRadiusPixels { get => grabRadiusPixels; set => grabRadiusPixels = Mathf.Max(1f, value); }
 
@@ -89,6 +93,7 @@ namespace ChairliftCo.Runtime.Construction
                 {
                     _path.Rebuild(Draft.Points, _query.Field.Frame);
                     _corridor.Rebuild(_path, Draft.WidthMeters, _query.Field.Frame);
+                    _ribbon.Rebuild(_path, _corridor, _query);
                     _pathDraft = Draft;
                     _pathVersion = Draft.Version;
                 }
@@ -99,6 +104,9 @@ namespace ChairliftCo.Runtime.Construction
 
         /// <summary>The draft's corridor (both edges and self-intersections, Step 3.4); null while there is no draft.</summary>
         public TrailCorridor Corridor => Path != null ? _corridor : null;
+
+        /// <summary>The draft's surface draped on the terrain (Step 3.5); null while there is no draft.</summary>
+        public TrailRibbon Ribbon => Path != null ? _ribbon : null;
 
         /// <summary>Width step of the [ and ] keys, meters.</summary>
         public const double WidthStepMeters = 2.0;
@@ -268,12 +276,12 @@ namespace ChairliftCo.Runtime.Construction
 
             var camera = ActiveCamera;
             if (IsActive && _markers == null) _markers = new PickMarkers(transform, markerMaterial);
-            if (IsActive && _view == null) _view = new TrailDraftView(transform, _markers.Material);
+            if (IsActive && _view == null) _view = new TrailDraftView(transform, _markers.Material, ribbonMaterial);
 
             // The hover ring marks where a click adds a point; over a control point the point itself lights up.
             var hover = IsActive && HoveredPoint < 0 ? _hover.Pick : TerrainPick.Invalid(PickFailure.Miss);
             _markers?.Update(camera, hover, TerrainPick.Invalid(PickFailure.Miss), IsActive);
-            _view?.Update(Draft, Path, Corridor, _query, camera, HoveredPoint, IsActive);
+            _view?.Update(Draft, Path, Corridor, Ribbon, _query, camera, HoveredPoint, IsActive);
         }
 
         public void DestroyVisuals()

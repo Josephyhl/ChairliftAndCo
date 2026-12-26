@@ -89,6 +89,9 @@ namespace ChairliftCo.Editor.Setup
         /// <summary>Temporary construction-input marker material (Step 3.1), created if missing.</summary>
         public const string PickMarkerMaterialPath = "Assets/_Project/Materials/PickMarker.mat";
 
+        /// <summary>Groomed trail surface material (Step 3.5), created if missing.</summary>
+        public const string TrailRibbonMaterialPath = "Assets/_Project/Materials/TrailRibbon.mat";
+
         [MenuItem(MenuPath, priority = 0)]
         static void CreateOrUpdateFromMenu()
         {
@@ -440,6 +443,8 @@ namespace ChairliftCo.Editor.Setup
             linked |= LinkIfEmpty(serialized, "picking", terrainObject.GetComponent<TerrainPickingMode>());
             if (serialized.FindProperty("markerMaterial").objectReferenceValue == null)
                 linked |= LinkIfEmpty(serialized, "markerMaterial", EnsurePickMarkerMaterial(result));
+            if (serialized.FindProperty("ribbonMaterial").objectReferenceValue == null)
+                linked |= LinkIfEmpty(serialized, "ribbonMaterial", EnsureTrailRibbonMaterial(result));
             if (linked) serialized.ApplyModifiedPropertiesWithoutUndo();
 
             var panel = terrainObject.GetComponent<TerrainInspectionPanel>();
@@ -485,6 +490,29 @@ namespace ChairliftCo.Editor.Setup
             AssetDatabase.CreateAsset(material, PickMarkerMaterialPath);
             AssetDatabase.SaveAssets();
             result?.Created.Add(PickMarkerMaterialPath);
+            return material;
+        }
+
+        /// <summary>Loads the trail surface material, creating it from the ribbon shader if it does not exist.</summary>
+        public static Material EnsureTrailRibbonMaterial(BootstrapSetupResult result = null)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(TrailRibbonMaterialPath);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            var shader = Shader.Find(TrailDraftView.RibbonShaderName);
+            if (shader == null)
+            {
+                throw new InvalidOperationException($"Shader '{TrailDraftView.RibbonShaderName}' not found; cannot create the trail ribbon material.");
+            }
+
+            var material = new Material(shader) { name = "TrailRibbon" };
+            EnsureFolder(TrailRibbonMaterialPath.Substring(0, TrailRibbonMaterialPath.LastIndexOf('/')));
+            AssetDatabase.CreateAsset(material, TrailRibbonMaterialPath);
+            AssetDatabase.SaveAssets();
+            result?.Created.Add(TrailRibbonMaterialPath);
             return material;
         }
 

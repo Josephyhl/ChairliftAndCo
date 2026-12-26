@@ -261,6 +261,19 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void RunTwice_TrailToolHasMarkerAndRibbonMaterials()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            var second = BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            Assert.IsFalse(second.Changed);
+            var tool = All<ChairliftCo.Runtime.Construction.TrailDrawingTool>(Active).Single();
+            Assert.AreEqual(BootstrapSceneSetup.PickMarkerMaterialPath, AssetDatabase.GetAssetPath(tool.MarkerMaterial));
+            Assert.AreEqual(BootstrapSceneSetup.TrailRibbonMaterialPath, AssetDatabase.GetAssetPath(tool.RibbonMaterial));
+            Assert.AreEqual(ChairliftCo.Runtime.Construction.TrailDraftView.RibbonShaderName, tool.RibbonMaterial.shader.name);
+        }
+
+        [Test]
         public void FirstRun_GivesTheClearDayLookAndCloudsWithLightHaze()
         {
             BootstrapSceneSetup.CreateOrUpdate(_scenePath);

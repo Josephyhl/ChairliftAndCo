@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M3 Step 3.4 — Set width (batch)
+- **Last verified step:** M3 Step 3.5 — Project the trail ribbon (batch)
 - **Milestone:** M3 · Trail construction — In progress (M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M3 Step 3.5 — Project the trail ribbon
+- **Next assignment:** M3 Step 3.6 — Apply tree clearing on confirmation
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -44,6 +44,32 @@ when the forest is removed and are dark (tree shadows on snow do not count).
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 3.5 · Project the trail ribbon — Verified (batch) · not yet looked at in the editor
+- Acceptance: inspect steep bends for gaps and flicker —
+  `TrailRibbonRenderTests` renders the switchback run (24 m) with a vivid tint at the game's 1600 × 900,
+  camera near plane 0.5 m, at 60 m, 300 m and 1500 m: every pixel at least 2 px inside the projected
+  ribbon shows the ribbon (377,195 / 50,289 / 793 pixels, 100 %): no gap, no terrain through it, no depth
+  fighting. `TrailRibbonTests`: on the real mountain (switchbacks at 8, 24 and 60 m; 30 m U-turn at 24
+  and 40 m) dense samples inside every triangle stay 6.1–41 cm above the terrain; every inner edge joins
+  exactly two triangles (only the outline is open); all triangles face up, none degenerate.
+- Core `TrailRibbon` (D33): strip mesh between the corridor edges, one cross-section per centerline
+  sample (≤ 2 m along), vertices ≤ 2 m across, shared between sections; 8 cm above the terrain, and any
+  triangle the terrain would bulge into between its corners (checked at edge midpoints) is raised by the
+  bulge (≤ 9 cm on the steepest test); surface normals, U across 0–1, V meters along. Wound clockwise from
+  above like the terrain chunks. ~0.5 ms per rebuild for a 513 m × 24 m run (.NET), 0 bytes after warm-up.
+- Runtime: `TrailRibbonMesh` (one renderer, receives shadows, casts none, no collider, 32-bit indices when
+  needed). `Shaders/TrailRibbon.shader` (placeholder, D29): lit like Terrain Snow but smooth, faint
+  groomer-pass bands and corduroy along the run (faded where a pixel spans a stripe), soft darker edges,
+  `_Tint` (draft preview: cool tint), `Offset -1, -1`. Setup creates `Materials/TrailRibbon.mat` and links
+  it to the trail tool (made from the shader at runtime when unset). The preview keeps the blue edges,
+  a fainter blue centerline, red problem stretches and control-point rings.
+- Cost: one draft edit (path, corridor, ribbon, mesh upload, lines) 4.3 ms in the batch editor, 0 bytes;
+  idle frames rebuild nothing.
+- Tests: `TrailRibbonTests` (5), `TrailRibbonRenderTests` (3), 1 tool test, 1 setup test. EditMode
+  362/362, PlayMode 5/5, build OK, 0 warnings; setup rerun "already up to date".
+- Batch renders (temporary capture script): overview, close-ups of the switchback from downhill and
+  uphill, 300 m and 1500 m views, 48 m width. Trees still stand on the run (clearing is 3.6).
 
 ### 3.4 · Set width — Verified (batch) · not yet looked at in the editor
 - Acceptance: show both edges and detect self-intersection — `TrailCorridorTests`: edges exactly half the

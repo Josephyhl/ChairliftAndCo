@@ -264,6 +264,15 @@ reference; every model, palette and interface stays original (design doc §1). R
   the width — near passes and crossing centerlines). Problem samples/ranges by centerline index;
   `EdgeLeavesMap` with clamping. `TrailDrawingTool.Corridor` rebuilds with the path; `[`/`]` change
   width; `TrailDraftView` draws both edges, a thin centerline, and red edge stretches over problems.
+- Ribbon (Step 3.5, D33): `TrailRibbon` (Core) builds the trail surface between the corridor edges —
+  one cross-section per resampled sample, vertices ≤ `CrossSpacingMeters` (2 m) across, shared between
+  sections so the strip cannot gap. Vertices sit `BaseLiftMeters` (8 cm) above `TerrainQuery.HeightAt`;
+  where the terrain rises above a triangle's plane between its corners (sampled at edge midpoints), that
+  triangle's corners are raised by the bulge (each corner keeps its largest). Normals from
+  `SurfaceNormalAt`; U 0–1 across, V meters along; clockwise from above. `TrailRibbonMesh` (Runtime) turns
+  it into one Unity mesh; `Shaders/TrailRibbon.shader` draws it (lit like the snow but smooth, groomer
+  bands and corduroy faded by pixel footprint, darker edges, `_Tint`, `Offset -1, -1`, queue
+  Geometry+10). `TrailDrawingTool.Ribbon` rebuilds with the path; `TrailDraftView` shows it cool-tinted.
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -433,6 +442,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D30 | 2026-12-26 | One terrain picking path: an engine-free `TerrainPicker` returning a `TerrainPick` value (explicit invalid on a miss), shared by inspection, camera zoom and construction input; input modes take a per-frame `PointerFrame` and distinguish click from drag by pointer travel | Every tool sees the same point, elevation and land; hover can never show a stale result; construction tools are unit-tested without devices; left-drag panning and click-to-select coexist |
 | D31 | 2026-12-26 | Trail centerlines as centripetal Catmull-Rom through the control points, evenly resampled per span, with crossing spans eased toward their chords | Passes through every point the player placed; centripetal knots cannot loop or cusp within a span, and easing removes the remaining crossings between spans at short hairpins (21 of 405 test drafts) while uniform knots looped in 60; a loop the player draws stays visible and is reported |
 | D32 | 2026-12-26 | Uniform trail width per run (8–60 m, default 24 m); corridor self-intersection = turn radius below half width, crossing edge segments, or the trail returning within one width of itself after more than a half turn of the corridor | Covers folds at tight turns, near passes and crossings with one cheap pass; the problem is shown where it is, so the player can widen, narrow or move points; per-section width and narrow-corridor adjustments can come later without changing the check |
+| D33 | 2026-12-26 | Trail surface = its own mesh draped over the terrain (2 m grid, 8 cm lift, triangles raised over terrain bulges, depth offset), not a terrain texture or decal | Exact to the 4 m terrain on steep bends with no gaps or flicker near or far (tested by rendering); cheap to rebuild while dragging; keeps terrain chunks untouched until a trail is built; grooming/snow state can later drive the same mesh's material |
 
 ## Package dependencies
 
