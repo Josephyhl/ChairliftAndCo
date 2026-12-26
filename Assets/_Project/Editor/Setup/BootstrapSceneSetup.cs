@@ -5,6 +5,7 @@ using System.Text;
 using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Setup;
 using ChairliftCo.Runtime.Simulation;
+using ChairliftCo.Runtime.Sky;
 using ChairliftCo.Runtime.Terrain;
 using ChairliftCo.Runtime.Vegetation;
 using ChairliftCo.Runtime.Viewing;
@@ -55,11 +56,13 @@ namespace ChairliftCo.Editor.Setup
         public const string LightId = "bootstrap.directional-light";
         public const string SimulationRootId = "bootstrap.simulation-root";
         public const string TerrainId = "bootstrap.terrain";
+        public const string SkyId = "bootstrap.sky";
 
         public const string CameraName = "Main Camera";
         public const string LightName = "Directional Light";
         public const string SimulationRootName = "SimulationRoot";
         public const string TerrainName = "Terrain";
+        public const string SkyName = "Sky";
 
         /// <summary>Faceted snow material for terrain chunks. Created if missing, never overwritten.</summary>
         public const string TerrainMaterialPath = "Assets/_Project/Materials/TerrainSnow.mat";
@@ -73,6 +76,14 @@ namespace ChairliftCo.Editor.Setup
 
         /// <summary>Shared tree material (Step 2.4). Created if missing, never overwritten.</summary>
         public const string ConiferMaterialPath = "Assets/_Project/Materials/Conifer.mat";
+
+        /// <summary>Skybox material, created from <see cref="SkyShaderName"/> if missing.</summary>
+        public const string SkyMaterialPath = "Assets/_Project/Materials/Sky.mat";
+
+        public const string SkyShaderName = "ChairliftCo/Sky Gradient";
+
+        /// <summary>Cloud material (faceted vertex color with a light shade), created if missing.</summary>
+        public const string CloudMaterialPath = "Assets/_Project/Materials/Cloud.mat";
 
         [MenuItem(MenuPath, priority = 0)]
         static void CreateOrUpdateFromMenu()
@@ -116,6 +127,7 @@ namespace ChairliftCo.Editor.Setup
             SceneManager.SetActiveScene(scene);
             EnsureCamera(scene, result);
             EnsureLight(scene, result);
+            EnsureSky(scene, result);
             EnsureSimulationRoot(scene, result);
             EnsureTerrain(scene, result);
             EnsureCameraControls(scene, result);
@@ -153,7 +165,7 @@ namespace ChairliftCo.Editor.Setup
                 camera.orthographic = false;
                 camera.fieldOfView = 50f;
                 camera.nearClipPlane = 0.5f;
-                camera.farClipPlane = 5000f;
+                camera.farClipPlane = SceneLook.CameraFarClipMeters;
                 camera.clearFlags = CameraClearFlags.Skybox;
             }
 
@@ -173,19 +185,76 @@ namespace ChairliftCo.Editor.Setup
             if (addedLight)
             {
                 light.type = LightType.Directional;
-                light.color = new Color(1f, 0.97f, 0.93f); // neutral daylight, slightly warm against blue snow shadows
-                light.intensity = 1.1f;
-                light.shadows = LightShadows.Soft;
-                light.shadowStrength = 0.85f;
-
                 // Only alongside a change that is saved anyway, so a rerun never leaves the scene dirty.
-                if (RenderSettings.sun == null)
-                {
-                    RenderSettings.sun = light;
-                }
+                SceneLook.ApplySun(light);
             }
 
             EnsureComponent<UniversalAdditionalLightData>(go, createdObject, result, out _);
+        }
+
+        /// <summary>
+        /// Gives the scene the clear-day look once (gradient sky, sun, ambient, faint haze) and adds the
+        /// cloud view. The look is applied only while the scene's skybox is not the gradient sky, so later
+        /// edits in the scene survive reruns.
+        /// </summary>
+        static void EnsureSky(Scene scene, BootstrapSetupResult result)
+        {
+            var sky = EnsureSkyMaterial(result);
+            if (RenderSettings.skybox != sky)
+            {
+                SceneLook.ApplyEnvironment(sky);
+                var light = FindInScene<BootstrapMarker>(scene).FirstOrDefault(m => m.Id == LightId)?.GetComponent<Light>();
+                if (light != null) SceneLook.ApplySun(light);
+                if (!result.SceneCreated) result.Repaired.Add("Scene: applied the clear-day sky, sun and haze");
+            }
+
+            var camera = FindInScene<BootstrapMarker>(scene).FirstOrDefault(m => m.Id == CameraId)?.GetComponent<Camera>();
+            if (camera != null && camera.farClipPlane < SceneLook.CameraFarClipMeters)
+            {
+                camera.farClipPlane = SceneLook.CameraFarClipMeters;
+                result.Repaired.Add($"{camera.name}: far clip raised to {SceneLook.CameraFarClipMeters:0} m for the clouds");
+            }
+
+            var go = EnsureObject(scene, SkyId, SkyName, result, out bool createdObject);
+            var clouds = EnsureComponent<CloudView>(go, createdObject, result, out _);
+            if (clouds.Material == null)
+            {
+                var serialized = new SerializedObject(clouds);
+                serialized.FindProperty("material").objectReferenceValue = EnsureCloudMaterial(result);
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                if (!createdObject) result.Repaired.Add($"{go.name}: assigned cloud material");
+            }
+        }
+
+        /// <summary>Loads the gradient sky material, creating it if it does not exist.</summary>
+        public static Material EnsureSkyMaterial(BootstrapSetupResult result = null)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(SkyMaterialPath);
+            if (existing != null) return existing;
+            var shader = Shader.Find(SkyShaderName);
+            if (shader == null) throw new InvalidOperationException($"Shader '{SkyShaderName}' not found; cannot create the sky material.");
+            var material = new Material(shader) { name = "Sky" };
+            EnsureFolder(SkyMaterialPath.Substring(0, SkyMaterialPath.LastIndexOf('/')));
+            AssetDatabase.CreateAsset(material, SkyMaterialPath);
+            AssetDatabase.SaveAssets();
+            result?.Created.Add(SkyMaterialPath);
+            return material;
+        }
+
+        /// <summary>Loads the cloud material, creating it if it does not exist.</summary>
+        public static Material EnsureCloudMaterial(BootstrapSetupResult result = null)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(CloudMaterialPath);
+            if (existing != null) return existing;
+            var shader = Shader.Find(ConiferMeshFactory.ShaderName);
+            if (shader == null) throw new InvalidOperationException($"Shader '{ConiferMeshFactory.ShaderName}' not found; cannot create the cloud material.");
+            var material = new Material(shader) { name = "Cloud", enableInstancing = true };
+            material.SetColor("_ShadeColor", SceneLook.CloudShadeColor);
+            EnsureFolder(CloudMaterialPath.Substring(0, CloudMaterialPath.LastIndexOf('/')));
+            AssetDatabase.CreateAsset(material, CloudMaterialPath);
+            AssetDatabase.SaveAssets();
+            result?.Created.Add(CloudMaterialPath);
+            return material;
         }
 
         static void EnsureSimulationRoot(Scene scene, BootstrapSetupResult result)

@@ -6,7 +6,7 @@ Shader "ChairliftCo/Faceted Vertex Color"
 {
     Properties
     {
-        _ShadeColor ("Shade color (blue shadows)", Color) = (0.42, 0.55, 0.78, 1)
+        _ShadeColor ("Shade color (blue shadows)", Color) = (0.56, 0.66, 0.88, 1)
         _Tint ("Tint", Color) = (1, 1, 1, 1)
     }
 

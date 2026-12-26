@@ -12,6 +12,9 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>Tree positions (Step 2.4). Reproducible bit for bit: trails and clearings will depend on them.</summary>
         public const ulong Forest = 5;
+
+        /// <summary>Cosmetic sky: cloud shapes and placement (Step 2.6); never feeds simulation results.</summary>
+        public const ulong Sky = 6;
     }
 
     /// <summary>

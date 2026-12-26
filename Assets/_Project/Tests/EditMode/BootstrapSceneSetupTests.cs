@@ -4,6 +4,7 @@ using System.Linq;
 using ChairliftCo.Editor.Setup;
 using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Setup;
+using ChairliftCo.Runtime.Sky;
 using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Terrain;
 using ChairliftCo.Runtime.Viewing;
@@ -60,7 +61,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsTrue(File.Exists(_scenePath));
             Assert.AreEqual(_scenePath, Active.path);
             CollectionAssert.AreEquivalent(
-                new[] { BootstrapSceneSetup.CameraName, BootstrapSceneSetup.LightName, BootstrapSceneSetup.SimulationRootName, BootstrapSceneSetup.TerrainName },
+                new[] { BootstrapSceneSetup.CameraName, BootstrapSceneSetup.LightName, BootstrapSceneSetup.SimulationRootName, BootstrapSceneSetup.TerrainName, BootstrapSceneSetup.SkyName },
                 Active.GetRootGameObjects().Select(g => g.name));
         }
 
@@ -77,8 +78,8 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsFalse(second.Saved);
             CollectionAssert.IsEmpty(second.Warnings);
             CollectionAssert.AreEqual(before, File.ReadAllBytes(_scenePath), "Scene file was rewritten.");
-            Assert.AreEqual(4, Active.rootCount);
-            Assert.AreEqual(4, All<BootstrapMarker>(Active).Length);
+            Assert.AreEqual(5, Active.rootCount);
+            Assert.AreEqual(5, All<BootstrapMarker>(Active).Length);
         }
 
         [Test]
@@ -163,7 +164,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsNotNull(GameObject.Find("Renamed Camera"));
             Assert.IsNull(GameObject.Find(BootstrapSceneSetup.CameraName), "A renamed managed camera must not be recreated.");
             Assert.AreEqual(1, All<Camera>(Active).Length);
-            Assert.AreEqual(5, Active.rootCount);
+            Assert.AreEqual(6, Active.rootCount);
         }
 
         [Test]
@@ -179,7 +180,7 @@ namespace ChairliftCo.Tests.EditMode
             CollectionAssert.IsEmpty(result.Created);
             Assert.AreEqual(1, result.Repaired.Count);
             Assert.AreEqual(1, All<SimulationClockDriver>(Active).Length);
-            Assert.AreEqual(4, Active.rootCount);
+            Assert.AreEqual(5, Active.rootCount);
         }
 
         [Test]
@@ -257,6 +258,50 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(1, panels.Length);
             Assert.AreSame(view, panels[0].Terrain);
             Assert.AreSame(Managed(Active, BootstrapSceneSetup.CameraId).GetComponent<Camera>(), panels[0].ViewCamera);
+        }
+
+        [Test]
+        public void FirstRun_GivesTheClearDayLookAndCloudsWithLightHaze()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            Assert.IsNotNull(RenderSettings.skybox);
+            Assert.AreEqual(BootstrapSceneSetup.SkyMaterialPath, AssetDatabase.GetAssetPath(RenderSettings.skybox));
+            Assert.AreEqual(BootstrapSceneSetup.SkyShaderName, RenderSettings.skybox.shader.name);
+            Assert.IsTrue(RenderSettings.fog);
+            Assert.AreEqual(FogMode.Linear, RenderSettings.fogMode);
+            Assert.That(RenderSettings.fogStartDistance, Is.GreaterThanOrEqualTo(2000f), "no haze over the map from the home view");
+            Assert.AreEqual(UnityEngine.Rendering.AmbientMode.Trilight, RenderSettings.ambientMode);
+
+            var light = Managed(Active, BootstrapSceneSetup.LightId).GetComponent<Light>();
+            Assert.AreSame(light, RenderSettings.sun);
+            Assert.AreEqual(SceneLook.SunIntensity, light.intensity);
+            Assert.That(light.color.r, Is.GreaterThan(light.color.b), "warm sun");
+            Assert.AreEqual(LightShadows.Soft, light.shadows);
+
+            var camera = Managed(Active, BootstrapSceneSetup.CameraId).GetComponent<Camera>();
+            Assert.AreEqual(SceneLook.CameraFarClipMeters, camera.farClipPlane);
+
+            var clouds = All<CloudView>(Active);
+            Assert.AreEqual(1, clouds.Length);
+            Assert.AreSame(Managed(Active, BootstrapSceneSetup.SkyId), clouds[0].gameObject);
+            Assert.AreEqual(BootstrapSceneSetup.CloudMaterialPath, AssetDatabase.GetAssetPath(clouds[0].Material));
+            Assert.AreEqual(0, clouds[0].transform.childCount, "clouds are built at runtime, not saved in the scene");
+        }
+
+        [Test]
+        public void Rerun_KeepsLightingEditsOnceTheSkyIsApplied()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            var light = Managed(Active, BootstrapSceneSetup.LightId).GetComponent<Light>();
+            light.intensity = 0.5f;
+            RenderSettings.fogEndDistance = 7000f;
+            SaveActive();
+
+            var result = BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            Assert.IsFalse(result.Changed, string.Join("; ", result.Repaired));
+            Assert.AreEqual(0.5f, Managed(Active, BootstrapSceneSetup.LightId).GetComponent<Light>().intensity);
+            Assert.AreEqual(7000f, RenderSettings.fogEndDistance);
         }
 
         [Test]

@@ -14,19 +14,20 @@
 // corners and mixes _RockColor in by that amount, so rock follows the facets (part-rock facets read as
 // snow-dusted rock). The threshold is set on TerrainView, not here.
 // Sunlit snow takes the main light's warm color; faces turned from the sun and cast shadows fall to a
-// cool blue shade color (art direction: "faceted snowy slopes ... blue shadows"). _Faceting blends back
+// cool blue shade color (art direction D24: bright snow, soft blue-violet shadows, moderate contrast;
+// retuned in Step 2.6). _Faceting blends back
 // to the smooth vertex normals (0 = smooth).
 Shader "ChairliftCo/Terrain Snow"
 {
     Properties
     {
-        _SnowColor ("Snow color", Color) = (0.94, 0.96, 1.0, 1)
-        _ShadeColor ("Shade color (blue shadows)", Color) = (0.42, 0.55, 0.78, 1)
-        _RockColor ("Rock color", Color) = (0.30, 0.28, 0.27, 1)
+        _SnowColor ("Snow color", Color) = (0.97, 0.98, 1.0, 1)
+        _ShadeColor ("Shade color (blue shadows)", Color) = (0.56, 0.66, 0.88, 1)
+        _RockColor ("Rock color", Color) = (0.37, 0.33, 0.30, 1)
         _Faceting ("Faceting (0 smooth, 1 flat facets)", Range(0, 1)) = 1
         [IntRange] _FacetSamples ("Facet size (sample cells)", Range(1, 16)) = 8
         _FacetJitter ("Facet irregularity", Range(0, 0.3)) = 0.25
-        _Contrast ("Light contrast", Range(1, 4)) = 2
+        _Contrast ("Light contrast", Range(1, 4)) = 1.6
         [HideInInspector] _ChunkGrid ("Chunk grid (first column, first row, spacing, last index)", Vector) = (0, 0, 4, 500)
     }
 

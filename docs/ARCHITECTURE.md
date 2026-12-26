@@ -91,7 +91,7 @@ reference; every model, palette and interface stays original (design doc §1). R
   chunk's grid position in a `MaterialPropertyBlock` (`_ChunkGrid`), so chunks share one lattice and
   cannot disagree at borders. Geometry, shadows and `TerrainQuery` are unchanged: facets are lighting
   only. Sun side = main-light color, turned-away faces and cast shadows = blue `_ShadeColor`; `_Contrast`
-  (2) raises the lambert term to a power so gentle facet differences read at mountain scale;
+  (1.6 since Step 2.6, was 2) raises the lambert term to a power so gentle facet differences read at mountain scale;
   `_Faceting` 0 returns to smooth vertex normals. Passes: forward (main-light shadows, fog),
   ShadowCaster, DepthOnly, DepthNormals. Per-renderer property blocks keep chunks out of the SRP
   Batcher (100 draws; revisit with batching in Step 2.7).
@@ -261,6 +261,30 @@ reference; every model, palette and interface stays original (design doc §1). R
   Default seed: 80 of 7,813 trees removed (7,733 left, checksum `0xA1F9D84B1C131AE1`, .NET 10 = Unity).
 - The inspection panel shows "Land protected — <zone>", "cleared — <zone>" or "open" under the pointer.
 
+### Sky, clouds, light and shadows (Step 2.6: `Shaders/SkyGradient.shader`, `Core/Sky`, `Runtime/Sky`, `Editor/Setup/SceneLook.cs`)
+- Clear-day look per the art direction (D24, D26). `SceneLook` holds the values; setup applies them once,
+  when the scene's skybox is not yet `Materials/Sky.mat`, so later edits in the scene survive reruns.
+- Sky: `ChairliftCo/Sky Gradient` — pale horizon (0.78, 0.86, 0.96) to zenith blue (0.30, 0.52, 0.86),
+  power 0.55; sun disc (1.4°) and soft glow around the main light; below the horizon the same pale haze
+  colour, so the map's edge fades into the sky instead of a dark ground.
+- Sun: warm white (1, 0.97, 0.92), intensity 1.05, 45° high from the south-east (Euler 45, −35), soft
+  shadows at 0.8 strength. Ambient: trilight in pale blues (our shaders do not use it yet).
+- Haze: only a faint linear fog from 2.5 to 9 km in the horizon colour — nothing over the map from the
+  home view; it softens the far map edge and the clouds a little. Owner's choice: atmosphere comes from the
+  sky and clouds, not fog.
+- Shadows (PC quality, `Settings/PC_RPAsset.asset`): distance 50 m → 1,500 m, main-light map 2,048 →
+  4,096, 4 cascades — trees now cast shadows across the mountain. The Mobile asset is unchanged.
+- Snow retune (D24): snow (0.97, 0.98, 1.0), shade (0.56, 0.66, 0.88) on snow and trees, rock (0.37, 0.33,
+  0.30) warm grey-brown, contrast 1.6. Shader defaults and `TerrainSnow.mat` / `Conifer.mat` changed alike.
+- Clouds (`CloudGenerator`, cosmetic, `RandomStreams.Sky` = 6): 8 original low-poly fair-weather shapes —
+  3–6 faceted, jittered lumps in a row on a shared flat base, 190–320 m long, ≤ 252 triangles; white on
+  top, blue-grey underneath (vertex colours, `Materials/Cloud.mat` = faceted vertex colour with a light
+  shade). `CloudLayout`: 16 clouds spread evenly round a ring 1.8–3.2 km from the map center (never over
+  the map, whatever their size), base 750–1,250 m, scale 0.9–1.8, long axis along the ring. `CloudView`
+  (on the `Sky` object) builds them at runtime (`DontSave`, no shadows) and drifts them round the ring at
+  4 m/s. Camera far clip raised to 8 km. Overcast, rain and snow clouds come with the weather system.
+- Not yet: land beyond the map (the 2 km square still ends in pale haze); post-processing.
+
 ### Simulation clock (`Core/Simulation/SimulationClock.cs`)
 - Fixed tick, default 0.1 simulated seconds; speed default 1.0, range (0, 100]; `Pause()` stops time.
 - Bookkeeping in whole simulated nanoseconds (`long`). Each `Advance(realSeconds)` converts
@@ -332,6 +356,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D23 | 2026-12-26 | Trees placed on a jittered cell grid with a fixed number of random draws per cell, using grades and IEEE-exact arithmetic, with a golden checksum | Positions will matter to trails and clearings, so they must reproduce on every runtime; fixed draws make thinning and local edits stable; one tree per cell gives a guaranteed minimum spacing without a costly Poisson search |
 | D24 | 2026-12-26 | Art direction: bright, clean miniature mountain — white snow with soft blue shadows, warm sun, sky gradient and haze, rounded brightly dressed guests, simple lifts with accent colours | Owner's choice of feel; all models, palettes and interfaces stay original. Snow contrast and brightness are retuned together with lighting in Step 2.6; guests, lifts and buildings follow it from their first version |
 | D25 | 2026-12-26 | Tree exclusion as named zones (rectangles, corridors) scaling the keep probability, with a 4 m trunk clearance; starter sites protected by default: base pad, a 600 m lift line straight north from the lower station and its top station | Clearings and protected sites can only remove trees, never shift the forest; trails and buildings later add zones of the same kind; the starter lift layout is a provisional default for the inherited scenario (Step 8.2) |
+| D26 | 2026-12-26 | Atmosphere from a gradient sky and original low-poly clouds; only a faint far haze (owner's choice); clouds kept on a ring outside the map; sun shadows to 1.5 km on PC | Nothing hides the playable mountain; the edge of the map fades into the sky; trees read through their shadows at every zoom; weather clouds are deferred to the weather system |
 
 ## Package dependencies
 

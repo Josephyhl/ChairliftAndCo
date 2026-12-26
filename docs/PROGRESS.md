@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 2.5 — Create clearings and protect starter sites
+- **Last verified step:** 2.6 — Tune light, sky, shadows and haze
 - **Milestone:** M2 · Landscape and art direction — in progress (M0, M1 Verified 2026-12-25)
-- **Next assignment:** M2 Step 2.6 — Tune light, sky, shadows and haze (with the snow retune from D24)
+- **Next assignment:** M2 Step 2.7 — Batch vegetation
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -28,6 +28,26 @@
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 2.6 · Tune light, sky, shadows and haze — Verified (batch) · not yet looked at in the editor
+- Acceptance: capture wide and close views.
+- Owner's direction during the step: little fog; atmosphere from sky clouds (rain clouds later with weather).
+- Added `Shaders/SkyGradient.shader`, `Core/Sky/Clouds.cs` (`CloudGenerator`, `CloudLayout`,
+  `CloudSettings`, `PlacedCloud`), `RandomStreams.Sky`, `Runtime/Sky/CloudView`, `Editor/Setup/SceneLook`;
+  setup creates `Materials/Sky.mat`, `Materials/Cloud.mat` and the `Sky` object, and on this scene
+  reported "applied the clear-day sky, sun and haze; far clip raised to 8000 m" (rerun: up to date).
+  Retuned snow, shade and rock colours and contrast; PC shadows to 1,500 m at 4,096.
+- Tests: cloud shapes reproducible, low-poly, flat-bottomed, wound to their normals, white on top and
+  blue-grey below; layout reproducible, evenly spread, never over the map for the widest cloud at full
+  scale; drift keeps the radius (400 m in 100 s at 4 m/s); `CloudView` places unshadowed clouds at the
+  layout's positions and rebuilds cleanly; sky renders bluer overhead than at the horizon and pale below
+  it; PC asset shadow distance ≥ 1 km, 4,096, 4 cascades; setup applies the look once and keeps edits.
+- Renders (batch, temporary capture script, not committed): home, wide from the east, mid, close at the
+  base, close in the trees and a low view towards the sky — bright snow with soft blue shading, tree
+  shadows on the snow, clouds round the mountain, sky gradient.
+- `tools/verify.sh setup all`: EditMode 287/287, PlayMode 4/4, macOS build success, 0 warnings.
+- Not verified: editor and play-mode look and frame rate (shadows now reach 1.5 km over 7.7k tree objects;
+  batching is Step 2.7). Known: the map ends in pale haze at its edge (no land beyond it yet).
 
 ### 2.5 · Create clearings and protect starter sites — Verified (batch) · not yet looked at in the editor
 - Acceptance: check exclusion masks.
