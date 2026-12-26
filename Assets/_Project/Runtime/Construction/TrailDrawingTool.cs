@@ -61,6 +61,10 @@ namespace ChairliftCo.Runtime.Construction
         readonly TrailCorridor _corridor = new TrailCorridor();
         readonly TrailRibbon _ribbon = new TrailRibbon();
         readonly TrailMetrics _metrics = new TrailMetrics();
+        readonly DifficultySettings _difficulty = new DifficultySettings();
+        DifficultyRating? _rating;
+        TrailSigns _builtSigns;
+        readonly List<GameObject> _builtSignObjects = new List<GameObject>();
         readonly List<int> _clearingPreview = new List<int>();
         IReadOnlyList<PlacedTree> _previewTrees;
         int _highlightVersion = -1;
@@ -113,6 +117,7 @@ namespace ChairliftCo.Runtime.Construction
                     _corridor.Rebuild(_path, Draft.WidthMeters, _query.Field.Frame);
                     _ribbon.Rebuild(_path, _corridor, _query);
                     _metrics.Compute(_path, _query);
+                    _rating = _metrics.IsValid ? TrailDifficulty.Rate(_metrics.ToProfile(), Draft.WidthMeters, _difficulty) : (DifficultyRating?)null;
                     _pathDraft = Draft;
                     _pathVersion = Draft.Version;
                     UpdateClearingPreview();
@@ -130,6 +135,15 @@ namespace ChairliftCo.Runtime.Construction
 
         /// <summary>Length, drop and pitch of the draft (Step 3.7); null while there is no draft.</summary>
         public TrailMetrics Metrics => Path != null ? _metrics : null;
+
+        /// <summary>Difficulty of the draft (Step 3.8); null without a two-point draft.</summary>
+        public DifficultyRating? Rating => Path != null ? _rating : null;
+
+        /// <summary>Difficulty bands and adjustments (provisional values from the design).</summary>
+        public DifficultySettings DifficultySettings => _difficulty;
+
+        /// <summary>Difficulty signs of <see cref="BuiltTrails"/> (same order).</summary>
+        public IReadOnlyList<GameObject> BuiltTrailSigns => _builtSignObjects;
 
         /// <summary>
         /// Trees (indices into the forest's current trees) that building the draft would clear: those
@@ -344,7 +358,7 @@ namespace ChairliftCo.Runtime.Construction
             // The hover ring marks where a click adds a point; over a control point the point itself lights up.
             var hover = IsActive && HoveredPoint < 0 ? _hover.Pick : TerrainPick.Invalid(PickFailure.Miss);
             _markers?.Update(camera, hover, TerrainPick.Invalid(PickFailure.Miss), IsActive);
-            _view?.Update(Draft, Path, Corridor, Ribbon, Metrics, _query, camera, HoveredPoint, IsActive);
+            _view?.Update(Draft, Path, Corridor, Ribbon, Metrics, Rating, _query, camera, HoveredPoint, IsActive);
             UpdateHighlight();
         }
 
@@ -408,12 +422,14 @@ namespace ChairliftCo.Runtime.Construction
             if (_highlighting && _forest != null) _forest.ClearHighlight();
             _highlighting = false;
             int cleared = _forest != null ? _forest.ClearTrees(zone) : 0;
-            var trail = new BuiltTrail(id, Draft.Points, path.Points, Draft.WidthMeters, zone, cleared, _metrics.ToProfile());
+            var rating = _rating ?? TrailDifficulty.Rate(_metrics.ToProfile(), Draft.WidthMeters, _difficulty);
+            var trail = new BuiltTrail(id, Draft.Points, path.Points, Draft.WidthMeters, zone, cleared, _metrics.ToProfile(), rating);
             _built.Add(trail);
             _builtQuery = _query;
             AddBuiltMesh(trail);
-            LastConfirmMessage = string.Format(CultureInfo.InvariantCulture, "{0} built: {1:0} m, drop {2:0} m, steepest {3:0}°, {4:0} m wide, {5} tree{6} cleared",
-                trail.Name, trail.Profile.SurfaceLengthMeters, trail.Profile.VerticalDropMeters, trail.Profile.SteepestSustainedDegrees, trail.WidthMeters, cleared, cleared == 1 ? "" : "s");
+            AddBuiltSign(trail);
+            LastConfirmMessage = string.Format(CultureInfo.InvariantCulture, "{0} built: {1} {2}, {3:0} m, drop {4:0} m, {5:0} m wide, {6} tree{7} cleared",
+                trail.Name, rating.Symbol, rating.Name, trail.Profile.SurfaceLengthMeters, trail.Profile.VerticalDropMeters, trail.WidthMeters, cleared, cleared == 1 ? "" : "s");
 
             var fresh = new TrailDraft(_query.Field.Frame);
             fresh.SetWidth(_preferredWidth);
@@ -447,6 +463,15 @@ namespace ChairliftCo.Runtime.Construction
             _builtMeshes.Add(mesh);
         }
 
+        void AddBuiltSign(BuiltTrail trail)
+        {
+            if (_builtSigns == null) _builtSigns = new TrailSigns();
+            if (_builtSigns.Material == null || !TrailSigns.TryPlacement(_path, _corridor, _query, out var position, out float yaw)) return;
+            var sign = _builtSigns.Create(_builtRoot.transform, trail.Name + " sign");
+            _builtSigns.Place(sign, trail.Difficulty.Level, position, yaw);
+            _builtSignObjects.Add(sign);
+        }
+
         /// <summary>Built trails belong to the terrain they were built on; a rebuilt terrain discards them.</summary>
         void SyncBuiltWithTerrain()
         {
@@ -463,6 +488,12 @@ namespace ChairliftCo.Runtime.Construction
                 foreach (var trail in _built) forest.RemoveClearing(trail.Name);
             foreach (var mesh in _builtMeshes) mesh.Destroy();
             _builtMeshes.Clear();
+            _builtSignObjects.Clear(); // children of the built root, destroyed with it
+            if (!removeClearings)
+            {
+                _builtSigns?.Destroy();
+                _builtSigns = null;
+            }
             _built.Clear();
             _builtQuery = null;
             if (_builtRoot != null)
@@ -516,6 +547,18 @@ namespace ChairliftCo.Runtime.Construction
             if (m == null || !m.IsValid) return "";
             return DescribeProfile(m.ToProfile());
         }
+
+        /// <summary>Difficulty readout of the draft for the panel; empty without a rating.</summary>
+        public string DifficultyLine()
+        {
+            if (!IsActive || Draft == null || Draft.Count < 2) return "";
+            var rating = Rating;
+            return rating.HasValue ? DescribeDifficulty(rating.Value) : "";
+        }
+
+        /// <summary>"Difficulty ■ Blue square — steepest 17.2° over 30 m (blue: 10–20°)".</summary>
+        public static string DescribeDifficulty(DifficultyRating rating) =>
+            "Difficulty " + rating.Symbol + " " + rating.Name + " — " + rating.DecidingFactor();
 
         /// <summary>"Profile   drop … · surface … · average …° · steepest …° over … m" and any uphill warning.</summary>
         public static string DescribeProfile(TrailProfile p)

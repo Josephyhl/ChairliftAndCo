@@ -11,7 +11,8 @@ namespace ChairliftCo.Runtime.Construction
     /// Preview of a <see cref="TrailDraft"/>: the groomed trail surface draped on the terrain (Step 3.5,
     /// cool-tinted while it is a draft), both edges of its corridor (3.4) and a faint centerline (the
     /// smoothed path, 3.3) just above it; red over the stretches where the corridor intersects itself; amber
-    /// along the centerline where it climbs for a sustained stretch (3.7); a
+    /// along the centerline where it climbs for a sustained stretch (3.7); the centerline in the difficulty
+    /// color and the difficulty sign at the top (3.8); a
     /// ring at each control point (start green, the point under the pointer or being dragged orange). No
     /// colliders; it never intercepts picking.
     /// </summary>
@@ -36,6 +37,9 @@ namespace ChairliftCo.Runtime.Construction
         static readonly int ColorId = Shader.PropertyToID("_Color");
 
         readonly Material _material;
+        readonly TrailSigns _signs = new TrailSigns();
+        GameObject _sign;
+        DifficultyLevel? _centerLevel;
         readonly Material _ribbonMaterial;
         readonly bool _ownsRibbonMaterial;
         TrailRibbonMesh _ribbon;
@@ -78,6 +82,12 @@ namespace ChairliftCo.Runtime.Construction
 
         public GameObject Root { get; }
 
+        /// <summary>The difficulty sign at the draft's top; null until a two-point draft is rated.</summary>
+        public GameObject Sign => _sign;
+
+        /// <summary>Level the sign and centerline show; null without a rating.</summary>
+        public DifficultyLevel? ShownLevel => _centerLevel;
+
         /// <summary>Material of the trail surface (the given one, or one made from the shader); may be null.</summary>
         public Material RibbonMaterial => _ribbonMaterial;
 
@@ -104,13 +114,13 @@ namespace ChairliftCo.Runtime.Construction
         public IReadOnlyList<Vector3> PointPositions => _pointPositions;
 
         /// <summary>Rebuilds the lines and rings if the draft changed, then sizes and colors them for the camera.</summary>
-        public void Update(TrailDraft draft, TrailPath path, TrailCorridor corridor, TrailRibbon ribbon, TrailMetrics metrics, TerrainQuery query, Camera camera, int activePoint, bool visible)
+        public void Update(TrailDraft draft, TrailPath path, TrailCorridor corridor, TrailRibbon ribbon, TrailMetrics metrics, DifficultyRating? rating, TerrainQuery query, Camera camera, int activePoint, bool visible)
         {
             bool show = visible && draft != null && path != null && corridor != null && query != null && camera != null && _material != null && !draft.IsEmpty;
             if (Root.activeSelf != show) Root.SetActive(show);
             if (!show) return;
 
-            if (!ReferenceEquals(draft, _builtDraft) || draft.Version != _builtVersion) Rebuild(draft, path, corridor, ribbon, metrics, query);
+            if (!ReferenceEquals(draft, _builtDraft) || draft.Version != _builtVersion) Rebuild(draft, path, corridor, ribbon, metrics, rating, query);
 
             float nearest = float.MaxValue;
             var cameraPosition = camera.transform.position;
@@ -135,8 +145,31 @@ namespace ChairliftCo.Runtime.Construction
             }
         }
 
-        void Rebuild(TrailDraft draft, TrailPath path, TrailCorridor corridor, TrailRibbon ribbon, TrailMetrics metrics, TerrainQuery query)
+        void Rebuild(TrailDraft draft, TrailPath path, TrailCorridor corridor, TrailRibbon ribbon, TrailMetrics metrics, DifficultyRating? rating, TerrainQuery query)
         {
+            // Difficulty: centerline color and the sign at the top.
+            DifficultyLevel? level = rating.HasValue ? rating.Value.Level : (DifficultyLevel?)null;
+            if (level != _centerLevel)
+            {
+                var color = level.HasValue ? TrailSigns.ColorOf(level.Value) : CenterColor;
+                if (level == DifficultyLevel.Black || level == DifficultyLevel.DoubleBlack) color = new Color(0.08f, 0.08f, 0.10f);
+                color.a = level.HasValue ? 0.9f : CenterColor.a;
+                _properties.SetColor(ColorId, color);
+                _center.SetPropertyBlock(_properties);
+                _centerLevel = level;
+            }
+
+            if (level.HasValue && TrailSigns.TryPlacement(path, corridor, query, out var signPosition, out float signYaw) && _signs.Material != null)
+            {
+                if (_sign == null) _sign = _signs.Create(Root.transform, "Difficulty sign");
+                if (!_sign.activeSelf) _sign.SetActive(true);
+                _signs.Place(_sign, level.Value, signPosition, signYaw);
+            }
+            else if (_sign != null && _sign.activeSelf)
+            {
+                _sign.SetActive(false);
+            }
+
             if (ribbon != null && _ribbonMaterial != null)
             {
                 if (_ribbon == null)
@@ -254,6 +287,7 @@ namespace ChairliftCo.Runtime.Construction
         {
             _ribbon?.Destroy();
             _ribbon = null;
+            _signs.Destroy();
             Destroy(Root);
             Destroy(_ring);
             if (_ownsRibbonMaterial) Destroy(_ribbonMaterial);

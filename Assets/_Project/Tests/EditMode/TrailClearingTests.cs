@@ -382,6 +382,51 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void Difficulty_IsShownBySignAndColor_AndKeptOnTheBuiltTrail()
+        {
+            DrawForestRun();
+            var rating = _tool.Rating.Value;
+            Assert.AreEqual(TrailDifficulty.LevelForPitch(_tool.Metrics.SteepestSustainedDegrees, _tool.DifficultySettings), rating.Level);
+            Assert.AreEqual(DifficultyFactor.Pitch, rating.Factor);
+            string line = _tool.DifficultyLine();
+            StringAssert.StartsWith("Difficulty " + rating.Symbol + " " + rating.Name + " — steepest ", line);
+            Assert.IsNotNull(_tool.View.Sign);
+            Assert.IsTrue(_tool.View.Sign.activeSelf);
+            Assert.AreEqual(rating.Level, _tool.View.ShownLevel);
+            Assert.IsEmpty(_tool.View.Sign.GetComponentsInChildren<Collider>(true));
+            // The sign stands beside the top of the trail, on the ground.
+            var top = World(ForestClearingTests.ForestRun[0]);
+            var sign = _tool.View.Sign.transform.position;
+            float beside = Vector2.Distance(new Vector2(sign.x, sign.z), new Vector2(top.x, top.z));
+            Assert.That(beside, Is.InRange((float)_tool.Draft.WidthMeters / 2f, (float)_tool.Draft.WidthMeters / 2f + TrailSigns.EdgeOffsetMeters + 1f));
+            var signMap = MapFrame.Default.WorldToMap(new WorldPosition(sign.x, 0, sign.z));
+            Assert.AreEqual(_view.Query.HeightAt(signMap), sign.y, 0.01);
+
+            _tool.Step(Key(confirm: true));
+            var trail = _tool.BuiltTrails[0];
+            Assert.AreEqual(rating.Level, trail.Difficulty.Level);
+            Assert.AreEqual(1, _tool.BuiltTrailSigns.Count);
+            Assert.IsNotNull(_tool.BuiltTrailSigns[0].GetComponent<MeshFilter>().sharedMesh);
+            StringAssert.Contains(rating.Symbol + " " + rating.Name, _tool.StatusLine());
+        }
+
+        [Test]
+        public void Difficulty_NarrowingCanDecideIt()
+        {
+            _tool.DifficultySettings.DoubleBlackFromDegrees = 60; // make the run black by pitch
+            DrawForestRun();
+            Assert.AreEqual(DifficultyLevel.Black, _tool.Rating.Value.Level);
+            for (int i = 0; i < 10; i++) _tool.Step(new PointerFrame { Position = Corner, HasPointer = true, WidthStep = -1 });
+            _tool.UpdateVisuals();
+            var rating = _tool.Rating.Value;
+            Assert.AreEqual(TrailDraft.MinWidthMeters, _tool.Draft.WidthMeters);
+            Assert.AreEqual(DifficultyLevel.DoubleBlack, rating.Level);
+            Assert.AreEqual(DifficultyFactor.NarrowCorridor, rating.Factor);
+            StringAssert.Contains("narrow: 8 m wide (under 12 m) raises black", _tool.DifficultyLine());
+            Assert.AreEqual(DifficultyLevel.DoubleBlack, _tool.View.ShownLevel);
+        }
+
+        [Test]
         public void TerrainRebuild_DiscardsBuiltTrailsAndTheirClearings()
         {
             DrawForestRun();

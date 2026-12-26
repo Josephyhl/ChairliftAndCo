@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M3 Step 3.7 — Calculate distance, descent and sustained pitch (batch)
+- **Last verified step:** M3 Step 3.8 — Assign difficulty (batch)
 - **Milestone:** M3 · Trail construction — In progress (M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M3 Step 3.8 — Assign difficulty
+- **Next assignment:** M3 Step 3.9 — Complete preview, quote, commit and removal
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -44,6 +44,28 @@ when the forest is removed and are dark (tree shadows on snow do not count).
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 3.8 · Assign difficulty — Verified (batch) · not yet looked at in the editor
+- Acceptance: test thresholds and display the deciding factor — `TrailDifficultyTests`: 9.99° green,
+  10° blue, 19.99° blue, 20° black, 29.99° black, 30° double black; ramps of 6°, 15°, 25°, 34° rate
+  green/blue/black/double black end to end through `TrailMetrics`; the deciding factor reads e.g.
+  "steepest 25.3° over 30 m (black: 20–30°)" or "narrow: 10 m wide (under 12 m) raises blue (steepest
+  15.0° over 30 m) to black"; a short run shows its own window; a run that only climbs rates green.
+- Core `TrailDifficulty` (D36): the design's provisional bands on the steepest sustained pitch (under
+  10°, 10–20°, 20–30°, 30° or more; adjustable in `DifficultySettings`), then explicit adjustments: a
+  corridor under 12 m raises blue and harder by one level (a narrow green stays green). Obstacles join
+  as an adjustment when the game has any; ice and coverage stay separate conditions (later).
+  `DifficultyRating` keeps level, pitch level, factor and band; `BuiltTrail.Difficulty` keeps it.
+- Shown three ways, symbol always beside color: the panel line "Difficulty ◆ Black diamond — steepest
+  23.2° over 30 m (black: 20–30°)", the centerline in the difficulty color, and a sign at the top of the
+  trail (`TrailSigns`: placeholder post and white plate, green circle / blue square / black diamond /
+  two diamonds on both faces, 3 m beyond the left edge, facing up the trail); built trails keep their
+  sign. The built message names the rating.
+- Real mountain (batch run): four 160–183 m runs found and built at steepest 6.4° (green), 12.6°
+  (blue), 23.2° (black), 30.6° (double black).
+- Tests: `TrailDifficultyTests` (20 cases), 2 tool tests. EditMode 396/396, PlayMode 5/5, build OK,
+  0 warnings; setup rerun "already up to date".
+- Batch renders (temporary capture script): close-ups of the four signs beside their runs.
 
 ### 3.7 · Calculate distance, descent and sustained pitch — Verified (batch) · not yet looked at in the editor
 - Acceptance: verify a known ramp — `TrailMetricsTests` on synthetic planes: straight down a 20° ramp,

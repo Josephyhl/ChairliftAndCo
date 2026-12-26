@@ -6,12 +6,12 @@ namespace ChairliftCo.Core.Trails
 {
     /// <summary>
     /// A trail the player confirmed (Step 3.6): its control points, smoothed centerline and width, frozen
-    /// at confirmation, the clearing that removed its trees and its profile (3.7). Difficulty, cost,
-    /// removal and graph edges join it in 3.8–3.9 and M6.
+    /// at confirmation, the clearing that removed its trees, its profile (3.7) and difficulty (3.8). Cost,
+    /// removal and graph edges join it in 3.9 and M6.
     /// </summary>
     public sealed class BuiltTrail
     {
-        public BuiltTrail(int id, IReadOnlyList<MapPoint> controlPoints, IReadOnlyList<MapPoint> centerline, double widthMeters, ExclusionZone clearing, int treesCleared, TrailProfile profile = default)
+        public BuiltTrail(int id, IReadOnlyList<MapPoint> controlPoints, IReadOnlyList<MapPoint> centerline, double widthMeters, ExclusionZone clearing, int treesCleared, TrailProfile profile = default, DifficultyRating difficulty = default)
         {
             if (controlPoints == null) throw new ArgumentNullException(nameof(controlPoints));
             if (centerline == null) throw new ArgumentNullException(nameof(centerline));
@@ -23,6 +23,7 @@ namespace ChairliftCo.Core.Trails
             Clearing = clearing;
             TreesCleared = treesCleared;
             Profile = profile;
+            Difficulty = difficulty;
         }
 
         public int Id { get; }
@@ -38,6 +39,9 @@ namespace ChairliftCo.Core.Trails
 
         /// <summary>Length, drop and pitch at confirmation.</summary>
         public TrailProfile Profile { get; }
+
+        /// <summary>Difficulty at confirmation, with its deciding factor.</summary>
+        public DifficultyRating Difficulty { get; }
 
         /// <summary>Name of a trail's clearing (and the land it shows as when inspected).</summary>
         public static string ClearingName(int id) => "Trail " + id;

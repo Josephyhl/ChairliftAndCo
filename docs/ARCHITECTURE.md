@@ -289,6 +289,12 @@ reference; every model, palette and interface stays original (design doc §1). R
   rolling `WindowMeters` (30 m, whole length if shorter) of horizontal distance along the trail, the
   steepest climb, and uphill stretches (> `UphillToleranceDegrees`, 2°) as sample ranges. Reused buffers;
   `TrailDrawingTool.Metrics` rebuilds with the path; `TrailProfile` is the frozen copy on `BuiltTrail`.
+- Difficulty (Step 3.8, D36): `TrailDifficulty.Rate(profile, width, settings)` → `DifficultyRating`
+  (level, pitch level, `DifficultyFactor` Pitch or NarrowCorridor, band, `DecidingFactor()` text,
+  `Name`, `Symbol` ● ■ ◆ ◆◆). `TrailDrawingTool.Rating` rebuilds with the path; `DifficultyLine()` for
+  the panel. `TrailSigns` (Runtime) builds one vertex-colored sign mesh per level (tree shader) and
+  places it with `TryPlacement` (beyond the left edge at the start, facing up the trail);
+  `TrailDraftView` shows the draft's sign and colors its centerline; built trails keep theirs.
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -461,6 +467,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D33 | 2026-12-26 | Trail surface = its own mesh draped over the terrain (2 m grid, 8 cm lift, triangles raised over terrain bulges, depth offset), not a terrain texture or decal | Exact to the 4 m terrain on steep bends with no gaps or flicker near or far (tested by rendering); cheap to rebuild while dragging; keeps terrain chunks untouched until a trail is built; grooming/snow state can later drive the same mesh's material |
 | D34 | 2026-12-26 | Building a trail clears trees incrementally: a hard-edged path clearing removes exactly the trees within the forest clearance of its corridor, without placing the forest again; trees to be cut are highlighted beforehand | Identical to a full rebuild (tested) but ~20 ms instead of a full placement, and trees elsewhere never move; the preview uses the same distance code, so what is highlighted is what is cut; cancel touches nothing because the draft never changes the forest |
 | D35 | 2026-12-26 | Trail pitch = descent angle along the trail over a rolling 30 m of horizontal distance (far end interpolated), not the terrain's fall-line slope; uphill stretch = a window climbing more than 2°, a warning, not a block | Matches what a skier following the trail meets (a traverse is gentler), so the player can ease a run by routing it; the window keeps one noisy sample from deciding difficulty; short pitches are averaged as designed; uphill is legal while drafting because routes are validated before opening |
+| D36 | 2026-12-26 | Difficulty = the design's provisional bands on the steepest sustained 30 m pitch, then one-level adjustments (narrow corridor under 12 m raises blue and harder); the rating carries its deciding factor and is always shown with its symbol | One readable rule the player can act on (ease the steepest pitch or widen); adjustments stay explicit so obstacles can join later; symbols keep the rating readable without color |
 
 ## Package dependencies
 
