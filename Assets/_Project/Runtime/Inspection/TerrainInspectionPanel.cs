@@ -27,9 +27,11 @@ namespace ChairliftCo.Runtime.Inspection
         [SerializeField] bool showPanel = true;
         [Tooltip("Construction input test mode whose hover and selection the panel shows (optional).")]
         [SerializeField] TerrainPickingMode picking;
+        [Tooltip("Trail drawing tool whose draft the panel shows (optional).")]
+        [SerializeField] TrailDrawingTool trailTool;
 
         /// <summary>Panel area in IMGUI coordinates (origin top-left).</summary>
-        public static readonly Rect PanelArea = new Rect(12, 12, 420, 470);
+        public static readonly Rect PanelArea = new Rect(12, 12, 470, 520);
 
         static readonly string[] CompassPoints = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 
@@ -58,6 +60,12 @@ namespace ChairliftCo.Runtime.Inspection
         {
             get => picking;
             set => picking = value;
+        }
+
+        public TrailDrawingTool TrailTool
+        {
+            get => trailTool;
+            set => trailTool = value;
         }
 
         /// <summary>
@@ -180,6 +188,12 @@ namespace ChairliftCo.Runtime.Inspection
                 GUILayout.Label(DescribePick("Hover    ", picking.Hover), _style);
                 GUILayout.Label(DescribePick("Selected ", picking.Selection), _style);
                 GUILayout.Label("Select    left click   clear [Esc]", _style);
+            }
+
+            if (trailTool != null && trailTool.isActiveAndEnabled)
+            {
+                GUILayout.Label(trailTool.StatusLine(), _style);
+                if (trailTool.IsActive) GUILayout.Label(TrailDrawingTool.HintLine, _style);
             }
 
             if (camera != null)

@@ -59,6 +59,12 @@ namespace ChairliftCo.Runtime.Viewing
         /// <summary>The rig once the terrain exists; null before that.</summary>
         public OrbitCameraRig Rig => _rig;
 
+        /// <summary>
+        /// Set by a construction tool while it drags something with the primary button, so a left-drag
+        /// moves that object instead of panning. Middle-drag, keys and rotation keep working.
+        /// </summary>
+        public bool PrimaryDragCaptured { get; set; }
+
         void Awake() => _camera = GetComponent<Camera>();
 
         void LateUpdate()
@@ -150,7 +156,7 @@ namespace ChairliftCo.Runtime.Viewing
                 Vector2 delta = mouse.delta.ReadValue();
                 bool alt = keyboard != null && keyboard.altKey.isPressed;
                 bool rotating = mouse.rightButton.isPressed || (alt && mouse.leftButton.isPressed);
-                bool panning = !rotating && (mouse.leftButton.isPressed || mouse.middleButton.isPressed);
+                bool panning = !rotating && ((mouse.leftButton.isPressed && !PrimaryDragCaptured) || mouse.middleButton.isPressed);
 
                 if (rotating)
                 {

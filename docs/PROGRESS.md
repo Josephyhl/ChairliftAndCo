@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M3 Step 3.1 — Pick terrain under the pointer (batch)
+- **Last verified step:** M3 Step 3.2 — Draw and edit a centerline (batch)
 - **Milestone:** M3 · Trail construction — In progress (M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M3 Step 3.2 — Draw and edit a centerline
+- **Next assignment:** M3 Step 3.3 — Smooth and resample curves
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -44,6 +44,30 @@ when the forest is removed and are dark (tree shadows on snow do not count).
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 3.2 · Draw and edit a centerline — Verified (batch) · not yet looked at in the editor
+- Acceptance: remove the last point without losing earlier ones — `TrailDraftTests.RemoveLast_KeepsEveryEarlierPoint`
+  removes a 4-point draft one point at a time and checks every remaining point each time;
+  `TrailDrawingToolTests.Undo_RemovesTheLastPointOnly` does the same through the tool.
+- Core `TrailDraft` (control points in map meters; `Add` rejects off-map points and points < 2 m from the
+  last one, `RemoveLast`, `Move`, `Clear`, `Version`, `StraightLengthMeters`). No trees, money or graph.
+- `TrailDrawingTool` (on `Terrain`, added by setup): T toggles; click adds a point at the end; drag a
+  control point (within 12 px) to move it, with the camera's left-drag pan held meanwhile
+  (`OrbitCameraController.PrimaryDragCaptured`); dragging empty terrain still pans; Backspace/Delete
+  removes the last point; Escape cancels a drag (point restored), then the draft, then leaves the tool.
+  Picking mode is paused while the tool is active. Leaving the tool or rebuilding the terrain discards
+  the draft. Clicks over UI, on the sky or on an existing point add nothing.
+- Temporary preview `TrailDraftView`: straight segments laid on the terrain every 4 m (0.4 m lift),
+  ring per control point (start green, hovered/dragged orange, others blue). Panel line shows points,
+  straight length and the last rejection, plus key hints.
+- Shared pointer helpers extracted from 3.1: `ClickTracker`, `HoverTracker`, `PointerInput`
+  (`PointerFrame.Undo` added); picking mode behaviour unchanged (its 13 tests pass unchanged).
+- Tests: `TrailDraftTests` (5), `TrailDrawingToolTests` (12). EditMode 330/330.
+- Cost (batch): 0 bytes allocated per frame while idle or dragging; ~45 µs per frame with a moving pointer
+  and a 6-point draft.
+- Batch renders (temporary capture script): a 6-point draft from the summit downhill, mid-drag, after
+  undo, and in the far home view.
+- Not checked: real mouse input in the editor (owner check: Play, T, click points, drag one, Backspace, Esc).
 
 ### 3.1 · Pick terrain under the pointer — Verified (batch) · not yet looked at in the editor
 - One picking path (D30): Core `TerrainPicker` → `TerrainPick` (valid flag with a miss reason, world and

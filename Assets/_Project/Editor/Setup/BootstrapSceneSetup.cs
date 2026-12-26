@@ -138,6 +138,7 @@ namespace ChairliftCo.Editor.Setup
             EnsureInspection(scene, result);
             EnsureForest(scene, result);
             EnsurePickingMode(scene, result);
+            EnsureTrailTool(scene, result);
             CheckAudioListeners(scene, result);
 
             if (result.Changed)
@@ -416,6 +417,43 @@ namespace ChairliftCo.Editor.Setup
             if ((linked || panelLinked) && !added && !terrainIsNew)
             {
                 result.Repaired.Add($"{terrainObject.name}: linked terrain picking mode");
+            }
+        }
+
+        /// <summary>
+        /// Adds the trail drawing tool (Step 3.2) to the terrain object and links it to the terrain, camera,
+        /// camera controls, inspection panel, picking mode and marker material; links the panel back to it.
+        /// </summary>
+        static void EnsureTrailTool(Scene scene, BootstrapSetupResult result)
+        {
+            var terrainObject = EnsureObject(scene, TerrainId, TerrainName, result, out _);
+            var cameraObject = EnsureObject(scene, CameraId, CameraName, result, out _);
+            bool terrainIsNew = result.Created.Contains(TerrainName);
+            var tool = EnsureComponent<TrailDrawingTool>(terrainObject, terrainIsNew, result, out bool added);
+
+            var serialized = new SerializedObject(tool);
+            bool linked = false;
+            linked |= LinkIfEmpty(serialized, "terrain", terrainObject.GetComponent<TerrainView>());
+            linked |= LinkIfEmpty(serialized, "viewCamera", cameraObject.GetComponent<Camera>());
+            linked |= LinkIfEmpty(serialized, "cameraController", cameraObject.GetComponent<OrbitCameraController>());
+            linked |= LinkIfEmpty(serialized, "panel", terrainObject.GetComponent<TerrainInspectionPanel>());
+            linked |= LinkIfEmpty(serialized, "picking", terrainObject.GetComponent<TerrainPickingMode>());
+            if (serialized.FindProperty("markerMaterial").objectReferenceValue == null)
+                linked |= LinkIfEmpty(serialized, "markerMaterial", EnsurePickMarkerMaterial(result));
+            if (linked) serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var panel = terrainObject.GetComponent<TerrainInspectionPanel>();
+            bool panelLinked = false;
+            if (panel != null)
+            {
+                var panelSerialized = new SerializedObject(panel);
+                panelLinked = LinkIfEmpty(panelSerialized, "trailTool", tool);
+                if (panelLinked) panelSerialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            if ((linked || panelLinked) && !added && !terrainIsNew)
+            {
+                result.Repaired.Add($"{terrainObject.name}: linked trail drawing tool");
             }
         }
 

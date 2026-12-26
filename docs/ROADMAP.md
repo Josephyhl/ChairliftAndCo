@@ -58,7 +58,7 @@ Milestone status: **In progress** · estimate 8–14 h
 | Step | Title | Status | Commit |
 |---|---|---|---|
 | 3.1 | Pick terrain under the pointer | Verified | `git log --grep 'Step 3.1'` |
-| 3.2 | Draw and edit a centerline | Planned |  |
+| 3.2 | Draw and edit a centerline | Verified | `git log --grep 'Step 3.2'` |
 | 3.3 | Smooth and resample curves | Planned |  |
 | 3.4 | Set width | Planned |  |
 | 3.5 | Project the trail ribbon | Planned |  |

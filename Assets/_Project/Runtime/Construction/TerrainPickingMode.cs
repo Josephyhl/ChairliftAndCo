@@ -6,8 +6,6 @@ using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Terrain;
 using ChairliftCo.Runtime.Vegetation;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 
 namespace ChairliftCo.Runtime.Construction
 {
@@ -26,8 +24,11 @@ namespace ChairliftCo.Runtime.Construction
         /// <summary>A modifier that turns the primary button into a camera gesture (Alt: orbit).</summary>
         public bool CameraModifier;
 
-        /// <summary>Escape: clear the selection.</summary>
+        /// <summary>Escape: cancel the current action or selection.</summary>
         public bool Cancel;
+
+        /// <summary>Backspace or Delete: undo the last step of a draft.</summary>
+        public bool Undo;
 
         /// <summary>The pointer is over user interface.</summary>
         public bool OverUi;
@@ -62,35 +63,23 @@ namespace ChairliftCo.Runtime.Construction
         [Tooltip("Largest pointer travel (pixels) between press and release that still counts as a click.")]
         [SerializeField, Min(0f)] float clickSlopPixels = 6f;
 
-        TerrainPick _hover = TerrainPick.Invalid(PickFailure.NoTerrain);
+        readonly HoverTracker _hover = new HoverTracker();
+        ClickTracker _click;
         TerrainPick _selection = TerrainPick.Invalid(PickFailure.NoTerrain);
         TerrainQuery _query;
         ForestView _forest;
         PickMarkers _markers;
 
-        bool _hoverDirty = true;
-        Vector2 _lastPosition;
-        bool _lastHadPointer;
-        bool _lastOverUi;
-        Vector3 _lastCameraPosition;
-        Quaternion _lastCameraRotation;
-        float _lastFieldOfView;
-        Rect _lastPixelRect;
-
-        bool _pressActive;
-        Vector2 _pressPosition;
-        float _pressTravel;
-
         public TerrainView Terrain
         {
             get => terrain;
-            set { terrain = value; _hoverDirty = true; }
+            set { terrain = value; _hover.Invalidate(); }
         }
 
         public Camera ViewCamera
         {
             get => viewCamera;
-            set { viewCamera = value; _hoverDirty = true; }
+            set { viewCamera = value; _hover.Invalidate(); }
         }
 
         public TerrainInspectionPanel Panel
@@ -118,7 +107,7 @@ namespace ChairliftCo.Runtime.Construction
         }
 
         /// <summary>The terrain under the pointer; invalid (with a reason) when there is none.</summary>
-        public TerrainPick Hover => _hover;
+        public TerrainPick Hover => _hover.Pick;
 
         /// <summary>The selected terrain point; invalid when nothing is selected.</summary>
         public TerrainPick Selection => _selection;
@@ -126,7 +115,7 @@ namespace ChairliftCo.Runtime.Construction
         public bool HasSelection => _selection.IsValid;
 
         /// <summary>How many times hover was actually picked (it is skipped while nothing changes).</summary>
-        public int HoverPickCount { get; private set; }
+        public int HoverPickCount => _hover.PickCount;
 
         /// <summary>The markers, created on the first marker update; null before it and while disabled.</summary>
         public PickMarkers Markers => _markers;
@@ -136,20 +125,20 @@ namespace ChairliftCo.Runtime.Construction
 
         Camera ActiveCamera => viewCamera != null ? viewCamera : Camera.main;
 
-        void OnEnable() => _hoverDirty = true;
+        void OnEnable() => _hover.Invalidate();
 
         void OnDestroy() => DestroyMarkers();
 
         void OnDisable()
         {
             DestroyMarkers();
-            _pressActive = false;
-            _hover = TerrainPick.Invalid(PickFailure.NoTerrain);
+            _click.Cancel();
+            _hover.Reset();
         }
 
         void LateUpdate()
         {
-            Step(ReadPointer());
+            Step(PointerInput.Read(ActiveCamera, panel));
             UpdateMarkers();
         }
 
@@ -158,7 +147,7 @@ namespace ChairliftCo.Runtime.Construction
         {
             if (!enabled || !gameObject.activeInHierarchy) return;
             if (_markers == null) _markers = new PickMarkers(transform, markerMaterial);
-            _markers.Update(ActiveCamera, _hover, _selection, showMarkers);
+            _markers.Update(ActiveCamera, _hover.Pick, _selection, showMarkers);
         }
 
         /// <summary>Removes the marker objects and meshes (they are recreated on the next update).</summary>
@@ -186,111 +175,31 @@ namespace ChairliftCo.Runtime.Construction
                 // New or rebuilt terrain: picks made on the old one no longer describe anything.
                 _query = query;
                 _forest = terrain != null ? terrain.GetComponent<ForestView>() : null;
-                _hoverDirty = true;
-                _pressActive = false;
+                _hover.Invalidate();
+                _click.Cancel();
                 ClearSelection();
             }
 
             if (frame.Cancel) ClearSelection();
 
-            UpdateHover(frame, camera);
+            _hover.Update(frame, terrain, camera, Exclusions);
 
-            if (frame.PrimaryPressed)
+            if (frame.PrimaryPressed) _click.Press(frame);
+            else _click.Track(frame);
+
+            if (frame.PrimaryReleased && _click.Release(frame, clickSlopPixels) && _hover.Pick.IsValid)
             {
-                _pressActive = frame.HasPointer && !frame.OverUi && !frame.CameraModifier;
-                _pressPosition = frame.Position;
-                _pressTravel = 0f;
+                _selection = _hover.Pick;
+                SelectionChanged?.Invoke(this);
             }
-            else if (_pressActive && frame.HasPointer)
-            {
-                _pressTravel = Mathf.Max(_pressTravel, Vector2.Distance(frame.Position, _pressPosition));
-            }
-
-            if (frame.PrimaryReleased)
-            {
-                if (frame.HasPointer) _pressTravel = Mathf.Max(_pressTravel, Vector2.Distance(frame.Position, _pressPosition));
-                bool click = _pressActive && frame.HasPointer && !frame.OverUi && !frame.CameraModifier && _pressTravel <= clickSlopPixels;
-                _pressActive = false;
-                if (click && _hover.IsValid)
-                {
-                    _selection = _hover;
-                    SelectionChanged?.Invoke(this);
-                }
-            }
-        }
-
-        void UpdateHover(in PointerFrame frame, Camera camera)
-        {
-            if (camera == null || _query == null)
-            {
-                _hover = TerrainPick.Invalid(PickFailure.NoTerrain);
-                _hoverDirty = true;
-                return;
-            }
-
-            if (!frame.HasPointer)
-            {
-                _hover = TerrainPick.Invalid(PickFailure.Miss);
-                _lastHadPointer = false;
-                return;
-            }
-
-            if (frame.OverUi)
-            {
-                _hover = TerrainPick.Invalid(PickFailure.BlockedByUi);
-                _lastOverUi = true;
-                return;
-            }
-
-            var t = camera.transform;
-            bool changed = _hoverDirty || !_lastHadPointer || _lastOverUi || frame.Position != _lastPosition ||
-                           t.position != _lastCameraPosition || t.rotation != _lastCameraRotation ||
-                           camera.fieldOfView != _lastFieldOfView || camera.pixelRect != _lastPixelRect;
-            if (!changed) return;
-
-            _hover = TerrainPointer.Pick(terrain, camera, frame.Position, Exclusions);
-            HoverPickCount++;
-            _hoverDirty = false;
-            _lastHadPointer = true;
-            _lastOverUi = false;
-            _lastPosition = frame.Position;
-            _lastCameraPosition = t.position;
-            _lastCameraRotation = t.rotation;
-            _lastFieldOfView = camera.fieldOfView;
-            _lastPixelRect = camera.pixelRect;
         }
 
         ExclusionMask Exclusions => _forest != null ? _forest.Exclusions : null;
 
         /// <summary>Marks hover for re-picking next step (e.g. after exclusion zones change).</summary>
-        public void Invalidate() => _hoverDirty = true;
-
-        PointerFrame ReadPointer()
-        {
-            var mouse = Mouse.current;
-            var camera = ActiveCamera;
-            if (mouse == null || camera == null || !Application.isFocused) return default;
-
-            var position = mouse.position.ReadValue();
-            var keyboard = Keyboard.current;
-            return new PointerFrame
-            {
-                Position = position,
-                HasPointer = camera.pixelRect.Contains(position),
-                PrimaryPressed = mouse.leftButton.wasPressedThisFrame,
-                PrimaryReleased = mouse.leftButton.wasReleasedThisFrame,
-                CameraModifier = keyboard != null && keyboard.altKey.isPressed,
-                Cancel = keyboard != null && keyboard.escapeKey.wasPressedThisFrame,
-                OverUi = IsOverUi(position),
-            };
-        }
+        public void Invalidate() => _hover.Invalidate();
 
         /// <summary>Whether a screen position is over the inspection panel or a uGUI element.</summary>
-        public bool IsOverUi(Vector2 screenPosition)
-        {
-            if (panel != null && panel.BlocksPointer(screenPosition, Screen.height)) return true;
-            var events = EventSystem.current;
-            return events != null && events.IsPointerOverGameObject();
-        }
+        public bool IsOverUi(Vector2 screenPosition) => PointerInput.IsOverUi(screenPosition, panel);
     }
 }

@@ -231,6 +231,24 @@ reference; every model, palette and interface stays original (design doc §1). R
   (selection: orange), aligned to the pick normal, radius 1.2 % of camera distance (≥ 1.5 m);
   `Shaders/PickMarker.shader` draws unlit, faint where terrain hides it; `Materials/PickMarker.mat` from
   setup. No colliders; picking never uses physics. `ShowMarkers` turns them off.
+- Shared pointer helpers (`Runtime/Construction/PointerTracking.cs`): `ClickTracker` (click vs drag),
+  `HoverTracker` (cached hover pick), `PointerInput.Read` (devices → `PointerFrame`, incl. `Undo` =
+  Backspace/Delete, UI check). Every construction tool uses them.
+
+### Trail drafts (Step 3.2: `Core/Trails/TrailDraft.cs`, `Runtime/Construction/TrailDrawingTool.cs`, `TrailDraftView.cs`)
+- `TrailDraft` (Core): ordered control points (map meters, start first). `Add` → `DraftEditResult`
+  (Added / OutsideMap / TooClose < 2 m from the last point); `RemoveLast` keeps earlier points; `Move`;
+  `Clear`; `Version` for change detection. Pure data: no trees, money or graph change until a later
+  confirm step, so cancel has no side effects. Route rules (uphill, protected land) come in 3.7–3.9.
+- `TrailDrawingTool` (Runtime, on `Terrain`, order 200): T toggles. Click adds at the end; press within
+  12 px of a control point drags it (moves only after 6 px, so clicking a point changes nothing) while
+  `OrbitCameraController.PrimaryDragCaptured` stops left-drag panning; Backspace/Delete undoes the last
+  point; Escape cancels drag → draft → tool. Pauses `TerrainPickingMode` while active. Leaving the tool
+  or a terrain rebuild discards the draft. `DraftChanged` event.
+- `TrailDraftView` (temporary): `LineRenderer` through terrain samples every 4 m along straight segments
+  (rebuilt only when `Version` changes, reused buffer), rings at control points (start green, active
+  orange, others blue), all with the pick-marker material; no colliders. 3.3 replaces the straight
+  segments with the smoothed curve.
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,

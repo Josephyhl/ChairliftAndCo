@@ -1,0 +1,307 @@
+using System;
+using System.Globalization;
+using ChairliftCo.Core.Spatial;
+using ChairliftCo.Core.Terrain;
+using ChairliftCo.Core.Trails;
+using ChairliftCo.Core.Viewing;
+using ChairliftCo.Runtime.Inspection;
+using ChairliftCo.Runtime.Terrain;
+using ChairliftCo.Runtime.Vegetation;
+using ChairliftCo.Runtime.Viewing;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace ChairliftCo.Runtime.Construction
+{
+    /// <summary>
+    /// Trail drawing tool (Step 3.2): builds a <see cref="TrailDraft"/> centerline on the terrain.
+    /// T toggles the tool. Click adds a control point at the end; drag a control point to move it (the
+    /// camera does not pan meanwhile); Backspace/Delete removes the last point; Escape cancels a drag,
+    /// then the draft, then leaves the tool. Dragging empty terrain still pans the camera.
+    /// </summary>
+    /// <remarks>
+    /// The draft is plain data: nothing else (trees, money, graph) changes until a later step confirms it,
+    /// so cancelling or leaving the tool discards it with no side effects. While active the tool takes over
+    /// pointer input from <see cref="TerrainPickingMode"/> (disabled meanwhile, restored on exit).
+    /// </remarks>
+    [DefaultExecutionOrder(200)]
+    [AddComponentMenu("Chairlift & Co./Trail Drawing Tool")]
+    public sealed class TrailDrawingTool : MonoBehaviour
+    {
+        [SerializeField] TerrainView terrain;
+        [Tooltip("Camera used for picking; the main camera when empty.")]
+        [SerializeField] Camera viewCamera;
+        [Tooltip("Camera controls whose left-drag pan is held while a control point is dragged (optional).")]
+        [SerializeField] OrbitCameraController cameraController;
+        [Tooltip("Inspection panel: blocks input under it and shows the draft (optional).")]
+        [SerializeField] TerrainInspectionPanel panel;
+        [Tooltip("Inspection-style picking mode, paused while this tool is active (optional).")]
+        [SerializeField] TerrainPickingMode picking;
+        [Tooltip("Marker material (ChairliftCo/Pick Marker). Created at runtime from the shader when empty.")]
+        [SerializeField] Material markerMaterial;
+        [SerializeField, Min(0f)] float clickSlopPixels = 6f;
+        [Tooltip("How close (pixels) the pointer must be to a control point to grab it.")]
+        [SerializeField, Min(1f)] float grabRadiusPixels = 12f;
+
+        readonly HoverTracker _hover = new HoverTracker();
+        ClickTracker _click;
+        TerrainQuery _query;
+        ForestView _forest;
+        PickMarkers _markers;
+        TrailDraftView _view;
+
+        int _dragIndex = -1;
+        bool _dragEngaged;
+        Vector2 _dragStart;
+        MapPoint _dragOriginal;
+        bool _pickingWasEnabled;
+
+        public TerrainView Terrain { get => terrain; set => terrain = value; }
+        public Camera ViewCamera { get => viewCamera; set => viewCamera = value; }
+        public OrbitCameraController CameraController { get => cameraController; set => cameraController = value; }
+        public TerrainInspectionPanel Panel { get => panel; set => panel = value; }
+        public TerrainPickingMode Picking { get => picking; set => picking = value; }
+        public Material MarkerMaterial { get => markerMaterial; set => markerMaterial = value; }
+        public float ClickSlopPixels { get => clickSlopPixels; set => clickSlopPixels = Mathf.Max(0f, value); }
+        public float GrabRadiusPixels { get => grabRadiusPixels; set => grabRadiusPixels = Mathf.Max(1f, value); }
+
+        public bool IsActive { get; private set; }
+
+        /// <summary>The trail being drawn; null while the tool is inactive or there is no terrain.</summary>
+        public TrailDraft Draft { get; private set; }
+
+        /// <summary>The terrain under the pointer.</summary>
+        public TerrainPick Hover => _hover.Pick;
+
+        /// <summary>Control point under the pointer (or being dragged); −1 if none.</summary>
+        public int HoveredPoint { get; private set; } = -1;
+
+        public bool IsDragging => _dragIndex >= 0;
+        public int DraggedPoint => _dragIndex;
+
+        /// <summary>Result of the last attempt to add a point; null before the first.</summary>
+        public DraftEditResult? LastAddResult { get; private set; }
+
+        public TrailDraftView View => _view;
+        public PickMarkers Markers => _markers;
+
+        /// <summary>Raised when the draft's points change.</summary>
+        public event Action<TrailDrawingTool> DraftChanged;
+
+        Camera ActiveCamera => viewCamera != null ? viewCamera : Camera.main;
+
+        void LateUpdate()
+        {
+            var keyboard = Keyboard.current;
+            if (keyboard != null && keyboard.tKey.wasPressedThisFrame && Application.isFocused)
+            {
+                if (IsActive) Deactivate();
+                else Activate();
+            }
+
+            if (!IsActive) return;
+            Step(PointerInput.Read(ActiveCamera, panel));
+            UpdateVisuals();
+        }
+
+        void OnDisable()
+        {
+            Deactivate();
+            DestroyVisuals();
+        }
+
+        void OnDestroy() => DestroyVisuals();
+
+        /// <summary>Enters the tool with an empty draft.</summary>
+        public void Activate()
+        {
+            if (IsActive) return;
+            IsActive = true;
+            if (picking != null)
+            {
+                _pickingWasEnabled = picking.enabled;
+                picking.ClearSelection();
+                picking.enabled = false;
+            }
+
+            _query = null; // Step starts a draft for the current terrain
+            _hover.Invalidate();
+            LastAddResult = null;
+        }
+
+        /// <summary>Leaves the tool, discarding the draft (nothing else was changed by it).</summary>
+        public void Deactivate()
+        {
+            if (!IsActive) return;
+            EndDrag(restore: true);
+            _click.Cancel();
+            SetDraft(null);
+            _query = null;
+            HoveredPoint = -1;
+            _hover.Reset();
+            IsActive = false;
+            if (picking != null && _pickingWasEnabled) picking.enabled = true;
+            UpdateVisuals();
+        }
+
+        /// <summary>Applies one frame of pointer input while the tool is active.</summary>
+        public void Step(in PointerFrame frame)
+        {
+            if (!IsActive) return;
+            var camera = ActiveCamera;
+            var query = terrain != null ? terrain.Query : null;
+            if (!ReferenceEquals(query, _query) || Draft == null && query != null)
+            {
+                // New or rebuilt terrain: a draft on the old one means nothing.
+                EndDrag(restore: false);
+                _click.Cancel();
+                _query = query;
+                _forest = terrain != null ? terrain.GetComponent<ForestView>() : null;
+                SetDraft(query != null ? new TrailDraft(query.Field.Frame) : null);
+                _hover.Invalidate();
+            }
+
+            if (Draft == null) return;
+
+            if (frame.Cancel)
+            {
+                if (IsDragging) EndDrag(restore: true);
+                else if (!Draft.IsEmpty) { int v = Draft.Version; Draft.Clear(); Notify(v); }
+                else
+                {
+                    Deactivate();
+                    return;
+                }
+            }
+
+            if (frame.Undo && !IsDragging) { int v = Draft.Version; Draft.RemoveLast(); Notify(v); }
+
+            _hover.Update(frame, terrain, camera, _forest != null ? _forest.Exclusions : null);
+            HoveredPoint = IsDragging ? _dragIndex : FindPointUnder(frame, camera);
+
+            if (frame.PrimaryPressed)
+            {
+                if (HoveredPoint >= 0 && frame.HasPointer && !frame.OverUi && !frame.CameraModifier) BeginDrag(HoveredPoint, frame.Position);
+                else _click.Press(frame);
+            }
+            else
+            {
+                _click.Track(frame);
+            }
+
+            if (IsDragging && frame.HasPointer)
+            {
+                if (!_dragEngaged && Vector2.Distance(frame.Position, _dragStart) > clickSlopPixels) _dragEngaged = true;
+                var pick = _hover.Pick;
+                if (_dragEngaged && pick.IsValid) { int v = Draft.Version; Draft.Move(_dragIndex, pick.Point); Notify(v); }
+            }
+
+            if (frame.PrimaryReleased)
+            {
+                if (IsDragging)
+                {
+                    EndDrag(restore: false);
+                }
+                else if (_click.Release(frame, clickSlopPixels) && _hover.Pick.IsValid)
+                {
+                    int v = Draft.Version;
+                    LastAddResult = Draft.Add(_hover.Pick.Point);
+                    Notify(v);
+                }
+            }
+        }
+
+        /// <summary>Places the hover marker and the draft preview.</summary>
+        public void UpdateVisuals()
+        {
+            if (!enabled || !gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            var camera = ActiveCamera;
+            if (IsActive && _markers == null) _markers = new PickMarkers(transform, markerMaterial);
+            if (IsActive && _view == null) _view = new TrailDraftView(transform, _markers.Material);
+
+            // The hover ring marks where a click adds a point; over a control point the point itself lights up.
+            var hover = IsActive && HoveredPoint < 0 ? _hover.Pick : TerrainPick.Invalid(PickFailure.Miss);
+            _markers?.Update(camera, hover, TerrainPick.Invalid(PickFailure.Miss), IsActive);
+            _view?.Update(Draft, _query, camera, HoveredPoint, IsActive);
+        }
+
+        public void DestroyVisuals()
+        {
+            _markers?.Destroy();
+            _markers = null;
+            _view?.Destroy();
+            _view = null;
+        }
+
+        /// <summary>Readout lines for the inspection panel.</summary>
+        public string StatusLine()
+        {
+            if (!IsActive) return "Trail     tool off  [T]";
+            if (Draft == null) return "Trail     no terrain";
+            string last = LastAddResult == DraftEditResult.TooClose ? "  (too close to the last point)"
+                : LastAddResult == DraftEditResult.OutsideMap ? "  (outside the map)" : "";
+            return string.Format(CultureInfo.InvariantCulture, "Trail     {0} point{1}, {2:0} m straight{3}{4}",
+                Draft.Count, Draft.Count == 1 ? "" : "s", Draft.StraightLengthMeters, IsDragging ? "  · moving point " + (_dragIndex + 1) : "", last);
+        }
+
+        public const string HintLine = "          click add · drag point move · Backspace undo · Esc cancel · T exit";
+
+        int FindPointUnder(in PointerFrame frame, Camera camera)
+        {
+            if (!frame.HasPointer || frame.OverUi || camera == null || _query == null) return -1;
+            var points = Draft.Points;
+            var mapFrame = _query.Field.Frame;
+            int best = -1;
+            float bestDistance = grabRadiusPixels;
+            for (int i = 0; i < points.Count; i++)
+            {
+                var world = mapFrame.MapToWorld(points[i], _query.HeightAt(points[i]));
+                var screen = camera.WorldToScreenPoint(new Vector3((float)world.X, (float)world.Y, (float)world.Z));
+                if (screen.z <= 0f) continue;
+                float d = Vector2.Distance(new Vector2(screen.x, screen.y), frame.Position);
+                if (d <= bestDistance)
+                {
+                    bestDistance = d;
+                    best = i;
+                }
+            }
+
+            return best;
+        }
+
+        void BeginDrag(int index, Vector2 position)
+        {
+            _dragIndex = index;
+            _dragEngaged = false;
+            _dragStart = position;
+            _dragOriginal = Draft.Points[index];
+            _click.Cancel();
+            if (cameraController != null) cameraController.PrimaryDragCaptured = true;
+        }
+
+        void EndDrag(bool restore)
+        {
+            if (_dragIndex < 0) return;
+            if (restore && Draft != null && _dragIndex < Draft.Count) { int v = Draft.Version; Draft.Move(_dragIndex, _dragOriginal); Notify(v); }
+            _dragIndex = -1;
+            _dragEngaged = false;
+            if (cameraController != null) cameraController.PrimaryDragCaptured = false;
+        }
+
+        void SetDraft(TrailDraft draft)
+        {
+            if (ReferenceEquals(draft, Draft)) return;
+            Draft = draft;
+            DraftChanged?.Invoke(this);
+        }
+
+        void Notify(int versionBefore)
+        {
+            if (Draft.Version != versionBefore) DraftChanged?.Invoke(this);
+        }
+    }
+}
