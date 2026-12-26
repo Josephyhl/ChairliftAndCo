@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 2.2 — Expose steep rock
+- **Last verified step:** 2.3 — Create original conifer variations
 - **Milestone:** M2 · Landscape and art direction — in progress (M0, M1 Verified 2026-12-25)
-- **Next assignment:** M2 Step 2.3 — Create original conifer variations
+- **Next assignment:** M2 Step 2.4 — Distribute trees by slope and elevation
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -28,6 +28,29 @@
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 2.3 · Create original conifer variations — Verified (batch) · not yet looked at in the editor
+- Acceptance: inspect silhouettes at three zoom levels.
+- `Core/Vegetation/ConiferGenerator` (`ConiferMesh`, `ConiferForm`, `ConiferPart`), `RandomStreams.Vegetation`;
+  `Runtime/Vegetation/ConiferMeshFactory`; `Shaders/FacetedVertexColor.shader`.
+- Mesh data: six reproducible, mutually different variations cycling Slender / Broad / Windswept;
+  84–204 triangles, flat-shaded, trunk base at 0 and tip at the reported height; every stored normal
+  matches its winding, sides face outward, undersides down, snow up; foliage dark green, snow bright,
+  trunk brown; Slender ≥ 5 tiers and > 2.0 height/width, Broad 3–4 tiers and < 1.8, Windswept foliage
+  starts above 25 % of the height; canopy above 65 % of the height is < 0.8 × the width below.
+- Silhouettes (EditMode, real shader through URP, side view, magenta background) at 40 m, 120 m and
+  300 m for all six: tip on the predicted pixel row (a sharp apex may read up to 3.5 px low, never high),
+  size follows distance (full tree within 15 % at 40/120 m; at 300 m the trunk may drop below a pixel),
+  pointed top (top-quarter width < 0.7 × widest), one connected outline at 40/120 m, ≥ 8 px tall at
+  300 m, canopy proportions within 30–35 % across zooms. Side-view overlap between any two variations
+  35–72 % (< 90 % required); slender canopies read > 1.2 × narrower than broad ones; foliage pixels
+  mostly dark green with snow present.
+- Renders (batch, temporary capture script, not committed): the six on the base apron and a stand of
+  60 at close, mid and far range — forms distinguishable, blue shadows on the snow; foliage darkened by
+  about a third after the first render to match "dark evergreens".
+- `tools/verify.sh setup all`: EditMode 245/245, PlayMode 4/4, macOS build success, 0 warnings.
+- Not verified: the look in the editor; trees are not in the scene yet (Step 2.4); the snow bands are
+  small and may be retuned with lighting in Step 2.6.
 
 ### 2.2 · Expose steep rock — Verified (batch) · not yet looked at in the editor
 - Acceptance: changing the threshold changes coverage predictably.

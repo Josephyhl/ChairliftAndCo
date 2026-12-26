@@ -187,6 +187,24 @@ Lengths are meters, time is seconds; Core uses doubles.
   inspection, marks the inspected sample with a crosshair, shows view heading / where north is and a
   "100 px ≈ N m" scale, and the overlay legend. Keys: O overlay, I panel.
 
+### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
+- `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
+  jittered cone tiers over a hexagonal trunk, in tree space (trunk base at the origin, Y up, meters).
+  Each tier has a snow band near its apex, a dark-green skirt and a dark underside that dips upward;
+  tiers get a random twist, ring radius jitter, a drooping skirt edge and a slight lean (≤ ~2.4°).
+- Forms cycle by variant: Slender (12–16 m, 5–6 tiers, spruce-like), Broad (9–12 m, 3–4 wide tiers,
+  fir-like), Windswept (10–14 m, bare lower trunk for ~35 % of the height, compact crown). The standard
+  library is variants 0–5 (`StandardVariations`): 84–204 triangles each (budget 400), flat-shaded (one
+  vertex per triangle corner, face normals), each triangle tagged `ConiferPart` (trunk, foliage, snow,
+  underside) and colored per part (linear vertex colors; foliage RGB ≈ 0.05/0.12/0.08).
+- Randomness: `RandomStreams.Vegetation` (cosmetic, never feeds the simulation). Shapes use Math.Sin/Cos,
+  so they are reproducible per runtime but not part of the bit-exact contract; tree positions (Step 2.4)
+  will be.
+- `ConiferMeshFactory.CreateMesh` copies a `ConiferMesh` into a Unity `Mesh`. Shader
+  `ChairliftCo/Faceted Vertex Color`: vertex color × (warm main light ↔ blue `_ShadeColor`), same model as
+  the snow; casts and receives shadows; instancing enabled for Step 2.7. No material asset or scene
+  object yet — trees are placed in Step 2.4.
+
 ### Simulation clock (`Core/Simulation/SimulationClock.cs`)
 - Fixed tick, default 0.1 simulated seconds; speed default 1.0, range (0, 100]; `Pause()` stops time.
 - Bookkeeping in whole simulated nanoseconds (`long`). Each `Advance(realSeconds)` converts
@@ -253,6 +271,7 @@ Lengths are meters, time is seconds; Core uses doubles.
 | D19 | 2026-12-25 | Faceted snow as lighting from a jittered coarse facet lattice read from a per-view height texture, not by changing the mesh | The 4 m mesh is too smooth for visible facets, and the mesh must stay exactly what `TerrainQuery` interpolates; whole-sample lattice corners keep facets on true heights, and one global lattice makes chunk borders seamless by construction |
 | D20 | 2026-12-25 | `verify.sh` runs tests with the GPU (`-nographics` only for compile, setup and build); rendering tests assume a graphics device | Shading can only be checked by rendering; with the Null device the tests are inconclusive instead of failing |
 | D21 | 2026-12-26 | Rock decided per sample from the overlay slope with a threshold (32°) and soft band, shown per facet through the terrain texture | One rule for display and any future query (coverage = share of samples ≥ threshold, so raising it never adds rock); per-facet mixing keeps the low-poly look; the threshold changes at runtime without new meshes |
+| D22 | 2026-12-26 | Conifers generated procedurally in Core from a variant number (three forms, six standard variations), flat-shaded with per-part vertex colors and one shared vertex-color shader | Original shapes with no external assets or licenses; mesh data is testable without Unity; one material for every tree keeps batching simple later |
 
 ## Package dependencies
 

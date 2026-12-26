@@ -6,6 +6,9 @@ namespace ChairliftCo.Core.Randomness
         public const ulong Terrain = 1;
         public const ulong Guests = 2;
         public const ulong Weather = 3;
+
+        /// <summary>Cosmetic vegetation shapes (Step 2.3); never feeds simulation results.</summary>
+        public const ulong Vegetation = 4;
     }
 
     /// <summary>
