@@ -63,7 +63,7 @@ Milestone status: **In progress** · estimate 8–14 h
 | 3.4 | Set width | Verified | `git log --grep 'Step 3.4'` |
 | 3.5 | Project the trail ribbon | Verified | `git log --grep 'Step 3.5'` |
 | 3.6 | Apply tree clearing on confirmation | Verified | `git log --grep 'Step 3.6'` |
-| 3.7 | Calculate distance, descent and sustained pitch | Planned |  |
+| 3.7 | Calculate distance, descent and sustained pitch | Verified | `git log --grep 'Step 3.7'` |
 | 3.8 | Assign difficulty | Planned |  |
 | 3.9 | Complete preview, quote, commit and removal | Planned |  |
 

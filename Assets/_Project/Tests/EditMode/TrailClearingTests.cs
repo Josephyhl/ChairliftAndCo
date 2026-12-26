@@ -344,6 +344,44 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void Profile_IsShownWhileDrawing_AndFrozenOnTheBuiltTrail()
+        {
+            DrawForestRun();
+            var metrics = _tool.Metrics;
+            Assert.IsTrue(metrics.IsValid);
+            Assert.AreEqual(_tool.Path.LengthMeters, metrics.HorizontalLengthMeters, 1e-9);
+            Assert.Greater(metrics.VerticalDropMeters, 50.0, "the run goes downhill");
+            string line = _tool.MetricsLine();
+            StringAssert.StartsWith("Profile   drop ", line);
+            StringAssert.Contains("steepest", line);
+            double steepest = metrics.SteepestSustainedDegrees, drop = metrics.VerticalDropMeters;
+
+            _tool.Step(Key(confirm: true));
+            var profile = _tool.BuiltTrails[0].Profile;
+            Assert.AreEqual(steepest, profile.SteepestSustainedDegrees);
+            Assert.AreEqual(drop, profile.VerticalDropMeters);
+            StringAssert.Contains("drop", _tool.StatusLine());
+            Assert.AreEqual("", _tool.MetricsLine(), "no profile for the fresh, empty draft");
+        }
+
+        [Test]
+        public void DrawnUphill_IsMarkedAmber_AndSaysSo()
+        {
+            for (int i = ForestClearingTests.ForestRun.Length - 1; i >= 0; i--) Click(Screen(ForestClearingTests.ForestRun[i]));
+            _tool.Step(PointerFrame.At(Corner));
+            _tool.UpdateVisuals();
+            Assert.IsTrue(_tool.Metrics.HasSustainedUphill);
+            StringAssert.Contains("ends higher than it starts", _tool.MetricsLine());
+            Assert.Greater(_tool.View.ActiveUphillLines, 0);
+            Assert.IsTrue(_tool.View.UphillLine(0).gameObject.activeSelf);
+            Assert.Greater(_tool.View.UphillLine(0).positionCount, 1);
+
+            _tool.Step(Key(cancel: true));
+            DrawForestRun();
+            Assert.AreEqual(_tool.Metrics.UphillStretchCount, _tool.View.ActiveUphillLines, "amber only where it climbs");
+        }
+
+        [Test]
         public void TerrainRebuild_DiscardsBuiltTrailsAndTheirClearings()
         {
             DrawForestRun();

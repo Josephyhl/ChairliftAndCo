@@ -284,6 +284,11 @@ reference; every model, palette and interface stays original (design doc §1). R
   material copy by zeroing their matrices in the normal draws. The confirmed trail becomes a `BuiltTrail`
   with an untinted `TrailRibbonMesh` under "Built trails"; kept by the tool until 3.9, discarded with
   their clearings when the terrain is rebuilt.
+- Profile (Step 3.7, D35): `TrailMetrics.Compute(path, query)` reads the terrain under every centerline
+  sample and reports lengths, drop, descent/climb, average angle, the steepest sustained pitch over a
+  rolling `WindowMeters` (30 m, whole length if shorter) of horizontal distance along the trail, the
+  steepest climb, and uphill stretches (> `UphillToleranceDegrees`, 2°) as sample ranges. Reused buffers;
+  `TrailDrawingTool.Metrics` rebuilds with the path; `TrailProfile` is the frozen copy on `BuiltTrail`.
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -455,6 +460,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D32 | 2026-12-26 | Uniform trail width per run (8–60 m, default 24 m); corridor self-intersection = turn radius below half width, crossing edge segments, or the trail returning within one width of itself after more than a half turn of the corridor | Covers folds at tight turns, near passes and crossings with one cheap pass; the problem is shown where it is, so the player can widen, narrow or move points; per-section width and narrow-corridor adjustments can come later without changing the check |
 | D33 | 2026-12-26 | Trail surface = its own mesh draped over the terrain (2 m grid, 8 cm lift, triangles raised over terrain bulges, depth offset), not a terrain texture or decal | Exact to the 4 m terrain on steep bends with no gaps or flicker near or far (tested by rendering); cheap to rebuild while dragging; keeps terrain chunks untouched until a trail is built; grooming/snow state can later drive the same mesh's material |
 | D34 | 2026-12-26 | Building a trail clears trees incrementally: a hard-edged path clearing removes exactly the trees within the forest clearance of its corridor, without placing the forest again; trees to be cut are highlighted beforehand | Identical to a full rebuild (tested) but ~20 ms instead of a full placement, and trees elsewhere never move; the preview uses the same distance code, so what is highlighted is what is cut; cancel touches nothing because the draft never changes the forest |
+| D35 | 2026-12-26 | Trail pitch = descent angle along the trail over a rolling 30 m of horizontal distance (far end interpolated), not the terrain's fall-line slope; uphill stretch = a window climbing more than 2°, a warning, not a block | Matches what a skier following the trail meets (a traverse is gentler), so the player can ease a run by routing it; the window keeps one noisy sample from deciding difficulty; short pitches are averaged as designed; uphill is legal while drafting because routes are validated before opening |
 
 ## Package dependencies
 

@@ -193,6 +193,8 @@ namespace ChairliftCo.Runtime.Inspection
             if (trailTool != null && trailTool.isActiveAndEnabled)
             {
                 GUILayout.Label(trailTool.StatusLine(), _style);
+                string profile = trailTool.MetricsLine();
+                if (profile.Length > 0) GUILayout.Label(profile, _style);
                 if (trailTool.IsActive) GUILayout.Label(TrailDrawingTool.HintLine, _style);
             }
 

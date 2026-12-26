@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M3 Step 3.6 — Apply tree clearing on confirmation (batch)
+- **Last verified step:** M3 Step 3.7 — Calculate distance, descent and sustained pitch (batch)
 - **Milestone:** M3 · Trail construction — In progress (M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M3 Step 3.7 — Calculate distance, descent and sustained pitch
+- **Next assignment:** M3 Step 3.8 — Assign difficulty
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -44,6 +44,29 @@ when the forest is removed and are dark (tree shadows on snow do not count).
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 3.7 · Calculate distance, descent and sustained pitch — Verified (batch) · not yet looked at in the editor
+- Acceptance: verify a known ramp — `TrailMetricsTests` on synthetic planes: straight down a 20° ramp,
+  400 m → drop 400·tan 20°, surface 400/cos 20°, average and steepest 20.000°; 45° across it →
+  atan(tan 20°·cos 45°) = 14.433°; straight across → 0°. A 30° pitch inside a 10° slope: 60 m and 32 m
+  pitches read 30°, a 16 m pitch reads the 30 m window's average (as intended); a 60 m rise at 5° is
+  flagged as an uphill stretch with climb 5° and its height counted; a 1° rise is not; a run shorter
+  than 30 m is rated over its length.
+- Core `TrailMetrics` (D35): from the centerline heights (≤ 2 m apart) — horizontal and surface length,
+  start/end elevation, vertical drop, total descent and climb, average angle, steepest sustained pitch
+  (rolling 30 m window of horizontal distance along the trail, far end interpolated) and where it
+  starts, steepest climb, and uphill stretches (windows climbing more than 2°). `ToProfile()` freezes
+  them as `TrailProfile`; `BuiltTrail.Profile` keeps them.
+- Tool and panel: a "Profile   drop … · surface … · average …° · steepest …° over 30 m" line (plus
+  "uphill stretch (climbs …°)" or "ends higher than it starts"); amber centerline over uphill stretches;
+  the built message gives length, drop and steepest pitch. Uphill does not block building (the design
+  permits an isolated draft; a valid return path is required before opening, later).
+- Real mountain: the switchback run is 513 m, drop 153 m, average 16.6°, steepest 35.2°; the west-slope
+  forest run drop 166 m, average 23.3°, steepest 33.9°.
+- Cost: one edit (path, corridor, ribbon, metrics, clearing preview, lines) 4.2 ms in the batch editor,
+  0 bytes.
+- Tests: `TrailMetricsTests` (6), 2 tool tests. EditMode 379/379, PlayMode 5/5, build OK, 0 warnings.
+- Batch render (temporary capture script): a traverse over a spur with its climbing half in amber.
 
 ### 3.6 · Apply tree clearing on confirmation — Verified (batch) · not yet looked at in the editor
 - Acceptance: cancel leaves every tree intact — `TrailClearingTests.Cancel_AndLeaving_LeaveEveryTreeIntact`:

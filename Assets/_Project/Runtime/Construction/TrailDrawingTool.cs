@@ -60,6 +60,7 @@ namespace ChairliftCo.Runtime.Construction
         readonly TrailPath _path = new TrailPath();
         readonly TrailCorridor _corridor = new TrailCorridor();
         readonly TrailRibbon _ribbon = new TrailRibbon();
+        readonly TrailMetrics _metrics = new TrailMetrics();
         readonly List<int> _clearingPreview = new List<int>();
         IReadOnlyList<PlacedTree> _previewTrees;
         int _highlightVersion = -1;
@@ -111,6 +112,7 @@ namespace ChairliftCo.Runtime.Construction
                     _path.Rebuild(Draft.Points, _query.Field.Frame);
                     _corridor.Rebuild(_path, Draft.WidthMeters, _query.Field.Frame);
                     _ribbon.Rebuild(_path, _corridor, _query);
+                    _metrics.Compute(_path, _query);
                     _pathDraft = Draft;
                     _pathVersion = Draft.Version;
                     UpdateClearingPreview();
@@ -125,6 +127,9 @@ namespace ChairliftCo.Runtime.Construction
 
         /// <summary>The draft's surface draped on the terrain (Step 3.5); null while there is no draft.</summary>
         public TrailRibbon Ribbon => Path != null ? _ribbon : null;
+
+        /// <summary>Length, drop and pitch of the draft (Step 3.7); null while there is no draft.</summary>
+        public TrailMetrics Metrics => Path != null ? _metrics : null;
 
         /// <summary>
         /// Trees (indices into the forest's current trees) that building the draft would clear: those
@@ -339,7 +344,7 @@ namespace ChairliftCo.Runtime.Construction
             // The hover ring marks where a click adds a point; over a control point the point itself lights up.
             var hover = IsActive && HoveredPoint < 0 ? _hover.Pick : TerrainPick.Invalid(PickFailure.Miss);
             _markers?.Update(camera, hover, TerrainPick.Invalid(PickFailure.Miss), IsActive);
-            _view?.Update(Draft, Path, Corridor, Ribbon, _query, camera, HoveredPoint, IsActive);
+            _view?.Update(Draft, Path, Corridor, Ribbon, Metrics, _query, camera, HoveredPoint, IsActive);
             UpdateHighlight();
         }
 
@@ -403,12 +408,12 @@ namespace ChairliftCo.Runtime.Construction
             if (_highlighting && _forest != null) _forest.ClearHighlight();
             _highlighting = false;
             int cleared = _forest != null ? _forest.ClearTrees(zone) : 0;
-            var trail = new BuiltTrail(id, Draft.Points, path.Points, Draft.WidthMeters, zone, cleared);
+            var trail = new BuiltTrail(id, Draft.Points, path.Points, Draft.WidthMeters, zone, cleared, _metrics.ToProfile());
             _built.Add(trail);
             _builtQuery = _query;
             AddBuiltMesh(trail);
-            LastConfirmMessage = string.Format(CultureInfo.InvariantCulture, "{0} built: {1:0} m, {2:0} m wide, {3} tree{4} cleared",
-                trail.Name, path.LengthMeters, trail.WidthMeters, cleared, cleared == 1 ? "" : "s");
+            LastConfirmMessage = string.Format(CultureInfo.InvariantCulture, "{0} built: {1:0} m, drop {2:0} m, steepest {3:0}°, {4:0} m wide, {5} tree{6} cleared",
+                trail.Name, trail.Profile.SurfaceLengthMeters, trail.Profile.VerticalDropMeters, trail.Profile.SteepestSustainedDegrees, trail.WidthMeters, cleared, cleared == 1 ? "" : "s");
 
             var fresh = new TrailDraft(_query.Field.Frame);
             fresh.SetWidth(_preferredWidth);
@@ -501,6 +506,25 @@ namespace ChairliftCo.Runtime.Construction
             return string.Format(CultureInfo.InvariantCulture, "Trail     {0} point{1}, {2:0} m, {3:0} m wide{4}{5}{6}{7}{8}",
                 Draft.Count, Draft.Count == 1 ? "" : "s", path != null ? path.LengthMeters : 0.0, Draft.WidthMeters, clearing,
                 IsDragging ? "  · moving point " + (_dragIndex + 1) : "", ShapeNote(path, corridor), last, refused);
+        }
+
+        /// <summary>Profile readout of the draft for the panel; empty without a two-point draft.</summary>
+        public string MetricsLine()
+        {
+            if (!IsActive || Draft == null || Draft.Count < 2) return "";
+            var m = Metrics;
+            if (m == null || !m.IsValid) return "";
+            return DescribeProfile(m.ToProfile());
+        }
+
+        /// <summary>"Profile   drop … · surface … · average …° · steepest …° over … m" and any uphill warning.</summary>
+        public static string DescribeProfile(TrailProfile p)
+        {
+            string line = string.Format(CultureInfo.InvariantCulture, "Profile   drop {0:0} m · surface {1:0} m · average {2:0.0}° · steepest {3:0.0}° over {4:0} m",
+                p.VerticalDropMeters, p.SurfaceLengthMeters, p.AverageAngleDegrees, p.SteepestSustainedDegrees, p.WindowMeters);
+            if (p.VerticalDropMeters < 0.0) return line + "  · ends higher than it starts";
+            if (p.HasSustainedUphill) return line + string.Format(CultureInfo.InvariantCulture, "  · uphill stretch (climbs {0:0.0}°)", p.SteepestClimbDegrees);
+            return line;
         }
 
         /// <summary>The most important shape problem of the draft, or empty.</summary>

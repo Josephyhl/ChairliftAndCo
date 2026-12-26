@@ -10,7 +10,8 @@ namespace ChairliftCo.Runtime.Construction
     /// <summary>
     /// Preview of a <see cref="TrailDraft"/>: the groomed trail surface draped on the terrain (Step 3.5,
     /// cool-tinted while it is a draft), both edges of its corridor (3.4) and a faint centerline (the
-    /// smoothed path, 3.3) just above it; red over the stretches where the corridor intersects itself; a
+    /// smoothed path, 3.3) just above it; red over the stretches where the corridor intersects itself; amber
+    /// along the centerline where it climbs for a sustained stretch (3.7); a
     /// ring at each control point (start green, the point under the pointer or being dragged orange). No
     /// colliders; it never intercepts picking.
     /// </summary>
@@ -27,6 +28,7 @@ namespace ChairliftCo.Runtime.Construction
 
         public const string RibbonShaderName = "ChairliftCo/Trail Ribbon";
         public static readonly Color ProblemColor = new Color(0.95f, 0.22f, 0.18f, 1f);
+        public static readonly Color UphillColor = new Color(1f, 0.72f, 0.05f, 1f);
         public static readonly Color PointColor = new Color(0.12f, 0.50f, 0.95f, 1f);
         public static readonly Color StartColor = new Color(0.25f, 0.75f, 0.35f, 1f);
         public static readonly Color ActiveColor = new Color(1f, 0.62f, 0.10f, 1f);
@@ -42,6 +44,8 @@ namespace ChairliftCo.Runtime.Construction
         readonly LineRenderer _left;
         readonly LineRenderer _right;
         readonly List<LineRenderer> _problemLines = new List<LineRenderer>();
+        readonly List<LineRenderer> _uphillLines = new List<LineRenderer>();
+        int _activeUphillLines;
         readonly List<GameObject> _pointObjects = new List<GameObject>();
         readonly List<Vector3> _pointPositions = new List<Vector3>();
         readonly MaterialPropertyBlock _properties = new MaterialPropertyBlock();
@@ -89,6 +93,10 @@ namespace ChairliftCo.Runtime.Construction
         public int ActiveProblemLines => _activeProblemLines;
         public LineRenderer ProblemLine(int index) => _problemLines[index];
 
+        /// <summary>Amber centerline stretches where the trail climbs (one per uphill stretch).</summary>
+        public int ActiveUphillLines => _activeUphillLines;
+        public LineRenderer UphillLine(int index) => _uphillLines[index];
+
         /// <summary>Control point rings currently shown (index = control point).</summary>
         public IReadOnlyList<GameObject> PointObjects => _pointObjects;
 
@@ -96,13 +104,13 @@ namespace ChairliftCo.Runtime.Construction
         public IReadOnlyList<Vector3> PointPositions => _pointPositions;
 
         /// <summary>Rebuilds the lines and rings if the draft changed, then sizes and colors them for the camera.</summary>
-        public void Update(TrailDraft draft, TrailPath path, TrailCorridor corridor, TrailRibbon ribbon, TerrainQuery query, Camera camera, int activePoint, bool visible)
+        public void Update(TrailDraft draft, TrailPath path, TrailCorridor corridor, TrailRibbon ribbon, TrailMetrics metrics, TerrainQuery query, Camera camera, int activePoint, bool visible)
         {
             bool show = visible && draft != null && path != null && corridor != null && query != null && camera != null && _material != null && !draft.IsEmpty;
             if (Root.activeSelf != show) Root.SetActive(show);
             if (!show) return;
 
-            if (!ReferenceEquals(draft, _builtDraft) || draft.Version != _builtVersion) Rebuild(draft, path, corridor, ribbon, query);
+            if (!ReferenceEquals(draft, _builtDraft) || draft.Version != _builtVersion) Rebuild(draft, path, corridor, ribbon, metrics, query);
 
             float nearest = float.MaxValue;
             var cameraPosition = camera.transform.position;
@@ -112,6 +120,7 @@ namespace ChairliftCo.Runtime.Construction
             _right.widthMultiplier = width;
             _center.widthMultiplier = width * 0.4f;
             for (int i = 0; i < _activeProblemLines; i++) _problemLines[i].widthMultiplier = width * 1.6f;
+            for (int i = 0; i < _activeUphillLines; i++) _uphillLines[i].widthMultiplier = width * 1.4f;
 
             for (int i = 0; i < _pointPositions.Count; i++)
             {
@@ -126,7 +135,7 @@ namespace ChairliftCo.Runtime.Construction
             }
         }
 
-        void Rebuild(TrailDraft draft, TrailPath path, TrailCorridor corridor, TrailRibbon ribbon, TerrainQuery query)
+        void Rebuild(TrailDraft draft, TrailPath path, TrailCorridor corridor, TrailRibbon ribbon, TrailMetrics metrics, TerrainQuery query)
         {
             if (ribbon != null && _ribbonMaterial != null)
             {
@@ -176,6 +185,18 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             _activeProblemLines = needed;
+
+            int uphill = metrics != null && metrics.IsValid ? metrics.UphillStretchCount : 0;
+            while (_uphillLines.Count < uphill) _uphillLines.Add(CreateLine($"Uphill {_uphillLines.Count}", UphillColor));
+            for (int u = 0; u < uphill; u++)
+                SetLine(_uphillLines[u], path.Points, metrics.UphillStretchStart(u), metrics.UphillStretchEnd(u), frame, query, 0.1f);
+            for (int i = 0; i < _uphillLines.Count; i++)
+            {
+                bool active = i < uphill;
+                if (_uphillLines[i].gameObject.activeSelf != active) _uphillLines[i].gameObject.SetActive(active);
+            }
+
+            _activeUphillLines = uphill;
         }
 
         void SetLine(LineRenderer line, IReadOnlyList<MapPoint> points, int from, int to, MapFrame frame, TerrainQuery query, float extraLift = 0f)
