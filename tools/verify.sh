@@ -109,11 +109,13 @@ begin_run() {
     echo "==> $1 (Unity $UNITY_VERSION) ... log: ${RUN_DIR#$PROJECT_ROOT/}/unity.log"
 }
 
-# invoke_unity [unity args...]: runs Unity in batch mode; sets RUN_CODE and RUN_SECONDS.
+# invoke_unity [unity args...]: runs Unity in batch mode without a graphics device; sets RUN_CODE and
+# RUN_SECONDS. Set GRAPHICS=1 to keep the GPU (test runs need it for rendering checks).
 invoke_unity() {
-    local start end
+    local start end graphics_flag=-nographics
+    [[ "${GRAPHICS:-0}" == 1 ]] && graphics_flag=
     start=$(date +%s)
-    "$UNITY" -batchmode -nographics -projectPath "$PROJECT_ROOT" -logFile "$RUN_DIR/unity.log" "$@"
+    "$UNITY" -batchmode $graphics_flag -projectPath "$PROJECT_ROOT" -logFile "$RUN_DIR/unity.log" "$@"
     RUN_CODE=$?
     end=$(date +%s)
     RUN_SECONDS=$((end - start))
@@ -189,7 +191,8 @@ cmd_tests() {
     local platform=$1 name
     name=$(echo "$platform" | tr '[:upper:]' '[:lower:]')
     begin_run "$name"
-    invoke_unity -runTests -testPlatform "$platform" -testResults "$RUN_DIR/results.xml"
+    # With the GPU, so rendering tests (Step 2.1 snow shading) draw real images.
+    GRAPHICS=1 invoke_unity -runTests -testPlatform "$platform" -testResults "$RUN_DIR/results.xml"
     summarize "$name"
 }
 

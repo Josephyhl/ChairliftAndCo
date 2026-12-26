@@ -33,6 +33,15 @@ namespace ChairliftCo.Runtime.Terrain
         readonly List<GameObject> _chunkObjects = new List<GameObject>();
         readonly List<Mesh> _meshes = new List<Mesh>();
 
+        static readonly int HeightsId = Shader.PropertyToID("_TerrainHeights");
+        static readonly int ChunkGridId = Shader.PropertyToID("_ChunkGrid");
+
+        /// <summary>
+        /// Every sample's elevation (one float texel per sample, row 0 = south), given to the terrain
+        /// shaders so lighting can use facet planes spanning several cells without changing the mesh.
+        /// </summary>
+        public Texture2D HeightTexture { get; private set; }
+
         public Material Material => material;
         public Material OverlayMaterial => overlayMaterial;
         public double SlopeWindowMeters => slopeWindowMeters;
@@ -89,6 +98,8 @@ namespace ChairliftCo.Runtime.Terrain
             Query = new TerrainQuery(field);
             SlopeMap = SlopeOverlayMap.Compute(Query, slopeWindowMeters);
             Layout = new TerrainChunkLayout(field.Frame, chunkIntervals);
+            HeightTexture = CreateHeightTexture(field);
+            var properties = new MaterialPropertyBlock();
 
             foreach (var chunk in Layout.Chunks)
             {
@@ -103,7 +114,12 @@ namespace ChairliftCo.Runtime.Terrain
                 go.transform.SetParent(transform, false);
                 go.transform.localPosition = data.Origin.ToVector3();
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                go.AddComponent<MeshRenderer>().sharedMaterial = CurrentMaterial;
+                var meshRenderer = go.AddComponent<MeshRenderer>();
+                meshRenderer.sharedMaterial = CurrentMaterial;
+                properties.SetTexture(HeightsId, HeightTexture);
+                properties.SetVector(ChunkGridId, new Vector4(chunk.FirstColumn, chunk.FirstRow,
+                    (float)field.Frame.SampleSpacingMeters, field.Frame.SamplesPerSide - 1));
+                meshRenderer.SetPropertyBlock(properties);
                 _chunkObjects.Add(go);
             }
         }
@@ -135,6 +151,27 @@ namespace ChairliftCo.Runtime.Terrain
             return colors;
         }
 
+        static Texture2D CreateHeightTexture(HeightField field)
+        {
+            int n = field.Frame.SamplesPerSide;
+            var heights = new float[field.SampleCount];
+            for (int i = 0; i < heights.Length; i++)
+            {
+                heights[i] = field.GetAtIndex(i);
+            }
+
+            var texture = new Texture2D(n, n, TextureFormat.RFloat, mipChain: false, linear: true)
+            {
+                name = "Terrain Heights",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.DontSave,
+            };
+            texture.SetPixelData(heights, 0);
+            texture.Apply(updateMipmaps: false, makeNoLongerReadable: false);
+            return texture;
+        }
+
         public void Clear()
         {
             foreach (var go in _chunkObjects)
@@ -149,6 +186,8 @@ namespace ChairliftCo.Runtime.Terrain
 
             _chunkObjects.Clear();
             _meshes.Clear();
+            DestroyOwned(HeightTexture);
+            HeightTexture = null;
         }
 
         static void DestroyOwned(Object target)

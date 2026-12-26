@@ -60,8 +60,10 @@ namespace ChairliftCo.Editor.Setup
         public const string SimulationRootName = "SimulationRoot";
         public const string TerrainName = "Terrain";
 
-        /// <summary>Placeholder snow material for terrain chunks. Created if missing, never overwritten.</summary>
-        public const string TerrainMaterialPath = "Assets/_Project/Materials/TerrainPlaceholder.mat";
+        /// <summary>Faceted snow material for terrain chunks. Created if missing, never overwritten.</summary>
+        public const string TerrainMaterialPath = "Assets/_Project/Materials/TerrainSnow.mat";
+
+        public const string TerrainShaderName = "ChairliftCo/Terrain Snow";
 
         /// <summary>Vertex-color slope overlay material. Created if missing, never overwritten.</summary>
         public const string OverlayMaterialPath = "Assets/_Project/Materials/TerrainSlopeOverlay.mat";
@@ -293,7 +295,7 @@ namespace ChairliftCo.Editor.Setup
             return material;
         }
 
-        /// <summary>Loads the placeholder terrain material, creating it with URP Lit if it does not exist.</summary>
+        /// <summary>Loads the snow terrain material, creating it from the snow shader if it does not exist.</summary>
         public static Material EnsureTerrainMaterial(BootstrapSetupResult result = null)
         {
             var existing = AssetDatabase.LoadAssetAtPath<Material>(TerrainMaterialPath);
@@ -302,15 +304,13 @@ namespace ChairliftCo.Editor.Setup
                 return existing;
             }
 
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            var shader = Shader.Find(TerrainShaderName);
             if (shader == null)
             {
-                throw new InvalidOperationException("URP Lit shader not found; cannot create the terrain material.");
+                throw new InvalidOperationException($"Shader '{TerrainShaderName}' not found; cannot create the terrain material.");
             }
 
-            var material = new Material(shader) { name = "TerrainPlaceholder" };
-            material.SetColor("_BaseColor", new Color(0.92f, 0.94f, 0.97f)); // cool snow white
-            material.SetFloat("_Smoothness", 0.2f);
+            var material = new Material(shader) { name = "TerrainSnow" };
             EnsureFolder(TerrainMaterialPath.Substring(0, TerrainMaterialPath.LastIndexOf('/')));
             AssetDatabase.CreateAsset(material, TerrainMaterialPath);
             AssetDatabase.SaveAssets();

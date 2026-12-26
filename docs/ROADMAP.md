@@ -35,11 +35,11 @@ Milestone status: **Verified** (gate checked 2026-12-25 after generator v4, see 
 
 ## M2 · Landscape and art direction
 
-Milestone status: **Planned** · estimate 5–8 h
+Milestone status: **In progress** · estimate 5–8 h
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
-| 2.1 | Add faceted snow shading | Planned |  |
+| 2.1 | Add faceted snow shading | Verified | `git log --grep 'Step 2.1'` |
 | 2.2 | Expose steep rock | Planned |  |
 | 2.3 | Create original conifer variations | Planned |  |
 | 2.4 | Distribute trees by slope and elevation | Planned |  |

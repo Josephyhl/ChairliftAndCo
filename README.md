@@ -70,6 +70,8 @@ tools/verify.sh test
 Each run writes `unity.log`, `summary.txt` and (for tests) `results.xml` to
 `Logs/Verification/<UTC timestamp>-<command>/`, points `Logs/Verification/latest` at it and appends a
 line to `Logs/Verification/history.tsv`. `tools/verify.sh --help` lists exit codes and options.
+Test runs keep the GPU (no `-nographics`) because some EditMode tests render the terrain; compile,
+setup and build run without it. Without a graphics device those rendering tests report inconclusive.
 
 Inside the editor the same tests are available in **Window → General → Test Runner**.
 

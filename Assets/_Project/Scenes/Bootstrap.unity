@@ -212,7 +212,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 50029ee2d9b0a44678357f7ed29b0e44, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ChairliftCo.Runtime::ChairliftCo.Runtime.Terrain.TerrainView
-  material: {fileID: 2100000, guid: 92e2d84e7866d4defbd1c6b855eab441, type: 2}
+  material: {fileID: 2100000, guid: 207f6ed2411a0495ebb2ef79fe9210e1, type: 2}
   chunkIntervals: 50
   seed: 20261225
   overlayMaterial: {fileID: 2100000, guid: 65b1e1b091e104967a3c836c6c91127a, type: 2}

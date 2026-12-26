@@ -61,8 +61,20 @@ Lengths are meters, time is seconds; Core uses doubles.
   (a, c, b), (c, d, b) per quad — clockwise from above, Unity's front face.
 - `TerrainView` (on the bootstrap `Terrain` object) builds one child per chunk on `Start` with
   `HideFlags.DontSave`; nothing is stored in the scene. `TerrainMeshFactory` copies the data into a `Mesh`.
-- Material: `Assets/_Project/Materials/TerrainPlaceholder.mat` (URP Lit, snow white), created by the
-  bootstrap setup if missing and never overwritten.
+- Material: `Assets/_Project/Materials/TerrainSnow.mat` (shader `ChairliftCo/Terrain Snow`, Step 2.1),
+  created by the bootstrap setup if missing and never overwritten (it replaced the URP Lit placeholder).
+- Faceted snow (`Shaders/TerrainSnow.shader`): lighting uses flat facet planes on a coarse triangle
+  lattice over the whole map — vertex (I, J) at sample (I, J) × `_FacetSamples` (default 8 = 32 m),
+  moved by a fixed hash offset of whole samples (≤ `_FacetJitter` 0.25 × size, not near the map edge) so
+  facets look irregular; each quad is split north-west/south-east like the mesh. Facet corners are real
+  samples, read from `TerrainView.HeightTexture` (RFloat, one texel per sample, point-filtered) with each
+  chunk's grid position in a `MaterialPropertyBlock` (`_ChunkGrid`), so chunks share one lattice and
+  cannot disagree at borders. Geometry, shadows and `TerrainQuery` are unchanged: facets are lighting
+  only. Sun side = main-light color, turned-away faces and cast shadows = blue `_ShadeColor`; `_Contrast`
+  (2) raises the lambert term to a power so gentle facet differences read at mountain scale;
+  `_Faceting` 0 returns to smooth vertex normals. Passes: forward (main-light shadows, fog),
+  ShadowCaster, DepthOnly, DepthNormals. Per-renderer property blocks keep chunks out of the SRP
+  Batcher (100 draws; revisit with batching in Step 2.7).
 
 ### Mountain generator (`Core/Terrain/MountainGenerator.cs`, `Core/Randomness`)
 - `MountainGenerator.Generate(frame, settings)` → `GeneratedMountain` (height field, seed, generator
@@ -188,7 +200,7 @@ Lengths are meters, time is seconds; Core uses doubles.
 - Ensures `Main Camera` (perspective, AudioListener, URP camera data, `OrbitCameraController` pointed at
   the terrain — reconnected if the reference is lost), `Directional Light`
   (soft shadows, URP light data), `SimulationRoot` (clock driver) and `Terrain` (terrain view with the
-  placeholder and slope overlay materials, inspection panel linked to the camera) in
+  snow and slope overlay materials, inspection panel linked to the camera) in
   `Assets/_Project/Scenes/Bootstrap.unity`.
 - Objects are identified by `BootstrapMarker` id (`bootstrap.main-camera`, `bootstrap.directional-light`,
   `bootstrap.simulation-root`, `bootstrap.terrain`), not by name. Missing objects or components are added; existing
@@ -228,6 +240,8 @@ Lengths are meters, time is seconds; Core uses doubles.
 | D16 | 2026-12-25 | Camera math in an engine-free rig fed by a per-frame `CameraInput`; controller reads devices directly instead of an Input Actions asset; ground clamp raises the camera rather than pushing it back | Clipping and zoom behaviour are unit-tested without devices; fewer assets until key rebinding is needed; raising keeps the focus and the player's framing |
 | D17 | 2026-12-25 | Slope overlay as per-vertex band colors from `SlopeOverlayMap` with a small URP vertex-color shader; inspection panel in IMGUI | Colors are computed from the same query as the panel, so display and query cannot disagree; IMGUI keeps development tools out of the future game UI |
 | D18 | 2026-12-25 | Generator v4: peak 940–970 m (owner choice), summit at v 0.90, valley heads lowered and faded in; M1 gate checked by a corridor search with the 30 m slope window | At 1,060–1,090 m no summit-to-base route stayed under 30° (gentlest 31.1°); profile changes alone moved it by about 1°, while lowering the peak to 940–970 m gives 26.4° on the default seed and ≤ 28.6° on 63 seeds |
+| D19 | 2026-12-25 | Faceted snow as lighting from a jittered coarse facet lattice read from a per-view height texture, not by changing the mesh | The 4 m mesh is too smooth for visible facets, and the mesh must stay exactly what `TerrainQuery` interpolates; whole-sample lattice corners keep facets on true heights, and one global lattice makes chunk borders seamless by construction |
+| D20 | 2026-12-25 | `verify.sh` runs tests with the GPU (`-nographics` only for compile, setup and build); rendering tests assume a graphics device | Shading can only be checked by rendering; with the Null device the tests are inconclusive instead of failing |
 
 ## Package dependencies
 

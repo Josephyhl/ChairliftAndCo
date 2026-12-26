@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M1 gate — generator v4 and downhill corridor check
-- **Milestone:** M1 · Mountain generation — Verified 2026-12-25 (M0 Verified 2026-12-25)
-- **Next assignment:** M2 Step 2.1 — Add faceted snow shading
+- **Last verified step:** 2.1 — Add faceted snow shading
+- **Milestone:** M2 · Landscape and art direction — in progress (M0, M1 Verified 2026-12-25)
+- **Next assignment:** M2 Step 2.2 — Expose steep rock
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -28,6 +28,31 @@
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 2.1 · Add faceted snow shading — Verified (batch) · not yet looked at in the editor
+- Acceptance: inspect adjacent chunks in sunlight.
+- `Shaders/TerrainSnow.shader` (`ChairliftCo/Terrain Snow`); `TerrainView.HeightTexture` + per-chunk
+  `_TerrainHeights` / `_ChunkGrid` property blocks; setup creates `Materials/TerrainSnow.mat` and
+  relinks the terrain (the URP Lit placeholder material was removed); rerun "already up to date".
+- Adjacent chunks in sunlight (EditMode, real shader through URP, top-down at the corner where four
+  chunks meet, light from the south at 40°): an inclined plane renders as one color (max channel
+  difference ≤ 2/255) with default irregular 32 m facets; a ridge with its crest on a facet line has no
+  blended rows at the crest, uniform rows across the chunk border, warm sunlit side RGB (218, 216, 213)
+  and blue shaded side (124, 148, 201); with faceting off the same crest blends over 24 rows.
+- Facet size: across a north–south trough the light changes 4 times in 80 m with 16 m facets and 19
+  times with 4 m facets (expected 4 and 19). Irregular facets render identically twice and break up
+  rows that a regular lattice lights evenly. The height texture equals every sample bit for bit, each
+  chunk carries its grid position, and the texture is destroyed with the chunks.
+- Renders (batch, temporary capture script, not committed): home view, a chunk corner at map
+  (1,000, 1,200), a side view, a close view, the base and the overlay — irregular facets, blue shade on
+  faces turned from the sun, no seams; the slope overlay still replaces the snow when toggled.
+- `tools/verify.sh` now runs tests with the GPU (D20); one shader compile error (a `Hash` name clash
+  with URP) was caught by the shader test before the fix — the plane test now also rejects Unity's
+  magenta error shader.
+- `tools/verify.sh setup all`: EditMode 219/219, PlayMode 4/4, macOS build success, 0 warnings.
+- Not verified: the look in the editor/player at play time; cast shadows only reach 50 m (URP shadow
+  distance), so the mountain does not self-shadow at overview distances — light, shadows and haze are
+  Step 2.6. The level base pad shows slight facet tilt where facets span its edge (lighting only).
 
 ### M1 gate · Generator v4 and downhill corridor check — Verified (batch)
 - `MountainGenerator` version 4: peak 940–970 m, summit v 0.90 ± 0.02, valleys start 400 m south of

@@ -193,6 +193,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreSame(Managed(Active, BootstrapSceneSetup.TerrainId), views[0].gameObject);
             Assert.IsNotNull(views[0].Material);
             Assert.AreEqual(BootstrapSceneSetup.TerrainMaterialPath, AssetDatabase.GetAssetPath(views[0].Material));
+            Assert.AreEqual(BootstrapSceneSetup.TerrainShaderName, views[0].Material.shader.name);
             Assert.AreEqual(0, views[0].transform.childCount, "Chunks are built at runtime, not saved in the scene.");
         }
 
