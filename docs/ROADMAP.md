@@ -6,6 +6,10 @@ Step titles are abbreviated; the minimum evidence for each step and every milest
 Status values: Planned, In progress, Blocked, Needs verification, Verified.
 A milestone stays open until its integrated gate is checked. Evidence for finished steps is in [PROGRESS.md](PROGRESS.md).
 
+**Priority (owner, 2026-12-26, D29):** finish the whole gameplay loop first (M3–M8), then polish the art.
+Gameplay steps use simple, readable placeholder visuals that follow the art direction (ARCHITECTURE,
+"Art direction") without detailed modelling; art refinement is collected for later (M14 and polish passes).
+
 ## M0 · Project foundation
 
 Milestone status: **Verified** (gate checked 2026-12-25, see PROGRESS.md) · estimate 2–4 h

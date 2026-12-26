@@ -4,7 +4,8 @@
 
 - **Last verified step:** M2 gate (after 2.7)
 - **Milestone:** M2 · Landscape and art direction — Verified 2026-12-26 (M0, M1 Verified 2026-12-25)
-- **Next assignment:** M3 Step 3.1 (see ROADMAP)
+- **Next assignment:** M3 Step 3.1 — Pick terrain under the pointer
+- **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"

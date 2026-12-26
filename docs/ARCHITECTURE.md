@@ -371,6 +371,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D26 | 2026-12-26 | Atmosphere from a gradient sky and original low-poly clouds; only a faint far haze (owner's choice); clouds kept on a ring outside the map; sun shadows to 1.5 km on PC | Nothing hides the playable mountain; the edge of the map fades into the sky; trees read through their shadows at every zoom; weather clouds are deferred to the weather system |
 | D27 | 2026-12-26 | Trees drawn with GPU instancing (one draw per variant per 500 m cell, submitted per camera), not combined meshes or per-tree objects | Draw calls fall 24× in the home view with little memory; per-tree objects stay as a fallback; coarse cells trade some extra triangles for few draws |
 | D28 | 2026-12-26 | Forest layout v2 for the M2 gate: 10 m cells, density 0.9, 65 % groves (17,968 trees on the default seed, was 7,813) | At v1 the starter lift line was cleared but forest beside it covered only 5.4 % of the home-view pixels, too faint to read; v2 doubles it (9.9 %) and costs one extra instanced draw |
+| D29 | 2026-12-26 | Gameplay before art polish (owner): complete the playable loop M3–M8 first; new models (lifts, guests, buildings) start as simple readable placeholders in the art direction's palette | Faster path to a playable resort; art detail is refined later without changing simulation code, since visuals stay separate from Core |
 
 ## Package dependencies
 
