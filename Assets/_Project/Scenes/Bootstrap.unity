@@ -193,6 +193,7 @@ GameObject:
   - component: {fileID: 605959328}
   - component: {fileID: 605959327}
   - component: {fileID: 605959330}
+  - component: {fileID: 605959331}
   m_Layer: 0
   m_Name: Terrain
   m_TagString: Untagged
@@ -217,6 +218,8 @@ MonoBehaviour:
   seed: 20261225
   overlayMaterial: {fileID: 2100000, guid: 65b1e1b091e104967a3c836c6c91127a, type: 2}
   slopeWindowMeters: 8
+  rockThresholdDegrees: 32
+  rockBlendDegrees: 4
 --- !u!114 &605959328
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -260,6 +263,20 @@ MonoBehaviour:
   terrain: {fileID: 605959327}
   viewCamera: {fileID: 1916707259}
   showPanel: 1
+--- !u!114 &605959331
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 605959326}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69192252428f84bef94588e15eb2784c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ChairliftCo.Runtime::ChairliftCo.Runtime.Vegetation.ForestView
+  terrain: {fileID: 605959327}
+  material: {fileID: 2100000, guid: 826a94f86ab5e43a19985984674cc379, type: 2}
 --- !u!1 &1785464847
 GameObject:
   m_ObjectHideFlags: 0

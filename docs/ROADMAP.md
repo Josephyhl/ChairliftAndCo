@@ -42,7 +42,7 @@ Milestone status: **In progress** · estimate 5–8 h
 | 2.1 | Add faceted snow shading | Verified | `git log --grep 'Step 2.1'` |
 | 2.2 | Expose steep rock | Verified | `git log --grep 'Step 2.2'` |
 | 2.3 | Create original conifer variations | Verified | `git log --grep 'Step 2.3'` |
-| 2.4 | Distribute trees by slope and elevation | Planned |  |
+| 2.4 | Distribute trees by slope and elevation | Verified | `git log --grep 'Step 2.4'` |
 | 2.5 | Create clearings and protect starter sites | Planned |  |
 | 2.6 | Tune light, sky, shadows and haze | Planned |  |
 | 2.7 | Batch vegetation | Planned |  |

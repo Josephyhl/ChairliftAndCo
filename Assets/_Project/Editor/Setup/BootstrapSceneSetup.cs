@@ -6,6 +6,7 @@ using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Setup;
 using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Terrain;
+using ChairliftCo.Runtime.Vegetation;
 using ChairliftCo.Runtime.Viewing;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -70,6 +71,9 @@ namespace ChairliftCo.Editor.Setup
 
         public const string OverlayShaderName = "ChairliftCo/Terrain Slope Overlay";
 
+        /// <summary>Shared tree material (Step 2.4). Created if missing, never overwritten.</summary>
+        public const string ConiferMaterialPath = "Assets/_Project/Materials/Conifer.mat";
+
         [MenuItem(MenuPath, priority = 0)]
         static void CreateOrUpdateFromMenu()
         {
@@ -116,6 +120,7 @@ namespace ChairliftCo.Editor.Setup
             EnsureTerrain(scene, result);
             EnsureCameraControls(scene, result);
             EnsureInspection(scene, result);
+            EnsureForest(scene, result);
             CheckAudioListeners(scene, result);
 
             if (result.Changed)
@@ -270,6 +275,62 @@ namespace ChairliftCo.Editor.Setup
                     result.Repaired.Add($"{terrainObject.name}: linked inspection panel");
                 }
             }
+        }
+
+        /// <summary>Adds the forest view to the terrain object and links it to the terrain and the conifer material.</summary>
+        static void EnsureForest(Scene scene, BootstrapSetupResult result)
+        {
+            var terrainObject = EnsureObject(scene, TerrainId, TerrainName, result, out _);
+            bool terrainIsNew = result.Created.Contains(TerrainName);
+            var forest = EnsureComponent<ForestView>(terrainObject, terrainIsNew, result, out bool added);
+
+            var serialized = new SerializedObject(forest);
+            bool linked = false;
+            var terrainProperty = serialized.FindProperty("terrain");
+            if (terrainProperty.objectReferenceValue == null)
+            {
+                terrainProperty.objectReferenceValue = terrainObject.GetComponent<TerrainView>();
+                linked = true;
+            }
+
+            var materialProperty = serialized.FindProperty("material");
+            if (materialProperty.objectReferenceValue == null)
+            {
+                materialProperty.objectReferenceValue = EnsureConiferMaterial(result);
+                linked = true;
+            }
+
+            if (linked)
+            {
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                if (!added && !terrainIsNew)
+                {
+                    result.Repaired.Add($"{terrainObject.name}: linked forest view");
+                }
+            }
+        }
+
+        /// <summary>Loads the shared conifer material, creating it (GPU instancing on) if it does not exist.</summary>
+        public static Material EnsureConiferMaterial(BootstrapSetupResult result = null)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(ConiferMaterialPath);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            var shader = Shader.Find(ConiferMeshFactory.ShaderName);
+            if (shader == null)
+            {
+                throw new InvalidOperationException($"Shader '{ConiferMeshFactory.ShaderName}' not found; cannot create the conifer material.");
+            }
+
+            var material = new Material(shader) { name = "Conifer", enableInstancing = true };
+            EnsureFolder(ConiferMaterialPath.Substring(0, ConiferMaterialPath.LastIndexOf('/')));
+            AssetDatabase.CreateAsset(material, ConiferMaterialPath);
+            AssetDatabase.SaveAssets();
+            result?.Created.Add(ConiferMaterialPath);
+            return material;
         }
 
         /// <summary>Loads the slope overlay material, creating it from the overlay shader if it does not exist.</summary>

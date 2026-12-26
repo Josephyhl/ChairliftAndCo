@@ -9,6 +9,9 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>Cosmetic vegetation shapes (Step 2.3); never feeds simulation results.</summary>
         public const ulong Vegetation = 4;
+
+        /// <summary>Tree positions (Step 2.4). Reproducible bit for bit: trails and clearings will depend on them.</summary>
+        public const ulong Forest = 5;
     }
 
     /// <summary>

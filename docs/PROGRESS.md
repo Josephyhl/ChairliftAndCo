@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 2.3 — Create original conifer variations
+- **Last verified step:** 2.4 — Distribute trees by slope and elevation
 - **Milestone:** M2 · Landscape and art direction — in progress (M0, M1 Verified 2026-12-25)
-- **Next assignment:** M2 Step 2.4 — Distribute trees by slope and elevation
+- **Next assignment:** M2 Step 2.5 — Create clearings and protect starter sites
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -28,6 +28,30 @@
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 2.4 · Distribute trees by slope and elevation — Verified (batch) · not yet looked at in the editor
+- Acceptance: reproduce positions from the seed.
+- `Core/Vegetation/ForestLayout` (`ForestSettings`, `PlacedTree`), `RandomStreams.Forest`;
+  `Runtime/Vegetation/ForestView`; `TerrainView.Built` event; setup adds the forest view to `Terrain` and
+  creates `Materials/Conifer.mat` (rerun "already up to date").
+- Reproducibility: default seed gives 7,813 trees with checksum `0x8E576B25103B2FD8`, computed with .NET 10
+  and matched by Unity; a second generation is identical in every field; another forest seed differs;
+  placing trees leaves the terrain checksum unchanged; lower density keeps a subset of the same
+  positions; raising a 200 m square of terrain by 30 m leaves every tree more than 12 m away in place.
+  `ForestView` shows exactly the layout's trees (same checksum and count, positions, scale, variant mesh,
+  material) and replaces them on every terrain rebuild without leftovers.
+- Rules: density follows the slope, elevation and grove smoothsteps; a gentle low plane with full groves
+  has a tree in every cell inside the middle 70 %; planes steeper than grade 0.60 or above the treeline
+  have none. Default seed: no tree on a rock sample, highest 846 m (< 860 m), at most one per cell, ≥ 4.2 m
+  apart; 0.038 trees per sample below 720 m vs 0.020 above; windswept 15 % low vs 52 % high; every form
+  present.
+- Renders (batch, temporary capture script, not committed): home, mid, close and top views — groves and
+  meadows on the lower slopes, sparse on steep ground, bare summit and rock.
+- `tools/verify.sh setup all`: EditMode 260/260, PlayMode 4/4, macOS build success, 0 warnings.
+- Not verified: frame rate with 7,813 tree objects (batching and draw calls are Step 2.7); trees still
+  stand on the base pad (exclusions are Step 2.5). At mountain scale the groves read as scattered dots
+  (one tree per 14 m cell, ~15 % canopy cover); denser groves are a settings change once trees are
+  batched.
 
 ### 2.3 · Create original conifer variations — Verified (batch) · not yet looked at in the editor
 - Acceptance: inspect silhouettes at three zoom levels.

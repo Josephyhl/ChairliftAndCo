@@ -106,13 +106,23 @@ namespace ChairliftCo.Runtime.Terrain
         public GeneratedMountain Generate()
         {
             var mountain = MountainGenerator.Generate(MapFrame.Default, new MountainSettings { Seed = seed });
-            Build(mountain.Field);
+            BuildChunks(mountain.Field);
             Mountain = mountain;
+            Built?.Invoke(this);
             return mountain;
         }
 
+        /// <summary>Raised after every build, once <see cref="Query"/>, <see cref="SlopeMap"/> and <see cref="Mountain"/> are set.</summary>
+        public event System.Action<TerrainView> Built;
+
         /// <summary>Replaces any existing chunks with meshes for <paramref name="field"/>.</summary>
         public void Build(HeightField field)
+        {
+            BuildChunks(field);
+            Built?.Invoke(this);
+        }
+
+        void BuildChunks(HeightField field)
         {
             Clear();
             Mountain = null;

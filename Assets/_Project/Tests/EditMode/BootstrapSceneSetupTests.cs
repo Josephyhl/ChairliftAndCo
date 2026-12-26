@@ -225,6 +225,24 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void RunTwice_TerrainHasOneForestViewLinkedToTerrainAndConiferMaterial()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            var second = BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            Assert.IsFalse(second.Changed, "a rerun changes nothing");
+            var forests = All<ChairliftCo.Runtime.Vegetation.ForestView>(Active);
+            Assert.AreEqual(1, forests.Length);
+            var terrain = Managed(Active, BootstrapSceneSetup.TerrainId);
+            Assert.AreSame(terrain, forests[0].gameObject);
+            Assert.AreSame(terrain.GetComponent<TerrainView>(), forests[0].Terrain);
+            Assert.AreEqual(BootstrapSceneSetup.ConiferMaterialPath, AssetDatabase.GetAssetPath(forests[0].Material));
+            Assert.AreEqual(ChairliftCo.Runtime.Vegetation.ConiferMeshFactory.ShaderName, forests[0].Material.shader.name);
+            Assert.IsTrue(forests[0].Material.enableInstancing);
+            Assert.AreEqual(0, terrain.transform.childCount, "trees are built at runtime, not saved in the scene");
+        }
+
+        [Test]
         public void RunTwice_TerrainHasOverlayMaterialAndLinkedInspectionPanel()
         {
             BootstrapSceneSetup.CreateOrUpdate(_scenePath);

@@ -205,6 +205,24 @@ Lengths are meters, time is seconds; Core uses doubles.
   the snow; casts and receives shadows; instancing enabled for Step 2.7. No material asset or scene
   object yet — trees are placed in Step 2.4.
 
+### Forest layout (`Core/Vegetation/ForestLayout.cs`, `Runtime/Vegetation/ForestView.cs`)
+- `ForestLayout.Generate(query, seed, settings)` → `PlacedTree` list (map position, elevation on the
+  rendered surface, variant, yaw, scale). One candidate per 14 m cell at a random point in the middle
+  70 % of the cell (trees ≥ 4.2 m apart), kept with probability MaxDensity (0.85) × slope factor
+  (full to grade 0.40 ≈ 21.8°, none from 0.60 ≈ 31°, below the 32° rock threshold) × elevation factor
+  (full to 720 m, none from the 860 m treeline) × grove factor (value noise, 240 m, ~60 % of the land in
+  groves), each a smoothstep. Forms by height: mostly broad low down, slender mid-slope, windswept near
+  the treeline (15 % → 52 % windswept on the default seed).
+- Reproducible bit for bit: `RandomStreams.Forest`, grades instead of degrees, terrain height
+  interpolation and value noise only (+, −, ×, ÷, sqrt). Every cell draws the same 7 random values kept or
+  not, so thinning keeps a subset of the same trees and a local terrain change only moves nearby trees.
+  `ForestLayout.Version` = 1; default seed: 7,813 trees, checksum `0x8E576B25103B2FD8` (.NET 10 = Unity).
+- `ForestView` (on the bootstrap `Terrain` object, added by setup with `Materials/Conifer.mat`,
+  instancing on) rebuilds on `TerrainView.Built`: one runtime object per tree under a `Forest` child
+  (`DontSave`), sharing six variant meshes and one material. Terrain + forest build ≈ 0.35 s. Not yet
+  excluded from the base pad (34 trees on it) — clearings and protected sites are Step 2.5; batching is
+  Step 2.7.
+
 ### Simulation clock (`Core/Simulation/SimulationClock.cs`)
 - Fixed tick, default 0.1 simulated seconds; speed default 1.0, range (0, 100]; `Pause()` stops time.
 - Bookkeeping in whole simulated nanoseconds (`long`). Each `Advance(realSeconds)` converts
@@ -228,7 +246,8 @@ Lengths are meters, time is seconds; Core uses doubles.
 - Ensures `Main Camera` (perspective, AudioListener, URP camera data, `OrbitCameraController` pointed at
   the terrain — reconnected if the reference is lost), `Directional Light`
   (soft shadows, URP light data), `SimulationRoot` (clock driver) and `Terrain` (terrain view with the
-  snow and slope overlay materials, inspection panel linked to the camera) in
+  snow and slope overlay materials, inspection panel linked to the camera, forest view with the conifer
+  material) in
   `Assets/_Project/Scenes/Bootstrap.unity`.
 - Objects are identified by `BootstrapMarker` id (`bootstrap.main-camera`, `bootstrap.directional-light`,
   `bootstrap.simulation-root`, `bootstrap.terrain`), not by name. Missing objects or components are added; existing
@@ -272,6 +291,7 @@ Lengths are meters, time is seconds; Core uses doubles.
 | D20 | 2026-12-25 | `verify.sh` runs tests with the GPU (`-nographics` only for compile, setup and build); rendering tests assume a graphics device | Shading can only be checked by rendering; with the Null device the tests are inconclusive instead of failing |
 | D21 | 2026-12-26 | Rock decided per sample from the overlay slope with a threshold (32°) and soft band, shown per facet through the terrain texture | One rule for display and any future query (coverage = share of samples ≥ threshold, so raising it never adds rock); per-facet mixing keeps the low-poly look; the threshold changes at runtime without new meshes |
 | D22 | 2026-12-26 | Conifers generated procedurally in Core from a variant number (three forms, six standard variations), flat-shaded with per-part vertex colors and one shared vertex-color shader | Original shapes with no external assets or licenses; mesh data is testable without Unity; one material for every tree keeps batching simple later |
+| D23 | 2026-12-26 | Trees placed on a jittered cell grid with a fixed number of random draws per cell, using grades and IEEE-exact arithmetic, with a golden checksum | Positions will matter to trails and clearings, so they must reproduce on every runtime; fixed draws make thinning and local edits stable; one tree per cell gives a guaranteed minimum spacing without a costly Poisson search |
 
 ## Package dependencies
 
