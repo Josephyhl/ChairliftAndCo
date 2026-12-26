@@ -45,7 +45,7 @@ Milestone status: **In progress** · estimate 5–8 h
 | 2.4 | Distribute trees by slope and elevation | Verified | `git log --grep 'Step 2.4'` |
 | 2.5 | Create clearings and protect starter sites | Verified | `git log --grep 'Step 2.5'` |
 | 2.6 | Tune light, sky, shadows and haze | Verified | `git log --grep 'Step 2.6'` |
-| 2.7 | Batch vegetation | Planned |  |
+| 2.7 | Batch vegetation | Verified | `git log --grep 'Step 2.7'` |
 
 ## M3 · Trail construction
 

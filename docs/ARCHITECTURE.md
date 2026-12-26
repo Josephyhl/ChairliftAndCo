@@ -239,8 +239,17 @@ reference; every model, palette and interface stays original (design doc §1). R
   `ForestLayout.Version` = 1; default seed: 7,813 trees, checksum `0x8E576B25103B2FD8` (.NET 10 = Unity).
 - `ForestView` (on the bootstrap `Terrain` object, added by setup with `Materials/Conifer.mat`,
   instancing on) rebuilds on `TerrainView.Built`: one runtime object per tree under a `Forest` child
-  (`DontSave`), sharing six variant meshes and one material. Terrain + forest build ≈ 0.35 s. Batching
-  is Step 2.7.
+  (`DontSave`), sharing six variant meshes and one material. Terrain + forest build ≈ 0.35 s.
+- Batching (Step 2.7, `Core/Vegetation/ForestBatching.cs`): trees grouped by 500 m cell (4 × 4 over the
+  map), then by variant, split at 1,023 instances → `TreeBatch` lists (default seed: 7,733 trees in 95
+  draws). `ForestView` (default `ForestRenderMode.Instanced`) turns each into world matrices and bounds
+  and submits them with `Graphics.RenderMeshInstanced` from `RenderPipelineManager.beginCameraRendering`
+  for every game, scene-view and manual camera, with shadows; Unity culls each draw by its bounds. No
+  scene objects. Without instancing support or with an instancing-off material it falls back to
+  `PerTreeObjects` (Step 2.4's one object per tree), also kept for comparison. Instancing the trees as
+  whole meshes was chosen over combining them: combined flat-shaded meshes would hold 3.2 M vertices
+  (~90 MB). Home view, default seed: draw calls 8,262 → 348, shadow casters 322 → 46, set-pass calls
+  216 → 210; triangles 2.11 M → 2.84 M because culling is per cell instead of per tree.
 
 ### Exclusion masks and starter sites (`Core/Spatial/ExclusionMask.cs`, `Core/Terrain/StarterSites.cs`)
 - `ExclusionZone`: a named rectangle or straight corridor (segment + width, round ends), `Protected`
@@ -357,6 +366,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D24 | 2026-12-26 | Art direction: bright, clean miniature mountain — white snow with soft blue shadows, warm sun, sky gradient and haze, rounded brightly dressed guests, simple lifts with accent colours | Owner's choice of feel; all models, palettes and interfaces stay original. Snow contrast and brightness are retuned together with lighting in Step 2.6; guests, lifts and buildings follow it from their first version |
 | D25 | 2026-12-26 | Tree exclusion as named zones (rectangles, corridors) scaling the keep probability, with a 4 m trunk clearance; starter sites protected by default: base pad, a 600 m lift line straight north from the lower station and its top station | Clearings and protected sites can only remove trees, never shift the forest; trails and buildings later add zones of the same kind; the starter lift layout is a provisional default for the inherited scenario (Step 8.2) |
 | D26 | 2026-12-26 | Atmosphere from a gradient sky and original low-poly clouds; only a faint far haze (owner's choice); clouds kept on a ring outside the map; sun shadows to 1.5 km on PC | Nothing hides the playable mountain; the edge of the map fades into the sky; trees read through their shadows at every zoom; weather clouds are deferred to the weather system |
+| D27 | 2026-12-26 | Trees drawn with GPU instancing (one draw per variant per 500 m cell, submitted per camera), not combined meshes or per-tree objects | Draw calls fall 24× in the home view with little memory; per-tree objects stay as a fallback; coarse cells trade some extra triangles for few draws |
 
 ## Package dependencies
 

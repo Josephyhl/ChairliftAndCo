@@ -5,15 +5,29 @@ using ChairliftCo.Core.Vegetation;
 using ChairliftCo.Runtime.Spatial;
 using ChairliftCo.Runtime.Terrain;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace ChairliftCo.Runtime.Vegetation
 {
+    /// <summary>How the forest is drawn.</summary>
+    public enum ForestRenderMode
+    {
+        /// <summary>GPU instancing: one draw per variant per 500 m cell, culled by the camera (Step 2.7).</summary>
+        Instanced,
+
+        /// <summary>One scene object per tree (Step 2.4's way; kept to compare and as a fallback).</summary>
+        PerTreeObjects,
+    }
+
     /// <summary>
     /// Shows the trees <see cref="ForestLayout"/> places on the terrain, rebuilding whenever the terrain is
     /// built. Trees are runtime objects under a "Forest" child and are never saved into the scene.
     /// Starter sites (base pad, starter lift line and top station) are kept free when the terrain comes from
     /// the mountain generator, and <see cref="AddClearing"/> cuts further clearings.
-    /// One object per tree for now; Step 2.7 batches them.
+    /// Trees are drawn with GPU instancing from <see cref="ForestBatching"/> batches, submitted for each
+    /// camera as it starts rendering (so play mode, the scene view and manual renders all see them, with
+    /// shadows); without instancing support, or with <see cref="ForestRenderMode.PerTreeObjects"/>, each tree
+    /// is a runtime object under a "Forest" child instead. Nothing is saved into the scene.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Chairlift & Co./Forest View")]
@@ -27,9 +41,29 @@ namespace ChairliftCo.Runtime.Vegetation
         [Tooltip("Keep the base pad, the starter lift line and its top station free of trees.")]
         [SerializeField] bool protectStarterSites = true;
 
+        [Tooltip("Instanced: few draws, culled per 500 m cell. Per-tree objects: one renderer per tree (for comparison).")]
+        [SerializeField] ForestRenderMode renderMode = ForestRenderMode.Instanced;
+
         readonly List<GameObject> _treeObjects = new List<GameObject>();
         readonly List<Mesh> _variantMeshes = new List<Mesh>();
         readonly List<ExclusionZone> _clearings = new List<ExclusionZone>();
+        readonly List<InstancedDraw> _draws = new List<InstancedDraw>();
+        bool _drawing;
+
+        /// <summary>One instanced draw: world matrices of up to 1,023 trees of one variant, and their bounds.</summary>
+        public sealed class InstancedDraw
+        {
+            public InstancedDraw(int variant, Matrix4x4[] matrices, Bounds bounds)
+            {
+                Variant = variant;
+                Matrices = matrices;
+                Bounds = bounds;
+            }
+
+            public int Variant { get; }
+            public Matrix4x4[] Matrices { get; }
+            public Bounds Bounds { get; }
+        }
         GameObject _container;
         TerrainView _subscribed;
 
@@ -44,6 +78,19 @@ namespace ChairliftCo.Runtime.Vegetation
         }
 
         public Material Material => material;
+
+        /// <summary>Requested drawing mode; see <see cref="ActiveRenderMode"/> for what the last build used.</summary>
+        public ForestRenderMode RenderMode
+        {
+            get => renderMode;
+            set => renderMode = value;
+        }
+
+        /// <summary>How the last build draws its trees (instancing falls back to objects when unsupported).</summary>
+        public ForestRenderMode ActiveRenderMode { get; private set; }
+
+        /// <summary>Instanced draws of the last build, submitted to every camera (before its culling); empty in object mode.</summary>
+        public IReadOnlyList<InstancedDraw> InstancedDraws => _draws;
 
         public ForestSettings Settings { get; } = new ForestSettings();
 
@@ -134,6 +181,60 @@ namespace ChairliftCo.Runtime.Vegetation
                 _variantMeshes.Add(mesh);
             }
 
+            bool canInstance = SystemInfo.supportsInstancing && material.enableInstancing;
+            ActiveRenderMode = renderMode == ForestRenderMode.Instanced && canInstance ? ForestRenderMode.Instanced : ForestRenderMode.PerTreeObjects;
+            if (ActiveRenderMode == ForestRenderMode.Instanced) BuildInstancedDraws();
+            else BuildTreeObjects();
+        }
+
+        void BuildInstancedDraws()
+        {
+            var frame = terrain.HeightField.Frame;
+            var toWorld = terrain.transform.localToWorldMatrix;
+            foreach (var batch in ForestBatching.Group(Trees))
+            {
+                var mesh = _variantMeshes[batch.Variant];
+                var meshBounds = mesh.bounds;
+                float reach = meshBounds.extents.magnitude;
+                var matrices = new Matrix4x4[batch.Trees.Count];
+                var bounds = new Bounds();
+                for (int i = 0; i < matrices.Length; i++)
+                {
+                    var tree = Trees[batch.Trees[i]];
+                    var local = Matrix4x4.TRS(frame.MapToWorld(tree.Position, tree.ElevationMeters).ToVector3(),
+                        Quaternion.Euler(0f, (float)tree.YawDegrees, 0f), Vector3.one * (float)tree.Scale);
+                    matrices[i] = toWorld * local;
+                    var treeBounds = new Bounds(matrices[i].MultiplyPoint3x4(meshBounds.center), Vector3.one * (2f * reach * (float)tree.Scale));
+                    if (i == 0) bounds = treeBounds;
+                    else bounds.Encapsulate(treeBounds);
+                }
+
+                _draws.Add(new InstancedDraw(batch.Variant, matrices, bounds));
+            }
+
+            RenderPipelineManager.beginCameraRendering += DrawForCamera;
+            _drawing = true;
+        }
+
+        void DrawForCamera(ScriptableRenderContext context, Camera camera)
+        {
+            if (this == null || material == null || camera.cameraType == CameraType.Preview || camera.cameraType == CameraType.Reflection) return;
+            foreach (var draw in _draws)
+            {
+                var parameters = new RenderParams(material)
+                {
+                    camera = camera,
+                    layer = gameObject.layer,
+                    worldBounds = draw.Bounds,
+                    shadowCastingMode = ShadowCastingMode.On,
+                    receiveShadows = true,
+                };
+                Graphics.RenderMeshInstanced(parameters, _variantMeshes[draw.Variant], 0, draw.Matrices);
+            }
+        }
+
+        void BuildTreeObjects()
+        {
             _container = new GameObject("Forest") { hideFlags = HideFlags.DontSave };
             _container.transform.SetParent(terrain.transform, false);
             var frame = terrain.HeightField.Frame;
@@ -152,6 +253,9 @@ namespace ChairliftCo.Runtime.Vegetation
 
         public void Clear()
         {
+            if (_drawing) RenderPipelineManager.beginCameraRendering -= DrawForCamera;
+            _drawing = false;
+            _draws.Clear();
             foreach (var go in _treeObjects) DestroyOwned(go);
             foreach (var mesh in _variantMeshes) DestroyOwned(mesh);
             DestroyOwned(_container);

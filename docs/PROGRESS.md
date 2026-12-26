@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 2.6 — Tune light, sky, shadows and haze
+- **Last verified step:** 2.7 — Batch vegetation
 - **Milestone:** M2 · Landscape and art direction — in progress (M0, M1 Verified 2026-12-25)
-- **Next assignment:** M2 Step 2.7 — Batch vegetation
+- **Next assignment:** M2 gate — the base, ridge and forest corridors remain distinguishable without overlays
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -28,6 +28,25 @@
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 2.7 · Batch vegetation — Verified (batch) · not yet looked at in the editor
+- Acceptance: compare draw calls before and after.
+- `Core/Vegetation/ForestBatching` (`TreeBatch`); `ForestView` instanced mode (default) with
+  `ForestRenderMode`, `ActiveRenderMode`, `InstancedDraws`; per-tree objects kept as fallback.
+- Draw calls, measured by Unity 6 render counters over real play-mode frames of the home view (default
+  seed, 7,733 trees, sun shadows, 1280 × 720): per-tree objects 8,262 draw calls, 322 shadow casters,
+  216 set-pass calls, 2.11 M triangles → instanced 348 draw calls (138 instanced), 46 shadow casters,
+  210 set-pass calls, 2.84 M triangles (cells are culled whole). Batch capture: CPU time per manual render
+  10.1 → 2.6 ms (home), 11.3 → 4.0 ms (mid), 4.8 → 2.7 ms (close).
+- Tests: every tree in exactly one draw of its own variant and cell, ≤ 1,023 per draw, split
+  1,023 / 1,023 / 454 at the limit, reproducible; instanced draws hold each tree's position and scale
+  inside their bounds with no scene objects; instancing-off material falls back to objects; an instanced
+  render matches the per-tree-object render (< 0.1 % of pixels differ by more than 3) with trees and
+  shadows; play-mode draw calls cut at least tenfold.
+- Renders (batch, temporary capture script, not committed): home, mid and close in both modes look the
+  same, tree shadows included.
+- `tools/verify.sh setup all`: EditMode 292/292, PlayMode 5/5, macOS build success, 0 warnings.
+- Not verified: frame rate in the editor's play mode or the built player on screen.
 
 ### 2.6 · Tune light, sky, shadows and haze — Verified (batch) · not yet looked at in the editor
 - Acceptance: capture wide and close views.
