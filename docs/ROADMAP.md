@@ -35,7 +35,7 @@ Milestone status: **Verified** (gate checked 2026-12-25 after generator v4, see 
 
 ## M2 · Landscape and art direction
 
-Milestone status: **In progress** · estimate 5–8 h
+Milestone status: **Verified** (gate checked 2026-12-26 with forest layout v2, see PROGRESS.md) · estimate 5–8 h
 
 | Step | Title | Status | Commit |
 |---|---|---|---|

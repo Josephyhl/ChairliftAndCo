@@ -10,13 +10,13 @@ namespace ChairliftCo.Core.Vegetation
     public sealed class ForestSettings
     {
         /// <summary>Side of the placement cells; at most one tree per cell.</summary>
-        public double CellMeters { get; set; } = 14.0;
+        public double CellMeters { get; set; } = 10.0;
 
         /// <summary>A tree sits in the middle (1 − 2 × margin) of its cell, so trees are at least 2 × margin × cell apart.</summary>
         public double CellMargin { get; set; } = 0.15;
 
         /// <summary>Chance of a tree in a cell where nothing limits growth.</summary>
-        public double MaxDensity { get; set; } = 0.85;
+        public double MaxDensity { get; set; } = 0.9;
 
         /// <summary>Full density up to this grade (0.40 ≈ 21.8°) …</summary>
         public double FullDensityGrade { get; set; } = 0.40;
@@ -34,7 +34,7 @@ namespace ChairliftCo.Core.Vegetation
         public double PatchWavelengthMeters { get; set; } = 240.0;
 
         /// <summary>Roughly the share of growable land inside groves (0–1).</summary>
-        public double PatchCover { get; set; } = 0.6;
+        public double PatchCover { get; set; } = 0.65;
 
         /// <summary>Window over which the slope at a tree is measured (as the slope overlay).</summary>
         public double SlopeWindowMeters { get; set; } = 8.0;
@@ -93,7 +93,7 @@ namespace ChairliftCo.Core.Vegetation
     public static class ForestLayout
     {
         /// <summary>Increase when the placement rule changes on purpose (and update the golden checksum).</summary>
-        public const int Version = 1;
+        public const int Version = 2; // 2: denser forest for the M2 gate (10 m cells, 0.9, 65 % groves)
 
         public static IReadOnlyList<PlacedTree> Generate(TerrainQuery query, int seed, ForestSettings settings = null, ExclusionMask exclusions = null)
         {

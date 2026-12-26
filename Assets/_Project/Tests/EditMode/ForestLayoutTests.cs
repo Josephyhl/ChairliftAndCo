@@ -12,11 +12,11 @@ namespace ChairliftCo.Tests.EditMode
     public class ForestLayoutTests
     {
         /// <summary>
-        /// Default seed, generator v4, forest layout v1, default settings; computed with .NET 10 on macOS arm64.
+        /// Default seed, generator v4, forest layout v2, default settings; computed with .NET 10 on macOS arm64.
         /// Matching it in Unity (Mono) shows positions do not depend on the runtime.
         /// </summary>
-        const ulong DefaultSeedForestChecksumV1 = 0x8E576B25103B2FD8UL;
-        const int DefaultSeedTreeCount = 7813;
+        const ulong DefaultSeedForestChecksumV2 = 0x25E0329443FCC9AAUL;
+        const int DefaultSeedTreeCount = 17968;
 
         static readonly MapFrame Frame = MapFrame.Default;
         static GeneratedMountain _mountain;
@@ -43,9 +43,9 @@ namespace ChairliftCo.Tests.EditMode
         public void DefaultSeed_ReproducesTheRecordedForest()
         {
             var trees = DefaultForest();
-            Assert.AreEqual(1, ForestLayout.Version);
+            Assert.AreEqual(2, ForestLayout.Version);
             Assert.AreEqual(DefaultSeedTreeCount, trees.Count);
-            Assert.AreEqual(DefaultSeedForestChecksumV1, ForestLayout.ComputeChecksum(trees),
+            Assert.AreEqual(DefaultSeedForestChecksumV2, ForestLayout.ComputeChecksum(trees),
                 $"got 0x{ForestLayout.ComputeChecksum(trees):X16}; if the rule changed on purpose, bump ForestLayout.Version and record the new value");
         }
 

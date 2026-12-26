@@ -143,7 +143,7 @@ namespace ChairliftCo.Tests.EditMode
             _forest.AddClearing(clearing);
             double clearance = _forest.Settings.ExclusionClearanceMeters;
             Assert.IsTrue(_forest.Trees.All(t => clearing.DistanceTo(t.Position) > clearance));
-            Assert.That(count - _forest.TreeObjects.Count, Is.InRange(40, 90), "about one tree per 14 m cell in a 108 m square");
+            Assert.That(count - _forest.TreeObjects.Count, Is.InRange(70, 130), "about one tree per 10 m cell in a 108 m square");
             Assert.AreEqual(_forest.Trees.Count, _forest.TreeObjects.Count);
             CollectionAssert.AreEqual(new[] { clearing }, _forest.Clearings);
 

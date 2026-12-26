@@ -12,11 +12,11 @@ namespace ChairliftCo.Tests.EditMode
     public class StarterSitesTests
     {
         /// <summary>
-        /// Default seed, generator v4, forest layout v1, default forest and starter-site settings; computed
-        /// with .NET 10 on macOS arm64. The unmasked forest stays at 7,813 trees (Step 2.4's golden value).
+        /// Default seed, generator v4, forest layout v2, default forest and starter-site settings; computed
+        /// with .NET 10 on macOS arm64. The unmasked forest stays at 17,968 trees (the forest layout's own golden value).
         /// </summary>
-        const ulong DefaultSeedStarterForestChecksum = 0xA1F9D84B1C131AE1UL;
-        const int DefaultSeedStarterTreeCount = 7733;
+        const ulong DefaultSeedStarterForestChecksum = 0x09E89C8EED6197EEUL;
+        const int DefaultSeedStarterTreeCount = 17790;
 
         static readonly MapFrame Frame = MapFrame.Default;
         static GeneratedMountain _mountain;

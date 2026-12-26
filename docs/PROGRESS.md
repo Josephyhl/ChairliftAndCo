@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 2.7 — Batch vegetation
-- **Milestone:** M2 · Landscape and art direction — in progress (M0, M1 Verified 2026-12-25)
-- **Next assignment:** M2 gate — the base, ridge and forest corridors remain distinguishable without overlays
+- **Last verified step:** M2 gate (after 2.7)
+- **Milestone:** M2 · Landscape and art direction — Verified 2026-12-26 (M0, M1 Verified 2026-12-25)
+- **Next assignment:** M3 Step 3.1 (see ROADMAP)
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -25,9 +25,32 @@
 | How it was met | With v3 (peak 1,085 m) the gentlest route needed 31.1° (37 % double-diamond); profile changes moved it ~1°. Owner chose a 940–970 m peak (D18): summit moved north to v 0.90, valley heads lowered and faded in | — |
 | Visual check | Batch render (temporary capture script, not committed): home view frames the whole mountain; overlay (8 m window) gentle 28.4 %, moderate 31.4 %, steep 31.3 %, extreme 9.0 % | Verified (batch) |
 
+### M2 gate (closed): "The base, ridge and forest corridors remain distinguishable without overlays"
+
+Checked by `M2GateTests` (Unity EditMode, renders the home view of the default seed at 1600 × 900 with
+the real snow, tree and sky materials, sun and haze, slope overlay off). Tree pixels = pixels that change
+when the forest is removed and are dark (tree shadows on snow do not count).
+
+| Part | Evidence | Status |
+|---|---|---|
+| Base | Base pad 0.0 % tree pixels; land 40–150 m around it 19.7 % | Met |
+| Forest corridor | Starter lift line (cleared, 20 m) 0.0 % tree pixels inside; 35–75 m either side 9.9 % | Met (after forest layout v2) |
+| Ridges | All 3 ridges: median brightness step across the crest 0.094, 0.067, 0.395 (lit vs shaded side, trees excluded) | Met |
+| How it was met | With forest layout v1 the corridor was cleared but forest beside it covered only 5.4 % (test threshold 6 %); denser layout v2 (D28) | — |
+| Visual check | Batch renders (temporary capture script, not committed): home view, base close-up, ridges — the lift line reads as a straight cut down to the open base pad; rock bands and shading mark the ridges | Verified (batch) |
+| Not checked | Editor/on-screen look and frame rate; other seeds | — |
+
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### M2 gate · Forest layout v2 and distinguishability check — Verified (batch)
+- Added `M2GateTests`; forest layout v2 (10 m cells, density 0.9, groves 65 %): default seed 17,968 trees
+  (`0x25E0329443FCC9AA`), 17,790 with starter sites (`0x09E89C8EED6197EE`), 96 instanced draws; goldens
+  computed with .NET 10 and matched in Unity.
+- Home view draw calls (play mode): per-tree objects 18,736 → instanced 351; shadow casters 739 → 48;
+  triangles 5.24 M instanced.
+- `tools/verify.sh setup all`: EditMode 293/293, PlayMode 5/5, macOS build success, 0 warnings.
 
 ### 2.7 · Batch vegetation — Verified (batch) · not yet looked at in the editor
 - Acceptance: compare draw calls before and after.

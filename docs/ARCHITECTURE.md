@@ -227,29 +227,31 @@ reference; every model, palette and interface stays original (design doc §1). R
 
 ### Forest layout (`Core/Vegetation/ForestLayout.cs`, `Runtime/Vegetation/ForestView.cs`)
 - `ForestLayout.Generate(query, seed, settings)` → `PlacedTree` list (map position, elevation on the
-  rendered surface, variant, yaw, scale). One candidate per 14 m cell at a random point in the middle
-  70 % of the cell (trees ≥ 4.2 m apart), kept with probability MaxDensity (0.85) × slope factor
+  rendered surface, variant, yaw, scale). One candidate per 10 m cell (14 m in v1) at a random point in the
+  middle 70 % of the cell (trees ≥ 3 m apart), kept with probability MaxDensity (0.9; v1 0.85) × slope factor
   (full to grade 0.40 ≈ 21.8°, none from 0.60 ≈ 31°, below the 32° rock threshold) × elevation factor
-  (full to 720 m, none from the 860 m treeline) × grove factor (value noise, 240 m, ~60 % of the land in
+  (full to 720 m, none from the 860 m treeline) × grove factor (value noise, 240 m, ~65 % of the land in
   groves), each a smoothstep. Forms by height: mostly broad low down, slender mid-slope, windswept near
   the treeline (15 % → 52 % windswept on the default seed).
 - Reproducible bit for bit: `RandomStreams.Forest`, grades instead of degrees, terrain height
   interpolation and value noise only (+, −, ×, ÷, sqrt). Every cell draws the same 7 random values kept or
   not, so thinning keeps a subset of the same trees and a local terrain change only moves nearby trees.
-  `ForestLayout.Version` = 1; default seed: 7,813 trees, checksum `0x8E576B25103B2FD8` (.NET 10 = Unity).
+  `ForestLayout.Version` = 2 (denser for the M2 gate, D28); default seed: 17,968 trees, checksum
+  `0x25E0329443FCC9AA` (.NET 10 = Unity). Version 1 (Step 2.4): 7,813 trees, `0x8E576B25103B2FD8`.
 - `ForestView` (on the bootstrap `Terrain` object, added by setup with `Materials/Conifer.mat`,
   instancing on) rebuilds on `TerrainView.Built`: one runtime object per tree under a `Forest` child
   (`DontSave`), sharing six variant meshes and one material. Terrain + forest build ≈ 0.35 s.
 - Batching (Step 2.7, `Core/Vegetation/ForestBatching.cs`): trees grouped by 500 m cell (4 × 4 over the
-  map), then by variant, split at 1,023 instances → `TreeBatch` lists (default seed: 7,733 trees in 95
+  map), then by variant, split at 1,023 instances → `TreeBatch` lists (default seed: 17,790 trees in 96
   draws). `ForestView` (default `ForestRenderMode.Instanced`) turns each into world matrices and bounds
   and submits them with `Graphics.RenderMeshInstanced` from `RenderPipelineManager.beginCameraRendering`
   for every game, scene-view and manual camera, with shadows; Unity culls each draw by its bounds. No
   scene objects. Without instancing support or with an instancing-off material it falls back to
   `PerTreeObjects` (Step 2.4's one object per tree), also kept for comparison. Instancing the trees as
   whole meshes was chosen over combining them: combined flat-shaded meshes would hold 3.2 M vertices
-  (~90 MB). Home view, default seed: draw calls 8,262 → 348, shadow casters 322 → 46, set-pass calls
-  216 → 210; triangles 2.11 M → 2.84 M because culling is per cell instead of per tree.
+  (~90 MB). Home view, default seed (layout v2): draw calls 18,736 → 351, shadow casters 739 → 48,
+  set-pass calls 217 → 210; triangles 3.56 M → 5.24 M because culling is per cell instead of per tree
+  (layout v1 at Step 2.7: 8,262 → 348).
 
 ### Exclusion masks and starter sites (`Core/Spatial/ExclusionMask.cs`, `Core/Terrain/StarterSites.cs`)
 - `ExclusionZone`: a named rectangle or straight corridor (segment + width, round ends), `Protected`
@@ -267,7 +269,8 @@ reference; every model, palette and interface stays original (design doc §1). R
   levelled — that is construction (M4). The exact starter lift and runs come with Step 8.2.
 - `ForestView` builds the mask from the starter sites (when the terrain came from the generator and
   `protectStarterSites` is on) plus `AddClearing` / `RemoveClearing` zones, which survive terrain rebuilds.
-  Default seed: 80 of 7,813 trees removed (7,733 left, checksum `0xA1F9D84B1C131AE1`, .NET 10 = Unity).
+  Default seed (layout v2): 178 of 17,968 trees removed (17,790 left, checksum `0x09E89C8EED6197EE`,
+  .NET 10 = Unity).
 - The inspection panel shows "Land protected — <zone>", "cleared — <zone>" or "open" under the pointer.
 
 ### Sky, clouds, light and shadows (Step 2.6: `Shaders/SkyGradient.shader`, `Core/Sky`, `Runtime/Sky`, `Editor/Setup/SceneLook.cs`)
@@ -367,6 +370,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D25 | 2026-12-26 | Tree exclusion as named zones (rectangles, corridors) scaling the keep probability, with a 4 m trunk clearance; starter sites protected by default: base pad, a 600 m lift line straight north from the lower station and its top station | Clearings and protected sites can only remove trees, never shift the forest; trails and buildings later add zones of the same kind; the starter lift layout is a provisional default for the inherited scenario (Step 8.2) |
 | D26 | 2026-12-26 | Atmosphere from a gradient sky and original low-poly clouds; only a faint far haze (owner's choice); clouds kept on a ring outside the map; sun shadows to 1.5 km on PC | Nothing hides the playable mountain; the edge of the map fades into the sky; trees read through their shadows at every zoom; weather clouds are deferred to the weather system |
 | D27 | 2026-12-26 | Trees drawn with GPU instancing (one draw per variant per 500 m cell, submitted per camera), not combined meshes or per-tree objects | Draw calls fall 24× in the home view with little memory; per-tree objects stay as a fallback; coarse cells trade some extra triangles for few draws |
+| D28 | 2026-12-26 | Forest layout v2 for the M2 gate: 10 m cells, density 0.9, 65 % groves (17,968 trees on the default seed, was 7,813) | At v1 the starter lift line was cleared but forest beside it covered only 5.4 % of the home-view pixels, too faint to read; v2 doubles it (9.9 %) and costs one extra instanced draw |
 
 ## Package dependencies
 
