@@ -273,6 +273,17 @@ reference; every model, palette and interface stays original (design doc §1). R
   it into one Unity mesh; `Shaders/TrailRibbon.shader` draws it (lit like the snow but smooth, groomer
   bands and corduroy faded by pixel footprint, darker edges, `_Tint`, `Offset -1, -1`, queue
   Geometry+10). `TrailDrawingTool.Ribbon` rebuilds with the path; `TrailDraftView` shows it cool-tinted.
+- Building and clearing (Step 3.6, D34): Enter (`PointerFrame.Confirm`) → `TrailDrawingTool.TryConfirm`
+  (refused with a reason by `ConfirmBlocker`: < 2 points, self-intersection, edge off the map). It makes
+  `ExclusionZone.Path("Trail N", Clearing, centerline, width, feather 0)` and calls
+  `ForestView.ClearTrees`, which removes `ForestClearing.FindCleared` trees from the current list (exactly
+  what placing the forest again with the zone would remove, since a hard edge only zeroes the tree factor
+  within the clearance) and rebuilds only the instanced draws; the zone joins `Clearings` so rebuilds
+  reproduce it. `ClearingPreview` uses the allocation-free `FindCleared(trees, path, width, …)` overload
+  (same `ExclusionZone.PathEdgeDistance`); `ForestView.HighlightTrees` draws those trees with a tinted
+  material copy by zeroing their matrices in the normal draws. The confirmed trail becomes a `BuiltTrail`
+  with an untinted `TrailRibbonMesh` under "Built trails"; kept by the tool until 3.9, discarded with
+  their clearings when the terrain is rebuilt.
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -443,6 +454,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D31 | 2026-12-26 | Trail centerlines as centripetal Catmull-Rom through the control points, evenly resampled per span, with crossing spans eased toward their chords | Passes through every point the player placed; centripetal knots cannot loop or cusp within a span, and easing removes the remaining crossings between spans at short hairpins (21 of 405 test drafts) while uniform knots looped in 60; a loop the player draws stays visible and is reported |
 | D32 | 2026-12-26 | Uniform trail width per run (8–60 m, default 24 m); corridor self-intersection = turn radius below half width, crossing edge segments, or the trail returning within one width of itself after more than a half turn of the corridor | Covers folds at tight turns, near passes and crossings with one cheap pass; the problem is shown where it is, so the player can widen, narrow or move points; per-section width and narrow-corridor adjustments can come later without changing the check |
 | D33 | 2026-12-26 | Trail surface = its own mesh draped over the terrain (2 m grid, 8 cm lift, triangles raised over terrain bulges, depth offset), not a terrain texture or decal | Exact to the 4 m terrain on steep bends with no gaps or flicker near or far (tested by rendering); cheap to rebuild while dragging; keeps terrain chunks untouched until a trail is built; grooming/snow state can later drive the same mesh's material |
+| D34 | 2026-12-26 | Building a trail clears trees incrementally: a hard-edged path clearing removes exactly the trees within the forest clearance of its corridor, without placing the forest again; trees to be cut are highlighted beforehand | Identical to a full rebuild (tested) but ~20 ms instead of a full placement, and trees elsewhere never move; the preview uses the same distance code, so what is highlighted is what is cut; cancel touches nothing because the draft never changes the forest |
 
 ## Package dependencies
 

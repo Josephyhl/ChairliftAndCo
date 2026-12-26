@@ -74,6 +74,9 @@ namespace ChairliftCo.Runtime.Construction
 
         public GameObject Root { get; }
 
+        /// <summary>Material of the trail surface (the given one, or one made from the shader); may be null.</summary>
+        public Material RibbonMaterial => _ribbonMaterial;
+
         /// <summary>The draped trail surface; null until the first draft is shown, or without a material.</summary>
         public TrailRibbonMesh Ribbon => _ribbon;
 

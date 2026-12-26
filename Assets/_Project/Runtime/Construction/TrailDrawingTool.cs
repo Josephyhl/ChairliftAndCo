@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
+using ChairliftCo.Core.Vegetation;
 using ChairliftCo.Core.Viewing;
 using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Terrain;
@@ -17,11 +19,14 @@ namespace ChairliftCo.Runtime.Construction
     /// Trail drawing tool (Step 3.2): builds a <see cref="TrailDraft"/> centerline on the terrain.
     /// T toggles the tool. Click adds a control point at the end; drag a control point to move it (the
     /// camera does not pan meanwhile); Backspace/Delete removes the last point; Escape cancels a drag,
-    /// then the draft, then leaves the tool. Dragging empty terrain still pans the camera.
+    /// then the draft, then leaves the tool. Dragging empty terrain still pans the camera. Enter builds the
+    /// trail (Step 3.6): the trees its corridor covers (highlighted while drawing) are cleared, its surface
+    /// stays, and a fresh draft starts.
     /// </summary>
     /// <remarks>
-    /// The draft is plain data: nothing else (trees, money, graph) changes until a later step confirms it,
-    /// so cancelling or leaving the tool discards it with no side effects. While active the tool takes over
+    /// The draft is plain data: nothing else (trees, money, graph) changes until Enter confirms it, so
+    /// cancelling or leaving the tool discards it with no side effects. Built trails are kept here until
+    /// 3.9 gives them a proper home with cost and removal; a terrain rebuild discards them. While active the tool takes over
     /// pointer input from <see cref="TerrainPickingMode"/> (disabled meanwhile, restored on exit).
     /// </remarks>
     [DefaultExecutionOrder(200)]
@@ -55,6 +60,18 @@ namespace ChairliftCo.Runtime.Construction
         readonly TrailPath _path = new TrailPath();
         readonly TrailCorridor _corridor = new TrailCorridor();
         readonly TrailRibbon _ribbon = new TrailRibbon();
+        readonly List<int> _clearingPreview = new List<int>();
+        IReadOnlyList<PlacedTree> _previewTrees;
+        int _highlightVersion = -1;
+        TrailDraft _highlightDraft;
+        bool _highlighting;
+
+        readonly List<BuiltTrail> _built = new List<BuiltTrail>();
+        readonly List<TrailRibbonMesh> _builtMeshes = new List<TrailRibbonMesh>();
+        GameObject _builtRoot;
+        TerrainQuery _builtQuery;
+        int _nextTrailId = 1;
+        Material _builtMaterial;
         double _preferredWidth = TrailDraft.DefaultWidthMeters;
         TrailDraft _pathDraft;
         int _pathVersion = -1;
@@ -96,6 +113,7 @@ namespace ChairliftCo.Runtime.Construction
                     _ribbon.Rebuild(_path, _corridor, _query);
                     _pathDraft = Draft;
                     _pathVersion = Draft.Version;
+                    UpdateClearingPreview();
                 }
 
                 return _path;
@@ -107,6 +125,34 @@ namespace ChairliftCo.Runtime.Construction
 
         /// <summary>The draft's surface draped on the terrain (Step 3.5); null while there is no draft.</summary>
         public TrailRibbon Ribbon => Path != null ? _ribbon : null;
+
+        /// <summary>
+        /// Trees (indices into the forest's current trees) that building the draft would clear: those
+        /// within the forest's clearance of its corridor. Empty without a forest or a two-point draft.
+        /// </summary>
+        public IReadOnlyList<int> ClearingPreview
+        {
+            get
+            {
+                var path = Path;
+                if (path == null) return Array.Empty<int>();
+                var trees = _forest != null ? _forest.Trees : null;
+                if (!ReferenceEquals(trees, _previewTrees)) UpdateClearingPreview(); // the forest changed
+                return _clearingPreview;
+            }
+        }
+
+        /// <summary>Trails built (confirmed) since the terrain was last built, oldest first.</summary>
+        public IReadOnlyList<BuiltTrail> BuiltTrails => _built;
+
+        /// <summary>Surface meshes of <see cref="BuiltTrails"/> (same order).</summary>
+        public IReadOnlyList<TrailRibbonMesh> BuiltTrailMeshes => _builtMeshes;
+
+        /// <summary>Message about the last build attempt (built, or why not); empty before the first.</summary>
+        public string LastConfirmMessage { get; private set; } = "";
+
+        /// <summary>Raised after a trail is built and its trees cleared.</summary>
+        public event Action<TrailDrawingTool, BuiltTrail> TrailBuilt;
 
         /// <summary>Width step of the [ and ] keys, meters.</summary>
         public const double WidthStepMeters = 2.0;
@@ -140,6 +186,7 @@ namespace ChairliftCo.Runtime.Construction
                 else Activate();
             }
 
+            SyncBuiltWithTerrain();
             if (!IsActive) return;
             Step(PointerInput.Read(ActiveCamera, panel));
             UpdateVisuals();
@@ -151,7 +198,11 @@ namespace ChairliftCo.Runtime.Construction
             DestroyVisuals();
         }
 
-        void OnDestroy() => DestroyVisuals();
+        void OnDestroy()
+        {
+            DestroyVisuals();
+            DiscardBuilt(removeClearings: false);
+        }
 
         /// <summary>Enters the tool with an empty draft.</summary>
         public void Activate()
@@ -191,6 +242,7 @@ namespace ChairliftCo.Runtime.Construction
             if (!IsActive) return;
             var camera = ActiveCamera;
             var query = terrain != null ? terrain.Query : null;
+            SyncBuiltWithTerrain();
             if (!ReferenceEquals(query, _query) || Draft == null && query != null)
             {
                 // New or rebuilt terrain: a draft on the old one means nothing.
@@ -223,6 +275,12 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             if (frame.Undo && !IsDragging) { int v = Draft.Version; Draft.RemoveLast(); Notify(v); }
+
+            if (frame.Confirm && !IsDragging)
+            {
+                TryConfirm();
+                if (Draft == null) return;
+            }
 
             if (frame.WidthStep != 0)
             {
@@ -282,10 +340,145 @@ namespace ChairliftCo.Runtime.Construction
             var hover = IsActive && HoveredPoint < 0 ? _hover.Pick : TerrainPick.Invalid(PickFailure.Miss);
             _markers?.Update(camera, hover, TerrainPick.Invalid(PickFailure.Miss), IsActive);
             _view?.Update(Draft, Path, Corridor, Ribbon, _query, camera, HoveredPoint, IsActive);
+            UpdateHighlight();
+        }
+
+        /// <summary>Marks the trees the draft would clear in the forest; unmarks them when inactive.</summary>
+        void UpdateHighlight()
+        {
+            bool want = IsActive && Draft != null && _forest != null && Draft.Count >= 2;
+            if (!want)
+            {
+                if (_highlighting && _forest != null) _forest.ClearHighlight();
+                _highlighting = false;
+                _highlightDraft = null;
+                return;
+            }
+
+            var preview = ClearingPreview; // refreshes the path and preview first
+            if (_highlighting && ReferenceEquals(Draft, _highlightDraft) && Draft.Version == _highlightVersion && ReferenceEquals(_forest.Trees, _previewTrees)) return;
+            _forest.HighlightTrees(preview);
+            _highlighting = true;
+            _highlightDraft = Draft;
+            _highlightVersion = Draft.Version;
+        }
+
+        void UpdateClearingPreview()
+        {
+            _previewTrees = _forest != null ? _forest.Trees : null;
+            _clearingPreview.Clear();
+            if (_previewTrees == null || Draft == null || _path.Points.Count < 2) return;
+            ForestClearing.FindCleared(_previewTrees, _path.Points, Draft.WidthMeters, _forest.Settings.ExclusionClearanceMeters, _clearingPreview);
+        }
+
+        /// <summary>Why the draft cannot be built now, or null if it can.</summary>
+        public string ConfirmBlocker()
+        {
+            if (!IsActive || Draft == null) return "no trail being drawn";
+            var path = Path;
+            if (Draft.Count < 2 || path == null || path.Points.Count < 2) return "add at least two points";
+            var corridor = Corridor;
+            if (path.CrossesItself || corridor.SelfIntersects) return "fix the shape first" + ShapeNote(path, corridor);
+            if (corridor.EdgeLeavesMap) return "keep the trail on the map";
+            return null;
+        }
+
+        /// <summary>
+        /// Builds the draft if it can be built: clears the trees its corridor covers, keeps its surface as a
+        /// built trail and starts a fresh draft of the same width. Returns the trail, or null (see
+        /// <see cref="LastConfirmMessage"/>) leaving everything unchanged.
+        /// </summary>
+        public BuiltTrail TryConfirm()
+        {
+            string blocker = ConfirmBlocker();
+            if (blocker != null)
+            {
+                LastConfirmMessage = "can't build: " + blocker;
+                return null;
+            }
+
+            var path = Path;
+            int id = _nextTrailId++;
+            var zone = ExclusionZone.Path(BuiltTrail.ClearingName(id), ExclusionKind.Clearing, path.Points, Draft.WidthMeters, 0.0);
+            if (_highlighting && _forest != null) _forest.ClearHighlight();
+            _highlighting = false;
+            int cleared = _forest != null ? _forest.ClearTrees(zone) : 0;
+            var trail = new BuiltTrail(id, Draft.Points, path.Points, Draft.WidthMeters, zone, cleared);
+            _built.Add(trail);
+            _builtQuery = _query;
+            AddBuiltMesh(trail);
+            LastConfirmMessage = string.Format(CultureInfo.InvariantCulture, "{0} built: {1:0} m, {2:0} m wide, {3} tree{4} cleared",
+                trail.Name, path.LengthMeters, trail.WidthMeters, cleared, cleared == 1 ? "" : "s");
+
+            var fresh = new TrailDraft(_query.Field.Frame);
+            fresh.SetWidth(_preferredWidth);
+            _hover.Invalidate();
+            LastAddResult = null;
+            SetDraft(fresh);
+            TrailBuilt?.Invoke(this, trail);
+            return trail;
+        }
+
+        void AddBuiltMesh(BuiltTrail trail)
+        {
+            var material = ribbonMaterial != null ? ribbonMaterial : _view != null ? _view.RibbonMaterial : null;
+            if (material == null && _builtMaterial == null)
+            {
+                var shader = Shader.Find(TrailDraftView.RibbonShaderName);
+                if (shader != null) _builtMaterial = new Material(shader) { name = "Trail Ribbon (built, runtime)", hideFlags = HideFlags.DontSave };
+            }
+
+            if (material == null) material = _builtMaterial;
+            if (_builtRoot == null)
+            {
+                _builtRoot = new GameObject("Built trails") { hideFlags = HideFlags.DontSave };
+                _builtRoot.transform.SetParent(transform, false);
+            }
+
+            var mesh = new TrailRibbonMesh(_builtRoot.transform, material);
+            mesh.GameObject.name = trail.Name;
+            mesh.SetTint(Color.white);
+            mesh.Apply(_ribbon, trail.WidthMeters);
+            _builtMeshes.Add(mesh);
+        }
+
+        /// <summary>Built trails belong to the terrain they were built on; a rebuilt terrain discards them.</summary>
+        void SyncBuiltWithTerrain()
+        {
+            if (_built.Count == 0) return;
+            var query = terrain != null ? terrain.Query : null;
+            if (ReferenceEquals(query, _builtQuery)) return;
+            DiscardBuilt(removeClearings: true);
+        }
+
+        void DiscardBuilt(bool removeClearings)
+        {
+            var forest = terrain != null ? terrain.GetComponent<ForestView>() : null;
+            if (removeClearings && forest != null)
+                foreach (var trail in _built) forest.RemoveClearing(trail.Name);
+            foreach (var mesh in _builtMeshes) mesh.Destroy();
+            _builtMeshes.Clear();
+            _built.Clear();
+            _builtQuery = null;
+            if (_builtRoot != null)
+            {
+                if (Application.isPlaying) Destroy(_builtRoot);
+                else DestroyImmediate(_builtRoot);
+            }
+
+            _builtRoot = null;
+            if (!removeClearings && _builtMaterial != null)
+            {
+                if (Application.isPlaying) Destroy(_builtMaterial);
+                else DestroyImmediate(_builtMaterial);
+                _builtMaterial = null;
+            }
         }
 
         public void DestroyVisuals()
         {
+            if (_highlighting && _forest != null) _forest.ClearHighlight();
+            _highlighting = false;
             _markers?.Destroy();
             _markers = null;
             _view?.Destroy();
@@ -297,13 +490,17 @@ namespace ChairliftCo.Runtime.Construction
         {
             if (!IsActive) return "Trail     tool off  [T]";
             if (Draft == null) return "Trail     no terrain";
+            if (Draft.IsEmpty && LastConfirmMessage.Length > 0 && !LastConfirmMessage.StartsWith("can't", StringComparison.Ordinal)) return "Trail     " + LastConfirmMessage + " · click to start the next";
             string last = LastAddResult == DraftEditResult.TooClose ? "  (too close to the last point)"
                 : LastAddResult == DraftEditResult.OutsideMap ? "  (outside the map)" : "";
             var path = Path;
             var corridor = Corridor;
-            return string.Format(CultureInfo.InvariantCulture, "Trail     {0} point{1}, {2:0} m, {3:0} m wide{4}{5}{6}",
-                Draft.Count, Draft.Count == 1 ? "" : "s", path != null ? path.LengthMeters : 0.0, Draft.WidthMeters,
-                IsDragging ? "  · moving point " + (_dragIndex + 1) : "", ShapeNote(path, corridor), last);
+            int clears = Draft.Count >= 2 ? ClearingPreview.Count : 0;
+            string clearing = Draft.Count >= 2 && _forest != null ? string.Format(CultureInfo.InvariantCulture, ", clears {0} tree{1}", clears, clears == 1 ? "" : "s") : "";
+            string refused = LastConfirmMessage.StartsWith("can't", StringComparison.Ordinal) ? "  (" + LastConfirmMessage + ")" : "";
+            return string.Format(CultureInfo.InvariantCulture, "Trail     {0} point{1}, {2:0} m, {3:0} m wide{4}{5}{6}{7}{8}",
+                Draft.Count, Draft.Count == 1 ? "" : "s", path != null ? path.LengthMeters : 0.0, Draft.WidthMeters, clearing,
+                IsDragging ? "  · moving point " + (_dragIndex + 1) : "", ShapeNote(path, corridor), last, refused);
         }
 
         /// <summary>The most important shape problem of the draft, or empty.</summary>
@@ -318,7 +515,7 @@ namespace ChairliftCo.Runtime.Construction
             return "";
         }
 
-        public const string HintLine = "          click add · drag point move · [ ] width · Backspace undo · Esc cancel · T exit";
+        public const string HintLine = "          click add · drag move · [ ] width · Enter build · Backspace undo · Esc cancel · T exit";
 
         int FindPointUnder(in PointerFrame frame, Camera camera)
         {
@@ -371,7 +568,9 @@ namespace ChairliftCo.Runtime.Construction
 
         void Notify(int versionBefore)
         {
-            if (Draft.Version != versionBefore) DraftChanged?.Invoke(this);
+            if (Draft.Version == versionBefore) return;
+            if (LastConfirmMessage.StartsWith("can't", StringComparison.Ordinal)) LastConfirmMessage = "";
+            DraftChanged?.Invoke(this);
         }
     }
 }

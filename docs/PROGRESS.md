@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M3 Step 3.5 — Project the trail ribbon (batch)
+- **Last verified step:** M3 Step 3.6 — Apply tree clearing on confirmation (batch)
 - **Milestone:** M3 · Trail construction — In progress (M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M3 Step 3.6 — Apply tree clearing on confirmation
+- **Next assignment:** M3 Step 3.7 — Calculate distance, descent and sustained pitch
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -44,6 +44,34 @@ when the forest is removed and are dark (tree shadows on snow do not count).
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 3.6 · Apply tree clearing on confirmation — Verified (batch) · not yet looked at in the editor
+- Acceptance: cancel leaves every tree intact — `TrailClearingTests.Cancel_AndLeaving_LeaveEveryTreeIntact`:
+  after drawing through forest (trees highlighted), Escape and leaving the tool each leave the tree
+  count, forest checksum, clearings and every instanced draw matrix exactly as before. Batch run: 17,790
+  trees before and after cancel, checksum unchanged.
+- Enter builds the draft (refused, changing nothing, with fewer than two points, a self-intersecting
+  corridor or an edge off the map: "can't build: …"). It cuts a hard-edged path clearing
+  (`ExclusionZone.Path`, kind Clearing, named "Trail N") and removes exactly the trees within the forest
+  clearance (4 m) of the corridor — `ForestClearing.FindCleared`, shown to equal placing the forest again
+  with the clearing for 3 routes × widths 8/24/60 m, and a full `ForestView.Rebuild` afterwards agrees.
+  Trees elsewhere do not move. The surface stays (untinted), the inspected land reads "Cleared (Trail 1)",
+  and a fresh draft of the same width starts.
+- While drawing, the trees to be cut are drawn orange (`ForestView.HighlightTrees`: their instanced
+  matrices are swapped for zero ones and drawn by reusable highlight draws with a tinted copy of the tree
+  material; restored exactly on change) and the status line says "clears N trees".
+- Built trails (`Core/Trails/BuiltTrail`: control points, centerline, width, clearing, trees cleared)
+  live in the trail tool until 3.9; a terrain rebuild discards them and their clearings.
+- Fixed while testing: a path zone's distance with a limit returned exactly the limit for far points,
+  which the clearing check counted as inside (trees up to ~47 m away were marked); it now returns +∞
+  beyond the limit. Starter-site zones were never affected (golden forest checksum unchanged).
+- Cost: clearing preview 0.14 ms (.NET); one edit with preview and highlight 3.85 ms in the batch editor,
+  0 bytes; building (clear 64 trees, rebuild draws) 19 ms once.
+- Tests: `ForestClearingTests` (4), `TrailClearingTests` (5). EditMode 371/371, 0 warnings; setup rerun
+  "already up to date".
+- Batch renders (temporary capture script): a 386 m run through the west-slope forest with 64 trees
+  highlighted orange; after cancel (forest unchanged); after Enter (a clean cut with the white trail),
+  close and from below.
 
 ### 3.5 · Project the trail ribbon — Verified (batch) · not yet looked at in the editor
 - Acceptance: inspect steep bends for gaps and flicker —

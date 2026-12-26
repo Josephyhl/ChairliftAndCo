@@ -30,6 +30,9 @@ namespace ChairliftCo.Runtime.Construction
         /// <summary>Backspace or Delete: undo the last step of a draft.</summary>
         public bool Undo;
 
+        /// <summary>Enter: confirm (build) what is being drawn.</summary>
+        public bool Confirm;
+
         /// <summary>] widens (+1), [ narrows (−1) the trail being drawn.</summary>
         public int WidthStep;
 

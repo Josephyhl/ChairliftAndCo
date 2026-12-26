@@ -28,6 +28,8 @@ namespace ChairliftCo.Runtime.Vegetation
     /// camera as it starts rendering (so play mode, the scene view and manual renders all see them, with
     /// shadows); without instancing support, or with <see cref="ForestRenderMode.PerTreeObjects"/>, each tree
     /// is a runtime object under a "Forest" child instead. Nothing is saved into the scene.
+    /// <see cref="ClearTrees"/> (Step 3.6) removes the trees a hard-edged clearing covers without placing
+    /// the forest again, and <see cref="HighlightTrees"/> marks trees a preview would clear.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Chairlift & Co./Forest View")]
@@ -49,6 +51,28 @@ namespace ChairliftCo.Runtime.Vegetation
         readonly List<ExclusionZone> _clearings = new List<ExclusionZone>();
         readonly List<InstancedDraw> _draws = new List<InstancedDraw>();
         bool _drawing;
+
+        /// <summary>Tint of trees marked for clearing (multiplies the vertex colors; above 1 brightens).</summary>
+        public static readonly Color HighlightTint = new Color(3.0f, 1.15f, 0.35f, 1f);
+        static readonly int TintId = Shader.PropertyToID("_Tint");
+
+        // Highlight: per tree, its draw and slot (instanced) so its matrix can be swapped for a zero one.
+        int[] _drawOf;
+        int[] _slotOf;
+        readonly List<int> _highlighted = new List<int>();
+        readonly List<Matrix4x4> _savedMatrices = new List<Matrix4x4>();
+        readonly List<HighlightDraw> _highlightDraws = new List<HighlightDraw>();
+        int _highlightDrawCount;
+        Material _highlightMaterial;
+        readonly List<int> _cleared = new List<int>();
+
+        sealed class HighlightDraw
+        {
+            public int Variant;
+            public readonly Matrix4x4[] Matrices = new Matrix4x4[ForestBatching.MaxInstancesPerDraw];
+            public int Count;
+            public Bounds Bounds;
+        }
 
         /// <summary>One instanced draw: world matrices of up to 1,023 trees of one variant, and their bounds.</summary>
         public sealed class InstancedDraw
@@ -128,7 +152,12 @@ namespace ChairliftCo.Runtime.Vegetation
             _subscribed = null;
         }
 
-        void OnDestroy() => Clear();
+        void OnDestroy()
+        {
+            Clear();
+            DestroyOwned(_highlightMaterial);
+            _highlightMaterial = null;
+        }
 
         void Subscribe()
         {
@@ -147,6 +176,142 @@ namespace ChairliftCo.Runtime.Vegetation
         {
             _clearings.Add(zone);
             Rebuild();
+        }
+
+        /// <summary>
+        /// Cuts a hard-edged clearing (no feather) by removing exactly the trees it covers — the forest
+        /// <see cref="Rebuild"/> would place with the clearing — without placing the others again. The clearing
+        /// is kept, so later rebuilds reproduce it. A feathered zone falls back to <see cref="AddClearing"/>.
+        /// Returns how many trees were removed.
+        /// </summary>
+        public int ClearTrees(ExclusionZone zone)
+        {
+            if (zone.FeatherMeters != 0.0 || Trees == null)
+            {
+                int before = Trees != null ? Trees.Count : 0;
+                AddClearing(zone);
+                return Trees != null ? System.Math.Max(0, before - Trees.Count) : 0;
+            }
+
+            ClearHighlight();
+            ForestClearing.FindCleared(Trees, zone, Settings.ExclusionClearanceMeters, _cleared);
+            _clearings.Add(zone);
+            Exclusions.Add(zone);
+            if (_cleared.Count == 0) return 0;
+
+            var kept = new List<PlacedTree>(Trees.Count - _cleared.Count);
+            for (int i = 0, c = 0; i < Trees.Count; i++)
+            {
+                if (c < _cleared.Count && _cleared[c] == i) { c++; continue; }
+                kept.Add(Trees[i]);
+            }
+
+            if (ActiveRenderMode == ForestRenderMode.PerTreeObjects)
+            {
+                for (int c = _cleared.Count - 1; c >= 0; c--)
+                {
+                    int index = _cleared[c];
+                    if (index >= _treeObjects.Count) continue;
+                    DestroyOwned(_treeObjects[index]);
+                    _treeObjects.RemoveAt(index);
+                }
+            }
+
+            Trees = kept;
+            Checksum = ForestLayout.ComputeChecksum(Trees);
+            if (ActiveRenderMode == ForestRenderMode.Instanced && _variantMeshes.Count > 0)
+            {
+                _draws.Clear();
+                BuildInstancedDraws();
+            }
+
+            return _cleared.Count;
+        }
+
+        /// <summary>Trees currently marked by <see cref="HighlightTrees"/> (indices into <see cref="Trees"/>).</summary>
+        public IReadOnlyList<int> HighlightedTrees => _highlighted;
+
+        /// <summary>
+        /// Draws these trees (indices into <see cref="Trees"/>) tinted with <see cref="HighlightTint"/> instead
+        /// of normally, replacing the previous marking. Allocates nothing once its buffers have grown.
+        /// </summary>
+        public void HighlightTrees(IReadOnlyList<int> indices)
+        {
+            ClearHighlight();
+            if (indices == null || indices.Count == 0 || Trees == null || material == null) return;
+            if (_highlightMaterial == null)
+            {
+                _highlightMaterial = new Material(material) { name = material.name + " (clearing highlight)", hideFlags = HideFlags.DontSave };
+                _highlightMaterial.SetColor(TintId, HighlightTint);
+            }
+
+            for (int k = 0; k < indices.Count; k++)
+            {
+                int index = indices[k];
+                if (index < 0 || index >= Trees.Count) continue;
+                _highlighted.Add(index);
+                if (ActiveRenderMode == ForestRenderMode.PerTreeObjects)
+                {
+                    if (index < _treeObjects.Count) _treeObjects[index].GetComponent<MeshRenderer>().sharedMaterial = _highlightMaterial;
+                    continue;
+                }
+
+                if (_drawOf == null) continue;
+                var draw = _draws[_drawOf[index]];
+                int slot = _slotOf[index];
+                var matrix = draw.Matrices[slot];
+                _savedMatrices.Add(matrix);
+                draw.Matrices[slot] = Matrix4x4.zero; // degenerate: draws nothing
+                AddHighlightInstance(draw.Variant, matrix);
+            }
+        }
+
+        /// <summary>Removes the clearing highlight; every tree draws normally again.</summary>
+        public void ClearHighlight()
+        {
+            if (ActiveRenderMode == ForestRenderMode.PerTreeObjects)
+            {
+                foreach (int index in _highlighted)
+                    if (index < _treeObjects.Count && _treeObjects[index] != null) _treeObjects[index].GetComponent<MeshRenderer>().sharedMaterial = material;
+            }
+            else if (_drawOf != null)
+            {
+                for (int k = 0; k < _savedMatrices.Count; k++)
+                {
+                    int index = _highlighted[k];
+                    _draws[_drawOf[index]].Matrices[_slotOf[index]] = _savedMatrices[k];
+                }
+            }
+
+            _highlighted.Clear();
+            _savedMatrices.Clear();
+            _highlightDrawCount = 0;
+        }
+
+        void AddHighlightInstance(int variant, Matrix4x4 matrix)
+        {
+            HighlightDraw target = null;
+            for (int d = 0; d < _highlightDrawCount; d++)
+            {
+                var draw = _highlightDraws[d];
+                if (draw.Variant == variant && draw.Count < draw.Matrices.Length) { target = draw; break; }
+            }
+
+            if (target == null)
+            {
+                if (_highlightDrawCount == _highlightDraws.Count) _highlightDraws.Add(new HighlightDraw());
+                target = _highlightDraws[_highlightDrawCount++];
+                target.Variant = variant;
+                target.Count = 0;
+            }
+
+            var mesh = _variantMeshes[variant];
+            float reach = mesh.bounds.extents.magnitude * 2f;
+            var center = matrix.MultiplyPoint3x4(mesh.bounds.center);
+            var bounds = new Bounds(center, new Vector3(reach, reach, reach) * matrix.lossyScale.x);
+            if (target.Count == 0) target.Bounds = bounds;
+            else target.Bounds.Encapsulate(bounds);
+            target.Matrices[target.Count++] = matrix;
         }
 
         /// <summary>Removes the clearings with this name and rebuilds; returns how many were removed.</summary>
@@ -191,6 +356,8 @@ namespace ChairliftCo.Runtime.Vegetation
         {
             var frame = terrain.HeightField.Frame;
             var toWorld = terrain.transform.localToWorldMatrix;
+            _drawOf = new int[Trees.Count];
+            _slotOf = new int[Trees.Count];
             foreach (var batch in ForestBatching.Group(Trees))
             {
                 var mesh = _variantMeshes[batch.Variant];
@@ -200,6 +367,8 @@ namespace ChairliftCo.Runtime.Vegetation
                 var bounds = new Bounds();
                 for (int i = 0; i < matrices.Length; i++)
                 {
+                    _drawOf[batch.Trees[i]] = _draws.Count;
+                    _slotOf[batch.Trees[i]] = i;
                     var tree = Trees[batch.Trees[i]];
                     var local = Matrix4x4.TRS(frame.MapToWorld(tree.Position, tree.ElevationMeters).ToVector3(),
                         Quaternion.Euler(0f, (float)tree.YawDegrees, 0f), Vector3.one * (float)tree.Scale);
@@ -212,7 +381,7 @@ namespace ChairliftCo.Runtime.Vegetation
                 _draws.Add(new InstancedDraw(batch.Variant, matrices, bounds));
             }
 
-            RenderPipelineManager.beginCameraRendering += DrawForCamera;
+            if (!_drawing) RenderPipelineManager.beginCameraRendering += DrawForCamera;
             _drawing = true;
         }
 
@@ -230,6 +399,21 @@ namespace ChairliftCo.Runtime.Vegetation
                     receiveShadows = true,
                 };
                 Graphics.RenderMeshInstanced(parameters, _variantMeshes[draw.Variant], 0, draw.Matrices);
+            }
+
+            if (_highlightMaterial == null) return;
+            for (int d = 0; d < _highlightDrawCount; d++)
+            {
+                var draw = _highlightDraws[d];
+                var parameters = new RenderParams(_highlightMaterial)
+                {
+                    camera = camera,
+                    layer = gameObject.layer,
+                    worldBounds = draw.Bounds,
+                    shadowCastingMode = ShadowCastingMode.On,
+                    receiveShadows = true,
+                };
+                Graphics.RenderMeshInstanced(parameters, _variantMeshes[draw.Variant], 0, draw.Matrices, draw.Count);
             }
         }
 
@@ -253,6 +437,11 @@ namespace ChairliftCo.Runtime.Vegetation
 
         public void Clear()
         {
+            _highlighted.Clear();
+            _savedMatrices.Clear();
+            _highlightDrawCount = 0;
+            _drawOf = null;
+            _slotOf = null;
             if (_drawing) RenderPipelineManager.beginCameraRendering -= DrawForCamera;
             _drawing = false;
             _draws.Clear();
