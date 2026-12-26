@@ -31,7 +31,7 @@ namespace ChairliftCo.Runtime.Inspection
         [SerializeField] TrailDrawingTool trailTool;
 
         /// <summary>Panel area in IMGUI coordinates (origin top-left).</summary>
-        public static readonly Rect PanelArea = new Rect(12, 12, 470, 520);
+        public static readonly Rect PanelArea = new Rect(12, 12, 520, 560);
 
         static readonly string[] CompassPoints = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 

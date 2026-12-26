@@ -51,6 +51,8 @@ namespace ChairliftCo.Runtime.Construction
         TrailDraftView _view;
 
         readonly TrailPath _path = new TrailPath();
+        readonly TrailCorridor _corridor = new TrailCorridor();
+        double _preferredWidth = TrailDraft.DefaultWidthMeters;
         TrailDraft _pathDraft;
         int _pathVersion = -1;
 
@@ -86,6 +88,7 @@ namespace ChairliftCo.Runtime.Construction
                 if (!ReferenceEquals(Draft, _pathDraft) || Draft.Version != _pathVersion)
                 {
                     _path.Rebuild(Draft.Points, _query.Field.Frame);
+                    _corridor.Rebuild(_path, Draft.WidthMeters, _query.Field.Frame);
                     _pathDraft = Draft;
                     _pathVersion = Draft.Version;
                 }
@@ -93,6 +96,12 @@ namespace ChairliftCo.Runtime.Construction
                 return _path;
             }
         }
+
+        /// <summary>The draft's corridor (both edges and self-intersections, Step 3.4); null while there is no draft.</summary>
+        public TrailCorridor Corridor => Path != null ? _corridor : null;
+
+        /// <summary>Width step of the [ and ] keys, meters.</summary>
+        public const double WidthStepMeters = 2.0;
 
         /// <summary>The terrain under the pointer.</summary>
         public TerrainPick Hover => _hover.Pick;
@@ -181,7 +190,14 @@ namespace ChairliftCo.Runtime.Construction
                 _click.Cancel();
                 _query = query;
                 _forest = terrain != null ? terrain.GetComponent<ForestView>() : null;
-                SetDraft(query != null ? new TrailDraft(query.Field.Frame) : null);
+                TrailDraft fresh = null;
+                if (query != null)
+                {
+                    fresh = new TrailDraft(query.Field.Frame);
+                    fresh.SetWidth(_preferredWidth); // the last width chosen carries over to the next trail
+                }
+
+                SetDraft(fresh);
                 _hover.Invalidate();
             }
 
@@ -199,6 +215,13 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             if (frame.Undo && !IsDragging) { int v = Draft.Version; Draft.RemoveLast(); Notify(v); }
+
+            if (frame.WidthStep != 0)
+            {
+                int v = Draft.Version;
+                _preferredWidth = Draft.SetWidth(Draft.WidthMeters + frame.WidthStep * WidthStepMeters);
+                Notify(v);
+            }
 
             _hover.Update(frame, terrain, camera, _forest != null ? _forest.Exclusions : null);
             HoveredPoint = IsDragging ? _dragIndex : FindPointUnder(frame, camera);
@@ -250,7 +273,7 @@ namespace ChairliftCo.Runtime.Construction
             // The hover ring marks where a click adds a point; over a control point the point itself lights up.
             var hover = IsActive && HoveredPoint < 0 ? _hover.Pick : TerrainPick.Invalid(PickFailure.Miss);
             _markers?.Update(camera, hover, TerrainPick.Invalid(PickFailure.Miss), IsActive);
-            _view?.Update(Draft, Path, _query, camera, HoveredPoint, IsActive);
+            _view?.Update(Draft, Path, Corridor, _query, camera, HoveredPoint, IsActive);
         }
 
         public void DestroyVisuals()
@@ -269,12 +292,25 @@ namespace ChairliftCo.Runtime.Construction
             string last = LastAddResult == DraftEditResult.TooClose ? "  (too close to the last point)"
                 : LastAddResult == DraftEditResult.OutsideMap ? "  (outside the map)" : "";
             var path = Path;
-            string shape = path == null ? "" : path.CrossesItself ? "  · crosses itself" : path.StraightenedSpans > 0 ? "  · tight turn eased" : "";
-            return string.Format(CultureInfo.InvariantCulture, "Trail     {0} point{1}, {2:0} m{3}{4}{5}",
-                Draft.Count, Draft.Count == 1 ? "" : "s", path != null ? path.LengthMeters : 0.0, IsDragging ? "  · moving point " + (_dragIndex + 1) : "", shape, last);
+            var corridor = Corridor;
+            return string.Format(CultureInfo.InvariantCulture, "Trail     {0} point{1}, {2:0} m, {3:0} m wide{4}{5}{6}",
+                Draft.Count, Draft.Count == 1 ? "" : "s", path != null ? path.LengthMeters : 0.0, Draft.WidthMeters,
+                IsDragging ? "  · moving point " + (_dragIndex + 1) : "", ShapeNote(path, corridor), last);
         }
 
-        public const string HintLine = "          click add · drag point move · Backspace undo · Esc cancel · T exit";
+        /// <summary>The most important shape problem of the draft, or empty.</summary>
+        public static string ShapeNote(TrailPath path, TrailCorridor corridor)
+        {
+            if (path == null || corridor == null || path.Points.Count < 2) return "";
+            if (path.CrossesItself || corridor.Overlaps) return "  · overlaps itself";
+            if (corridor.TooTight) return string.Format(CultureInfo.InvariantCulture, "  · turn too tight for this width (radius {0:0} m)", corridor.MinTurnRadiusMeters);
+            if (corridor.EdgesCross) return "  · edges cross";
+            if (corridor.EdgeLeavesMap) return "  · edge leaves the map";
+            if (path.StraightenedSpans > 0) return "  · tight turn eased";
+            return "";
+        }
+
+        public const string HintLine = "          click add · drag point move · [ ] width · Backspace undo · Esc cancel · T exit";
 
         int FindPointUnder(in PointerFrame frame, Camera camera)
         {

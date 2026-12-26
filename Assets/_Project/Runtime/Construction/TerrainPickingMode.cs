@@ -30,6 +30,9 @@ namespace ChairliftCo.Runtime.Construction
         /// <summary>Backspace or Delete: undo the last step of a draft.</summary>
         public bool Undo;
 
+        /// <summary>] widens (+1), [ narrows (−1) the trail being drawn.</summary>
+        public int WidthStep;
+
         /// <summary>The pointer is over user interface.</summary>
         public bool OverUi;
 

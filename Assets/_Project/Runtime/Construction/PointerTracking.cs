@@ -134,6 +134,7 @@ namespace ChairliftCo.Runtime.Construction
                 CameraModifier = keyboard != null && keyboard.altKey.isPressed,
                 Cancel = keyboard != null && keyboard.escapeKey.wasPressedThisFrame,
                 Undo = keyboard != null && (keyboard.backspaceKey.wasPressedThisFrame || keyboard.deleteKey.wasPressedThisFrame),
+                WidthStep = keyboard == null ? 0 : (keyboard.rightBracketKey.wasPressedThisFrame ? 1 : 0) - (keyboard.leftBracketKey.wasPressedThisFrame ? 1 : 0),
                 OverUi = IsOverUi(position, panel),
             };
         }

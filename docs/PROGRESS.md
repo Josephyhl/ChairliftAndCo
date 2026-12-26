@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M3 Step 3.3 — Smooth and resample curves (batch)
+- **Last verified step:** M3 Step 3.4 — Set width (batch)
 - **Milestone:** M3 · Trail construction — In progress (M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M3 Step 3.4 — Set width
+- **Next assignment:** M3 Step 3.5 — Project the trail ribbon
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -44,6 +44,26 @@ when the forest is removed and are dark (tree shadows on snow do not count).
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 3.4 · Set width — Verified (batch) · not yet looked at in the editor
+- Acceptance: show both edges and detect self-intersection — `TrailCorridorTests`: edges exactly half the
+  width each side of every sample; a U-turn between legs 30 m apart (radius ≈ 13 m) is clean at 24 m and
+  flagged at 30 m (turn too tight, inner edge folds) only at the turn; a run returning 18 m from itself is
+  clean at 16 m and an overlap at 24 m, marked on both legs; crossing centerlines are an overlap; no false
+  alarms on 200 seeded downhill runs whose turns are wider than half the width.
+- `TrailDraft.WidthMeters` (proposed 8–60 m, default 24 m; `SetWidth` clamps and bumps `Version`).
+  Core `TrailCorridor`: left/right edges, `TooTight` (turn radius < half width), `EdgesCross` (edge
+  segment pairs), `Overlaps` (samples > π × half width apart along the trail but < width apart),
+  problem samples and ranges, `EdgeLeavesMap` (clamped), `MinTurnRadiusMeters`. Chunked bounding boxes;
+  ~65 µs per rebuild for 260 samples (.NET), 0 bytes after warm-up.
+- Tool: `[` / `]` narrow/widen by 2 m (the last width carries to the next trail); preview shows both
+  edges (blue), a thin white centerline and red over problem stretches; panel shows width and the main
+  problem ("turn too tight for this width (radius N m)", "overlaps itself", "edges cross", "edge leaves
+  the map").
+- Tests: `TrailCorridorTests` (10), 2 new tool tests. EditMode 352/352.
+- Batch renders (temporary capture script): the 6-point run at 24 m and 40 m; a double right-angle bend
+  (radius 6 m) red at 24 m and 40 m with the folded inner edges visible; a run curving back alongside
+  itself, red where the two legs come within 24 m.
 
 ### 3.3 · Smooth and resample curves — Verified (batch) · not yet looked at in the editor
 - Acceptance: avoid loops on tight turns — `TrailPathTests.TightTurns_NeverLoop_WhenTheControlPointsDoNot`:

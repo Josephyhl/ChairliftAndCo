@@ -26,6 +26,11 @@ namespace ChairliftCo.Core.Trails
     {
         public const double DefaultMinSpacingMeters = 2.0;
 
+        /// <summary>Proposed width limits and default (meters); a groomed run is typically 20–40 m wide.</summary>
+        public const double MinWidthMeters = 8.0;
+        public const double MaxWidthMeters = 60.0;
+        public const double DefaultWidthMeters = 24.0;
+
         readonly MapFrame _frame;
         readonly List<MapPoint> _points = new List<MapPoint>();
 
@@ -38,6 +43,23 @@ namespace ChairliftCo.Core.Trails
 
         public MapFrame Frame => _frame;
         public double MinSpacingMeters { get; }
+
+        /// <summary>Full width of the run, edge to edge, meters (Step 3.4). Uniform along the trail.</summary>
+        public double WidthMeters { get; private set; } = DefaultWidthMeters;
+
+        /// <summary>Sets the width, clamped to [<see cref="MinWidthMeters"/>, <see cref="MaxWidthMeters"/>]; returns the width set.</summary>
+        public double SetWidth(double widthMeters)
+        {
+            if (double.IsNaN(widthMeters)) throw new ArgumentOutOfRangeException(nameof(widthMeters), widthMeters, "Width must be a number.");
+            double clamped = Math.Min(MaxWidthMeters, Math.Max(MinWidthMeters, widthMeters));
+            if (clamped != WidthMeters)
+            {
+                WidthMeters = clamped;
+                Version++;
+            }
+
+            return clamped;
+        }
 
         /// <summary>Control points, start first.</summary>
         public IReadOnlyList<MapPoint> Points => _points;

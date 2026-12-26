@@ -366,6 +366,66 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void WidthKeys_ChangeTheCorridor_AndCarryOverToTheNextTrail()
+        {
+            Click(Clicks[0]);
+            Click(Clicks[1]);
+            Assert.AreEqual(TrailDraft.DefaultWidthMeters, _tool.Corridor.WidthMeters);
+
+            _tool.Step(new PointerFrame { Position = Center, HasPointer = true, WidthStep = 1 });
+            _tool.Step(new PointerFrame { Position = Center, HasPointer = true, WidthStep = 1 });
+            Assert.AreEqual(TrailDraft.DefaultWidthMeters + 2 * TrailDrawingTool.WidthStepMeters, _tool.Draft.WidthMeters);
+            Assert.AreEqual(_tool.Draft.WidthMeters, _tool.Corridor.WidthMeters, "corridor follows the width");
+            StringAssert.Contains("28 m wide", _tool.StatusLine());
+
+            for (int i = 0; i < 40; i++) _tool.Step(new PointerFrame { Position = Center, HasPointer = true, WidthStep = -1 });
+            Assert.AreEqual(TrailDraft.MinWidthMeters, _tool.Draft.WidthMeters);
+
+            _tool.Step(Key(cancel: true)); // cancel the draft
+            Click(Clicks[0]);
+            Assert.AreEqual(TrailDraft.MinWidthMeters, _tool.Draft.WidthMeters, "the chosen width carries over");
+        }
+
+        [Test]
+        public void Preview_ShowsBothEdges_AndMarksProblemsInRed()
+        {
+            Click(Clicks[0]);
+            Click(Clicks[1]);
+            _tool.UpdateVisuals();
+            var view = _tool.View;
+            var corridor = _tool.Corridor;
+            Assert.AreEqual(corridor.Left.Count, view.LeftEdge.positionCount);
+            Assert.AreEqual(corridor.Right.Count, view.RightEdge.positionCount);
+            for (int i = 0; i < view.LeftEdge.positionCount; i += 10)
+            {
+                var p = view.LeftEdge.GetPosition(i);
+                var map = MapFrame.Default.WorldToMap(new WorldPosition(p.x, 0, p.z));
+                Assert.AreEqual(corridor.Left[i].East, map.East, 1e-3);
+                Assert.AreEqual(_view.Query.HeightAt(map) + TrailDraftView.LiftMeters, p.y, 0.01, "edge lies on the terrain");
+            }
+
+            Assert.AreEqual(0, view.ActiveProblemLines, "a gentle two-point run has no problems");
+
+            // A hairpin far too tight for the widest run: red appears, and goes when narrowed.
+            _tool.Step(Key(cancel: true));
+            _controller.Apply(new CameraInput { ZoomFactor = 0.15 });
+            Click(Center + new Vector2(0, 120));
+            Click(Center + new Vector2(0, -60));
+            Click(Center + new Vector2(25, -60));
+            Click(Center + new Vector2(25, 120));
+            for (int i = 0; i < 30; i++) _tool.Step(new PointerFrame { Position = Center, HasPointer = true, WidthStep = 1 });
+            _tool.UpdateVisuals();
+            Assert.IsTrue(_tool.Corridor.SelfIntersects);
+            Assert.Greater(view.ActiveProblemLines, 0);
+            Assert.IsTrue(view.ProblemLine(0).gameObject.activeSelf);
+            StringAssert.Contains("·", _tool.StatusLine());
+
+            for (int i = 0; i < 30; i++) _tool.Step(new PointerFrame { Position = Center, HasPointer = true, WidthStep = -1 });
+            _tool.UpdateVisuals();
+            if (!_tool.Corridor.SelfIntersects) Assert.AreEqual(0, view.ActiveProblemLines);
+        }
+
+        [Test]
         public void StatusLine_ReportsTheDraft()
         {
             StringAssert.StartsWith("Trail     0 points", _tool.StatusLine());
