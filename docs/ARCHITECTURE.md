@@ -247,8 +247,15 @@ reference; every model, palette and interface stays original (design doc §1). R
   or a terrain rebuild discards the draft. `DraftChanged` event.
 - `TrailDraftView` (temporary): `LineRenderer` through terrain samples every 4 m along straight segments
   (rebuilt only when `Version` changes, reused buffer), rings at control points (start green, active
-  orange, others blue), all with the pick-marker material; no colliders. 3.3 replaces the straight
-  segments with the smoothed curve.
+  orange, others blue), all with the pick-marker material; no colliders. Draws the smoothed path (3.3).
+- `TrailPath` (Core, Step 3.3, D31): centripetal Catmull-Rom (Barry–Goldman evaluation, mirrored end
+  phantoms) through every control point; each span measured densely (≤ 0.5 m chords) and divided evenly
+  by arc length into pieces ≤ `SpacingMeters` (2 m), so control points are kept exactly
+  (`ControlPointIndices`) and `Distances` are arc lengths. Loop removal: a span whose curve meets another
+  span (inclusive segment test, span bounding boxes first) is blended toward its chord in steps
+  1 → ½ → ¼ → 0 until nothing crosses; `CrossesItself` remains true only if the control polygon crosses.
+  Points clamped to the map. Reuses its buffers; `TrailDrawingTool.Path` rebuilds it when the draft's
+  `Version` changes. Horizontal only; terrain projection is Step 3.5.
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -416,6 +423,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D28 | 2026-12-26 | Forest layout v2 for the M2 gate: 10 m cells, density 0.9, 65 % groves (17,968 trees on the default seed, was 7,813) | At v1 the starter lift line was cleared but forest beside it covered only 5.4 % of the home-view pixels, too faint to read; v2 doubles it (9.9 %) and costs one extra instanced draw |
 | D29 | 2026-12-26 | Gameplay before art polish (owner): complete the playable loop M3–M8 first; new models (lifts, guests, buildings) start as simple readable placeholders in the art direction's palette | Faster path to a playable resort; art detail is refined later without changing simulation code, since visuals stay separate from Core |
 | D30 | 2026-12-26 | One terrain picking path: an engine-free `TerrainPicker` returning a `TerrainPick` value (explicit invalid on a miss), shared by inspection, camera zoom and construction input; input modes take a per-frame `PointerFrame` and distinguish click from drag by pointer travel | Every tool sees the same point, elevation and land; hover can never show a stale result; construction tools are unit-tested without devices; left-drag panning and click-to-select coexist |
+| D31 | 2026-12-26 | Trail centerlines as centripetal Catmull-Rom through the control points, evenly resampled per span, with crossing spans eased toward their chords | Passes through every point the player placed; centripetal knots cannot loop or cusp within a span, and easing removes the remaining crossings between spans at short hairpins (21 of 405 test drafts) while uniform knots looped in 60; a loop the player draws stays visible and is reported |
 
 ## Package dependencies
 

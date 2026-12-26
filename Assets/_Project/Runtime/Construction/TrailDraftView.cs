@@ -8,16 +8,13 @@ using UnityEngine.Rendering;
 namespace ChairliftCo.Runtime.Construction
 {
     /// <summary>
-    /// Temporary preview of a <see cref="TrailDraft"/> (Step 3.2): straight segments between control points,
-    /// laid on the terrain every few meters, and a ring at each control point (start green, the point under
-    /// the pointer or being dragged orange). Smoothing (3.3) and the width ribbon (3.5) replace the line later.
-    /// No colliders; it never intercepts picking.
+    /// Temporary preview of a <see cref="TrailDraft"/>: its smoothed, resampled centerline
+    /// (<see cref="TrailPath"/>, Step 3.3) laid on the terrain, and a ring at each control point (start
+    /// green, the point under the pointer or being dragged orange). The width ribbon (3.5) replaces the
+    /// line later. No colliders; it never intercepts picking.
     /// </summary>
     public sealed class TrailDraftView
     {
-        /// <summary>Spacing of the preview line's terrain samples, meters (one terrain sample).</summary>
-        public const double SampleSpacingMeters = 4.0;
-
         /// <summary>Height of the preview line above the surface, meters.</summary>
         public const float LiftMeters = 0.4f;
 
@@ -70,13 +67,13 @@ namespace ChairliftCo.Runtime.Construction
         public IReadOnlyList<Vector3> PointPositions => _pointPositions;
 
         /// <summary>Rebuilds the line and rings if the draft changed, then sizes and colors them for the camera.</summary>
-        public void Update(TrailDraft draft, TerrainQuery query, Camera camera, int activePoint, bool visible)
+        public void Update(TrailDraft draft, TrailPath path, TerrainQuery query, Camera camera, int activePoint, bool visible)
         {
-            bool show = visible && draft != null && query != null && camera != null && _material != null && !draft.IsEmpty;
+            bool show = visible && draft != null && path != null && query != null && camera != null && _material != null && !draft.IsEmpty;
             if (Root.activeSelf != show) Root.SetActive(show);
             if (!show) return;
 
-            if (!ReferenceEquals(draft, _builtDraft) || draft.Version != _builtVersion) Rebuild(draft, query);
+            if (!ReferenceEquals(draft, _builtDraft) || draft.Version != _builtVersion) Rebuild(draft, path, query);
 
             float nearest = float.MaxValue;
             var cameraPosition = camera.transform.position;
@@ -96,7 +93,7 @@ namespace ChairliftCo.Runtime.Construction
             }
         }
 
-        void Rebuild(TrailDraft draft, TerrainQuery query)
+        void Rebuild(TrailDraft draft, TrailPath path, TerrainQuery query)
         {
             _builtDraft = draft;
             _builtVersion = draft.Version;
@@ -113,20 +110,8 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             int count = 0;
-            if (points.Count > 0) Append(ref count, Surface(frame, query, points[0]));
-            for (int i = 1; i < points.Count; i++)
-            {
-                var a = points[i - 1];
-                var b = points[i];
-                double de = b.East - a.East, dn = b.North - a.North;
-                int steps = System.Math.Max(1, (int)System.Math.Ceiling(System.Math.Sqrt(de * de + dn * dn) / SampleSpacingMeters));
-                for (int s = 1; s <= steps; s++)
-                {
-                    double f = (double)s / steps;
-                    Append(ref count, Surface(frame, query, new MapPoint(a.East + de * f, a.North + dn * f)));
-                }
-            }
-
+            var line = path.Points;
+            for (int i = 0; i < line.Count; i++) Append(ref count, Surface(frame, query, line[i]));
             _line.positionCount = count;
             _line.SetPositions(_linePositions);
         }

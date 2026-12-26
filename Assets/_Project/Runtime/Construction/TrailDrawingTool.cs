@@ -50,6 +50,10 @@ namespace ChairliftCo.Runtime.Construction
         PickMarkers _markers;
         TrailDraftView _view;
 
+        readonly TrailPath _path = new TrailPath();
+        TrailDraft _pathDraft;
+        int _pathVersion = -1;
+
         int _dragIndex = -1;
         bool _dragEngaged;
         Vector2 _dragStart;
@@ -69,6 +73,26 @@ namespace ChairliftCo.Runtime.Construction
 
         /// <summary>The trail being drawn; null while the tool is inactive or there is no terrain.</summary>
         public TrailDraft Draft { get; private set; }
+
+        /// <summary>
+        /// The draft's smoothed, resampled centerline (Step 3.3), rebuilt when the draft changes; null while
+        /// there is no draft.
+        /// </summary>
+        public TrailPath Path
+        {
+            get
+            {
+                if (Draft == null || _query == null) return null;
+                if (!ReferenceEquals(Draft, _pathDraft) || Draft.Version != _pathVersion)
+                {
+                    _path.Rebuild(Draft.Points, _query.Field.Frame);
+                    _pathDraft = Draft;
+                    _pathVersion = Draft.Version;
+                }
+
+                return _path;
+            }
+        }
 
         /// <summary>The terrain under the pointer.</summary>
         public TerrainPick Hover => _hover.Pick;
@@ -226,7 +250,7 @@ namespace ChairliftCo.Runtime.Construction
             // The hover ring marks where a click adds a point; over a control point the point itself lights up.
             var hover = IsActive && HoveredPoint < 0 ? _hover.Pick : TerrainPick.Invalid(PickFailure.Miss);
             _markers?.Update(camera, hover, TerrainPick.Invalid(PickFailure.Miss), IsActive);
-            _view?.Update(Draft, _query, camera, HoveredPoint, IsActive);
+            _view?.Update(Draft, Path, _query, camera, HoveredPoint, IsActive);
         }
 
         public void DestroyVisuals()
@@ -244,8 +268,10 @@ namespace ChairliftCo.Runtime.Construction
             if (Draft == null) return "Trail     no terrain";
             string last = LastAddResult == DraftEditResult.TooClose ? "  (too close to the last point)"
                 : LastAddResult == DraftEditResult.OutsideMap ? "  (outside the map)" : "";
-            return string.Format(CultureInfo.InvariantCulture, "Trail     {0} point{1}, {2:0} m straight{3}{4}",
-                Draft.Count, Draft.Count == 1 ? "" : "s", Draft.StraightLengthMeters, IsDragging ? "  · moving point " + (_dragIndex + 1) : "", last);
+            var path = Path;
+            string shape = path == null ? "" : path.CrossesItself ? "  · crosses itself" : path.StraightenedSpans > 0 ? "  · tight turn eased" : "";
+            return string.Format(CultureInfo.InvariantCulture, "Trail     {0} point{1}, {2:0} m{3}{4}{5}",
+                Draft.Count, Draft.Count == 1 ? "" : "s", path != null ? path.LengthMeters : 0.0, IsDragging ? "  · moving point " + (_dragIndex + 1) : "", shape, last);
         }
 
         public const string HintLine = "          click add · drag point move · Backspace undo · Esc cancel · T exit";

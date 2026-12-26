@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M3 Step 3.2 — Draw and edit a centerline (batch)
+- **Last verified step:** M3 Step 3.3 — Smooth and resample curves (batch)
 - **Milestone:** M3 · Trail construction — In progress (M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M3 Step 3.3 — Smooth and resample curves
+- **Next assignment:** M3 Step 3.4 — Set width
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -44,6 +44,25 @@ when the forest is removed and are dark (tree shadows on snow do not count).
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 3.3 · Smooth and resample curves — Verified (batch) · not yet looked at in the editor
+- Acceptance: avoid loops on tight turns — `TrailPathTests.TightTurns_NeverLoop_WhenTheControlPointsDoNot`:
+  405 seeded hairpin drafts (108–180° turns, 3–13 m hooks between long legs) whose control points do
+  not cross: uniform Catmull-Rom loops in 60, centripetal in 21 before easing; after easing 0 loop and
+  every control point is kept. A short 6 m hook: uniform cusps (> 90° reversal), centripetal ≤ 45°.
+  A loop drawn on purpose is reported (`CrossesItself`) rather than hidden.
+- Core `TrailPath` (D31): centripetal Catmull-Rom through every control point (mirrored end phantoms),
+  each span divided evenly by arc length (≤ 2 m, so ≥ 0.95 × 2 m on ordinary spans; control points kept
+  exactly); spans whose curve crosses another are straightened toward their chord (1 → ½ → ¼ → 0);
+  points clamped to the map; buffers reused (0 bytes per rebuild after warm-up). ≤ 6° direction change
+  per 2 m on the 6-point zigzag.
+- Tool and preview now use the smoothed path (`TrailDrawingTool.Path`, rebuilt when the draft changes);
+  panel shows curve length and "tight turn eased" / "crosses itself".
+- Tests: `TrailPathTests` (10); 3.2 preview test updated to the smoothed line. EditMode 340/340.
+- Cost (batch): rebuild ~130 µs for 6 points (.NET); tool frame while dragging an 8-point draft ~360 µs,
+  0 bytes allocated.
+- Batch renders (temporary capture script): smoothed 6-point run from the summit; top-down close switchbacks
+  with 6–8 m hooks, before and after dragging a point.
 
 ### 3.2 · Draw and edit a centerline — Verified (batch) · not yet looked at in the editor
 - Acceptance: remove the last point without losing earlier ones — `TrailDraftTests.RemoveLast_KeepsEveryEarlierPoint`

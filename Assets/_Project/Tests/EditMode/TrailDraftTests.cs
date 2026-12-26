@@ -319,11 +319,11 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsTrue(view.Root.activeSelf);
             Assert.IsEmpty(view.Root.GetComponentsInChildren<Collider>(true));
 
-            var a = _tool.Draft.Points[0];
-            var b = _tool.Draft.Points[1];
-            double length = Math.Sqrt((b.East - a.East) * (b.East - a.East) + (b.North - a.North) * (b.North - a.North));
-            int expected = (int)Math.Ceiling(length / TrailDraftView.SampleSpacingMeters) + 1;
-            Assert.AreEqual(expected, view.Line.positionCount);
+            // The line is the smoothed path (Step 3.3), laid on the terrain.
+            var path = _tool.Path;
+            Assert.AreEqual(path.Points.Count, view.Line.positionCount);
+            Assert.AreEqual(_tool.Draft.Points[0], path.Points[0]);
+            Assert.AreEqual(_tool.Draft.Points[1], path.Points[path.Points.Count - 1]);
             for (int i = 0; i < view.Line.positionCount; i++)
             {
                 var p = view.Line.GetPosition(i);
