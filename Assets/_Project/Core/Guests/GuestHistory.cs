@@ -37,7 +37,16 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Meters walked to the chosen lifts.</summary>
         public double WalkedMeters { get; private set; }
 
-        /// <summary>The last lift choice with a lift chosen, or null before the first.</summary>
+        /// <summary>Seconds spent in lift queues so far (Step 6.8: part of the departure record).</summary>
+        public double WaitedSeconds { get; private set; }
+
+        /// <summary>Adds a queue wait.</summary>
+        public void RecordWait(double seconds)
+        {
+            if (seconds > 0.0) WaitedSeconds += seconds;
+        }
+
+        /// <summary>The last lift choice with a lift chosen, or null before the first.
         public LiftChoice LastLiftChoice { get; private set; }
 
         /// <summary>How many times the lift was chosen today (Step 6.5b).</summary>
@@ -79,6 +88,7 @@ namespace ChairliftCo.Core.Guests
             LeftForAnotherLift = 0;
             ImpatientChoices = 0;
             WalkedMeters = 0.0;
+            WaitedSeconds = 0.0;
             LastLiftChoice = null;
             Descents = 0;
             ForcedDescents = 0;

@@ -36,6 +36,12 @@ namespace ChairliftCo.Core.Guests
 
         /// <summary>Unloaded at a top station with no way down.</summary>
         NoWayDown,
+
+        /// <summary>A lift closed while the guest queued for it or was on its way there (Step 6.8).</summary>
+        Closures,
+
+        /// <summary>No way back to the base: brought back by staff (Step 6.8).</summary>
+        Recovery,
     }
 
     /// <summary>One change to a guest's satisfaction: its driver, the points (negative for a deduction), when, and why.</summary>
@@ -144,7 +150,7 @@ namespace ChairliftCo.Core.Guests
         readonly int[] _counts = new int[DriverCount];
         double _sum, _hungrySeconds, _tiredSeconds;
 
-        public const int DriverCount = (int)SatisfactionDriver.NoWayDown + 1;
+        public const int DriverCount = (int)SatisfactionDriver.Recovery + 1;
 
         internal GuestSatisfaction(double start) => Start = start;
 

@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M6 Step 6.7 — Record satisfaction drivers (batch)
+- **Last verified step:** M6 Step 6.8 — Manage arrivals, closures and exits (batch)
 - **Milestone:** M6 · Decisions and routing — In progress (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 6.8 — Manage arrivals, closures and exits (owner, 2026-12-27: finish M6, committing and pushing each verified step)
+- **Next assignment:** Step 6.9 — Inspect a guest (owner, 2026-12-27: finish M6, committing and pushing each verified step)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -87,6 +87,49 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 6.8 · Manage arrivals, closures and exits — Verified (batch) · not yet looked at in the editor
+- D70: timed arrivals are now the default.
+  - Each guest has a seeded arrival time in a 9:00–16:00 day: 40 % in the first hour, 30 % the next, 15 % the
+    third, 15 % until 13:30.
+  - On arrival a guest is admitted only if its budget covers ticket (and rental without gear) and a lift it can
+    ski from is open; otherwise it is turned away with the reason.
+- Exits: where a guest would choose a lift, it goes home once the day is over, at 15 % energy, below 40
+  satisfaction, or with no lift to suit it.
+  - Home means: depart at the base; else walk or ski there; else ride a lift with a way home and take it at the
+    top; else staff bring it back (a recovery logged with where, −10).
+- Closures: a closing lift's queue is drained at the next tick in queue order. Each guest is taken out once
+  ("Lift 2 closed while it queued (after 3 min)", −4) and chooses again or goes home. Riders aboard unload
+  as usual; nobody joins a lift that is not open.
+- Every departure is recorded: when, how, reason, satisfaction, intended spend, runs, time waited, main
+  deduction. `Account()` counts every guest once. Panel "Day" line.
+- The older demo tests keep the development loop (`TimedArrivals` off in their fixtures).
+- Acceptance: `ResortDayTests`.
+  - 4000 arrival times match the band shares within 3 %, are the same however the roster grew, and leave every
+    other attribute unchanged.
+  - Admission refusals match budget < ticket + rental exactly.
+  - Leaving: the day over, exhausted, "unhappy (38, mostly waits)". Departure lines and the account (each guest
+    counted once).
+- Acceptance in the game: `DayTrafficTests`.
+  - **Drain a closed queue without duplicating riders:** a rush of 600 guests in three minutes. Lift 5 was closed
+    with 24 in line and 31 aboard.
+    - The line was empty after one tick; 24 rerouted, each with the closure reason.
+    - Each guest is in exactly one place: another line, on the way to another lift or home, or gone. No duplicate
+      queue entries or seats, and nobody both queued and riding.
+    - Riders unloaded; nobody boarded the lift after closing; it reached Closed. Everyone was checked to be in one
+      place every 50 ticks.
+  - A short, hard day (100 guests arriving 9:00–10:30, day ends 12:00, triple ski fatigue).
+    - 13 turned away, all "cannot afford a ticket and a rental"; 60 left exhausted; 27 stayed until 12:00;
+      0 recovered.
+    - Everyone was home by 12:13, with one departure record per guest.
+    - Each admitted guest came in at its arrival time; records match the guest's satisfaction, runs, waits and
+      spend. Mean departing satisfaction 85.6.
+- Known:
+  - About one guest in eight cannot afford ticket and rental with the 6.1 budgets at the reference prices.
+    That is lost demand to revisit with pricing (M8).
+  - No parking yet (M7). Recovery is instant (staff come in M11–M12). Opening hours are fixed (M9/M11).
+  - Exhausted guests go home because there is nowhere to rest (M7).
+- `tools/verify.sh setup all`: EditMode 637/637, PlayMode 6/6, macOS build, 0 warnings.
 
 ### 6.7 · Record satisfaction drivers — Verified (batch) · not yet looked at in the editor
 - D69: every guest's satisfaction starts at 70 and moves only by events, each with a driver, points, time and

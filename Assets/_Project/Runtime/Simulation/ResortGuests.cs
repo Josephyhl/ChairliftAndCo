@@ -24,6 +24,7 @@ namespace ChairliftCo.Runtime.Simulation
         [SerializeField, Min(0)] int initialGuests = DefaultInitialGuests;
 
         GuestRoster _roster;
+        GuestRosterSettings _settings;
 
         public TerrainView Terrain { get => terrain; set => terrain = value; }
 
@@ -31,6 +32,13 @@ namespace ChairliftCo.Runtime.Simulation
         {
             get => initialGuests;
             set => initialGuests = Mathf.Max(0, value);
+        }
+
+        /// <summary>What the roster draws guests from (profiles, needs, satisfaction, arrivals); defaults unless set. Takes effect at the next <see cref="ResetRoster"/>.</summary>
+        public GuestRosterSettings Settings
+        {
+            get => _settings ??= new GuestRosterSettings();
+            set => _settings = value;
         }
 
         /// <summary>The seed the roster is generated from: the terrain's, else the default.</summary>
@@ -49,7 +57,7 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>Starts over: a fresh roster from the seed with the initial guests.</summary>
         public void ResetRoster()
         {
-            _roster = new GuestRoster(Seed);
+            _roster = new GuestRoster(Seed, Settings);
             _roster.Generate(initialGuests);
         }
     }

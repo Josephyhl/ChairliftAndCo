@@ -619,7 +619,7 @@ reference; every model, palette and interface stays original (design doc §1). R
   Departed); only `SetState` changes it and keeps a count per state, so totals cannot drift
   (`RecountStates` checks them); a departed guest stays departed. `Checksum()` hashes ids and attributes.
 - `ResortGuests` on SimulationRoot creates the roster on first use from the linked terrain's seed with 100
-  expected guests (fixture until arrivals, M6–M7); the panel shows "Guests    100 · 100 expected · 0 at the
+  expected guests, the day's potential visitors (`Settings` sets what they are drawn from; fixture until demand, M8); the panel shows "Guests    100 · 100 expected · 0 at the
   resort · 0 departed" and the skill/equipment mix. Setup adds it and links terrain and panel.
 
 ### Guest movement (`Core/Guests/GuestRoute.cs`, `GuestMovement.cs`, `Runtime/Guests/GuestTraffic.cs`)
@@ -905,6 +905,34 @@ reference; every model, palette and interface stays original (design doc §1). R
   needs each tick. The panel's "Mood" line shows the mean of the guests at the resort, how many are below 50, and
   each driver's total over every guest who arrived.
 
+### Arrivals, closures and exits (Step 6.8: `Core/Guests/ResortDay.cs`, `Runtime/Guests/GuestTraffic.cs`)
+- D70: the operating day (`ResortDaySettings`, a fixture): the clock's 0 is opening, 9:00; the day ends at 16:00
+  (`CloseSeconds`); `TimeOfDay` gives "11:42". Each guest has an `ArrivalSeconds`, drawn from its own sequence of
+  `RandomStreams.GuestArrivals` within the bands of `GuestArrivalSettings`: 40 % in the first hour, 30 % the next,
+  15 % the third, 15 % until 13:30.
+- `GuestTraffic.TimedArrivals` (on by default; the older demo tests turn it off for the development loop):
+  - Arrival: every expected guest whose time has come, in arrival order, is admitted if it can afford admission
+    (`ResortDaySettings.Unaffordable`: a day guest the ticket, and a rental without gear) and some lift it can ski
+    from is open; it then chooses a lift from the base as in 6.5. Otherwise it is turned away with the reason
+    ("cannot afford a ticket and a rental ($115; budget $90)", "nothing to ski (…)").
+  - Exits: wherever a guest would choose a lift (end of a descent, a trip to a lift that closed, a drained queue),
+    it goes home instead once the day is over, its energy is at 15 % or below, or its satisfaction is below 40
+    (`LeavingReason`), or when no lift suits it. Going home: depart at the base; else walk and ski there
+    (`LiftApproaches.ToBase`, the same walks and skiable trails as the approaches); else ride the open lift with the
+    quickest way home it can ski (`HomeOptions`: ways down to the base or to a lift bottom with a way to the base)
+    and take that way down at the top; else staff bring it back (a recovery, an unresolved route, logged with where:
+    −10 satisfaction). A guest decided to leave keeps its reason; a leaving guest who unloads takes a way home.
+  - Closures: a lift that is closing or closed has its queue drained at the next tick, in queue order — each guest
+    taken out once, with "Lift 2 closed while it queued (after 3 min)" (−4) — and chooses again from that bottom
+    station (or goes home). Riders aboard ride on and unload as usual (the lift is Closed once its chairs are empty);
+    nobody joins a lift that is not open. A guest walking to a lift that closed chooses again on arrival (−4). A lift
+    removed with a line sends its guests on as if from the base; a removed trail under a guest is a recovery.
+  - Departures (`GuestDeparture`): when, how (turned away, left, recovered), the main reason, where (recoveries),
+    satisfaction, intended spend, runs, time waited (`GuestHistory.WaitedSeconds`) and the driver that took the most.
+    `Account()` (`GuestAccount`) counts every guest once: expected, at the resort, turned away, left, recovered.
+- Panel: "Day       11:42 (lifts 9:00–16:00) · 62 arrived · 8 turned away · 3 left · 0 recovered · 54 here · 30
+  expected · last: guest 12 left at 11:40: exhausted (energy 14 %) · satisfaction 78 · …".
+
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
   since the art pass (owner A5, D53): capsule limbs, ellipsoid hips, body, boots and gloves, round helmet,
@@ -984,12 +1012,15 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Flat terrain (`HeightField.Flat`) | Generated mountain, in mesh tests only | Kept as a test fixture; no longer shown in the scene since Step 1.3 |
 | Terrain visible only in Play Mode | Edit-mode terrain preview | When an editing tool needs it (inspection works in Play Mode) |
 | Fixed-step clock with no calendar | Dates, weekends, business hours | M9 (calendar and weather) |
-| Guest roster of 100 generated up front | Arrivals | M6–M7 (arrivals, 6.8) |
+| Guest roster of 100 generated up front as the day's potential visitors (each with an arrival time since 6.8) | Demand by price, calendar, weather and reputation | M8 (attendance and pricing) |
 | `Funds` with a plain entry list, not saved | Ledger with revenue, expenses and reports | M8 (economy), M10 (saving) |
 | Trail removal keeps the clearing and refunds nothing | Regrowth or replanting, salvage | If playtests ask for it |
 | `Assets/Scenes/SampleScene.unity` (template) | Still the only scene in Build Settings | When the bootstrap scene becomes the build entry point |
 | `MapFrame.Default` and `MountainSettings` defaults in code; seed on `TerrainView` | An authored map configuration asset | When the map size or seed must be chosen outside code (new-game setup) |
-| Expected guests appear at the base one at a time (spacing ÷ open lifts), choose a lift and never leave | Arrivals in time bands, parking and tickets, departures | M6 (6.8) and M7 |
+| Development loop (`TimedArrivals` off, used by the older demo tests): guests appear at the base one at a time (spacing ÷ open lifts) and never leave | Timed arrivals and departures (the default since 6.8) | Kept for tests of lift and run choice |
+| Operating day 9:00–16:00 fixed, the clock's 0 at opening; arrival bands a starting set; no parking check | Calendar, opening hours the player sets, parking (7.x) | M7 (parking), M9 (calendar), M11 (hours) |
+| Guests leave exhausted at energy 15 % or below satisfaction 40; nowhere to rest | Resting in the lodge before deciding | M7 |
+| Staff recovery is instant (logged with where it happened) | Staff and vehicles that take time | M11–M12 (staff) |
 | Walks between lifts as straight lines through the base pad's center and station centers, drawn as the skiing figure at 1.3 m/s; base walks reach lift bottoms within 100 m of the pad | Walking paths and a walking pose | M7 (7.3 walking paths), art polish (D29) |
 | Lift wait boards as dark placeholder panels with OS-font lettering | Styled resort boards | Art polish (D29) |
 | Run and lift choices weigh difficulty, novelty, length, walks and waits, not needs | Choices by hunger, fatigue and spending intent | M7 (somewhere to eat and rest) |
@@ -1073,6 +1104,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D67 | 2026-12-27 | Wait boards and spreading (owner, Step 6.5b): a board at each lift's bottom station shows the wait for a guest joining now in whole minutes; in lift choice, guests raise lifts they have not ridden today by 1 + 1.5 × variety × novelty, and guests above beginner leave green-only lifts to beginners while another lift suits them | With short lines every guest took the summit express (the Starter and Schoolhouse Doubles carried 0 riders in 1.5 h); the owner asked for visible waits and guests who spread over the lifts, except the beginner lifts. A per-guest random liking per lift was tried first and dropped: with two identical lifts 28 % still took one with a 4½-minute line. Novelty from today's history uses the variety trait the design gives experts, leaves a new guest's choice (and wait avoidance) untouched, and explains each move in the inspector |
 | D68 | 2026-12-27 | Needs (Step 6.6): hunger and energy run 0–1, start from a stream of their own and change per hour by state (hunger +0.10, +0.08 more skiing or walking; energy −0.30 × skill effort skiing, −0.25 walking, +0.06 riding); a day guest asks for a ticket and a guest without gear for a rental on arrival, anyone for a meal at hunger 0.65 and a rest at energy 0.30, once until the need falls back; a request counts in the intended spend only if the rest of the budget covers it, and nothing is charged until services fulfil it | The design lists hunger and energy among a guest's attributes and charges once at fulfilment; with no services before M7, requests record what guests want and plan to pay without touching the cash. State-based rates make the needs follow what guests do (beginners on skis tire fastest) and stay reproducible; on the demo first meals come 2½ h after arrival (median 3½ h: lunchtime once the day starts at 9:00 in 6.8) and first rests about 2½ h in. Re-arming stops a request every tick; over-budget wants stay visible for satisfaction and pricing |
 | D69 | 2026-12-27 | Satisfaction (Step 6.7): every guest starts at 70 and each experience adds an event with its driver, points and reason — runs add (decaying, by liking, plus new trails by variety); waits beyond half the patience, impatient choices, long walks, forced runs, no way down, unaffordable wants and each half hour hungry or tired with nowhere to go deduct by fixed rules — and the score is the start plus the events, kept within 0–100 | The step asks to explain each deduction: an event log with a reason per event explains any score exactly and gives the departure reason (the driver that took the most) for 6.8. Decaying run enjoyment keeps a long day from outweighing everything (at most +20); comfort tied to each guest's patience makes the same wait cost a passholder more than a patient first-timer. Rules over a log stay deterministic and cheap; weights are a starting set for playtests |
+| D70 | 2026-12-27 | Arrivals and exits (Step 6.8): guests arrive at seeded times in bands of a 9:00–16:00 day and are admitted only if their budget covers ticket and rental and a lift they can ski from is open, else turned away with the reason; at decision points they go home once the day is over, at 15 % energy or below 40 satisfaction, walking or skiing to the base, riding a lift with a way home, or brought back by staff; a closed lift's queue is drained at once, each guest choosing again; every departure is recorded with its reason | The design admits or turns away with a reason, replans at closures and decision points, records satisfaction, spending, runs, waiting and the main reason on departure, and recovers guests with no reachable exit. Deciding only at decision points keeps guests out of two places at once and needs no mid-route replanning; draining the whole queue in one step, in order, is what "without duplicating riders" checks. Riding home before calling staff keeps recoveries for real dead ends (none on the demo); instant recovery and fixed hours are fixtures until staff and the calendar exist |
 
 ## Package dependencies
 

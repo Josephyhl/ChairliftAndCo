@@ -340,6 +340,8 @@ namespace ChairliftCo.Runtime.Inspection
 
             if (traffic != null)
             {
+                string day = traffic.DayLine();
+                if (day != null) GUILayout.Label(day, _style);
                 GUILayout.Label(traffic.StatusLine(), _style);
                 string lifts = traffic.LiftStatusLine();
                 if (lifts != null) GUILayout.Label(lifts, _style);

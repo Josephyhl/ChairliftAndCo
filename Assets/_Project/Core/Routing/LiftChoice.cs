@@ -432,7 +432,7 @@ namespace ChairliftCo.Core.Routing
         public string Note { get; }
     }
 
-    /// <summary>Ways to a lift's queue on foot and along connector trails (Steps 6.5, 6.5a).</summary>
+    /// <summary>Ways to a lift's queue, or back to the base, on foot and along trails the guest can ski (Steps 6.5, 6.5a, 6.8).</summary>
     public static class LiftApproaches
     {
         /// <summary>
@@ -446,22 +446,55 @@ namespace ChairliftCo.Core.Routing
             if (graph == null) throw new ArgumentNullException(nameof(graph));
             var ways = new SortedDictionary<int, LiftApproach>();
             if (from == null) return ways;
-            var speeds = new Dictionary<int, double>();
-            double SpeedOn(int trailId)
-            {
-                if (!speeds.TryGetValue(trailId, out double v)) speeds[trailId] = v = LiftChooser.SkiSpeed(skill, trails?.Find(trailId));
-                return v;
-            }
-
-            bool Allowed(ResortEdge e) => e.Kind == ResortEdgeKind.Walk
-                || e.Kind == ResortEdgeKind.Trail && (trails?.Find(e.TrailId) is not BuiltTrail t || SkillComfort.CanSki(skill, t.Difficulty.Level));
-            double Cost(ResortEdge e) => e.Kind == ResortEdgeKind.Walk ? e.LengthMeters / LiftChooser.WalkMetersPerSecond : e.LengthMeters / SpeedOn(e.TrailId);
-
+            var rules = new Rules(trails, skill);
             foreach (var node in graph.Nodes)
             {
                 if (node.Kind != ResortNodeKind.LiftBottom) continue;
-                var path = ResortPaths.Shortest(graph, from, node, Allowed, Cost);
-                if (path == null) continue;
+                var path = ResortPaths.Shortest(graph, from, node, rules.Allowed, rules.Cost);
+                if (path != null) ways[node.LiftId] = rules.Approach(path);
+            }
+
+            return ways;
+        }
+
+        /// <summary>
+        /// The quickest way from <paramref name="from"/> back to the base without riding (Step 6.8): the same walks and skiable
+        /// trails as <see cref="From"/>; null when there is none (the guest would have to ride, or be brought back).
+        /// </summary>
+        public static LiftApproach ToBase(ResortGraph graph, ResortNode from, TrailNetwork trails, GuestSkill skill)
+        {
+            if (graph == null) throw new ArgumentNullException(nameof(graph));
+            if (from == null) return null;
+            var rules = new Rules(trails, skill);
+            var path = ResortPaths.Shortest(graph, from, graph.Base, rules.Allowed, rules.Cost);
+            return path != null ? rules.Approach(path) : null;
+        }
+
+        sealed class Rules
+        {
+            readonly TrailNetwork _trails;
+            readonly GuestSkill _skill;
+            readonly Dictionary<int, double> _speeds = new Dictionary<int, double>();
+
+            public Rules(TrailNetwork trails, GuestSkill skill)
+            {
+                _trails = trails;
+                _skill = skill;
+            }
+
+            double SpeedOn(int trailId)
+            {
+                if (!_speeds.TryGetValue(trailId, out double v)) _speeds[trailId] = v = LiftChooser.SkiSpeed(_skill, _trails?.Find(trailId));
+                return v;
+            }
+
+            public bool Allowed(ResortEdge e) => e.Kind == ResortEdgeKind.Walk
+                || e.Kind == ResortEdgeKind.Trail && (_trails?.Find(e.TrailId) is not BuiltTrail t || SkillComfort.CanSki(_skill, t.Difficulty.Level));
+
+            public double Cost(ResortEdge e) => e.Kind == ResortEdgeKind.Walk ? e.LengthMeters / LiftChooser.WalkMetersPerSecond : e.LengthMeters / SpeedOn(e.TrailId);
+
+            public LiftApproach Approach(ResortPath path)
+            {
                 double walk = 0.0, ski = 0.0, skiSeconds = 0.0;
                 var ids = new List<int>();
                 var parts = new List<string>();
@@ -480,7 +513,7 @@ namespace ChairliftCo.Core.Routing
                         if (ids.Count == 0 || ids[ids.Count - 1] != e.TrailId)
                         {
                             ids.Add(e.TrailId);
-                            names.Add(trails?.Find(e.TrailId)?.Name ?? BuiltTrail.ClearingName(e.TrailId));
+                            names.Add(_trails?.Find(e.TrailId)?.Name ?? BuiltTrail.ClearingName(e.TrailId));
                         }
                     }
 
@@ -496,10 +529,8 @@ namespace ChairliftCo.Core.Routing
                     }
                 }
 
-                ways[node.LiftId] = new LiftApproach(path, walk, ski, skiSeconds, ids, parts.Count > 0 ? string.Join(", ", parts) : null);
+                return new LiftApproach(path, walk, ski, skiSeconds, ids, parts.Count > 0 ? string.Join(", ", parts) : null);
             }
-
-            return ways;
         }
     }
 }

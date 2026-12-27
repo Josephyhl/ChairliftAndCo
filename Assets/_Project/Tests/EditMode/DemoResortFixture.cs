@@ -15,7 +15,8 @@ namespace ChairliftCo.Tests.EditMode
 {
     /// <summary>
     /// The demo resort built with the real tools (5 lifts, 21 trails), with a clock, a guest roster and guest
-    /// traffic linked to the lifts, for tests of guests on lifts (Steps 5.7–5.9). Dispose to clean up.
+    /// traffic linked to the lifts, for tests of guests on lifts (Steps 5.7–5.9). Guests use the development loop (everyone in at
+    /// once, nobody leaves) unless <c>timed</c> asks for timed arrivals and departures (Step 6.8). Dispose to clean up.
     /// </summary>
     sealed class DemoResortFixture : IDisposable
     {
@@ -29,8 +30,11 @@ namespace ChairliftCo.Tests.EditMode
         public ResortGuests Guests { get; }
         public GuestTraffic Traffic { get; private set; }
 
-        public DemoResortFixture(int guests = 60)
+        readonly bool _timed;
+
+        public DemoResortFixture(int guests = 60, bool timed = false)
         {
+            _timed = timed;
             _terrainObject = new GameObject("Terrain (demo resort fixture)");
             View = _terrainObject.AddComponent<TerrainView>();
             View.Preset = TerrainPreset.DemoResort;
@@ -82,6 +86,7 @@ namespace ChairliftCo.Tests.EditMode
             traffic.LiftTool = Lifts;
             traffic.Terrain = View;
             traffic.Material = _guestMaterial;
+            traffic.TimedArrivals = _timed;
             return Traffic = traffic;
         }
 

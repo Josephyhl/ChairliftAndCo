@@ -45,7 +45,7 @@ namespace ChairliftCo.Core.Guests
     {
         internal Guest(int id, GuestProfileKind profile, GuestSkill skill, GuestEquipment equipment, GuestAdmission admission,
             bool ownsGear, long budget, double patienceSeconds, double variety, int jacket, double hunger = 0.0, double energy = 1.0,
-            double satisfaction = 70.0)
+            double satisfaction = 70.0, double arrivalSeconds = 0.0)
         {
             Id = id;
             Profile = profile;
@@ -59,6 +59,7 @@ namespace ChairliftCo.Core.Guests
             Jacket = jacket;
             Needs = new GuestNeeds(this, hunger, energy);
             Satisfaction = new GuestSatisfaction(satisfaction);
+            ArrivalSeconds = arrivalSeconds;
         }
 
         /// <summary>Unique within the roster, from 1, never reused.</summary>
@@ -86,6 +87,9 @@ namespace ChairliftCo.Core.Guests
 
         /// <summary>0–1: how much they value runs not yet done today over favourites (Step 6.4).</summary>
         public double Variety { get; }
+
+        /// <summary>When the guest arrives at the base, seconds after the lifts open (Step 6.8; from the arrivals stream).</summary>
+        public double ArrivalSeconds { get; }
 
         /// <summary>Jacket color index into <see cref="GuestRosterSettings.JacketCount"/> colors (cosmetic stream).</summary>
         public int Jacket { get; }
@@ -119,6 +123,9 @@ namespace ChairliftCo.Core.Guests
 
         /// <summary>Where satisfaction starts and what each experience is worth (Step 6.7).</summary>
         public SatisfactionSettings Satisfaction { get; set; } = new SatisfactionSettings();
+
+        /// <summary>When in the operating day guests arrive (Step 6.8).</summary>
+        public GuestArrivalSettings Arrivals { get; set; } = new GuestArrivalSettings();
     }
 
     /// <summary>
@@ -126,7 +133,8 @@ namespace ChairliftCo.Core.Guests
     /// attributes come from its own sequence keyed by its id (<see cref="DeterministicRandom.ForItem"/>), so a
     /// guest is the same however the roster was grown: first its profile, then skill, equipment, admission,
     /// gear, budget, patience and variety from that profile (Step 6.1). Starting hunger and energy come from the needs stream
-    /// (6.6) and looks from a separate cosmetic stream, so neither can shift the other attributes. Ids start at 1 and are never reused. The roster keeps a count per
+    /// (6.6), the arrival time from the arrivals stream (6.8) and looks from a separate cosmetic stream, so none can shift the
+    /// other attributes. Ids start at 1 and are never reused. The roster keeps a count per
     /// state, and every guest is in exactly one state.
     /// </summary>
     public sealed class GuestRoster
@@ -215,7 +223,10 @@ namespace ChairliftCo.Core.Guests
             var n = settings.Needs;
             double hunger = n.MinStartHunger + needs.NextDouble() * (n.MaxStartHunger - n.MinStartHunger);
             double energy = n.MinStartEnergy + needs.NextDouble() * (n.MaxStartEnergy - n.MinStartEnergy);
-            return new Guest(id, profile.Kind, skill, equipment, admission, ownsGear, budget, patience, variety, jacket, hunger, energy, settings.Satisfaction.Start);
+            var arrivals = DeterministicRandom.ForItem(seed, RandomStreams.GuestArrivals, (ulong)id);
+            double arrival = settings.Arrivals.Draw(arrivals.NextDouble(), arrivals.NextDouble());
+            return new Guest(id, profile.Kind, skill, equipment, admission, ownsGear, budget, patience, variety, jacket, hunger, energy,
+                settings.Satisfaction.Start, arrival);
         }
 
         /// <summary>Rounds to the nearest <see cref="GuestProfile.BudgetStepDollars"/> inside the profile's bounds.</summary>
@@ -251,6 +262,8 @@ namespace ChairliftCo.Core.Guests
             s.Needs.Validate();
             if (s.Satisfaction == null) throw new ArgumentException("Satisfaction settings are needed.", nameof(s));
             s.Satisfaction.Validate();
+            if (s.Arrivals == null) throw new ArgumentException("Arrival settings are needed.", nameof(s));
+            s.Arrivals.Validate();
         }
 
         /// <summary>Counts recomputed from the guests themselves; equal to <see cref="CountIn"/> for every state.</summary>

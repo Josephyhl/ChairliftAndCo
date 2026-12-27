@@ -70,6 +70,7 @@ namespace ChairliftCo.Tests.EditMode
             traffic.TrailTool = _tool;
             traffic.Terrain = _view;
             traffic.Material = _material;
+            traffic.TimedArrivals = false; // the development loop these tests were written for (Steps 5.3–5.6)
             return traffic;
         }
 

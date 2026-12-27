@@ -33,6 +33,9 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>Each guest's starting hunger and energy (Step 6.6): affects when it asks for a meal or a rest.</summary>
         public const ulong GuestNeeds = 12;
+
+        /// <summary>Each guest's arrival time in the operating day (Step 6.8): affects when it comes and so everything after.</summary>
+        public const ulong GuestArrivals = 13;
     }
 
     /// <summary>
