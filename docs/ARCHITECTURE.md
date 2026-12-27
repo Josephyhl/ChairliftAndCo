@@ -470,9 +470,10 @@ reference; every model, palette and interface stays original (design doc §1). R
   `AdvanceTo(seconds)` moves the rope at line speed while open or closing and handles chairs passing the
   unload point (empty) and the load point (board, while open) in rope order via `LiftChairSet.PassesBetween`,
   so slicing does not matter; a closing lift stops exactly when its last rider unloads. Stop holds the rope
-  and riders, resume restores the state before; removal is refused while anyone is aboard. Riders are a
-  development fixture until guests arrive (`SimulatedOccupancy`, default 75 % of seats spread evenly over
-  dispatches). The tool advances every built lift to the clock each frame and draws chairs at the rope's
+  and riders, resume restores the state before; removal is refused while anyone is aboard. Without guests
+  (no `Riders` listener) riders are a development fixture (`SimulatedOccupancy`, default 75 % of seats
+  spread evenly over dispatches); with guest traffic, guests board from the lift's queue (Steps 5.7–5.8,
+  see "Lift queues, riding and descents"). The tool advances every built lift to the clock each frame and draws chairs at the rope's
   travel with placeholder riders (`ChairMeshFactory.CreateRiders`); the panel lists each built lift's
   status with Close/Open, Stop/Resume and Remove buttons. Removal destroys the lift's view, keeps the
   line cleared and refunds nothing.
@@ -615,8 +616,8 @@ reference; every model, palette and interface stays original (design doc §1). R
   of the frame: departures, then movement, then arrivals. Each built trail gets a route (rebuilt when
   trails change; guests on a removed trail go back to Expected); the next expected guest (lowest id)
   leaves the top of a trail every 4 s while fewer than 12 are on it, at 8 m/s, and is `Skiing` in the
-  roster; at the bottom it returns to Expected (development loop until lifts carry guests, 5.8–5.9, and
-  arrivals exist, M6–M7). `DrawFrame(alpha)` places each figure on the trail surface (terrain height +
+  roster; at the bottom it returns to Expected (development loop while no lift is built; with lifts,
+  guests queue, ride and descend, see "Lift queues, riding and descents"). `DrawFrame(alpha)` places each figure on the trail surface (terrain height +
   8 cm), heading along the route, pitched by the descent over ± 2 m and leaning by `GuestLean` from speed
   and turn radius. The panel shows "Skiing    N guests on M trails · K runs finished". Setup adds and
   links it (clock, roster, trail tool, terrain, the conifer material shared with chairs).
@@ -657,6 +658,33 @@ reference; every model, palette and interface stays original (design doc §1). R
   the result does not depend on processing order. Giving way may go below the skill minimum of 5.5 (down
   to the floor); free skiing stays within it. `GuestMovement.Spacing` (null = off),
   `GuestTraffic.SpacingEnabled` (default on); the panel line counts guests giving way.
+
+### Lift queues, riding and descents (Steps 5.7–5.9: `Core/Lifts/LiftQueue.cs`, `LiftOperation.cs`, `Core/Guests/GuestDescent.cs`, `Runtime/Guests/GuestTraffic.cs`)
+- `LiftQueue` (on every `LiftOperation`): first in, first out; a guest is in it at most once; join time
+  kept, waits of everyone who boarded summed (mean, longest); `Leave` for closures (6.8), `Clear` on removal.
+- Boarding (D59): with `LiftOperation.Riders` (an `ILiftRiders` listener) set, each chair passing the load
+  point while open takes guests from the front of the queue into its empty seats, seat 0 first, at most one
+  guest per seat (`GuestOnSeat`, `TryFindRider`); the listener hears every `Boarded` and `Unloaded`
+  (`LiftRider`: guest, exact pass time, chair, seat). Closing stops boarding, the queue waits; riders still
+  unload and are heard.
+- Descents (D60, `GuestDescents.Plan`): from the lift's top station, a run chosen evenly among the trails
+  starting there, then along the trail: each fork passed is taken with probability 0.5, a merge continues on
+  the joined trail from the junction; it ends where a trail ends at a lift's bottom station (the guest joins
+  that lift's queue) or anywhere else (the guest goes back to the expected pool). Draws come from
+  `RandomStreams.GuestRoutes` per guest and ride number. A cycle guard refuses coming back onto a trail
+  above where the descent left it (a shortcut rejoining lower down is fine) and caps a descent at 32 trails.
+  The route is one polyline: unload anchor, exit anchor, each trail piece, then the next lift's entry
+  anchor; ground elevation at every point; turns bounded by the narrowest trail.
+- `GuestTraffic` with a lift tool and at least one lift: each tick, every lift runs to the tick's end (on
+  the clock's time), expected guests join the queue of each open lift with a run from its top (one per
+  `DepartureSpacingSeconds`, development arrivals), guests move, and arrivals at the end of a route are
+  taken in order of exact time, then guest id, before joining a queue. Boarding sets Riding, unloading
+  starts the descent (Skiing). Lifts advanced by the lift tool each frame to the interpolated time see the
+  same queues, so results do not depend on the frame rate (tested at 30 and 144 fps). Queued guests stand
+  in lanes of 8 at 1.1 m back from the entry anchor, switching back away from the station at 1.4 m; riders
+  are drawn by the lift's rider meshes. Removing a lift sends its queue back to the expected pool;
+  removing a trail ends the descents over it. `LiftStatusLine()`: "Lifts     12 queueing · 20 riding · 37
+  loops · mean wait 34 s". Without lifts, the 5.3 trail loop runs as before.
 
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
@@ -741,6 +769,9 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Trail removal keeps the clearing and refunds nothing | Regrowth or replanting, salvage | If playtests ask for it |
 | `Assets/Scenes/SampleScene.unity` (template) | Still the only scene in Build Settings | When the bootstrap scene becomes the build entry point |
 | `MapFrame.Default` and `MountainSettings` defaults in code; seed on `TerrainView` | An authored map configuration asset | When the map size or seed must be chosen outside code (new-game setup) |
+| Expected guests join lift queues (one per open lift per spacing) and never leave | Arrivals at the base, departures | M6 (6.8) and M7 |
+| Runs and forks chosen by a seeded draw (forks 50 %), the queue joined is the lift at the trail's bottom | Choices by skill, preference and waits | M6 (6.3–6.5) |
+| Riders drawn as the lift's placeholder rider meshes | Each guest's own seated figure and jacket | Art polish (D29) |
 | Demo resort map and `DemoResortBuilder` (Step 5.6a) | A saved resort to load for tests and demos | Kept as a demo fixture; the builder can give way to loading a saved game once saving exists (M10) |
 
 ## Decision log
@@ -805,6 +836,8 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D56 | 2026-12-27 | Speed from the pitch of each guest's own line and its skill: a square-root rise from the skill's minimum (flat, uphill) to its maximum (at the skill's full-speed pitch and steeper), a seeded per-guest share of the maximum, limited acceleration and braking, read from the route's own elevation profile | Clamping the target and every step to [min, max] enforces the limits by construction; the square root gives gentle runs believable speeds (about 20 km/h on a 5° green) while steep runs separate the skills; measuring pitch along the guest's line makes turning a natural speed control; elevations stored on the route keep movement inside Core and free of terrain queries per tick |
 | D57 | 2026-12-27 | Local spacing on map positions: follow the guest in your way at its speed plus spare gap over a 1.2 s headway, the one further behind yields when two converge, a 1 m/s floor, and a sideways step to pass slower guests; kept deliberately simple | Map positions make merges and shared snow work without knowing routes; the "further behind yields" rule means two guests never hold each other up; the floor guarantees every queue drains; stepping aside removes long follow chains; the owner asked that guest movement stay simple (management is the focus), so no further realism is planned |
 | D58 | 2026-12-27 | A fixed demo map modeled on a real small ski area (owner: Crotched Mountain, relatively 1:1), selected by a `TerrainView` preset and built by a component that drives the real lift and trail tools with sandbox money; real names only in docs, original names in game | Tests and demos get a realistic resort (real elevations, lift types, a blue-heavy layout with black shortcuts between blues, as the owner asked) without touching the seeded map or the scenario; building through the tools means every lift and trail passes the player's checks, and a test fails with the tool's reason if a later rule change breaks one; hand-modeled terrain instead of a DEM avoids external data and keeps the map reproducible |
+| D59 | 2026-12-27 | Boarding queues live on the lift's operation and are strictly first in, first out; chairs passing the load point take guests from the front, one per seat, and a listener hears each boarding and unloading; lifts carrying guests are advanced on the simulation ticks and arrivals of one tick join queues in time order | First-in order and "never two guests on a seat" hold by construction and are tested over hours; the 4.10 operation and its exact rope passes stay the one place that moves chairs, simulated riders remain for lifts without guests; queue state only changes between ticks, so the lift tool advancing chairs every frame cannot change who boards (identical at 30 and 144 fps) |
+| D60 | 2026-12-27 | Until M6, a descent is planned at unloading by a seeded draw: an even choice among runs from the top station, each fork taken with probability 0.5, merges followed, ending at the queue of the lift at the last trail's bottom; one polyline from the unload point to the next queue entry | Uses only the recorded junctions and lift ends (D38, D50), so guests never cross trails that are not joined; every trail in the demo is skied and no guest is lost; kept simple as the owner asked (management is the focus): no skill, preference or wait in the choice yet, so guests gradually gather on lifts whose runs lead back to themselves until M6 chooses lifts and runs |
 
 ## Package dependencies
 

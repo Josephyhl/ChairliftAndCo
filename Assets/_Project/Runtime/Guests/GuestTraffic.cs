@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Construction;
@@ -19,8 +20,15 @@ namespace ChairliftCo.Runtime.Guests
     /// <see cref="GuestTurns"/>: never closer than the edge margin to the trail's edge). Every frame it
     /// draws the figures between the last two ticks on the trail surface, facing along their own line,
     /// pitched with the slope and leaning into each turn.
-    /// Development loop until lifts carry guests (5.8–5.9) and arrivals exist (M6–M7): a guest who reaches
-    /// the bottom goes back to the expected pool. Speeds follow the pitch of each guest's line and its skill
+    /// Once a lift is built, lifts carry the guests (Steps 5.7–5.9): guests queue at a lift's entry in the
+    /// order they arrive (<see cref="LiftQueue"/>), board from the front one per seat as chairs pass the load
+    /// point, ride, unload at the top and ski down a run from the top station (<see cref="GuestDescents"/>:
+    /// along merges, down forks they choose) to the queue of the lift at its bottom. Lifts carrying guests
+    /// advance on the same ticks, so boardings and arrivals do not depend on the frame rate. Until arrivals
+    /// exist (M6–M7), expected guests join the queue of each open lift with a run from its top, one per
+    /// <see cref="DepartureSpacingSeconds"/>; a guest whose descent ends away from any lift goes back to the
+    /// expected pool. Without a lift, guests ski each built trail from its top and go back to the expected
+    /// pool at the bottom (the development loop of 5.3). Speeds follow the pitch of each guest's line and its skill
     /// (Step 5.5, <see cref="GuestPace"/>): routes carry the terrain's elevation, every guest leaves the top
     /// at its slowest speed and stays within its skill's minimum and maximum; with speed by terrain off,
     /// everyone skis at one fixed speed. Guests keep their distance to whoever is in their way, on any trail
@@ -41,6 +49,8 @@ namespace ChairliftCo.Runtime.Guests
         [SerializeField] SimulationClockDriver clock;
         [SerializeField] ResortGuests guests;
         [SerializeField] TrailDrawingTool trailTool;
+        [Tooltip("The built lifts guests queue for and ride (Steps 5.7–5.9); without lifts guests ski each trail from its top.")]
+        [SerializeField] LiftPlacementTool liftTool;
         [SerializeField] TerrainView terrain;
         [Tooltip("Material for the guest figures (the faceted vertex-color shader).")]
         [SerializeField] Material material;
@@ -59,12 +69,23 @@ namespace ChairliftCo.Runtime.Guests
         readonly Dictionary<GuestRoute, double> _lastDeparture = new Dictionary<GuestRoute, double>();
         readonly Dictionary<GuestRoute, int> _onRoute = new Dictionary<GuestRoute, int>();
         readonly List<GuestArrival> _arrivals = new List<GuestArrival>();
+        readonly Dictionary<LiftOperation, BuiltLift> _liftOf = new Dictionary<LiftOperation, BuiltLift>();
+        readonly Dictionary<BuiltLift, double> _lastLiftArrival = new Dictionary<BuiltLift, double>();
+        readonly Dictionary<GuestRoute, GuestDescent> _descents = new Dictionary<GuestRoute, GuestDescent>();
+        readonly Dictionary<int, int> _rides = new Dictionary<int, int>();
+        readonly Dictionary<int, int> _loops = new Dictionary<int, int>();
+        readonly List<int> _scratch = new List<int>();
+        readonly List<BuiltLift> _liftScratch = new List<BuiltLift>();
+        Riders _riders;
         GuestMovement _movement;
         GuestFiguresView _view;
+        double _liftTimeOffset;
+        bool _liftTimeSet;
 
         public SimulationClockDriver Clock { get => clock; set => clock = value; }
         public ResortGuests Guests { get => guests; set => guests = value; }
         public TrailDrawingTool TrailTool { get => trailTool; set => trailTool = value; }
+        public LiftPlacementTool LiftTool { get => liftTool; set => liftTool = value; }
         public TerrainView Terrain { get => terrain; set => terrain = value; }
         public Material Material { get => material; set => material = value; }
         public float SpeedMetersPerSecond { get => speedMetersPerSecond; set => speedMetersPerSecond = Mathf.Max(0.5f, value); }
@@ -92,6 +113,27 @@ namespace ChairliftCo.Runtime.Guests
         /// <summary>Guests who finished a run so far.</summary>
         public int CompletedRuns { get; private set; }
 
+        /// <summary>Whether lifts carry the guests (any lift built), rather than the trail loop.</summary>
+        public bool LiftsCarryGuests => liftTool != null && liftTool.Lifts.Count > 0;
+
+        /// <summary>Descents that ended in a lift's queue: a ride and a run back to a lift (Step 5.9).</summary>
+        public int CompletedLoops { get; private set; }
+
+        /// <summary>Loops guest <paramref name="guestId"/> completed.</summary>
+        public int LoopsOf(int guestId) => _loops.TryGetValue(guestId, out int n) ? n : 0;
+
+        /// <summary>Descents that ended away from any lift (the guest went back to the expected pool).</summary>
+        public int LeftTheTrails { get; private set; }
+
+        /// <summary>Guests who unloaded at a top station with no run from it (back to the expected pool).</summary>
+        public int NoWayDown { get; private set; }
+
+        /// <summary>The descent guest's route belongs to, or null (a trail-loop run).</summary>
+        public GuestDescent DescentOf(GuestRoute route) => route != null && _descents.TryGetValue(route, out var d) ? d : null;
+
+        /// <summary>Simulation time the lifts are advanced to at the end of the last tick.</summary>
+        public double LiftSeconds => _liftTimeOffset + (_movement != null ? _movement.ElapsedSeconds : 0.0);
+
         /// <summary>Arrivals of the last <see cref="AdvanceTicks"/>, in order.</summary>
         public IReadOnlyList<GuestArrival> LastArrivals => _arrivals;
 
@@ -110,7 +152,19 @@ namespace ChairliftCo.Runtime.Guests
             _view = null;
         }
 
-        /// <summary>Runs <paramref name="ticks"/> simulation ticks: departures, then movement, then arrivals.</summary>
+        void OnDestroy()
+        {
+            foreach (var op in _liftOf.Keys)
+                if (ReferenceEquals(op.Riders, _riders)) op.Riders = null;
+            _liftOf.Clear();
+        }
+
+        /// <summary>
+        /// Runs <paramref name="ticks"/> simulation ticks. Each tick: the lifts run to the tick's end (boarding
+        /// from the queues, unloading onto descents), expected guests join lift queues (or, without lifts, leave
+        /// trail tops), guests move, and those reaching the end of their route join the next lift's queue or
+        /// go back to the expected pool, in order of arrival.
+        /// </summary>
         public void AdvanceTicks(long ticks)
         {
             _arrivals.Clear();
@@ -118,19 +172,150 @@ namespace ChairliftCo.Runtime.Guests
             SyncRoutes();
             var movement = Movement;
             var roster = guests != null ? guests.Roster : null;
+            if (!_liftTimeSet)
+            {
+                // Lift time = the clock's time at the end of each tick (the lifts were built on the clock's time).
+                double clockSeconds = clock != null ? clock.Clock.ElapsedSeconds : 0.0;
+                _liftTimeOffset = System.Math.Max(0.0, clockSeconds - ticks * movement.TickSeconds) - movement.ElapsedSeconds;
+                _liftTimeSet = true;
+            }
+
             for (long t = 0; t < ticks; t++)
             {
-                if (roster != null) Depart(roster, movement.ElapsedSeconds);
+                double tickEnd = _liftTimeOffset + movement.ElapsedSeconds + movement.TickSeconds;
+                bool lifts = LiftsCarryGuests;
+                if (lifts)
+                {
+                    SyncLifts(roster);
+                    foreach (var lift in liftTool.Lifts.Lifts) lift.Operation.AdvanceTo(tickEnd);
+                    if (roster != null) ArriveAtLifts(roster, tickEnd);
+                }
+                else if (roster != null) Depart(roster, movement.ElapsedSeconds);
+
                 int before = _arrivals.Count;
                 movement.Tick(_arrivals);
-                for (int i = before; i < _arrivals.Count; i++)
-                {
-                    var arrival = _arrivals[i];
-                    Leave(arrival.Route);
-                    CompletedRuns++;
-                    if (roster?.Find(arrival.GuestId) != null) roster.SetState(arrival.GuestId, GuestState.Expected);
-                }
+                // Same tick: in order of arrival time, then guest id, so queue order never depends on processing order.
+                if (_arrivals.Count - before > 1)
+                    _arrivals.Sort(before, _arrivals.Count - before, ArrivalOrder.Instance);
+                for (int i = before; i < _arrivals.Count; i++) Arrive(roster, _arrivals[i]);
             }
+        }
+
+        void Arrive(GuestRoster roster, GuestArrival arrival)
+        {
+            CompletedRuns++;
+            bool known = roster?.Find(arrival.GuestId) != null;
+            if (_descents.TryGetValue(arrival.Route, out var descent))
+            {
+                _descents.Remove(arrival.Route);
+                var lift = descent.ToLift;
+                if (lift != null && liftTool != null && ReferenceEquals(liftTool.Lifts.Find(lift.Id), lift) && known)
+                {
+                    lift.Operation.Queue.Join(arrival.GuestId, _liftTimeOffset + arrival.ArrivalSeconds);
+                    roster.SetState(arrival.GuestId, GuestState.Queueing);
+                    CompletedLoops++;
+                    _loops[arrival.GuestId] = LoopsOf(arrival.GuestId) + 1;
+                    return;
+                }
+
+                LeftTheTrails++;
+            }
+            else Leave(arrival.Route);
+
+            if (known) roster.SetState(arrival.GuestId, GuestState.Expected);
+        }
+
+        sealed class ArrivalOrder : IComparer<GuestArrival>
+        {
+            public static readonly ArrivalOrder Instance = new ArrivalOrder();
+
+            public int Compare(GuestArrival a, GuestArrival b)
+            {
+                int c = a.ArrivalSeconds.CompareTo(b.ArrivalSeconds);
+                return c != 0 ? c : a.GuestId.CompareTo(b.GuestId);
+            }
+        }
+
+        /// <summary>Hooks guests onto new lifts; guests queued for removed lifts go back to the expected pool.</summary>
+        void SyncLifts(GuestRoster roster)
+        {
+            _riders ??= new Riders(this);
+            var network = liftTool.Lifts;
+            foreach (var lift in network.Lifts)
+            {
+                if (_liftOf.ContainsKey(lift.Operation)) continue;
+                _liftOf[lift.Operation] = lift;
+                lift.Operation.Riders = _riders;
+            }
+
+            if (_liftOf.Count == network.Count) return;
+            _liftScratch.Clear();
+            foreach (var lift in _liftOf.Values)
+                if (!ReferenceEquals(network.Find(lift.Id), lift)) _liftScratch.Add(lift);
+            foreach (var lift in _liftScratch)
+            {
+                _liftOf.Remove(lift.Operation);
+                _lastLiftArrival.Remove(lift);
+                if (ReferenceEquals(lift.Operation.Riders, _riders)) lift.Operation.Riders = null;
+                _scratch.Clear();
+                lift.Operation.Queue.Clear(_scratch);
+                foreach (int id in _scratch)
+                    if (roster?.Find(id) != null) roster.SetState(id, GuestState.Expected);
+            }
+        }
+
+        /// <summary>Development arrivals: the next expected guest joins each open lift with a run from its top, one per spacing.</summary>
+        void ArriveAtLifts(GuestRoster roster, double seconds)
+        {
+            var trails = trailTool != null ? trailTool.Network : null;
+            foreach (var lift in liftTool.Lifts.Lifts)
+            {
+                if (lift.Operation.State != LiftState.Open) continue;
+                if (_lastLiftArrival.TryGetValue(lift, out double last) && seconds - last < departureSpacingSeconds - 1e-9) continue;
+                if (GuestDescents.RunsFrom(lift, trails).Count == 0) continue;
+                var guest = NextExpected(roster);
+                if (guest == null) return;
+                lift.Operation.Queue.Join(guest.Id, seconds);
+                roster.SetState(guest.Id, GuestState.Queueing);
+                _lastLiftArrival[lift] = seconds;
+            }
+        }
+
+        void Boarded(LiftOperation op, LiftRider rider)
+        {
+            var roster = guests != null ? guests.Roster : null;
+            if (roster?.Find(rider.GuestId) != null) roster.SetState(rider.GuestId, GuestState.Riding);
+        }
+
+        void Unloaded(LiftOperation op, LiftRider rider)
+        {
+            var roster = guests != null ? guests.Roster : null;
+            var guest = roster?.Find(rider.GuestId);
+            if (guest == null || !_liftOf.TryGetValue(op, out var lift)) return;
+            int ride = _rides.TryGetValue(guest.Id, out int n) ? n + 1 : 1;
+            _rides[guest.Id] = ride;
+            var descent = GuestDescents.Plan(lift, trailTool != null ? trailTool.Network : null, liftTool.Lifts, terrain != null ? terrain.Query : null, roster.Seed, guest.Id, ride);
+            if (descent == null)
+            {
+                NoWayDown++;
+                roster.SetState(guest.Id, GuestState.Expected);
+                return;
+            }
+
+            var route = descent.Route;
+            var turns = turnsEnabled ? GuestTurns.For(roster.Seed, guest.Id, guest.Skill, route.WidthMeters) : GuestTurns.None;
+            var pace = speedByTerrain ? GuestPace.For(roster.Seed, guest.Id, guest.Skill) : null;
+            Movement.Begin(guest.Id, route, pace != null ? pace.MinMetersPerSecond : speedMetersPerSecond, 0.0, turns, pace);
+            _descents[route] = descent;
+            roster.SetState(guest.Id, GuestState.Skiing);
+        }
+
+        sealed class Riders : ILiftRiders
+        {
+            readonly GuestTraffic _owner;
+            public Riders(GuestTraffic owner) => _owner = owner;
+            public void Boarded(LiftOperation lift, LiftRider rider) => _owner.Boarded(lift, rider);
+            public void Unloaded(LiftOperation lift, LiftRider rider) => _owner.Unloaded(lift, rider);
         }
 
         /// <summary>Draws every moving guest at <paramref name="alpha"/> between the last two ticks (0–1).</summary>
@@ -147,7 +332,55 @@ namespace ChairliftCo.Runtime.Guests
                 _view.Show(guest, PoseAt(progress.Route, progress.InterpolatedDistance(alpha), progress.SpeedMetersPerSecond, progress.Turns, progress.InterpolatedShift(alpha)));
             }
 
+            if (liftTool != null)
+            {
+                foreach (var lift in liftTool.Lifts.Lifts)
+                {
+                    var queue = lift.Operation.Queue;
+                    for (int i = 0; i < queue.Count; i++)
+                    {
+                        var guest = roster.Find(queue[i].GuestId);
+                        if (guest != null) _view.Show(guest, QueuePose(lift, i));
+                    }
+                }
+            }
+
             _view.EndFrame();
+        }
+
+        /// <summary>Guests in a queue stand in lanes of this many, back from the entry.</summary>
+        public const int QueueLaneLength = 8;
+
+        public const double QueuePitchMeters = 1.1;
+        public const double QueueLaneGapMeters = 1.4;
+
+        /// <summary>
+        /// Where the guest <paramref name="place"/> places from the front of <paramref name="lift"/>'s queue
+        /// stands: back from the entry anchor in lanes of <see cref="QueueLaneLength"/> that switch back away
+        /// from the station, facing the way the entry faces.
+        /// </summary>
+        public GuestPose QueuePose(BuiltLift lift, int place)
+        {
+            var station = lift.Report.LowerStation;
+            var entry = station?.Find(StationAnchorKind.Entry);
+            var center = lift.Lower.Center;
+            var p = entry.HasValue ? entry.Value.Point : center;
+            double fe = entry.HasValue ? entry.Value.FacingEast : 0.0, fn = entry.HasValue ? entry.Value.FacingNorth : 1.0;
+            double se = fn, sn = -fe; // to the right of the facing
+            if (se * (p.East - center.East) + sn * (p.North - center.North) < 0.0)
+            {
+                se = -se;
+                sn = -sn;
+            }
+
+            int lane = place / QueueLaneLength, k = place % QueueLaneLength;
+            if ((lane & 1) == 1) k = QueueLaneLength - 1 - k;
+            double back = k * QueuePitchMeters, side = lane * QueueLaneGapMeters;
+            var point = new MapPoint(p.East - fe * back + se * side, p.North - fn * back + sn * side);
+            var query = terrain.Query;
+            var world = query.Field.Frame.MapToWorld(point, query.HeightAt(point) + SurfaceLiftMeters);
+            double heading = System.Math.Atan2(fe, fn) * 180.0 / System.Math.PI;
+            return new GuestPose(new Vector3((float)world.X, (float)world.Y, (float)world.Z), (float)heading);
         }
 
         /// <summary>
@@ -178,6 +411,32 @@ namespace ChairliftCo.Runtime.Guests
 
             double lean = GuestLean.Degrees(speed, turns.TurnRadiusOn(route, distanceMeters));
             return new GuestPose(new Vector3((float)world.X, (float)world.Y, (float)world.Z), (float)turns.HeadingOn(route, distanceMeters), (float)pitch, (float)lean);
+        }
+
+        /// <summary>
+        /// One line for the panel about lifts carrying guests: "Lifts     12 queueing · 20 riding · 37 loops ·
+        /// mean wait 34 s"; null without a lift.
+        /// </summary>
+        public string LiftStatusLine()
+        {
+            if (!LiftsCarryGuests) return null;
+            int queueing = 0, riding = 0, boarded = 0;
+            double waited = 0.0;
+            foreach (var lift in liftTool.Lifts.Lifts)
+            {
+                var op = lift.Operation;
+                queueing += op.Queue.Count;
+                boarded += op.Queue.TotalBoarded;
+                waited += op.Queue.TotalWaitSeconds;
+                for (int c = 0; c < op.Chairs.Count; c++)
+                for (int s = 0; s < op.SeatsPerChair; s++)
+                    if (op.GuestOnSeat(c, s) > 0) riding++;
+            }
+
+            string line = string.Format(CultureInfo.InvariantCulture, "Lifts     {0} queueing · {1} riding · {2} loop{3}",
+                queueing, riding, CompletedLoops, CompletedLoops == 1 ? "" : "s");
+            if (boarded > 0) line += string.Format(CultureInfo.InvariantCulture, " · mean wait {0:0} s", waited / boarded);
+            return line;
         }
 
         /// <summary>One line for the panel: how many are skiing on how many trails, runs finished, how many give way and their mean speed.</summary>
@@ -248,15 +507,29 @@ namespace ChairliftCo.Runtime.Guests
             if (gone.Count == 0) return;
 
             var goneRoutes = new HashSet<GuestRoute>();
+            var goneIds = new HashSet<int>();
             foreach (var trail in gone)
             {
                 goneRoutes.Add(_routes[trail]);
+                goneIds.Add(trail.Id);
                 _routes.Remove(trail);
+            }
+
+            // Descents over a removed trail end too.
+            foreach (var pair in _descents)
+            {
+                foreach (int id in goneIds)
+                {
+                    if (!pair.Value.Uses(id)) continue;
+                    goneRoutes.Add(pair.Key);
+                    break;
+                }
             }
 
             var roster = guests != null ? guests.Roster : null;
             foreach (int id in Movement.StopWhere(goneRoutes.Contains))
                 if (roster?.Find(id) != null) roster.SetState(id, GuestState.Expected);
+            foreach (var route in goneRoutes) _descents.Remove(route);
             foreach (var route in goneRoutes)
             {
                 _onRoute.Remove(route);

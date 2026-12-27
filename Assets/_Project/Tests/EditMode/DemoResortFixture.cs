@@ -1,0 +1,99 @@
+using System;
+using ChairliftCo.Core.Economy;
+using ChairliftCo.Runtime.Construction;
+using ChairliftCo.Runtime.Demo;
+using ChairliftCo.Runtime.Guests;
+using ChairliftCo.Runtime.Simulation;
+using ChairliftCo.Runtime.Terrain;
+using ChairliftCo.Runtime.Vegetation;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace ChairliftCo.Tests.EditMode
+{
+    /// <summary>
+    /// The demo resort built with the real tools (5 lifts, 21 trails), with a clock, a guest roster and guest
+    /// traffic linked to the lifts, for tests of guests on lifts (Steps 5.7–5.9). Dispose to clean up.
+    /// </summary>
+    sealed class DemoResortFixture : IDisposable
+    {
+        readonly GameObject _terrainObject, _cameraObject, _simulationObject;
+        readonly Material _treeMaterial, _guestMaterial;
+
+        public TerrainView View { get; }
+        public TrailDrawingTool Trails { get; }
+        public LiftPlacementTool Lifts { get; }
+        public SimulationClockDriver Clock { get; }
+        public ResortGuests Guests { get; }
+        public GuestTraffic Traffic { get; private set; }
+
+        public DemoResortFixture(int guests = 60)
+        {
+            _terrainObject = new GameObject("Terrain (demo resort fixture)");
+            View = _terrainObject.AddComponent<TerrainView>();
+            View.Preset = TerrainPreset.DemoResort;
+            _treeMaterial = new Material(Shader.Find(ConiferMeshFactory.ShaderName)) { enableInstancing = true };
+            var forest = _terrainObject.AddComponent<ForestView>();
+            var serialized = new SerializedObject(forest);
+            serialized.FindProperty("material").objectReferenceValue = _treeMaterial;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            forest.Terrain = View;
+            View.Generate();
+
+            _cameraObject = new GameObject("Camera (demo resort fixture)");
+            var camera = _cameraObject.AddComponent<Camera>();
+            _simulationObject = new GameObject("SimulationRoot (demo resort fixture)");
+            Clock = _simulationObject.AddComponent<SimulationClockDriver>();
+            var funds = new Funds();
+            Trails = _terrainObject.AddComponent<TrailDrawingTool>();
+            Trails.Terrain = View;
+            Trails.ViewCamera = camera;
+            Trails.Funds = funds;
+            Lifts = _terrainObject.AddComponent<LiftPlacementTool>();
+            Lifts.Terrain = View;
+            Lifts.ViewCamera = camera;
+            Lifts.TrailTool = Trails;
+            Lifts.Funds = funds;
+            Lifts.Clock = Clock;
+            var builder = _terrainObject.AddComponent<DemoResortBuilder>();
+            builder.Terrain = View;
+            builder.LiftTool = Lifts;
+            builder.TrailTool = Trails;
+            builder.BuildOnStart = false;
+            var report = builder.Build();
+            Assert.IsTrue(report.Complete, report.ToString());
+
+            Guests = _simulationObject.AddComponent<ResortGuests>();
+            Guests.Terrain = View;
+            Guests.InitialGuests = guests;
+            _guestMaterial = new Material(Shader.Find(ConiferMeshFactory.ShaderName));
+            Traffic = NewTraffic();
+        }
+
+        /// <summary>A fresh guest traffic on the same lifts and trails (after destroying the old one and resetting roster and clock).</summary>
+        public GuestTraffic NewTraffic()
+        {
+            var traffic = _simulationObject.AddComponent<GuestTraffic>();
+            traffic.Clock = Clock;
+            traffic.Guests = Guests;
+            traffic.TrailTool = Trails;
+            traffic.LiftTool = Lifts;
+            traffic.Terrain = View;
+            traffic.Material = _guestMaterial;
+            return Traffic = traffic;
+        }
+
+        public void Dispose()
+        {
+            Lifts.DestroyVisuals();
+            Trails.DestroyVisuals();
+            Object.DestroyImmediate(_simulationObject);
+            Object.DestroyImmediate(_cameraObject);
+            Object.DestroyImmediate(_terrainObject);
+            Object.DestroyImmediate(_treeMaterial);
+            Object.DestroyImmediate(_guestMaterial);
+        }
+    }
+}

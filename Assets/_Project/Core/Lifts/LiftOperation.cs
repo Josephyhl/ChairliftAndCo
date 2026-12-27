@@ -19,18 +19,51 @@ namespace ChairliftCo.Core.Lifts
         Stopped,
     }
 
+    /// <summary>A guest boarding or unloading a chair: who, when, which chair and which seat (Steps 5.8–5.9).</summary>
+    public readonly struct LiftRider
+    {
+        public LiftRider(int guestId, double seconds, int chairIndex, int seat)
+        {
+            GuestId = guestId;
+            Seconds = seconds;
+            ChairIndex = chairIndex;
+            Seat = seat;
+        }
+
+        public int GuestId { get; }
+
+        /// <summary>Exact simulation time the chair passed the load or unload point.</summary>
+        public double Seconds { get; }
+
+        public int ChairIndex { get; }
+        public int Seat { get; }
+    }
+
+    /// <summary>Hears every guest boarding and unloading a lift that carries guests (Steps 5.8–5.9).</summary>
+    public interface ILiftRiders
+    {
+        void Boarded(LiftOperation lift, LiftRider rider);
+        void Unloaded(LiftOperation lift, LiftRider rider);
+    }
+
     /// <summary>
     /// Operation of one built lift (Step 4.10): its state, how far the rope has run, who rides which chair,
     /// and boardings and unloadings at the stations. Chairs board at the lower load point and unload at the
     /// upper unload point as they pass them (exact passes along the rope, so the result does not depend on
-    /// how time is sliced). Until guests exist (M5–M6) riders are simulated: each chair passing the load
-    /// point while open takes a fixed share of its seats (<see cref="SimulatedOccupancy"/>), spread evenly
-    /// over the dispatches — a labelled development fixture. Closing stops boarding and drains the line;
-    /// removal is refused while anyone is aboard.
+    /// how time is sliced). With <see cref="Riders"/> set, guests board from the front of <see cref="Queue"/>
+    /// (Steps 5.7–5.8), one guest per seat, and the listener hears each boarding and unloading. Without it
+    /// riders are simulated: each chair passing the load point while open takes a fixed share of its seats
+    /// (<see cref="SimulatedOccupancy"/>), spread evenly over the dispatches — a labelled development
+    /// fixture. Closing stops boarding and drains the line; removal is refused while anyone is aboard.
     /// </summary>
     public sealed class LiftOperation
     {
+        /// <summary>Seat value for a simulated rider (no guest id).</summary>
+        public const int SimulatedRider = -1;
+
         readonly int[] _riders;
+        readonly int[] _seats; // chair × seats: 0 empty, SimulatedRider, or a guest id
+        readonly List<int> _boarding = new List<int>();
         readonly List<ChairPass> _unloads = new List<ChairPass>();
         readonly List<ChairPass> _loads = new List<ChairPass>();
         LiftState _resumeTo = LiftState.Open;
@@ -40,6 +73,7 @@ namespace ChairliftCo.Core.Lifts
         {
             Capacity = capacity ?? throw new ArgumentNullException(nameof(capacity));
             _riders = new int[capacity.Chairs.Count];
+            _seats = new int[capacity.Chairs.Count * capacity.Chairs.Preset.Seats];
             Seconds = startSeconds;
             TravelMeters = capacity.Chairs.LineSpeedMetersPerSecond * startSeconds;
             SimulatedOccupancy = simulatedOccupancy;
@@ -61,6 +95,34 @@ namespace ChairliftCo.Core.Lifts
         {
             get => _occupancy;
             set => _occupancy = Math.Max(0.0, Math.Min(1.0, value));
+        }
+
+        /// <summary>The boarding queue at the lower station (Step 5.7); guests board from it while <see cref="Riders"/> is set.</summary>
+        public LiftQueue Queue { get; } = new LiftQueue();
+
+        /// <summary>
+        /// Who hears boardings and unloadings. Set: guests from <see cref="Queue"/> board instead of simulated
+        /// riders. Keep it set while guests are aboard, or their unloading goes unheard.
+        /// </summary>
+        public ILiftRiders Riders { get; set; }
+
+        /// <summary>Seats on each chair.</summary>
+        public int SeatsPerChair => Chairs.Preset.Seats;
+
+        /// <summary>Who sits on a seat: 0 empty, <see cref="SimulatedRider"/>, or a guest id.</summary>
+        public int GuestOnSeat(int chairIndex, int seat)
+        {
+            if (seat < 0 || seat >= SeatsPerChair) throw new ArgumentOutOfRangeException(nameof(seat), seat, "No such seat.");
+            return _seats[chairIndex * SeatsPerChair + seat];
+        }
+
+        /// <summary>The chair and seat guest <paramref name="guestId"/> rides, or false when not aboard.</summary>
+        public bool TryFindRider(int guestId, out int chairIndex, out int seat)
+        {
+            int k = guestId > 0 ? Array.IndexOf(_seats, guestId) : -1;
+            chairIndex = k >= 0 ? k / SeatsPerChair : -1;
+            seat = k >= 0 ? k % SeatsPerChair : -1;
+            return k >= 0;
         }
 
         /// <summary>Riders on each chair, by chair index.</summary>
@@ -176,6 +238,15 @@ namespace ChairliftCo.Core.Lifts
                     _riders[pass.ChairIndex] = 0;
                     RidersAboard -= r;
                     TotalUnloaded += r;
+                    double at = startSeconds + (pass.TravelMeters - from) / speed;
+                    int first = pass.ChairIndex * SeatsPerChair;
+                    for (int s = 0; s < SeatsPerChair; s++)
+                    {
+                        int guest = _seats[first + s];
+                        _seats[first + s] = 0;
+                        if (guest > 0) Riders?.Unloaded(this, new LiftRider(guest, at, pass.ChairIndex, s));
+                    }
+
                     if (State == LiftState.Closing && RidersAboard == 0)
                     {
                         // Drained: the rope stops right here.
@@ -189,12 +260,31 @@ namespace ChairliftCo.Core.Lifts
                 {
                     var pass = _loads[l++];
                     if (State != LiftState.Open) continue;
-                    int r = SimulatedRiders(pass.Number);
+                    double at = startSeconds + (pass.TravelMeters - from) / speed;
+                    int first = pass.ChairIndex * SeatsPerChair;
+                    int free = SeatsPerChair - _riders[pass.ChairIndex];
+                    int r;
+                    if (Riders != null)
+                    {
+                        _boarding.Clear();
+                        r = Queue.TakeFront(free, at, _boarding);
+                    }
+                    else r = Math.Min(free, SimulatedRiders(pass.Number));
+
                     if (r <= 0) continue;
                     _riders[pass.ChairIndex] += r;
                     RidersAboard += r;
                     TotalBoarded += r;
-                    Boardings.Record(startSeconds + (pass.TravelMeters - from) / speed, r);
+                    Boardings.Record(at, r);
+                    int next = 0;
+                    for (int s = 0; s < SeatsPerChair && next < r; s++)
+                    {
+                        if (_seats[first + s] != 0) continue; // one rider per seat
+                        int guest = Riders != null ? _boarding[next] : SimulatedRider;
+                        _seats[first + s] = guest;
+                        next++;
+                        if (guest > 0) Riders.Boarded(this, new LiftRider(guest, at, pass.ChairIndex, s));
+                    }
                 }
             }
 

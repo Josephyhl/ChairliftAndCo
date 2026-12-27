@@ -1,0 +1,211 @@
+using System.Collections.Generic;
+using System.Linq;
+using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Spatial;
+using ChairliftCo.Core.Trails;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace ChairliftCo.Tests.EditMode
+{
+    /// <summary>
+    /// Steps 5.7–5.9 in the game, on the demo resort: guests queue at the lifts in arrival order, board one
+    /// per seat, ride, unload and ski runs from the top station back to a lift's queue — at least three loops
+    /// each with no guest lost, counts conserved at every tick (the M5 gate, checked in batch), and the same
+    /// arrivals whatever the frame rate.
+    /// </summary>
+    public class GuestLiftLoopTests
+    {
+        DemoResortFixture _demo;
+
+        [TearDown]
+        public void TearDown()
+        {
+            _demo?.Dispose();
+            _demo = null;
+        }
+
+        [Test]
+        public void Descents_FromEveryLift_RunOverJoinedTrails_ToALiftQueue_AndCoverEveryTrail()
+        {
+            _demo = new DemoResortFixture();
+            var trails = _demo.Trails.Network;
+            var lifts = _demo.Lifts.Lifts;
+            var used = new HashSet<int>();
+            var ends = new Dictionary<string, int>();
+            foreach (var lift in lifts.Lifts)
+            {
+                var unload = lift.Report.UpperStation.Value.Find(StationAnchorKind.Unload).Value.Point;
+                for (int guest = 1; guest <= 60; guest++)
+                for (int ride = 1; ride <= 3; ride++)
+                {
+                    var d = GuestDescents.Plan(lift, trails, lifts, _demo.View.Query, 7, guest, ride);
+                    Assert.IsNotNull(d, $"{lift.Name} has runs from its top");
+                    Assert.IsNotNull(d.ToLift, $"{lift.Name} guest {guest} ride {ride}: every demo run leads to a lift ({string.Join(" → ", d.Legs.Select(l => l.Trail.Name))})");
+                    var again = GuestDescents.Plan(lift, trails, lifts, _demo.View.Query, 7, guest, ride);
+                    CollectionAssert.AreEqual(d.Legs.Select(l => (l.Trail.Id, l.FromMeters, l.ToMeters)), again.Legs.Select(l => (l.Trail.Id, l.FromMeters, l.ToMeters)), "the same draw gives the same descent");
+
+                    // Starts at the unload point, ends at the next lift's queue entry, with no jumps on the way.
+                    var route = d.Route;
+                    Assert.Less(Distance(route.Start, unload), 1e-6);
+                    var entry = d.ToLift.Report.LowerStation.Value.Find(StationAnchorKind.Entry).Value.Point;
+                    Assert.Less(Distance(route.End, entry), 1e-6);
+                    for (int i = 1; i < route.Points.Count; i++)
+                        Assert.Less(Distance(route.Points[i - 1], route.Points[i]), 40.0, $"{lift.Name} guest {guest}: continuous route");
+                    Assert.IsTrue(route.HasElevation);
+                    Assert.AreEqual(d.Legs.Min(l => l.Trail.WidthMeters), route.WidthMeters, 1e-9, "turns bounded by the narrowest trail");
+
+                    // Each leg is entered where the one before joins or forks from it.
+                    for (int i = 1; i < d.Legs.Count; i++)
+                    {
+                        var prev = d.Legs[i - 1];
+                        var leg = d.Legs[i];
+                        bool merge = prev.Trail.End.Kind == TrailEndKind.Trail && prev.Trail.End.TrailId == leg.Trail.Id && System.Math.Abs(prev.Trail.End.DistanceMeters - leg.FromMeters) < 1e-6;
+                        bool fork = leg.Trail.Start.Kind == TrailEndKind.Trail && leg.Trail.Start.TrailId == prev.Trail.Id && leg.FromMeters == 0.0 && System.Math.Abs(leg.Trail.Start.DistanceMeters - prev.ToMeters) < 1e-6;
+                        Assert.IsTrue(merge || fork, $"{prev.Trail.Name} → {leg.Trail.Name} is a recorded merge or fork");
+                    }
+
+                    var first = d.Legs[0].Trail;
+                    Assert.IsTrue(first.Start.Kind == TrailEndKind.Lift && first.Start.IsUpperStation && first.Start.LiftId == lift.Id, "the first run starts at the lift's top station");
+                    var last = d.Legs[d.Legs.Count - 1].Trail;
+                    Assert.IsTrue(last.End.Kind == TrailEndKind.Lift && !last.End.IsUpperStation && last.End.LiftId == d.ToLift.Id, "the last run ends at the lift whose queue it joins");
+                    foreach (var leg in d.Legs) used.Add(leg.Trail.Id);
+                    string key = lift.Name + " → " + d.ToLift.Name;
+                    ends[key] = ends.TryGetValue(key, out int n) ? n + 1 : 1;
+                }
+            }
+
+            TestContext.WriteLine(string.Join("; ", ends.OrderBy(e => e.Key).Select(e => $"{e.Key} ×{e.Value}")));
+            var missing = trails.Trails.Where(t => !used.Contains(t.Id)).Select(t => t.Name).ToList();
+            Assert.IsEmpty(missing, "every trail is skied by some descent");
+            Assert.Greater(ends.Count, lifts.Count, "descents from a lift end at different lifts");
+        }
+
+        [Test]
+        public void Guests_QueueRideAndSkiThreeLoops_WithoutLostGuests_CountsConservedEveryTick()
+        {
+            _demo = new DemoResortFixture(guests: 60);
+            var traffic = _demo.Traffic;
+            traffic.DepartureSpacingSeconds = 2f;
+            var roster = _demo.Guests.Roster;
+            var lifts = _demo.Lifts.Lifts.Lifts;
+            var previous = lifts.ToDictionary(l => l, l => new List<int>());
+            int maxQueue = 0, maxRiding = 0, maxSkiing = 0;
+            const int ticks = 36000; // one hour
+            for (int t = 1; t <= ticks; t++)
+            {
+                traffic.AdvanceTicks(1);
+                int queued = 0, riding = 0;
+                foreach (var lift in lifts)
+                {
+                    var op = lift.Operation;
+                    queued += op.Queue.Count;
+                    riding += op.RidersAboard;
+
+                    // First in, first out: what is left of the queue is the old queue minus its front, then newcomers.
+                    var now = Enumerable.Range(0, op.Queue.Count).Select(i => op.Queue[i].GuestId).ToList();
+                    var before = previous[lift];
+                    int boarded = before.Count - now.TakeWhile(id => before.Contains(id)).Count();
+                    if (t % 10 == 0 || boarded > 0)
+                        CollectionAssert.AreEqual(before.Skip(boarded), now.Take(before.Count - boarded), $"tick {t} {lift.Name}: only the front boards");
+                    previous[lift] = now;
+                }
+
+                Assert.AreEqual(roster.CountIn(GuestState.Queueing), queued, $"tick {t}: queueing = in the lift queues");
+                Assert.AreEqual(roster.CountIn(GuestState.Riding), riding, $"tick {t}: riding = on chairs");
+                Assert.AreEqual(roster.CountIn(GuestState.Skiing), traffic.Movement.MovingCount, $"tick {t}: skiing = moving");
+                Assert.AreEqual(roster.Count, roster.CountIn(GuestState.Expected) + queued + riding + traffic.Movement.MovingCount, $"tick {t}: every guest in one place");
+                maxQueue = Mathf.Max(maxQueue, queued);
+                maxRiding = Mathf.Max(maxRiding, riding);
+                maxSkiing = Mathf.Max(maxSkiing, traffic.Movement.MovingCount);
+
+                if (t % 600 == 0) AssertNobodyInTwoPlaces(t);
+            }
+
+            var loops = roster.Guests.Select(g => traffic.LoopsOf(g.Id)).ToList();
+            TestContext.WriteLine($"1 h, {roster.Count} guests: {traffic.CompletedLoops} loops (each {loops.Min()}–{loops.Max()}), at most {maxQueue} queueing, {maxRiding} riding, {maxSkiing} skiing; {traffic.LiftStatusLine()}");
+            foreach (var lift in lifts)
+                TestContext.WriteLine($"  {lift.Name} ({lift.Preset.Name}): {lift.Operation.Queue.TotalBoarded} boarded, mean wait {lift.Operation.Queue.MeanWaitSeconds:0} s, longest {lift.Operation.Queue.LongestWaitSeconds:0} s");
+
+            Assert.AreEqual(0, roster.CountIn(GuestState.Expected), "everyone arrived and nobody left the trails");
+            Assert.AreEqual(0, traffic.LeftTheTrails, "no descent ended away from a lift");
+            Assert.AreEqual(0, traffic.NoWayDown);
+            Assert.GreaterOrEqual(loops.Min(), 3, "every guest completed at least three loops");
+            foreach (var lift in lifts) Assert.Greater(lift.Operation.Queue.TotalBoarded, 0, $"{lift.Name} carried guests");
+            StringAssert.StartsWith("Lifts     ", traffic.LiftStatusLine());
+
+            // Drawn: skiing and queueing guests as figures (riders sit on the chairs as the lift's rider meshes).
+            traffic.DrawFrame(0.5);
+            Assert.AreEqual(traffic.Movement.MovingCount + roster.CountIn(GuestState.Queueing), traffic.View.ShownCount);
+            foreach (var lift in lifts)
+            {
+                var op = lift.Operation;
+                if (op.Queue.Count == 0) continue;
+                var entry = lift.Report.LowerStation.Value.Find(StationAnchorKind.Entry).Value;
+                var front = traffic.View.Figure(op.Queue[0].GuestId).transform.position;
+                var at = MapFrame.Default.MapToWorld(entry.Point, 0);
+                Assert.Less(new Vector2(front.x - (float)at.X, front.z - (float)at.Z).magnitude, 0.01f, $"{lift.Name}: the front of the queue stands at the entry");
+                if (op.Queue.Count > 1)
+                {
+                    var second = traffic.View.Figure(op.Queue[1].GuestId).transform.position;
+                    Assert.AreEqual((float)ChairliftCo.Runtime.Guests.GuestTraffic.QueuePitchMeters, Vector3.ProjectOnPlane(second - front, Vector3.up).magnitude, 0.01f, "lined up behind");
+                }
+            }
+
+            void AssertNobodyInTwoPlaces(int tick)
+            {
+                var places = new Dictionary<int, string>();
+                void Put(int id, string where)
+                {
+                    Assert.IsFalse(places.TryGetValue(id, out var other), $"tick {tick}: guest {id} both {other} and {where}");
+                    places[id] = where;
+                }
+
+                foreach (var lift in lifts)
+                {
+                    var op = lift.Operation;
+                    for (int i = 0; i < op.Queue.Count; i++) Put(op.Queue[i].GuestId, lift.Name + " queue");
+                    for (int c = 0; c < op.Chairs.Count; c++)
+                    for (int s = 0; s < op.SeatsPerChair; s++)
+                        if (op.GuestOnSeat(c, s) > 0) Put(op.GuestOnSeat(c, s), $"{lift.Name} chair {c} seat {s}");
+                }
+
+                foreach (var p in traffic.Movement.Moving) Put(p.GuestId, "skiing");
+            }
+        }
+
+        [Test]
+        public void Arrivals_AreTheSame_At30And144FramesPerSecond_WithLiftsAdvancedEveryFrame()
+        {
+            _demo = new DemoResortFixture(guests: 40);
+            var at30 = Record(1.0 / 30);
+            Object.DestroyImmediate(_demo.Traffic);
+            _demo.Dispose();
+            _demo = new DemoResortFixture(guests: 40);
+            var at144 = Record(1.0 / 144);
+
+            TestContext.WriteLine($"{at30.Count} arrivals in 480 s; first {at30.First()}; last {at30.Last()}");
+            Assert.Greater(at30.Count, 20);
+            Assert.Greater(_demo.Traffic.CompletedLoops, 10, "guests rode and came back to the lifts");
+            CollectionAssert.AreEqual(at30.Where(a => a.tick <= 4700).ToList(), at144.Where(a => a.tick <= 4700).ToList(), "same guests arrive in the same ticks at the same times");
+        }
+
+        List<(int guest, long tick, double seconds)> Record(double frameSeconds)
+        {
+            var arrivals = new List<(int, long, double)>();
+            var clock = _demo.Clock;
+            for (double fed = 0; fed < 480.0; fed += frameSeconds)
+            {
+                clock.Step(frameSeconds);
+                _demo.Traffic.AdvanceTicks(clock.LastStepTicks);
+                foreach (var a in _demo.Traffic.LastArrivals) arrivals.Add((a.GuestId, a.Tick, System.Math.Round(a.ArrivalSeconds, 9)));
+                _demo.Lifts.AdvanceLifts(); // what the lift tool does every frame, to the interpolated time
+            }
+
+            return arrivals;
+        }
+
+        static double Distance(MapPoint a, MapPoint b) => System.Math.Sqrt((a.East - b.East) * (a.East - b.East) + (a.North - b.North) * (a.North - b.North));
+    }
+}

@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M5 Step 5.6a — Add the demo resort map (batch)
-- **Milestone:** M5 · NPC movement — In progress (M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 5.7 — Form a boarding queue (owner, 2026-12-27: guest movement is not the focus; keep 5.7–5.9 minimal, defer the 5.10 trials to M13)
+- **Last verified step:** M5 Steps 5.7–5.9 and the M5 gate (batch)
+- **Milestone:** M6 · Decisions and routing — Not started (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Next assignment:** Step 6.1 — Define guest profiles (owner, 2026-12-27: guest movement is not the focus; 5.7–5.9 kept minimal, the 5.10 trials moved to M13)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -70,9 +70,47 @@ the screen through the lift and trail tools, as a player would; sandbox cash, se
 | Visual check | Batch renders (temporary capture script, not committed; `Logs/Verification/m4-gate-loop.png`): draft ending at the lift, overview, top-down loop, run start beside the top station, run end beside the bottom station | Verified (batch) |
 | Not checked | Doing it by hand in the editor; other seeds; skiers actually using the loop (M5–M6) | — |
 
+### M5 gate (closed): "Watch a continuously operating, populated lift and trail with conserved guest counts"
+
+Checked by `GuestLiftLoopTests` (Unity EditMode) on the demo resort (5 lifts, 21 trails, built with the real
+tools), 60 guests, one simulated hour.
+
+| Part | Evidence | Status |
+|---|---|---|
+| Continuously operating, populated | All 5 lifts open the whole hour and carry guests (231, 17, 51, 223 and 171 boardings); at most 21 queueing, 60 riding, 55 skiing at once; 634 loops, every guest 6–17 | Met |
+| Conserved counts | Every tick: queueing = guests in the lift queues, riding = guests on chairs, skiing = moving guests, and expected + queueing + riding + skiing = all 60; every simulated minute no guest is in two places (queue, seat, slope) | Met |
+| No lost guests | No descent ended away from a lift, nobody unloaded without a run, nobody went back to the expected pool after arriving | Met |
+| Frame rate | The same arrivals at 30 and 144 fps with the lift tool advancing chairs every frame | Met |
+| Visual check | Batch renders (temporary capture script, not committed): a queue of 12 in two lanes behind the Starter Double entry; chairs and skiers at the base | Verified (batch) |
+| Not checked | Watching it in the editor by hand; the 100 and 500 guest trials (5.10, moved to M13) | — |
+
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 5.7–5.9 · Queue, board and ride, unload and descend — Verified (batch) · not yet looked at in the editor
+- Kept minimal as the owner asked. 5.7 acceptance (first-in order): `LiftQueueTests` — the queue is first in,
+  first out, a guest is in it once, a guest who leaves is skipped and one who rejoins is last; 25 guests
+  joined in a scrambled id order board in exactly that order, two per chair from seat 0, one chair every
+  6 s. In the game (`GuestLiftLoopTests`), at every tick of an hour on the demo resort, what is left of each
+  queue is the old queue minus its front, then the newcomers.
+- 5.8 acceptance (no occupied seat has two guests): over 3 simulated hours on a busy double (120 guests
+  coming back 95 s after unloading) no seat ever took a second guest and no guest sat on two seats; riders
+  per chair always equal the occupied seats; everyone is in exactly one place; 3,600 boardings = 1,200
+  riders/h, the ideal; boardings are identical whether the lift is advanced once or seven times per tick.
+  Closing stops boarding, everyone aboard unloads, the queue waits, and reopening boards from the front.
+- 5.9 acceptance (three loops without lost guests): 900 descents planned from the 5 demo lifts all end at a
+  lift's queue entry, start at the unload point, run without jumps, enter each trail at a recorded merge or
+  fork and together ski all 21 trails; in an hour every one of 60 guests completed at least six loops with
+  no guest lost (see the M5 gate above).
+- 586/586 EditMode (new: `LiftQueueTests` 5, `GuestLiftLoopTests` 3), PlayMode 6/6, build OK, 0 warnings;
+  setup links the lift tool into guest traffic in both scenes (a second run changes nothing).
+- Known limits: guests choose runs and forks by a seeded draw and queue for the lift at the bottom of their
+  last trail, so they gradually gather on lifts whose runs lead back to themselves (in the demo hour the
+  Summit Express boarded 17); M6 chooses lifts and runs. Riders show as the lift's placeholder rider
+  meshes, not their own figures; arrivals are a fixture (one per open lift per 4 s, nobody leaves);
+  queued guests jump to their place in line; not tried by hand in the editor.
+- D59, D60.
 
 ### 5.6a · Add the demo resort map — Verified (batch) · not yet looked at in the editor
 - Owner request (2026-12-27), outside the original roadmap: a resort modeled relatively 1:1 on a real

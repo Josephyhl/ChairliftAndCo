@@ -13,7 +13,7 @@ namespace ChairliftCo.Tests.EditMode
         static readonly MapFrame Frame = MapFrame.Default;
         static LiftCapacity _double;
 
-        static LiftCapacity Double()
+        internal static LiftCapacity Double()
         {
             if (_double != null) return _double;
             double tan = Math.Tan(20 * Math.PI / 180);

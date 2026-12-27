@@ -307,6 +307,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreSame(guests, traffic.Guests);
             Assert.AreSame(view, traffic.Terrain);
             Assert.AreSame(All<TrailDrawingTool>(Active).Single(), traffic.TrailTool);
+            Assert.AreSame(All<LiftPlacementTool>(Active).Single(), traffic.LiftTool, "Step 5.7: guests queue for and ride the built lifts");
             Assert.AreSame(guests.GetComponent<ChairliftCo.Runtime.Simulation.SimulationClockDriver>(), traffic.Clock);
             Assert.AreEqual(BootstrapSceneSetup.ConiferMaterialPath, AssetDatabase.GetAssetPath(traffic.Material));
             Assert.AreSame(traffic, panels[0].Traffic);

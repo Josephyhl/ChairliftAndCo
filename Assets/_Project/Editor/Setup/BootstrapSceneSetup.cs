@@ -341,7 +341,7 @@ namespace ChairliftCo.Editor.Setup
                 if (panelLinked) panelSerialized.ApplyModifiedPropertiesWithoutUndo();
             }
 
-            // Guest traffic (Step 5.3): clock, roster, trails, terrain heights and the figure material.
+            // Guest traffic (Step 5.3): clock, roster, trails, lifts (5.7), terrain heights and the figure material.
             bool trafficLinked = false;
             var traffic = simulationRoot.GetComponent<GuestTraffic>();
             if (traffic != null)
@@ -350,6 +350,7 @@ namespace ChairliftCo.Editor.Setup
                 trafficLinked |= LinkIfEmpty(trafficSerialized, "clock", simulationRoot.GetComponent<SimulationClockDriver>());
                 trafficLinked |= LinkIfEmpty(trafficSerialized, "guests", guests);
                 trafficLinked |= LinkIfEmpty(trafficSerialized, "trailTool", terrainObject.GetComponent<TrailDrawingTool>());
+                trafficLinked |= LinkIfEmpty(trafficSerialized, "liftTool", terrainObject.GetComponent<LiftPlacementTool>());
                 trafficLinked |= LinkIfEmpty(trafficSerialized, "terrain", terrainObject.GetComponent<TerrainView>());
                 if (trafficSerialized.FindProperty("material").objectReferenceValue == null)
                     trafficLinked |= LinkIfEmpty(trafficSerialized, "material", EnsureConiferMaterial(result));

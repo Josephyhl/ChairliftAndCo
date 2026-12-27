@@ -13,6 +13,9 @@ and the inherited scenario are unchanged.
   and by `tools/verify.sh setup` (which also updates `Bootstrap.unity`). It is the bootstrap scene with
   the terrain set to **Demo resort** (`TerrainView` preset) and the builder added.
 - Turning off **Build On Start** on the builder shows the bare demo map for drawing your own runs.
+- Guests (100 by default) then arrive at the lift queues, ride, unload and ski runs from each top station
+  back to a lift (Steps 5.7–5.9). Until M6 lets guests choose lifts, they gradually gather on the smaller
+  lifts whose runs lead back to themselves; the Summit Express is busiest in the first minutes.
 
 ## Reference
 

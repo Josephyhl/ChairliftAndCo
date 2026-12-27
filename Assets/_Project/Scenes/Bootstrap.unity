@@ -227,11 +227,15 @@ MonoBehaviour:
   clock: {fileID: 227673600}
   guests: {fileID: 227673604}
   trailTool: {fileID: 605959333}
+  liftTool: {fileID: 605959334}
   terrain: {fileID: 605959327}
   material: {fileID: 2100000, guid: 826a94f86ab5e43a19985984674cc379, type: 2}
   speedMetersPerSecond: 8
+  speedByTerrain: 1
+  spacingEnabled: 1
   guestsPerTrail: 12
   departureSpacingSeconds: 4
+  turnsEnabled: 1
 --- !u!1 &605959326
 GameObject:
   m_ObjectHideFlags: 0
@@ -270,6 +274,7 @@ MonoBehaviour:
   material: {fileID: 2100000, guid: 207f6ed2411a0495ebb2ef79fe9210e1, type: 2}
   chunkIntervals: 50
   seed: 20261225
+  preset: 0
   overlayMaterial: {fileID: 2100000, guid: 65b1e1b091e104967a3c836c6c91127a, type: 2}
   slopeWindowMeters: 8
   rockThresholdDegrees: 32

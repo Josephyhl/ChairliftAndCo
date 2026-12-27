@@ -86,7 +86,7 @@ Milestone status: **Verified** (gate checked 2026-12-26, see PROGRESS.md) · est
 
 ## M5 · NPC movement
 
-Milestone status: **In progress** · estimate 10–18 h
+Milestone status: **Verified** (gate checked 2026-12-27 in batch, see PROGRESS.md; 5.10 moved to M13 by the owner) · estimate 10–18 h
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
@@ -97,10 +97,10 @@ Milestone status: **In progress** · estimate 10–18 h
 | 5.5 | Adjust speed by pitch and skill | Verified | `git log --grep 'Step 5.5'` |
 | 5.6 | Add local spacing | Verified | `git log --grep 'Step 5.6:'` |
 | 5.6a | Add the demo resort map (owner request, outside the original plan) | Verified | `git log --grep 'Step 5.6a'` |
-| 5.7 | Form a boarding queue | Planned |  |
-| 5.8 | Board and ride | Planned |  |
-| 5.9 | Unload and descend | Planned |  |
-| 5.10 | Run 100 and 500 guest trials | Planned |  |
+| 5.7 | Form a boarding queue | Verified | `git log --grep 'Step 5.7'` |
+| 5.8 | Board and ride | Verified | `git log --grep 'Step 5.8'` |
+| 5.9 | Unload and descend | Verified | `git log --grep 'Step 5.9'` |
+| 5.10 | Run 100 and 500 guest trials (moved to M13 by the owner, 2026-12-27) | Planned |  |
 
 ## M6 · Decisions and routing
 
@@ -222,7 +222,7 @@ Milestone status: **Planned** · estimate 8–16 h
 | 13.4 | Add distance-based detail | Planned |  |
 | 13.5 | Reduce distant visual updates | Planned |  |
 | 13.6 | Cache routes | Planned |  |
-| 13.7 | Stress increasing loads | Planned |  |
+| 13.7 | Stress increasing loads (includes the 100 and 500 guest trials moved from 5.10) | Planned |  |
 | 13.8 | Run a multi-day soak test | Planned |  |
 
 ## M14 · Demo preparation

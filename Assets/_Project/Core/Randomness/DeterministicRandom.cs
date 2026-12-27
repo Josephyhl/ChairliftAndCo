@@ -24,6 +24,9 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>Each guest's own pace within its skill's speed limits (Step 5.5): affects arrival times.</summary>
         public const ulong GuestSpeed = 9;
+
+        /// <summary>Each guest's choice of run and forks on a descent (Step 5.9): affects routes and so arrival times.</summary>
+        public const ulong GuestRoutes = 10;
     }
 
     /// <summary>
