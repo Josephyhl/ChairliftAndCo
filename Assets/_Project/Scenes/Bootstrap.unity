@@ -361,6 +361,7 @@ MonoBehaviour:
   trailTool: {fileID: 605959333}
   markerMaterial: {fileID: 2100000, guid: 8a949c8be4e1744bdbb40a099bc38d91, type: 2}
   chairMaterial: {fileID: 2100000, guid: 826a94f86ab5e43a19985984674cc379, type: 2}
+  clock: {fileID: 227673600}
   clickSlopPixels: 6
   grabRadiusPixels: 14
 --- !u!1 &740222333

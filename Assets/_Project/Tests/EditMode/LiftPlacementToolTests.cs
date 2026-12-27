@@ -643,6 +643,62 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void Chairs_CirculateWithTheSimulationClock_BetweenTicksToo()
+        {
+            // Step 4.7 in the tool: chairs are drawn where the simulation clock says they are.
+            var clockObject = new GameObject("Test clock");
+            try
+            {
+                var clock = clockObject.AddComponent<ChairliftCo.Runtime.Simulation.SimulationClockDriver>();
+                Start();
+                Click(FreeLower);
+                Click(FreeUpper);
+                Assert.AreEqual(0.0, _tool.CirculationSeconds, "no clock: chairs stand still");
+                _tool.Clock = clock;
+                var set = _tool.Chairs;
+                StringAssert.Contains($" · lap {(int)System.Math.Round(set.LapSeconds) / 60}:", _tool.ChairsLine());
+
+                void Expect(double seconds, string why)
+                {
+                    _tool.UpdateVisuals();
+                    Assert.AreEqual(seconds, _tool.View.ChairSeconds, 1e-9, why);
+                    for (int i = 0; i < set.Count; i++)
+                    {
+                        var pose = set.PoseAt(i, seconds);
+                        var w = MapFrame.Default.MapToWorld(pose.Point, pose.GripElevationMeters);
+                        var at = _tool.View.Chair(i).transform;
+                        Assert.AreEqual((float)w.X, at.position.x, 0.01f, $"{why}: chair {i}");
+                        Assert.AreEqual((float)w.Y, at.position.y, 0.01f, $"{why}: chair {i}");
+                        Assert.AreEqual((float)w.Z, at.position.z, 0.01f, $"{why}: chair {i}");
+                        Assert.AreEqual((float)pose.HeadingEast, at.forward.x, 1e-3f);
+                        Assert.AreEqual((float)pose.HeadingNorth, at.forward.z, 1e-3f);
+                    }
+                }
+
+                Expect(0.0, "at the start");
+                var first = _tool.View.Chair(0).transform.position;
+                clock.Step(1.0);
+                Expect(1.0, "after ten ticks");
+                Assert.AreEqual(set.LineSpeedMetersPerSecond, Vector3.Distance(first, _tool.View.Chair(0).transform.position), 0.05, "one second at line speed");
+                clock.Step(0.05);
+                Assert.AreEqual(10, clock.TickCount, "half a tick is banked, not run");
+                Expect(1.05, "half a tick later, drawn in between");
+                clock.Pause();
+                clock.Step(2.0);
+                Expect(1.05, "paused: chairs hold still");
+                clock.Resume();
+                clock.SetSpeed(10);
+                clock.Step(0.95);
+                Expect(10.55, "at 10× speed");
+            }
+            finally
+            {
+                _tool.Clock = null;
+                Object.DestroyImmediate(clockObject);
+            }
+        }
+
+        [Test]
         public void BuiltTrailEnds_AreCompatible_ButATrailsMiddleIsNot()
         {
             // Build a trail that ends exactly where the lower terminal will go.

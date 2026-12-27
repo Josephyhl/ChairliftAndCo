@@ -71,6 +71,7 @@ namespace ChairliftCo.Runtime.Construction
         readonly List<TowerVisual> _towers = new List<TowerVisual>();
         readonly LineRenderer _unsupported;
         readonly List<MeshRenderer> _chairs = new List<MeshRenderer>();
+        readonly List<ChairPose> _poses = new List<ChairPose>();
         readonly Dictionary<int, Mesh> _chairMeshes = new Dictionary<int, Mesh>();
         GameObject _chairRoot;
         LiftChairSet _chairsShown;
@@ -149,49 +150,64 @@ namespace ChairliftCo.Runtime.Construction
             return mesh;
         }
 
+        /// <summary>Simulation time the chairs were last placed for.</summary>
+        public double ChairSeconds { get; private set; }
+
         /// <summary>
-        /// Shows chairs (or none with null). Chairs move only when the set changes. <paramref name="material"/>
-        /// must use the faceted vertex-color shader.
+        /// Shows chairs (or none with null) where they hang at simulation time <paramref name="seconds"/>.
+        /// Renderers and meshes change only when the set changes; positions whenever the time does.
+        /// <paramref name="material"/> must use the faceted vertex-color shader.
         /// </summary>
-        public void ShowChairs(LiftChairSet set, Material material, MapFrame frame)
+        public void ShowChairs(LiftChairSet set, Material material, MapFrame frame, double seconds = 0.0)
         {
-            int n = set == null || material == null || !Root.activeSelf ? 0 : set.Chairs.Count;
+            int n = set == null || material == null || !Root.activeSelf ? 0 : set.Count;
             if (_chairRoot == null)
             {
                 _chairRoot = new GameObject("Chairs") { hideFlags = HideFlags.DontSave };
                 _chairRoot.transform.SetParent(Root.transform, false);
             }
 
-            if (ReferenceEquals(set, _chairsShown) && n == ChairsShown && ReferenceEquals(material, _chairMaterial)) return;
-            _chairsShown = set;
-            _chairMaterial = material;
-            while (_chairs.Count < n)
+            bool rebuilt = !(ReferenceEquals(set, _chairsShown) && n == ChairsShown && ReferenceEquals(material, _chairMaterial));
+            if (!rebuilt && seconds == ChairSeconds) return;
+            if (rebuilt)
             {
-                var go = new GameObject("Chair " + _chairs.Count) { hideFlags = HideFlags.DontSave };
-                go.transform.SetParent(_chairRoot.transform, false);
-                go.AddComponent<MeshFilter>();
-                var mr = go.AddComponent<MeshRenderer>();
-                mr.shadowCastingMode = ShadowCastingMode.On;
-                mr.receiveShadows = true;
-                _chairs.Add(mr);
+                _chairsShown = set;
+                _chairMaterial = material;
+                while (_chairs.Count < n)
+                {
+                    var go = new GameObject("Chair " + _chairs.Count) { hideFlags = HideFlags.DontSave };
+                    go.transform.SetParent(_chairRoot.transform, false);
+                    go.AddComponent<MeshFilter>();
+                    var mr = go.AddComponent<MeshRenderer>();
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                    _chairs.Add(mr);
+                }
+
+                var mesh = n > 0 ? ChairMesh(set.Preset.Seats) : null;
+                for (int i = 0; i < _chairs.Count; i++)
+                {
+                    var mr = _chairs[i];
+                    bool show = i < n;
+                    if (mr.gameObject.activeSelf != show) mr.gameObject.SetActive(show);
+                    if (!show) continue;
+                    mr.GetComponent<MeshFilter>().sharedMesh = mesh;
+                    mr.sharedMaterial = material;
+                }
+
+                ChairsShown = n;
             }
 
-            var mesh = n > 0 ? ChairMesh(set.Preset.Seats) : null;
-            for (int i = 0; i < _chairs.Count; i++)
+            ChairSeconds = seconds;
+            if (n == 0) return;
+            set.PosesAt(seconds, _poses);
+            for (int i = 0; i < n; i++)
             {
-                var mr = _chairs[i];
-                bool show = i < n;
-                if (mr.gameObject.activeSelf != show) mr.gameObject.SetActive(show);
-                if (!show) continue;
-                var pose = set.Chairs[i];
-                mr.GetComponent<MeshFilter>().sharedMesh = mesh;
-                mr.sharedMaterial = material;
+                var pose = _poses[i];
                 var w = frame.MapToWorld(pose.Point, pose.GripElevationMeters);
                 var facing = new Vector3((float)pose.HeadingEast, 0f, (float)pose.HeadingNorth);
-                mr.transform.SetPositionAndRotation(new Vector3((float)w.X, (float)w.Y, (float)w.Z), Quaternion.LookRotation(facing, Vector3.up));
+                _chairs[i].transform.SetPositionAndRotation(new Vector3((float)w.X, (float)w.Y, (float)w.Z), Quaternion.LookRotation(facing, Vector3.up));
             }
-
-            ChairsShown = n;
         }
         public bool UnsupportedShown => _unsupported.gameObject.activeSelf && Root.activeSelf;
 

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using ChairliftCo.Editor.Setup;
+using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Setup;
 using ChairliftCo.Runtime.Sky;
@@ -178,8 +179,11 @@ namespace ChairliftCo.Tests.EditMode
 
             Assert.IsTrue(result.Saved);
             CollectionAssert.IsEmpty(result.Created);
-            Assert.AreEqual(1, result.Repaired.Count);
+            // The restored driver, and the lift tool relinked to it (its chairs run on that clock).
+            Assert.AreEqual(2, result.Repaired.Count, string.Join("; ", result.Repaired));
+            Assert.IsTrue(result.Repaired.Any(r => r.Contains("linked lift placement tool")), string.Join("; ", result.Repaired));
             Assert.AreEqual(1, All<SimulationClockDriver>(Active).Length);
+            Assert.AreSame(All<SimulationClockDriver>(Active).Single(), All<LiftPlacementTool>(Active).Single().Clock);
             Assert.AreEqual(5, Active.rootCount);
         }
 

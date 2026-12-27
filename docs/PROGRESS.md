@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M4 Step 4.6 — Build seat variants (batch)
+- **Last verified step:** M4 Step 4.7 — Animate circulation (batch)
 - **Milestone:** M4 · Chairlifts — In progress (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M4 Step 4.7 — Animate circulation
+- **Next assignment:** M4 Step 4.8 — Derive dispatch and capacity
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -58,6 +58,31 @@ through the trail tool and selected by clicking with the picking mode, as a play
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 4.7 · Animate circulation — Verified (batch) · not yet looked at in the editor
+- Acceptance: preserve spacing through both turns. `LiftChairTests` (2 new): on two lines (straight up the
+  ramp, and diagonal with towers), for every preset, every chair is followed for a whole lap at the 0.1 s
+  simulation tick. At every tick each chair is exactly one spacing (along the rope) behind the next; each
+  moves at line speed (never faster, and slower only by cutting a corner of the rope, under 4 %); in a turn
+  it is on the bullwheel circle at the terminal line height; its heading changes only by the turn pieces
+  passed; and every chair goes through both strands and both turns. Positions depend only on time: after
+  one headway each chair is where the one ahead was, after one lap every chair is back, also three days in;
+  time zero is where 4.6 hung them.
+- `LiftPlacementToolTests`: without a clock the chairs stand still; with the scene's clock they are drawn at
+  the clock's time — after ten ticks, half a tick later (in between, not snapped to the tick), held while
+  paused, and at 10× speed; one second moves a chair one second at line speed. The chairs line adds the lap
+  time.
+- Default seed, starter line: fixed quad lap 8:44 (87 chairs), express quad 4:22 (43 chairs), double 9:30.
+- Setup links the lift tool to the simulation clock (repair on the existing scene). `BootstrapSceneSetupTests`
+  now expects that relink too when the clock driver is restored.
+- `tools/verify.sh setup all`: EditMode 507/507, PlayMode 5/5, build OK, 0 warnings.
+- Batch captures (temporary script, not committed; `Logs/Verification/step4.7-circulation-captures.png`): top
+  views of the upper and lower turns 2 s apart over one headway (fixed quad), the upper turn with the express
+  quad, and a side view of the top station.
+- Known limits: express chairs do not detach and slow down in the stations yet (they keep line speed all the
+  way round); chairs still hang about 5 m above the load point at the stations (rope height at the
+  terminals, D43); the preview moves only while the lift tool is open, with the simulation clock.
+- D46. Not in this step: dispatch and capacity numbers, loading, cost and building (4.8–4.10).
 
 ### 4.6 · Build seat variants — Verified (batch) · not yet looked at in the editor
 - Acceptance: match visible seats to configured capacity. `LiftChairTests` (4): the three presets (double

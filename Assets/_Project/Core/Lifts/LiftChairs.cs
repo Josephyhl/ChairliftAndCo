@@ -185,30 +185,71 @@ namespace ChairliftCo.Core.Lifts
     }
 
     /// <summary>
-    /// Chairs spread evenly around a cable loop (Step 4.6, still; motion is Step 4.7): as many as fit at the
-    /// preset's spacing (line speed × dispatch interval), spaced evenly so the loop closes, the first at the
-    /// start of the up strand.
+    /// Chairs spread evenly around a cable loop (Step 4.6) and carried round it (Step 4.7): as many as fit
+    /// at the preset's spacing (line speed × dispatch interval), spaced evenly so the loop closes, the first
+    /// at the start of the up strand at time zero. Every chair is clamped to the rope and moves at line
+    /// speed, so at any time each chair is exactly one spacing (measured along the rope) behind the next,
+    /// through the strands and both turns alike. Positions depend only on simulation time.
     /// </summary>
     public sealed class LiftChairSet
     {
         readonly List<ChairPose> _chairs;
 
-        LiftChairSet(LiftPreset preset, LiftCableLoop loop, List<ChairPose> chairs, double spacing)
+        LiftChairSet(LiftPreset preset, LiftCableLoop loop, int count, double spacing)
         {
             Preset = preset;
             Loop = loop;
-            _chairs = chairs;
+            Count = count;
             SpacingMeters = spacing;
+            _chairs = new List<ChairPose>(count);
+            PosesAt(0.0, _chairs);
         }
 
         public LiftPreset Preset { get; }
         public LiftCableLoop Loop { get; }
+        public int Count { get; }
+
+        /// <summary>Where the chairs hang at time zero.</summary>
         public IReadOnlyList<ChairPose> Chairs => _chairs;
 
         /// <summary>Actual spacing along the loop (at least the preset's, so the loop closes evenly).</summary>
         public double SpacingMeters { get; }
 
-        public int SeatCount => _chairs.Count * Preset.Seats;
+        public int SeatCount => Count * Preset.Seats;
+
+        public double LineSpeedMetersPerSecond => Preset.LineSpeedMetersPerSecond;
+
+        /// <summary>Time between two chairs passing the same point (the preset's interval or a little more).</summary>
+        public double HeadwaySeconds => SpacingMeters / LineSpeedMetersPerSecond;
+
+        /// <summary>Time for one chair to go once round the loop.</summary>
+        public double LapSeconds => Loop.LengthMeters / LineSpeedMetersPerSecond;
+
+        /// <summary>Distance along the loop of chair <paramref name="index"/> at a simulation time, within one lap.</summary>
+        public double DistanceAt(int index, double seconds)
+        {
+            if (index < 0 || index >= Count) throw new ArgumentOutOfRangeException(nameof(index));
+            double lap = Loop.LengthMeters;
+            // Travel is reduced to one lap first so long sessions keep their precision.
+            double travel = lap > 0 ? (LineSpeedMetersPerSecond * seconds) % lap : 0.0;
+            double s = (index * SpacingMeters + travel) % lap;
+            return s < 0 ? s + lap : s;
+        }
+
+        /// <summary>Where chair <paramref name="index"/> hangs at a simulation time.</summary>
+        public ChairPose PoseAt(int index, double seconds)
+        {
+            var c = Loop.Sample(DistanceAt(index, seconds));
+            return new ChairPose(index, c.DistanceMeters, c.Point, c.ElevationMeters, c.HeadingEast, c.HeadingNorth, c.Part);
+        }
+
+        /// <summary>Every chair at a simulation time, in index order (fills <paramref name="into"/>, no other allocation).</summary>
+        public void PosesAt(double seconds, List<ChairPose> into)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            into.Clear();
+            for (int k = 0; k < Count; k++) into.Add(PoseAt(k, seconds));
+        }
 
         public static LiftChairSet Place(LiftCableLoop loop, LiftPreset preset)
         {
@@ -216,28 +257,7 @@ namespace ChairliftCo.Core.Lifts
             if (preset == null) throw new ArgumentNullException(nameof(preset));
             double length = loop.LengthMeters;
             int count = Math.Max(1, (int)Math.Floor(length / preset.ChairSpacingMeters));
-            double spacing = length / count;
-            var points = loop.Points;
-            var chairs = new List<ChairPose>(count);
-            int segment = 1;
-            for (int k = 0; k < count; k++)
-            {
-                double s = k * spacing;
-                while (segment < points.Count - 1 && points[segment].DistanceMeters < s) segment++;
-                var a = points[segment - 1];
-                var b = points[segment];
-                double span = b.DistanceMeters - a.DistanceMeters;
-                double t = span > 0 ? Math.Max(0.0, Math.Min(1.0, (s - a.DistanceMeters) / span)) : 0.0;
-                var p = new MapPoint(a.Point.East + (b.Point.East - a.Point.East) * t, a.Point.North + (b.Point.North - a.Point.North) * t);
-                double z = a.ElevationMeters + (b.ElevationMeters - a.ElevationMeters) * t;
-                double he = b.Point.East - a.Point.East, hn = b.Point.North - a.Point.North;
-                double h = Math.Sqrt(he * he + hn * hn);
-                if (h > 0) { he /= h; hn /= h; }
-                else { he = 0; hn = 1; }
-                chairs.Add(new ChairPose(k, s, p, z, he, hn, b.Part));
-            }
-
-            return new LiftChairSet(preset, loop, chairs, spacing);
+            return new LiftChairSet(preset, loop, count, length / count);
         }
     }
 }

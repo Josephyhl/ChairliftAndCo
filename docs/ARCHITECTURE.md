@@ -412,6 +412,14 @@ reference; every model, palette and interface stays original (design doc §1). R
   layout into one vertex-colored mesh (red seats, grey metal) for the faceted shader; the view keeps one
   mesh per seat count and a pool of chair renderers. The tool's preset defaults to the fixed quad and C
   cycles it; the panel adds a chairs line (model, speed, interval, spacing, chair and seat counts).
+- Circulation (Step 4.7): `LiftCableLoop.Sample(distance)` gives the place on the loop at any distance
+  (wrapped to one lap) with its heading. Every chair is clamped to the rope, so chair k is at
+  `k × spacing + line speed × t` along the loop at simulation time t (`LiftChairSet.DistanceAt`, `PoseAt`,
+  `PosesAt`); spacing along the rope is the same on the strands and in both turns, and the state is a
+  function of time alone (no per-chair state to save). `HeadwaySeconds` and `LapSeconds` follow. The tool
+  reads the scene's `SimulationClockDriver` (`clock`, linked by setup) and draws chairs at the clock's
+  elapsed time plus the banked part of the next tick (`CirculationSeconds`), so motion is smooth between
+  fixed ticks, stops when paused and scales with speed; the view moves the pooled chairs each frame.
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -596,6 +604,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D43 | 2026-12-26 | One closed haul-rope loop: up strand on the right looking uphill, down strand on the left, 5 m gauge, horizontal half turns of radius 2.5 m at the terminal line height; parabolic sag of 2 % of the span, kept clear by tower placement (standard 10 m towers, 5 m clearance right at the terminals) | One list of points around the loop is what chairs (4.6–4.7) will travel along; continuity is checkable at both turns; sag and both strands are included in the clearance guarantee instead of being checked after the fact; gauge and sag ratio are editable defaults |
 | D44 | 2026-12-26 | Stations face their line; guests use four anchors on the up-strand side — lower entry behind the station and load in front of the bullwheel, upper unload before the bullwheel and exit off the side — placed by fixed offsets from the footprint | Guests (M5) and the network (M6) get explicit points with facings instead of guessing from geometry; one side for loading and unloading matches the up strand (D43); offsets are editable defaults; mirroring the side is left for later |
 | D45 | 2026-12-26 | Lift models are presets of seats, line speed and dispatch interval (double, fixed quad, express quad); chairs are built from one box layout per seat count, one seat and back per rider, and spaced evenly around the whole loop at speed × interval | Capacity follows from data that 4.8 can price and compare, and visible seats always match it because the mesh is generated from the seat count; one mesh per seat count keeps hundreds of chairs cheap; detachable express chairs only space wider for now — detaching at the stations comes with circulation (4.7) |
+| D46 | 2026-12-26 | Chairs circulate as a pure function of simulation time: all clamped to the rope at line speed, chair k at k × spacing + speed × t along the loop; the view interpolates within the tick; express chairs keep line speed through the stations for now | Spacing through the turns is preserved by construction and testable exactly; nothing per chair needs ticking or saving, and any speed or time skip lands in the same place; detaching (slower chairs, bunching in the stations) changes spacing and is left for when boarding needs it (M6) |
 
 ## Package dependencies
 

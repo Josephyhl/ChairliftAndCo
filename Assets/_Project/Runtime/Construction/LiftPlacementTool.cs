@@ -7,6 +7,7 @@ using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Core.Viewing;
 using ChairliftCo.Runtime.Inspection;
+using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Terrain;
 using ChairliftCo.Runtime.Vegetation;
 using ChairliftCo.Runtime.Viewing;
@@ -48,6 +49,8 @@ namespace ChairliftCo.Runtime.Construction
         [SerializeField] Material markerMaterial;
         [Tooltip("Chair material (ChairliftCo/Faceted Vertex Color, e.g. the conifer material). Created at runtime from the shader when empty.")]
         [SerializeField] Material chairMaterial;
+        [Tooltip("Simulation clock that carries the chairs round the loop; without one they stand still.")]
+        [SerializeField] SimulationClockDriver clock;
         [SerializeField, Min(0f)] float clickSlopPixels = 6f;
         [Tooltip("How close (pixels) the pointer must be to a terminal center to grab it.")]
         [SerializeField, Min(1f)] float grabRadiusPixels = 14f;
@@ -89,6 +92,22 @@ namespace ChairliftCo.Runtime.Construction
         public LiftPlacementSettings Settings => _settings;
 
         public Material ChairMaterial { get => chairMaterial; set => chairMaterial = value; }
+
+        public SimulationClockDriver Clock { get => clock; set => clock = value; }
+
+        /// <summary>
+        /// Simulation time the chairs are drawn at (Step 4.7): the clock's elapsed time plus the fraction of
+        /// the next tick already banked, so motion is smooth between fixed ticks; 0 without a clock.
+        /// </summary>
+        public double CirculationSeconds
+        {
+            get
+            {
+                if (clock == null) return 0.0;
+                var c = clock.Clock;
+                return c.ElapsedSeconds + c.InterpolationAlpha * c.TickDurationSeconds;
+            }
+        }
 
         /// <summary>The lift model being proposed (Step 4.6); C cycles through the design's presets.</summary>
         public LiftPreset Preset
@@ -330,7 +349,7 @@ namespace ChairliftCo.Runtime.Construction
             bool ring = IsActive && Proposal != null && Proposal.IsComplete && !HoveredTerminal.HasValue;
             _markers?.Update(camera, ring ? _hover.Pick : TerrainPick.Invalid(PickFailure.Miss), TerrainPick.Invalid(PickFailure.Miss), IsActive);
             _view?.Update(Report, Proposal != null && Proposal.HasLower, Proposal != null && Proposal.HasUpper, _query, camera, IsActive);
-            if (_view != null && _query != null) _view.ShowChairs(IsActive ? Chairs : null, ChairMaterialResolved, _query.Field.Frame);
+            if (_view != null && _query != null) _view.ShowChairs(IsActive ? Chairs : null, ChairMaterialResolved, _query.Field.Frame, CirculationSeconds);
         }
 
         public void DestroyVisuals()
@@ -380,7 +399,7 @@ namespace ChairliftCo.Runtime.Construction
             }
         }
 
-        /// <summary>"Chairs    Fixed quad · 4 seats · 2.5 m/s · one every 6 s · 15.0 m apart · 87 chairs (348 seats) [C]"; the model alone without a loop.</summary>
+        /// <summary>"Chairs    Fixed quad · 4 seats · 2.5 m/s · one every 6 s · 15.0 m apart · 87 chairs (348 seats) · lap 8:44  [C]"; the model alone without a loop.</summary>
         public string ChairsLine()
         {
             if (!IsActive) return "";
@@ -388,7 +407,9 @@ namespace ChairliftCo.Runtime.Construction
             var p = _preset;
             string model = string.Format(c, "Chairs    {0} · {1} seats · {2:0.0} m/s · one every {3:0} s · {4:0.0} m apart", p.Name, p.Seats, p.LineSpeedMetersPerSecond, p.DispatchIntervalSeconds, p.ChairSpacingMeters);
             var set = Chairs;
-            return set == null ? model + "  [C]" : model + string.Format(c, " · {0} chairs ({1} seats)  [C]", set.Chairs.Count, set.SeatCount);
+            if (set == null) return model + "  [C]";
+            int lap = (int)Math.Round(set.LapSeconds);
+            return model + string.Format(c, " · {0} chairs ({1} seats) · lap {2}:{3:00}  [C]", set.Count, set.SeatCount, lap / 60, lap % 60);
         }
 
         public string StatusLine()

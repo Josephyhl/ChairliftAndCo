@@ -49,6 +49,30 @@ namespace ChairliftCo.Core.Lifts
         public double DistanceMeters { get; }
     }
 
+    /// <summary>A place on the loop between its points: position, elevation and direction of travel.</summary>
+    public readonly struct CableSample
+    {
+        public CableSample(double distanceMeters, MapPoint point, double elevationMeters, double headingEast, double headingNorth, CablePart part)
+        {
+            DistanceMeters = distanceMeters;
+            Point = point;
+            ElevationMeters = elevationMeters;
+            HeadingEast = headingEast;
+            HeadingNorth = headingNorth;
+            Part = part;
+        }
+
+        /// <summary>Distance along the loop from its start, within one lap.</summary>
+        public double DistanceMeters { get; }
+        public MapPoint Point { get; }
+        public double ElevationMeters { get; }
+
+        /// <summary>Unit direction of travel in plan view.</summary>
+        public double HeadingEast { get; }
+        public double HeadingNorth { get; }
+        public CablePart Part { get; }
+    }
+
     /// <summary>
     /// The haul rope as one closed loop (Step 4.4): the up strand on the right of the line and the down
     /// strand on the left, each half the gauge from the center, hanging with each span's sag between the
@@ -104,6 +128,37 @@ namespace ChairliftCo.Core.Lifts
                 for (int i = 1; i < _points.Count; i++) m = Math.Max(m, Gap(_points[i - 1], _points[i]));
                 return m;
             }
+        }
+
+        /// <summary>
+        /// The place at a distance along the loop, wrapped into one lap (negative distances count back from
+        /// the start): interpolated between the two points around it, heading along that piece.
+        /// </summary>
+        public CableSample Sample(double distanceMeters)
+        {
+            double lap = _points[_points.Count - 1].DistanceMeters;
+            double s = lap > 0 ? distanceMeters % lap : 0.0;
+            if (s < 0) s += lap;
+            // First point beyond s: the piece ending there has positive length, so zero-length joins are skipped.
+            int lo = 1, hi = _points.Count - 1;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (_points[mid].DistanceMeters > s) hi = mid;
+                else lo = mid + 1;
+            }
+
+            var a = _points[lo - 1];
+            var b = _points[lo];
+            double span = b.DistanceMeters - a.DistanceMeters;
+            double t = span > 0 ? Math.Max(0.0, Math.Min(1.0, (s - a.DistanceMeters) / span)) : 0.0;
+            var p = new MapPoint(a.Point.East + (b.Point.East - a.Point.East) * t, a.Point.North + (b.Point.North - a.Point.North) * t);
+            double z = a.ElevationMeters + (b.ElevationMeters - a.ElevationMeters) * t;
+            double he = b.Point.East - a.Point.East, hn = b.Point.North - a.Point.North;
+            double h = Math.Sqrt(he * he + hn * hn);
+            if (h > 0) { he /= h; hn /= h; }
+            else { he = 0; hn = 1; }
+            return new CableSample(s, p, z, he, hn, b.Part);
         }
 
         /// <summary>Index of the first point of each part (where it joins the part before).</summary>

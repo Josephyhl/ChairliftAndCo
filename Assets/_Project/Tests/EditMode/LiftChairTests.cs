@@ -11,7 +11,10 @@ using Object = UnityEngine.Object;
 
 namespace ChairliftCo.Tests.EditMode
 {
-    /// <summary>Step 4.6 acceptance: build seat variants — match visible seats to configured capacity.</summary>
+    /// <summary>
+    /// Step 4.6 acceptance: build seat variants — match visible seats to configured capacity.
+    /// Step 4.7 acceptance: animate circulation — preserve spacing through both turns.
+    /// </summary>
     public class LiftChairTests
     {
         static readonly MapFrame Frame = MapFrame.Default;
@@ -97,6 +100,128 @@ namespace ChairliftCo.Tests.EditMode
             }
 
             Assert.Greater(LiftChairSet.Place(loop, LiftPreset.Double).Chairs.Count, LiftChairSet.Place(loop, LiftPreset.ExpressQuad).Chairs.Count * 2 - 1, "express chairs are twice as far apart");
+        }
+
+        static double Dist3(ChairPose a, ChairPose b)
+        {
+            double de = b.Point.East - a.Point.East, dn = b.Point.North - a.Point.North, dz = b.GripElevationMeters - a.GripElevationMeters;
+            return Math.Sqrt(de * de + dn * dn + dz * dz);
+        }
+
+        static IEnumerable<LiftCableLoop> TestLoops()
+        {
+            var q = Ramp();
+            yield return LiftPlacementCheck.Check(new MapPoint(1000, 500), new MapPoint(1000, 1000), q).Cable;
+            yield return LiftPlacementCheck.Check(new MapPoint(900, 450), new MapPoint(1150, 1000), q).Cable;
+        }
+
+        /// <summary>Center (plan), radius and height of a turn, from its two end points (a diameter).</summary>
+        static (double e, double n, double r, double z) Turn(LiftCableLoop loop, CablePart part)
+        {
+            var pts = new List<CablePoint>();
+            foreach (var p in loop.Points) if (p.Part == part) pts.Add(p);
+            int start = loop.StartOf(part);
+            var first = loop.Points[start - 1];
+            var last = pts[pts.Count - 1];
+            double e = (first.Point.East + last.Point.East) / 2, n = (first.Point.North + last.Point.North) / 2;
+            return (e, n, loop.BullwheelRadiusMeters, last.ElevationMeters);
+        }
+
+        [Test]
+        public void Circulation_KeepsEveryChairOneSpacingBehindTheNext_ThroughBothTurns()
+        {
+            foreach (var loop in TestLoops())
+            {
+                Assert.IsNotNull(loop);
+                Assert.AreEqual(loop.LengthMeters, loop.Points[loop.Points.Count - 1].DistanceMeters, 1e-6, "one lap is the loop's length");
+                var upper = Turn(loop, CablePart.UpperTurn);
+                var lower = Turn(loop, CablePart.LowerTurn);
+                foreach (var preset in LiftPreset.All)
+                {
+                    var set = LiftChairSet.Place(loop, preset);
+                    int n = set.Count;
+                    double dt = 0.1;
+                    double step = preset.LineSpeedMetersPerSecond * dt;
+                    double piece = Math.PI * loop.BullwheelRadiusMeters / 24;
+                    double maxTurn = (Math.Floor(step / piece) + 1) * 180.0 / 24 + 0.5;
+                    double minDot = Math.Cos(maxTurn * Math.PI / 180);
+                    var seen = new HashSet<(int, CablePart)>();
+                    var now = new List<ChairPose>();
+                    var next = new List<ChairPose>();
+                    // A whole lap at the simulation tick: every chair goes through both turns.
+                    int ticks = (int)Math.Ceiling(set.LapSeconds / dt) + 1;
+                    set.PosesAt(0, now);
+                    for (int t = 0; t < ticks; t++)
+                    {
+                        double seconds = t * dt;
+                        set.PosesAt(seconds + dt, next);
+                        for (int k = 0; k < n; k++)
+                        {
+                            var c = now[k];
+                            seen.Add((k, c.Part));
+                            // Along the rope, the chair ahead is always exactly one spacing ahead.
+                            double gap = set.DistanceAt((k + 1) % n, seconds) - set.DistanceAt(k, seconds);
+                            if (gap < 0) gap += loop.LengthMeters;
+                            if (n > 1 && Math.Abs(gap - set.SpacingMeters) > 1e-6) Assert.Fail($"{preset.Name} chair {k} at {seconds:0.0} s ({c.Part}): {gap} m behind the next, not {set.SpacingMeters}");
+                            // ...and every chair moves at line speed everywhere, turns included: never farther than
+                            // line speed allows, and short of it only by cutting a corner of the rope (at most where a
+                            // sloping strand meets a level turn, well under 4 %).
+                            double moved = Dist3(c, next[k]);
+                            if (moved > step + 1e-9 || moved < step * 0.96) Assert.Fail($"{preset.Name} chair {k} at {seconds:0.0} s: moved {moved} m in {c.Part}, line speed gives {step}");
+                            // In a turn the chair is on the bullwheel circle at the terminal line height.
+                            if (c.Part == CablePart.UpperTurn || c.Part == CablePart.LowerTurn)
+                            {
+                                var w = c.Part == CablePart.UpperTurn ? upper : lower;
+                                double r = Math.Sqrt((c.Point.East - w.e) * (c.Point.East - w.e) + (c.Point.North - w.n) * (c.Point.North - w.n));
+                                if (Math.Abs(r - w.r) > 0.02) Assert.Fail($"{preset.Name} chair {k}: {r} m from the bullwheel center, radius {w.r}");
+                                if (Math.Abs(c.GripElevationMeters - w.z) > 1e-6) Assert.Fail($"{preset.Name} chair {k}: turns are level");
+                            }
+
+                            // Riders turn smoothly: heading changes only by the turn pieces passed this tick (7.5° each).
+                            double dot = c.HeadingEast * next[k].HeadingEast + c.HeadingNorth * next[k].HeadingNorth;
+                            if (dot < minDot) Assert.Fail($"{preset.Name} chair {k}: heading jump in {c.Part}");
+                        }
+
+                        (now, next) = (next, now);
+                    }
+
+                    for (int k = 0; k < n; k++)
+                    foreach (CablePart part in Enum.GetValues(typeof(CablePart)))
+                        Assert.IsTrue(seen.Contains((k, part)), $"{preset.Name} chair {k} went through {part}");
+                }
+            }
+        }
+
+        [Test]
+        public void Circulation_DependsOnlyOnTime_AndRepeatsEveryHeadway()
+        {
+            var loop = Ramp() is var q ? LiftPlacementCheck.Check(new MapPoint(1000, 500), new MapPoint(1000, 1000), q).Cable : null;
+            foreach (var preset in LiftPreset.All)
+            {
+                var set = LiftChairSet.Place(loop, preset);
+                int n = set.Count;
+                Assert.AreEqual(set.SpacingMeters / preset.LineSpeedMetersPerSecond, set.HeadwaySeconds, 1e-9);
+                Assert.AreEqual(loop.LengthMeters / preset.LineSpeedMetersPerSecond, set.LapSeconds, 1e-9);
+                Assert.GreaterOrEqual(set.HeadwaySeconds, preset.DispatchIntervalSeconds - 1e-9, "never closer than the preset");
+                for (int k = 0; k < n; k++)
+                    Assert.AreEqual(set.Chairs[k].DistanceMeters, set.PoseAt(k, 0).DistanceMeters, 1e-9, "time zero is where 4.6 hung them");
+
+                foreach (double t in new[] { 0.0, 3.3, 47.25, 600.0, 3 * 86400.0 + 0.4 })
+                {
+                    for (int k = 0; k < n; k++)
+                    {
+                        var a = set.PoseAt(k, t + set.HeadwaySeconds);
+                        var b = set.PoseAt((k + 1) % n, t);
+                        Assert.AreEqual(0.0, Dist3(a, b), 1e-4, $"{preset.Name}: after one headway chair {k} is where chair {k + 1} was");
+                        var lap = set.PoseAt(k, t + set.LapSeconds);
+                        Assert.AreEqual(0.0, Dist3(lap, set.PoseAt(k, t)), 1e-4, "after a lap every chair is back");
+                        var again = set.PoseAt(k, t);
+                        Assert.AreEqual(set.PoseAt(k, t).DistanceMeters, again.DistanceMeters, 0.0, "same time, same place");
+                    }
+                }
+
+                Assert.Throws<ArgumentOutOfRangeException>(() => set.PoseAt(n, 0));
+            }
         }
 
         [Test]
