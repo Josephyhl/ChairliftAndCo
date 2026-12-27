@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M3 Step 3.8 — Assign difficulty (batch)
+- **Last verified step:** M3 Step 3.9 — Complete preview, quote, commit and removal (batch)
 - **Milestone:** M3 · Trail construction — In progress (M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M3 Step 3.9 — Complete preview, quote, commit and removal
+- **Next assignment:** M3 gate — draw three distinct runs and inspect their metrics after changing camera angle
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -44,6 +44,42 @@ when the forest is removed and are dark (tree shadows on snow do not count).
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 3.9 · Complete preview, quote, commit and removal — Verified (batch) · not yet looked at in the editor
+- Acceptance: reject invalid paths without side effects — `TrailBuildTests`: each refusal (not enough
+  cash, ends higher than it starts, shorter than 30 m, name already used, runs through the starter top
+  station, bad shape) leaves cash, cash entries, the forest checksum, clearings, trails and surfaces
+  unchanged and keeps the draft; the panel's build line names the reason ("Build     not yet: …").
+- Preview before building (D37): name field (suggested original name, or the player's own; trimmed,
+  ≤ 32 characters, unique ignoring case; any script — the batch capture built "雪狐道"), where the ends
+  connect, cost and daily upkeep, cash, difficulty, profile and the build line. Quote = $1,000 base +
+  $0.60/m² grading + $40 per cleared tree; upkeep $0.02/m² per day (proposed defaults). Cash starts at
+  $50,000 (`ResortFunds` on SimulationRoot, sandbox toggle for unlimited construction).
+- Commit: Enter checks everything first, then spends the quote, clears the trees and adds the trail
+  together; the sign shows the name. Cancelling or leaving still changes nothing.
+- Junctions (D38): a new end point on a built trail's surface snaps to its centerline and records the
+  trail and distance ("starts from Fox Run at 84 m · joins Bunny Hill at 146 m"); a trail that only
+  crosses another stays unconnected. Station sites (base pad, top station) may be left or reached but not
+  crossed; the lift line may be crossed.
+- Built trails: select one with the trail tool off to see name, difficulty, "closed (no lift serves it
+  yet)", traffic "—", profile, width, cost, upkeep and ends; rename it (sign follows) or remove it with a
+  two-click button. Removal is refused while another trail joins it; it removes the surface and sign,
+  keeps the clearing and refunds nothing.
+- Signs (D39, owner request): horizontal panels like real resort signs — difficulty color (black for
+  black and double black), white rounded badge with the symbol, the name in white bold letters, two
+  posts, both faces readable, sized to the name. Letters from an OS font (CJK in the fallback list) with
+  a small depth-tested text shader; sign faces mostly self-lit (vertex alpha in the prop shader) so the
+  white badge stays white in shade. Lift signs (white panel, black pictogram) come with lifts in M4.
+- Typing in a name field mutes tool keys, T, O, I and camera keys (`UiFocus`).
+- Batch capture (temporary script, not committed): four named runs built for $5,518, $4,052, $4,085 and
+  $4,232 (cash $50,000 → $32,113); uphill draft refused; a branch from Fox Run to Bunny Hill built for
+  $4,145; removing Fox Run refused ("Fox Glade joins it — remove that first"); rename to "Bunny Hill
+  Express" shown on its sign.
+- Tests: `TrailNetworkTests` (15), `TrailBuildTests` (13), `TrailSignTests` (6); EditMode 430/430,
+  PlayMode 5/5, build OK, 0 warnings; setup added `ResortFunds`, `Materials/SignText.mat` and the links,
+  then reported up to date.
+- Not checked: the IMGUI name and rename fields and the Remove button by hand in the editor (logic is
+  tested; the panel drawing is not); IME input for Chinese names in a player build.
 
 ### 3.8 · Assign difficulty — Verified (batch) · not yet looked at in the editor
 - Acceptance: test thresholds and display the deciding factor — `TrailDifficultyTests`: 9.99° green,

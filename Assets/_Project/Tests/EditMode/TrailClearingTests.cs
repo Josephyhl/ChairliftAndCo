@@ -296,7 +296,8 @@ namespace ChairliftCo.Tests.EditMode
 
             Assert.AreEqual(1, _tool.BuiltTrails.Count);
             var trail = _tool.BuiltTrails[0];
-            Assert.AreEqual("Trail 1", trail.Name);
+            Assert.AreEqual(TrailNames.Suggestions[0], trail.Name, "built with the suggested name");
+            Assert.AreEqual("Trail 1", trail.Clearing.Name);
             Assert.AreEqual(preview.Count, trail.TreesCleared);
             CollectionAssert.AreEqual(path, trail.Centerline);
             Assert.AreEqual(width, trail.WidthMeters);
@@ -315,7 +316,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.Greater(_tool.BuiltTrailMeshes[0].Mesh.vertexCount, 0);
             Assert.IsTrue(_tool.Draft.IsEmpty);
             Assert.AreEqual(width, _tool.Draft.WidthMeters);
-            StringAssert.Contains("Trail 1 built", _tool.StatusLine());
+            StringAssert.Contains(TrailNames.Suggestions[0] + " built", _tool.StatusLine());
             var pick = _view.Picker.PickAt(path[path.Count / 2], _forest.Exclusions);
             Assert.AreEqual(LandUse.Cleared, pick.Land);
             Assert.AreEqual("Trail 1", pick.ZoneName);

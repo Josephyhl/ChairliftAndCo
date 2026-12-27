@@ -282,8 +282,8 @@ reference; every model, palette and interface stays original (design doc §1). R
   reproduce it. `ClearingPreview` uses the allocation-free `FindCleared(trees, path, width, …)` overload
   (same `ExclusionZone.PathEdgeDistance`); `ForestView.HighlightTrees` draws those trees with a tinted
   material copy by zeroing their matrices in the normal draws. The confirmed trail becomes a `BuiltTrail`
-  with an untinted `TrailRibbonMesh` under "Built trails"; kept by the tool until 3.9, discarded with
-  their clearings when the terrain is rebuilt.
+  with an untinted `TrailRibbonMesh` under "Built trails"; discarded with their clearings when the
+  terrain is rebuilt.
 - Profile (Step 3.7, D35): `TrailMetrics.Compute(path, query)` reads the terrain under every centerline
   sample and reports lengths, drop, descent/climb, average angle, the steepest sustained pitch over a
   rolling `WindowMeters` (30 m, whole length if shorter) of horizontal distance along the trail, the
@@ -295,6 +295,37 @@ reference; every model, palette and interface stays original (design doc §1). R
   the panel. `TrailSigns` (Runtime) builds one vertex-colored sign mesh per level (tree shader) and
   places it with `TryPlacement` (beyond the left edge at the start, facing up the trail);
   `TrailDraftView` shows the draft's sign and colors its centerline; built trails keep theirs.
+- Preview, quote, commit and removal (Step 3.9, D37–D39):
+  - `Core/Economy/Funds`: whole-dollar cash (default $50,000), `TrySpend` all-or-nothing with an entry
+    list, `Unlimited` sandbox. `Runtime/Simulation/ResortFunds` on `SimulationRoot` owns the session's
+    `Funds` (starting cash and sandbox in the Inspector); the tool's `funds` link, else its own default.
+  - `Core/Trails/TrailCost`: `TrailQuote` = base $1,000 + grading $0.60/m² (surface length × width) +
+    $40 per cleared tree; upkeep $0.02/m² per day (proposed defaults in `TrailCostSettings`).
+  - `Core/Trails/TrailNetwork`: built trails with ids, names (`TrailNames`: trimmed, ≤ 32 characters,
+    unique ignoring case; suggestions from an original list, then "Trail N"), `FindAt`, junctions
+    (`TryFindJunction`: nearest centerline point of a trail whose surface covers the point),
+    `Dependents`, and removal refused while another trail joins. `BuiltTrail` gains a mutable `Name`
+    (its clearing keeps "Trail N"), `Quote`, and `Start`/`End` (`TrailEnd`: open, on a trail at a
+    distance along it, or at a station site); `IsOpen` stays false until lifts serve trails.
+  - `Core/Trails/TrailSiteCheck`: station sites are the protected rectangle zones (base pad, top
+    station); a centerline may start in one or end in one but not pass through or lie inside;
+    protected corridors (lift line) and clearings may be crossed.
+  - `TrailDrawingTool`: a new end point (click or drag of the first/last point) on a built trail's
+    surface snaps to its centerline (`SnapToJunction`); `DraftStart`/`DraftFinish`, `Quote`,
+    `EffectiveDraftName` (typed `DraftName` or the suggestion), panel lines `EndsLine`, `QuoteLine`,
+    `BuildLine`. `ConfirmBlocker` order: points, shape, map, length ≥ 30 m, drop > 0, station sites,
+    name, cash. `TryConfirm` checks everything first, then spends, clears and adds together.
+    `RenameTrail` and `RemoveTrail` (surface and sign go; clearing stays; no refund; `TrailRemoved`).
+  - Signs (`TrailSigns`): a horizontal panel on two posts in the difficulty color (black for black and
+    double black) with a white rounded badge holding the symbol and the name in white bold letters on
+    both faces, sized to the name. Letters are glyph quads from a dynamic OS font (CJK fonts in the
+    fallback list) drawn by `Shaders/SignText.shader` (depth-tested, unlit, fogged; material
+    `Materials/SignText.mat` linked by setup). Each sign owns its meshes (`Release`); glyph meshes
+    rebuild when the font atlas does.
+  - Panel: while drawing, a name field and the ends, cost, difficulty, profile and build lines; with the
+    tool off, a selected built trail shows name, difficulty, open status, traffic (— until skiers),
+    profile, width, cost and upkeep, ends, a rename field and a two-click Remove (deferred to the next
+    layout pass). `UiFocus.IsTyping` mutes tool keys, T, O, I and camera keys while a field has focus.
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -408,7 +439,7 @@ reference; every model, palette and interface stays original (design doc §1). R
   `BootstrapSceneSetup.CreateOrUpdate(path)`, batch entry `CreateOrUpdateDefaultScene`.
 - Ensures `Main Camera` (perspective, AudioListener, URP camera data, `OrbitCameraController` pointed at
   the terrain — reconnected if the reference is lost), `Directional Light`
-  (soft shadows, URP light data), `SimulationRoot` (clock driver) and `Terrain` (terrain view with the
+  (soft shadows, URP light data), `SimulationRoot` (clock driver, resort funds) and `Terrain` (terrain view with the
   snow and slope overlay materials, inspection panel linked to the camera, forest view with the conifer
   material) in
   `Assets/_Project/Scenes/Bootstrap.unity`.
@@ -425,6 +456,8 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Flat terrain (`HeightField.Flat`) | Generated mountain, in mesh tests only | Kept as a test fixture; no longer shown in the scene since Step 1.3 |
 | Terrain visible only in Play Mode | Edit-mode terrain preview | When an editing tool needs it (inspection works in Play Mode) |
 | Fixed-step clock with no calendar | Dates, weekends, business hours | M9 (calendar and weather) |
+| `Funds` with a plain entry list, not saved | Ledger with revenue, expenses and reports | M8 (economy), M10 (saving) |
+| Trail removal keeps the clearing and refunds nothing | Regrowth or replanting, salvage | If playtests ask for it |
 | `Assets/Scenes/SampleScene.unity` (template) | Still the only scene in Build Settings | When the bootstrap scene becomes the build entry point |
 | `MapFrame.Default` and `MountainSettings` defaults in code; seed on `TerrainView` | An authored map configuration asset | When the map size or seed must be chosen outside code (new-game setup) |
 
@@ -468,6 +501,9 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D34 | 2026-12-26 | Building a trail clears trees incrementally: a hard-edged path clearing removes exactly the trees within the forest clearance of its corridor, without placing the forest again; trees to be cut are highlighted beforehand | Identical to a full rebuild (tested) but ~20 ms instead of a full placement, and trees elsewhere never move; the preview uses the same distance code, so what is highlighted is what is cut; cancel touches nothing because the draft never changes the forest |
 | D35 | 2026-12-26 | Trail pitch = descent angle along the trail over a rolling 30 m of horizontal distance (far end interpolated), not the terrain's fall-line slope; uphill stretch = a window climbing more than 2°, a warning, not a block | Matches what a skier following the trail meets (a traverse is gentler), so the player can ease a run by routing it; the window keeps one noisy sample from deciding difficulty; short pitches are averaged as designed; uphill is legal while drafting because routes are validated before opening |
 | D36 | 2026-12-26 | Difficulty = the design's provisional bands on the steepest sustained 30 m pitch, then one-level adjustments (narrow corridor under 12 m raises blue and harder); the rating carries its deciding factor and is always shown with its symbol | One readable rule the player can act on (ease the steepest pitch or widen); adjustments stay explicit so obstacles can join later; symbols keep the rating readable without color |
+| D37 | 2026-12-26 | Cash as whole dollars spent all-or-nothing through one `Funds` object; a trail's price is quoted from its surface area and cleared trees, and every check runs before anything changes | A refused or cancelled build cannot leave money, trees and trails out of step (tested for each refusal); prices are proposed defaults to tune in M8; sandbox only lifts the cash check |
+| D38 | 2026-12-26 | Trails connect only where the player puts an end on another trail (it snaps to that centerline and records trail and distance); a trail another one joins cannot be removed; removal keeps the clearing and refunds nothing | Matches the owner's rule that crossings never connect; the graph (M6) can be built from recorded junctions without guessing; nothing dangles after a removal |
+| D39 | 2026-12-26 | Trail signs as named panels like real resort signs (owner): difficulty-colored panel, white badge with the symbol, the player's trail name; letters from an OS font with a small depth-tested text shader instead of TextMesh Pro | Readable, recognisable signs now (still placeholder shapes per D29); OS fonts draw names in any script the player types, Chinese included; no TMP import; lift signs (white panel, black pictogram and text) follow the same builder in M4 |
 
 ## Package dependencies
 

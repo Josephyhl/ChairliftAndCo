@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Core.Vegetation;
 using ChairliftCo.Core.Viewing;
 using ChairliftCo.Runtime.Inspection;
+using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Terrain;
 using ChairliftCo.Runtime.Vegetation;
 using ChairliftCo.Runtime.Viewing;
@@ -21,12 +23,15 @@ namespace ChairliftCo.Runtime.Construction
     /// camera does not pan meanwhile); Backspace/Delete removes the last point; Escape cancels a drag,
     /// then the draft, then leaves the tool. Dragging empty terrain still pans the camera. Enter builds the
     /// trail (Step 3.6): the trees its corridor covers (highlighted while drawing) are cleared, its surface
-    /// stays, and a fresh draft starts.
+    /// stays, and a fresh draft starts. Step 3.9 adds the quote and funds, the player's name for the trail,
+    /// junctions (an end placed on a built trail snaps to its centerline and joins it), protected station
+    /// sites, and renaming and removing built trails.
     /// </summary>
     /// <remarks>
-    /// The draft is plain data: nothing else (trees, money, graph) changes until Enter confirms it, so
-    /// cancelling or leaving the tool discards it with no side effects. Built trails are kept here until
-    /// 3.9 gives them a proper home with cost and removal; a terrain rebuild discards them. While active the tool takes over
+    /// The draft is plain data: nothing else (trees, money, trails) changes until Enter confirms it, so
+    /// cancelling or leaving the tool discards it with no side effects; a refused confirmation changes
+    /// nothing either. Built trails live in <see cref="Network"/> with their surfaces and signs under this
+    /// object; a terrain rebuild discards them. While active the tool takes over
     /// pointer input from <see cref="TerrainPickingMode"/> (disabled meanwhile, restored on exit).
     /// </remarks>
     [DefaultExecutionOrder(200)]
@@ -46,6 +51,10 @@ namespace ChairliftCo.Runtime.Construction
         [SerializeField] Material markerMaterial;
         [Tooltip("Trail surface material (ChairliftCo/Trail Ribbon). Created at runtime from the shader when empty.")]
         [SerializeField] Material ribbonMaterial;
+        [Tooltip("Sign lettering material (ChairliftCo/Sign Text). Created at runtime from the shader when empty.")]
+        [SerializeField] Material signTextMaterial;
+        [Tooltip("The resort's cash that building spends (optional; without it the tool keeps its own default funds).")]
+        [SerializeField] ResortFunds funds;
         [SerializeField, Min(0f)] float clickSlopPixels = 6f;
         [Tooltip("How close (pixels) the pointer must be to a control point to grab it.")]
         [SerializeField, Min(1f)] float grabRadiusPixels = 12f;
@@ -65,17 +74,19 @@ namespace ChairliftCo.Runtime.Construction
         DifficultyRating? _rating;
         TrailSigns _builtSigns;
         readonly List<GameObject> _builtSignObjects = new List<GameObject>();
+        readonly TrailNetwork _network = new TrailNetwork();
+        readonly TrailCostSettings _costs = new TrailCostSettings();
+        Funds _ownFunds;
+        Funds _fundsOverride;
         readonly List<int> _clearingPreview = new List<int>();
         IReadOnlyList<PlacedTree> _previewTrees;
         int _highlightVersion = -1;
         TrailDraft _highlightDraft;
         bool _highlighting;
 
-        readonly List<BuiltTrail> _built = new List<BuiltTrail>();
         readonly List<TrailRibbonMesh> _builtMeshes = new List<TrailRibbonMesh>();
         GameObject _builtRoot;
         TerrainQuery _builtQuery;
-        int _nextTrailId = 1;
         Material _builtMaterial;
         double _preferredWidth = TrailDraft.DefaultWidthMeters;
         TrailDraft _pathDraft;
@@ -94,6 +105,36 @@ namespace ChairliftCo.Runtime.Construction
         public TerrainPickingMode Picking { get => picking; set => picking = value; }
         public Material MarkerMaterial { get => markerMaterial; set => markerMaterial = value; }
         public Material RibbonMaterial { get => ribbonMaterial; set => ribbonMaterial = value; }
+        public Material SignTextMaterial { get => signTextMaterial; set => signTextMaterial = value; }
+        public ResortFunds FundsSource { get => funds; set => funds = value; }
+
+        /// <summary>
+        /// The cash building spends: a value set here (tests), else the linked <see cref="ResortFunds"/>, else
+        /// the tool's own default funds ($50,000).
+        /// </summary>
+        public Funds Funds
+        {
+            get => _fundsOverride ?? (funds != null ? funds.Funds : _ownFunds ??= new Funds());
+            set => _fundsOverride = value;
+        }
+
+        /// <summary>Built trails, their names and junctions.</summary>
+        public TrailNetwork Network => _network;
+
+        /// <summary>Trail prices (proposed defaults from the design's economy section).</summary>
+        public TrailCostSettings CostSettings => _costs;
+
+        /// <summary>Shortest trail that can be built (horizontal centerline length), meters.</summary>
+        public const double MinimumLengthMeters = 30.0;
+
+        /// <summary>
+        /// The name the player typed for the trail being drawn; empty means the suggested name
+        /// (<see cref="TrailNetwork.SuggestName"/>). Cleared after each build.
+        /// </summary>
+        public string DraftName { get; set; } = "";
+
+        /// <summary>The name the draft will be built with.</summary>
+        public string EffectiveDraftName => string.IsNullOrWhiteSpace(DraftName) ? _network.SuggestName() : TrailNames.Normalize(DraftName);
         public float ClickSlopPixels { get => clickSlopPixels; set => clickSlopPixels = Mathf.Max(0f, value); }
         public float GrabRadiusPixels { get => grabRadiusPixels; set => grabRadiusPixels = Mathf.Max(1f, value); }
 
@@ -162,7 +203,30 @@ namespace ChairliftCo.Runtime.Construction
         }
 
         /// <summary>Trails built (confirmed) since the terrain was last built, oldest first.</summary>
-        public IReadOnlyList<BuiltTrail> BuiltTrails => _built;
+        public IReadOnlyList<BuiltTrail> BuiltTrails => _network.Trails;
+
+        /// <summary>What building the draft would cost; null without a two-point draft.</summary>
+        public TrailQuote? Quote
+        {
+            get
+            {
+                var m = Metrics;
+                if (m == null || !m.IsValid || Draft == null || Draft.Count < 2) return null;
+                return TrailCost.Quote(m.SurfaceLengthMeters, Draft.WidthMeters, ClearingPreview.Count, _costs);
+            }
+        }
+
+        /// <summary>What the draft's top connects to (a built trail it starts from, a station site, or nothing); null without a two-point draft.</summary>
+        public TrailEnd? DraftStart => DraftEnd(start: true);
+
+        /// <summary>What the draft's bottom connects to; null without a two-point draft.</summary>
+        public TrailEnd? DraftFinish => DraftEnd(start: false);
+
+        /// <summary>Message about the last removal or rename attempt; empty before the first.</summary>
+        public string LastNetworkMessage { get; private set; } = "";
+
+        /// <summary>Raised after a built trail is removed.</summary>
+        public event Action<TrailDrawingTool, BuiltTrail> TrailRemoved;
 
         /// <summary>Surface meshes of <see cref="BuiltTrails"/> (same order).</summary>
         public IReadOnlyList<TrailRibbonMesh> BuiltTrailMeshes => _builtMeshes;
@@ -199,7 +263,7 @@ namespace ChairliftCo.Runtime.Construction
         void LateUpdate()
         {
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.tKey.wasPressedThisFrame && Application.isFocused)
+            if (keyboard != null && keyboard.tKey.wasPressedThisFrame && Application.isFocused && !UiFocus.IsTyping)
             {
                 if (IsActive) Deactivate();
                 else Activate();
@@ -325,7 +389,13 @@ namespace ChairliftCo.Runtime.Construction
             {
                 if (!_dragEngaged && Vector2.Distance(frame.Position, _dragStart) > clickSlopPixels) _dragEngaged = true;
                 var pick = _hover.Pick;
-                if (_dragEngaged && pick.IsValid) { int v = Draft.Version; Draft.Move(_dragIndex, pick.Point); Notify(v); }
+                if (_dragEngaged && pick.IsValid)
+                {
+                    int v = Draft.Version;
+                    bool end = _dragIndex == 0 || _dragIndex == Draft.Count - 1;
+                    Draft.Move(_dragIndex, end ? SnapToJunction(pick.Point) : pick.Point);
+                    Notify(v);
+                }
             }
 
             if (frame.PrimaryReleased)
@@ -337,7 +407,7 @@ namespace ChairliftCo.Runtime.Construction
                 else if (_click.Release(frame, clickSlopPixels) && _hover.Pick.IsValid)
                 {
                     int v = Draft.Version;
-                    LastAddResult = Draft.Add(_hover.Pick.Point);
+                    LastAddResult = Draft.Add(SnapToJunction(_hover.Pick.Point)); // a new point is always an end
                     Notify(v);
                 }
             }
@@ -353,7 +423,8 @@ namespace ChairliftCo.Runtime.Construction
 
             var camera = ActiveCamera;
             if (IsActive && _markers == null) _markers = new PickMarkers(transform, markerMaterial);
-            if (IsActive && _view == null) _view = new TrailDraftView(transform, _markers.Material, ribbonMaterial);
+            if (IsActive && _view == null) _view = new TrailDraftView(transform, _markers.Material, ribbonMaterial, signTextMaterial);
+            if (_view != null) _view.SignLabel = Draft != null ? EffectiveDraftName : "";
 
             // The hover ring marks where a click adds a point; over a control point the point itself lights up.
             var hover = IsActive && HoveredPoint < 0 ? _hover.Pick : TerrainPick.Invalid(PickFailure.Miss);
@@ -399,7 +470,43 @@ namespace ChairliftCo.Runtime.Construction
             var corridor = Corridor;
             if (path.CrossesItself || corridor.SelfIntersects) return "fix the shape first" + ShapeNote(path, corridor);
             if (corridor.EdgeLeavesMap) return "keep the trail on the map";
+            if (path.LengthMeters < MinimumLengthMeters) return string.Format(CultureInfo.InvariantCulture, "make it at least {0:0} m long", MinimumLengthMeters);
+            var metrics = Metrics;
+            if (metrics == null || !metrics.IsValid) return "add at least two points";
+            if (metrics.VerticalDropMeters <= 0.0) return "it ends higher than it starts — draw it downhill";
+            var site = TrailSiteCheck.Check(path.Points, _forest != null ? _forest.Exclusions : null);
+            if (site.Blocker != null) return "it " + site.Blocker;
+            string name = _network.NameProblem(EffectiveDraftName);
+            if (name != null) return name;
+            var quote = Quote;
+            var funds = Funds;
+            if (quote.HasValue && !funds.CanAfford(quote.Value.Total))
+                return "needs " + Funds.Format(quote.Value.Total) + ", have " + Funds.Format(funds.Balance);
             return null;
+        }
+
+        TrailEnd? DraftEnd(bool start)
+        {
+            var path = Path;
+            if (path == null || Draft.Count < 2 || path.Points.Count < 2) return null;
+            var point = start ? Draft.Points[0] : Draft.Points[Draft.Count - 1];
+            if (_network.TryFindJunction(point, out var junction) && Distance(junction.Point, point) <= JunctionToleranceMeters) return junction;
+            var site = TrailSiteCheck.Check(path.Points, _forest != null ? _forest.Exclusions : null);
+            string station = start ? site.StartsAt : site.EndsAt;
+            var end = start ? path.Points[0] : path.Points[path.Points.Count - 1];
+            return station != null ? TrailEnd.AtStation(station, end) : TrailEnd.Open(end);
+        }
+
+        /// <summary>How far a draft end may sit from a built centerline and still count as joining it, meters.</summary>
+        public const double JunctionToleranceMeters = 0.5;
+
+        /// <summary>A point on a built trail's surface moves to its centerline (a junction); elsewhere it stays.</summary>
+        public MapPoint SnapToJunction(MapPoint point) => _network.TryFindJunction(point, out var junction) ? junction.Point : point;
+
+        static double Distance(MapPoint a, MapPoint b)
+        {
+            double de = a.East - b.East, dn = a.North - b.North;
+            return Math.Sqrt(de * de + dn * dn);
         }
 
         /// <summary>
@@ -416,20 +523,32 @@ namespace ChairliftCo.Runtime.Construction
                 return null;
             }
 
+            // Everything was checked above: from here the trail, its trees and its cost go together.
             var path = Path;
-            int id = _nextTrailId++;
+            var quote = Quote.Value;
+            var start = DraftStart.Value;
+            var finish = DraftFinish.Value;
+            string name = EffectiveDraftName;
+            if (!Funds.TrySpend(quote.Total, "Trail: " + name))
+            {
+                LastConfirmMessage = "can't build: needs " + Funds.Format(quote.Total) + ", have " + Funds.Format(Funds.Balance);
+                return null;
+            }
+
+            int id = _network.TakeId();
             var zone = ExclusionZone.Path(BuiltTrail.ClearingName(id), ExclusionKind.Clearing, path.Points, Draft.WidthMeters, 0.0);
             if (_highlighting && _forest != null) _forest.ClearHighlight();
             _highlighting = false;
             int cleared = _forest != null ? _forest.ClearTrees(zone) : 0;
             var rating = _rating ?? TrailDifficulty.Rate(_metrics.ToProfile(), Draft.WidthMeters, _difficulty);
-            var trail = new BuiltTrail(id, Draft.Points, path.Points, Draft.WidthMeters, zone, cleared, _metrics.ToProfile(), rating);
-            _built.Add(trail);
+            var trail = new BuiltTrail(id, Draft.Points, path.Points, Draft.WidthMeters, zone, cleared, _metrics.ToProfile(), rating, name, quote, start, finish);
+            _network.Add(trail);
             _builtQuery = _query;
             AddBuiltMesh(trail);
-            AddBuiltSign(trail);
-            LastConfirmMessage = string.Format(CultureInfo.InvariantCulture, "{0} built: {1} {2}, {3:0} m, drop {4:0} m, {5:0} m wide, {6} tree{7} cleared",
-                trail.Name, rating.Symbol, rating.Name, trail.Profile.SurfaceLengthMeters, trail.Profile.VerticalDropMeters, trail.WidthMeters, cleared, cleared == 1 ? "" : "s");
+            AddBuiltSign(trail, path.Points, _corridor.Left, _corridor.Right);
+            LastConfirmMessage = string.Format(CultureInfo.InvariantCulture, "{0} built for {1}: {2} {3}, {4:0} m, drop {5:0} m, {6:0} m wide, {7} tree{8} cleared",
+                trail.Name, Funds.Format(quote.Total), rating.Symbol, rating.Name, trail.Profile.SurfaceLengthMeters, trail.Profile.VerticalDropMeters, trail.WidthMeters, cleared, cleared == 1 ? "" : "s");
+            DraftName = "";
 
             var fresh = new TrailDraft(_query.Field.Frame);
             fresh.SetWidth(_preferredWidth);
@@ -457,25 +576,92 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             var mesh = new TrailRibbonMesh(_builtRoot.transform, material);
-            mesh.GameObject.name = trail.Name;
+            mesh.GameObject.name = BuiltTrail.ClearingName(trail.Id);
             mesh.SetTint(Color.white);
             mesh.Apply(_ribbon, trail.WidthMeters);
             _builtMeshes.Add(mesh);
         }
 
-        void AddBuiltSign(BuiltTrail trail)
+        void AddBuiltSign(BuiltTrail trail, IReadOnlyList<MapPoint> centerline, IReadOnlyList<MapPoint> left, IReadOnlyList<MapPoint> right)
         {
-            if (_builtSigns == null) _builtSigns = new TrailSigns();
-            if (_builtSigns.Material == null || !TrailSigns.TryPlacement(_path, _corridor, _query, out var position, out float yaw)) return;
-            var sign = _builtSigns.Create(_builtRoot.transform, trail.Name + " sign");
-            _builtSigns.Place(sign, trail.Difficulty.Level, position, yaw);
-            _builtSignObjects.Add(sign);
+            if (_builtSigns == null) _builtSigns = new TrailSigns(null, signTextMaterial);
+            GameObject sign = null;
+            if (_builtSigns.Material != null && TrailSigns.TryPlacement(centerline, left, right, _query, out var position, out float yaw))
+            {
+                sign = _builtSigns.Create(_builtRoot.transform, BuiltTrail.ClearingName(trail.Id) + " sign");
+                _builtSigns.Place(sign, trail.Difficulty.Level, trail.Name, position, yaw);
+            }
+
+            _builtSignObjects.Add(sign); // same order as the trails; null if it could not be placed
+        }
+
+        /// <summary>Sign maker of the built trails' signs (to read what they show); null before the first build.</summary>
+        public TrailSigns BuiltSigns => _builtSigns;
+
+        /// <summary>
+        /// Renames a built trail and its sign. Returns why not (nothing changed), or null.
+        /// </summary>
+        public string RenameTrail(int id, string name)
+        {
+            string problem = _network.Rename(id, name);
+            if (problem != null)
+            {
+                LastNetworkMessage = "can't rename: " + problem;
+                return problem;
+            }
+
+            var trail = _network.Find(id);
+            int index = IndexOf(id);
+            var sign = index >= 0 ? _builtSignObjects[index] : null;
+            if (sign != null) _builtSigns.Place(sign, trail.Difficulty.Level, trail.Name, sign.transform.position, sign.transform.eulerAngles.y);
+            LastNetworkMessage = "renamed to " + trail.Name;
+            return null;
+        }
+
+        /// <summary>Why a built trail cannot be removed now, or null.</summary>
+        public string RemovalBlocker(int id) => _network.RemovalBlocker(id);
+
+        /// <summary>
+        /// Removes a built trail: its surface, sign and network entry go; the cleared trees stay cleared
+        /// (felled trees do not grow back) and nothing is refunded. Refused, changing nothing, while another
+        /// trail joins it. Returns why not, or null.
+        /// </summary>
+        public string RemoveTrail(int id)
+        {
+            var trail = _network.Find(id);
+            string blocker = _network.RemovalBlocker(id);
+            if (blocker != null)
+            {
+                LastNetworkMessage = "can't remove: " + blocker;
+                return blocker;
+            }
+
+            int index = IndexOf(id);
+            _network.Remove(id);
+            if (index >= 0)
+            {
+                _builtMeshes[index].Destroy();
+                _builtMeshes.RemoveAt(index);
+                if (_builtSignObjects[index] != null) _builtSigns.Release(_builtSignObjects[index]);
+                _builtSignObjects.RemoveAt(index);
+            }
+
+            LastNetworkMessage = trail.Name + " removed (its clearing stays)";
+            TrailRemoved?.Invoke(this, trail);
+            return null;
+        }
+
+        int IndexOf(int id)
+        {
+            var trails = _network.Trails;
+            for (int i = 0; i < trails.Count; i++) if (trails[i].Id == id) return i;
+            return -1;
         }
 
         /// <summary>Built trails belong to the terrain they were built on; a rebuilt terrain discards them.</summary>
         void SyncBuiltWithTerrain()
         {
-            if (_built.Count == 0) return;
+            if (_network.Count == 0) return;
             var query = terrain != null ? terrain.Query : null;
             if (ReferenceEquals(query, _builtQuery)) return;
             DiscardBuilt(removeClearings: true);
@@ -485,16 +671,13 @@ namespace ChairliftCo.Runtime.Construction
         {
             var forest = terrain != null ? terrain.GetComponent<ForestView>() : null;
             if (removeClearings && forest != null)
-                foreach (var trail in _built) forest.RemoveClearing(trail.Name);
+                foreach (var trail in _network.Trails) forest.RemoveClearing(trail.Clearing.Name);
             foreach (var mesh in _builtMeshes) mesh.Destroy();
             _builtMeshes.Clear();
             _builtSignObjects.Clear(); // children of the built root, destroyed with it
-            if (!removeClearings)
-            {
-                _builtSigns?.Destroy();
-                _builtSigns = null;
-            }
-            _built.Clear();
+            _builtSigns?.Destroy();
+            _builtSigns = null;
+            _network.Clear();
             _builtQuery = null;
             if (_builtRoot != null)
             {
@@ -537,6 +720,57 @@ namespace ChairliftCo.Runtime.Construction
             return string.Format(CultureInfo.InvariantCulture, "Trail     {0} point{1}, {2:0} m, {3:0} m wide{4}{5}{6}{7}{8}",
                 Draft.Count, Draft.Count == 1 ? "" : "s", path != null ? path.LengthMeters : 0.0, Draft.WidthMeters, clearing,
                 IsDragging ? "  · moving point " + (_dragIndex + 1) : "", ShapeNote(path, corridor), last, refused);
+        }
+
+        /// <summary>
+        /// Cost readout of the draft for the panel: "Cost      $10,760 (base $1,000 · grading $7,200 · 64 trees $2,560) · upkeep $240/day · cash $50,000";
+        /// empty without a two-point draft.
+        /// </summary>
+        public string QuoteLine()
+        {
+            if (!IsActive || Draft == null || Draft.Count < 2) return "";
+            var quote = Quote;
+            if (!quote.HasValue) return "";
+            var q = quote.Value;
+            var funds = Funds;
+            return string.Format(CultureInfo.InvariantCulture, "Cost      {0} (base {1} · grading {2} · {3} tree{4} {5}) · upkeep {6}/day · cash {7}{8}",
+                Funds.Format(q.Total), Funds.Format(q.BaseCost), Funds.Format(q.Grading), q.Trees, q.Trees == 1 ? "" : "s", Funds.Format(q.Clearing),
+                Funds.Format(q.DailyMaintenance), funds.Unlimited ? "unlimited (sandbox)" : Funds.Format(funds.Balance),
+                !funds.CanAfford(q.Total) ? "  · not enough cash" : "");
+        }
+
+        /// <summary>"Build     Enter to build" or "Build     not yet: …" for the panel; empty without a two-point draft.</summary>
+        public string BuildLine()
+        {
+            if (!IsActive || Draft == null || Draft.Count < 2) return "";
+            string blocker = ConfirmBlocker();
+            return blocker == null ? "Build     ready — Enter builds " + EffectiveDraftName : "Build     not yet: " + blocker;
+        }
+
+        /// <summary>Where the draft's ends connect: "Ends      starts from Fox Run · ends at the Base pad"; empty without a two-point draft.</summary>
+        public string EndsLine()
+        {
+            if (!IsActive || Draft == null || Draft.Count < 2) return "";
+            var start = DraftStart;
+            var finish = DraftFinish;
+            if (!start.HasValue || !finish.HasValue) return "";
+            return "Ends      " + DescribeEnd(start.Value, true, _network) + " · " + DescribeEnd(finish.Value, false, _network);
+        }
+
+        /// <summary>"starts from Fox Run", "ends at the Base pad", "top on open snow".</summary>
+        public static string DescribeEnd(TrailEnd end, bool start, TrailNetwork network)
+        {
+            switch (end.Kind)
+            {
+                case TrailEndKind.Trail:
+                    var other = network != null ? network.Find(end.TrailId) : null;
+                    string name = other != null ? other.Name : BuiltTrail.ClearingName(end.TrailId);
+                    return (start ? "starts from " : "joins ") + name + string.Format(CultureInfo.InvariantCulture, " at {0:0} m", end.DistanceMeters);
+                case TrailEndKind.Station:
+                    return (start ? "starts at the " : "ends at the ") + end.StationName;
+                default:
+                    return start ? "top on open snow" : "bottom on open snow";
+            }
         }
 
         /// <summary>Profile readout of the draft for the panel; empty without a two-point draft.</summary>
@@ -582,7 +816,7 @@ namespace ChairliftCo.Runtime.Construction
             return "";
         }
 
-        public const string HintLine = "          click add · drag move · [ ] width · Enter build · Backspace undo · Esc cancel · T exit";
+        public const string HintLine = "          click add · drag move · [ ] width · Enter build · Backspace undo · Esc cancel · T exit\n          start or end a point on a built trail to join it";
 
         int FindPointUnder(in PointerFrame frame, Camera camera)
         {

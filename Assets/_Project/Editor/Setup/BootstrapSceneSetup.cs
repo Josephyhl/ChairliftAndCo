@@ -91,6 +91,7 @@ namespace ChairliftCo.Editor.Setup
 
         /// <summary>Groomed trail surface material (Step 3.5), created if missing.</summary>
         public const string TrailRibbonMaterialPath = "Assets/_Project/Materials/TrailRibbon.mat";
+        public const string SignTextMaterialPath = "Assets/_Project/Materials/SignText.mat";
 
         [MenuItem(MenuPath, priority = 0)]
         static void CreateOrUpdateFromMenu()
@@ -270,6 +271,7 @@ namespace ChairliftCo.Editor.Setup
         {
             var go = EnsureObject(scene, SimulationRootId, SimulationRootName, result, out bool createdObject);
             EnsureComponent<SimulationClockDriver>(go, createdObject, result, out _);
+            EnsureComponent<ResortFunds>(go, createdObject, result, out _);
         }
 
         static void EnsureTerrain(Scene scene, BootstrapSetupResult result)
@@ -445,6 +447,10 @@ namespace ChairliftCo.Editor.Setup
                 linked |= LinkIfEmpty(serialized, "markerMaterial", EnsurePickMarkerMaterial(result));
             if (serialized.FindProperty("ribbonMaterial").objectReferenceValue == null)
                 linked |= LinkIfEmpty(serialized, "ribbonMaterial", EnsureTrailRibbonMaterial(result));
+            if (serialized.FindProperty("signTextMaterial").objectReferenceValue == null)
+                linked |= LinkIfEmpty(serialized, "signTextMaterial", EnsureSignTextMaterial(result));
+            var simulationRoot = EnsureObject(scene, SimulationRootId, SimulationRootName, result, out _);
+            linked |= LinkIfEmpty(serialized, "funds", simulationRoot.GetComponent<ResortFunds>());
             if (linked) serialized.ApplyModifiedPropertiesWithoutUndo();
 
             var panel = terrainObject.GetComponent<TerrainInspectionPanel>();
@@ -513,6 +519,29 @@ namespace ChairliftCo.Editor.Setup
             AssetDatabase.CreateAsset(material, TrailRibbonMaterialPath);
             AssetDatabase.SaveAssets();
             result?.Created.Add(TrailRibbonMaterialPath);
+            return material;
+        }
+
+        /// <summary>Loads the sign lettering material, creating it from the sign text shader if it does not exist.</summary>
+        public static Material EnsureSignTextMaterial(BootstrapSetupResult result = null)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(SignTextMaterialPath);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            var shader = Shader.Find(TrailSigns.TextShaderName);
+            if (shader == null)
+            {
+                throw new InvalidOperationException($"Shader '{TrailSigns.TextShaderName}' not found; cannot create the sign text material.");
+            }
+
+            var material = new Material(shader) { name = "SignText" };
+            EnsureFolder(SignTextMaterialPath.Substring(0, SignTextMaterialPath.LastIndexOf('/')));
+            AssetDatabase.CreateAsset(material, SignTextMaterialPath);
+            AssetDatabase.SaveAssets();
+            result?.Created.Add(SignTextMaterialPath);
             return material;
         }
 

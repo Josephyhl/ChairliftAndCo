@@ -4,14 +4,60 @@ using ChairliftCo.Core.Spatial;
 
 namespace ChairliftCo.Core.Trails
 {
+    /// <summary>What one end of a trail touches.</summary>
+    public enum TrailEndKind
+    {
+        /// <summary>Open terrain: the end connects to nothing.</summary>
+        Open,
+
+        /// <summary>A junction on another built trail's centerline (a fork at the start, a merge at the end).</summary>
+        Trail,
+
+        /// <summary>A protected station site (the base pad, a top station).</summary>
+        Station,
+    }
+
+    /// <summary>One end of a trail and what it connects to.</summary>
+    public readonly struct TrailEnd
+    {
+        TrailEnd(TrailEndKind kind, int trailId, double distanceMeters, string stationName, MapPoint point)
+        {
+            Kind = kind;
+            TrailId = trailId;
+            DistanceMeters = distanceMeters;
+            StationName = stationName;
+            Point = point;
+        }
+
+        public TrailEndKind Kind { get; }
+
+        /// <summary>The trail joined (0 unless <see cref="Kind"/> is <see cref="TrailEndKind.Trail"/>).</summary>
+        public int TrailId { get; }
+
+        /// <summary>Horizontal distance of the junction along the joined trail's centerline from its start.</summary>
+        public double DistanceMeters { get; }
+
+        /// <summary>The station site's zone name (null unless <see cref="Kind"/> is <see cref="TrailEndKind.Station"/>).</summary>
+        public string StationName { get; }
+
+        public MapPoint Point { get; }
+
+        public bool IsJunction => Kind == TrailEndKind.Trail;
+
+        public static TrailEnd Open(MapPoint point) => new TrailEnd(TrailEndKind.Open, 0, 0.0, null, point);
+        public static TrailEnd OnTrail(int trailId, double distanceMeters, MapPoint point) => new TrailEnd(TrailEndKind.Trail, trailId, distanceMeters, null, point);
+        public static TrailEnd AtStation(string stationName, MapPoint point) => new TrailEnd(TrailEndKind.Station, 0, 0.0, stationName, point);
+    }
+
     /// <summary>
     /// A trail the player confirmed (Step 3.6): its control points, smoothed centerline and width, frozen
-    /// at confirmation, the clearing that removed its trees, its profile (3.7) and difficulty (3.8). Cost,
-    /// removal and graph edges join it in 3.9 and M6.
+    /// at confirmation, the clearing that removed its trees, its profile (3.7), difficulty (3.8), and its
+    /// name, price and end connections (3.9). Graph edges join it in M6.
     /// </summary>
     public sealed class BuiltTrail
     {
-        public BuiltTrail(int id, IReadOnlyList<MapPoint> controlPoints, IReadOnlyList<MapPoint> centerline, double widthMeters, ExclusionZone clearing, int treesCleared, TrailProfile profile = default, DifficultyRating difficulty = default)
+        public BuiltTrail(int id, IReadOnlyList<MapPoint> controlPoints, IReadOnlyList<MapPoint> centerline, double widthMeters, ExclusionZone clearing, int treesCleared,
+            TrailProfile profile = default, DifficultyRating difficulty = default, string name = null, TrailQuote quote = default, TrailEnd? start = null, TrailEnd? end = null)
         {
             if (controlPoints == null) throw new ArgumentNullException(nameof(controlPoints));
             if (centerline == null) throw new ArgumentNullException(nameof(centerline));
@@ -24,15 +70,22 @@ namespace ChairliftCo.Core.Trails
             TreesCleared = treesCleared;
             Profile = profile;
             Difficulty = difficulty;
+            Name = string.IsNullOrWhiteSpace(name) ? ClearingName(id) : TrailNames.Normalize(name);
+            Quote = quote;
+            Start = start ?? TrailEnd.Open(Centerline[0]);
+            End = end ?? TrailEnd.Open(Centerline[Centerline.Count - 1]);
         }
 
         public int Id { get; }
-        public string Name => ClearingName(Id);
+
+        /// <summary>The player's name for the trail (shown on its sign); change it through <see cref="TrailNetwork.Rename"/>.</summary>
+        public string Name { get; internal set; }
+
         public IReadOnlyList<MapPoint> ControlPoints { get; }
         public IReadOnlyList<MapPoint> Centerline { get; }
         public double WidthMeters { get; }
 
-        /// <summary>The hard-edged path clearing (kind <see cref="ExclusionKind.Clearing"/>) along the centerline.</summary>
+        /// <summary>The hard-edged path clearing (kind <see cref="ExclusionKind.Clearing"/>) along the centerline, named <see cref="ClearingName"/>.</summary>
         public ExclusionZone Clearing { get; }
 
         public int TreesCleared { get; }
@@ -43,7 +96,17 @@ namespace ChairliftCo.Core.Trails
         /// <summary>Difficulty at confirmation, with its deciding factor.</summary>
         public DifficultyRating Difficulty { get; }
 
-        /// <summary>Name of a trail's clearing (and the land it shows as when inspected).</summary>
+        /// <summary>What it cost to build and costs per day to keep.</summary>
+        public TrailQuote Quote { get; }
+
+        /// <summary>What the top and bottom connect to.</summary>
+        public TrailEnd Start { get; }
+        public TrailEnd End { get; }
+
+        /// <summary>Whether the trail is open to skiers: always false until lifts serve trails (M4–M6).</summary>
+        public bool IsOpen => false;
+
+        /// <summary>Name of a trail's clearing (and its default name): "Trail 7". Stays fixed when the trail is renamed.</summary>
         public static string ClearingName(int id) => "Trail " + id;
 
         static MapPoint[] Copy(IReadOnlyList<MapPoint> points)

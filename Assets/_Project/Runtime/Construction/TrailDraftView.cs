@@ -12,7 +12,7 @@ namespace ChairliftCo.Runtime.Construction
     /// cool-tinted while it is a draft), both edges of its corridor (3.4) and a faint centerline (the
     /// smoothed path, 3.3) just above it; red over the stretches where the corridor intersects itself; amber
     /// along the centerline where it climbs for a sustained stretch (3.7); the centerline in the difficulty
-    /// color and the difficulty sign at the top (3.8); a
+    /// color and the trail sign at the top (3.8; a named panel since 3.9); a
     /// ring at each control point (start green, the point under the pointer or being dragged orange). No
     /// colliders; it never intercepts picking.
     /// </summary>
@@ -37,8 +37,11 @@ namespace ChairliftCo.Runtime.Construction
         static readonly int ColorId = Shader.PropertyToID("_Color");
 
         readonly Material _material;
-        readonly TrailSigns _signs = new TrailSigns();
+        readonly TrailSigns _signs;
         GameObject _sign;
+        DifficultyLevel _signLevel;
+        Vector3 _signPosition;
+        float _signYaw;
         DifficultyLevel? _centerLevel;
         readonly Material _ribbonMaterial;
         readonly bool _ownsRibbonMaterial;
@@ -58,9 +61,10 @@ namespace ChairliftCo.Runtime.Construction
         int _builtVersion = -1;
         TrailDraft _builtDraft;
 
-        public TrailDraftView(Transform parent, Material material, Material ribbonMaterial = null)
+        public TrailDraftView(Transform parent, Material material, Material ribbonMaterial = null, Material signTextMaterial = null)
         {
             _material = material;
+            _signs = new TrailSigns(null, signTextMaterial);
             _ribbonMaterial = ribbonMaterial;
             if (_ribbonMaterial == null)
             {
@@ -84,6 +88,12 @@ namespace ChairliftCo.Runtime.Construction
 
         /// <summary>The difficulty sign at the draft's top; null until a two-point draft is rated.</summary>
         public GameObject Sign => _sign;
+
+        /// <summary>Sign maker of the draft's sign (to read what it shows).</summary>
+        public TrailSigns Signs => _signs;
+
+        /// <summary>Name shown on the draft's sign (the name the trail will get).</summary>
+        public string SignLabel { get; set; } = "";
 
         /// <summary>Level the sign and centerline show; null without a rating.</summary>
         public DifficultyLevel? ShownLevel => _centerLevel;
@@ -121,6 +131,7 @@ namespace ChairliftCo.Runtime.Construction
             if (!show) return;
 
             if (!ReferenceEquals(draft, _builtDraft) || draft.Version != _builtVersion) Rebuild(draft, path, corridor, ribbon, metrics, rating, query);
+            if (_sign != null && _sign.activeSelf && _signs.LabelOf(_sign) != (SignLabel ?? "")) _signs.Place(_sign, _signLevel, SignLabel, _signPosition, _signYaw);
 
             float nearest = float.MaxValue;
             var cameraPosition = camera.transform.position;
@@ -161,9 +172,12 @@ namespace ChairliftCo.Runtime.Construction
 
             if (level.HasValue && TrailSigns.TryPlacement(path, corridor, query, out var signPosition, out float signYaw) && _signs.Material != null)
             {
-                if (_sign == null) _sign = _signs.Create(Root.transform, "Difficulty sign");
+                if (_sign == null) _sign = _signs.Create(Root.transform, "Trail sign");
                 if (!_sign.activeSelf) _sign.SetActive(true);
-                _signs.Place(_sign, level.Value, signPosition, signYaw);
+                _signLevel = level.Value;
+                _signPosition = signPosition;
+                _signYaw = signYaw;
+                _signs.Place(_sign, level.Value, SignLabel, signPosition, signYaw);
             }
             else if (_sign != null && _sign.activeSelf)
             {

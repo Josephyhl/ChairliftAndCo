@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+
+namespace ChairliftCo.Core.Economy
+{
+    /// <summary>One charge against the resort's cash: what it paid for, how much and the balance after.</summary>
+    public readonly struct FundsEntry
+    {
+        public FundsEntry(string description, long amount, long balanceAfter)
+        {
+            Description = description;
+            Amount = amount;
+            BalanceAfter = balanceAfter;
+        }
+
+        public string Description { get; }
+
+        /// <summary>Whole dollars spent (positive) or received (negative).</summary>
+        public long Amount { get; }
+
+        public long BalanceAfter { get; }
+    }
+
+    /// <summary>
+    /// The resort's cash in whole dollars (Step 3.9). Construction spends it all at once or not at all, so a
+    /// refused purchase leaves the balance and the record untouched. In sandbox mode (<see cref="Unlimited"/>)
+    /// every purchase is affordable and is still recorded. The M8 ledger takes this over.
+    /// </summary>
+    public sealed class Funds
+    {
+        /// <summary>Starting cash from the design (an editable default).</summary>
+        public const long DefaultStartingCash = 50_000;
+
+        readonly List<FundsEntry> _entries = new List<FundsEntry>();
+
+        public Funds(long startingCash = DefaultStartingCash, bool unlimited = false)
+        {
+            if (startingCash < 0) throw new ArgumentOutOfRangeException(nameof(startingCash), startingCash, "Starting cash cannot be negative.");
+            Balance = startingCash;
+            StartingCash = startingCash;
+            Unlimited = unlimited;
+        }
+
+        public long StartingCash { get; }
+        public long Balance { get; private set; }
+
+        /// <summary>Sandbox: unlimited construction; the balance still moves so spending stays visible.</summary>
+        public bool Unlimited { get; set; }
+
+        /// <summary>Total spent since the start.</summary>
+        public long Spent { get; private set; }
+
+        public IReadOnlyList<FundsEntry> Entries => _entries;
+
+        /// <summary>Raised after any change of the balance.</summary>
+        public event Action<Funds> Changed;
+
+        public bool CanAfford(long amount) => amount <= 0 || Unlimited || amount <= Balance;
+
+        /// <summary>Spends <paramref name="amount"/> if affordable; otherwise changes nothing and returns false.</summary>
+        public bool TrySpend(long amount, string description)
+        {
+            if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), amount, "Use a positive amount.");
+            if (!CanAfford(amount)) return false;
+            Balance -= amount;
+            Spent += amount;
+            _entries.Add(new FundsEntry(description ?? "", amount, Balance));
+            Changed?.Invoke(this);
+            return true;
+        }
+
+        /// <summary>"$50,000" (or "−$1,200").</summary>
+        public static string Format(long dollars) =>
+            (dollars < 0 ? "−$" : "$") + Math.Abs(dollars).ToString("#,0", System.Globalization.CultureInfo.InvariantCulture);
+    }
+}

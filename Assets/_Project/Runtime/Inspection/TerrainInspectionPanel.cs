@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Globalization;
+using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
+using ChairliftCo.Core.Trails;
 using ChairliftCo.Core.Viewing;
 using ChairliftCo.Runtime.Spatial;
 using ChairliftCo.Runtime.Construction;
@@ -17,7 +19,12 @@ namespace ChairliftCo.Runtime.Inspection
     /// slope, grade, aspect and band, exactly as <see cref="TerrainQuery"/> reports them), marks that
     /// sample on screen, and toggles the slope overlay. Also shows the view heading and a scale reference.
     /// </summary>
-    /// <remarks>Keys: O toggles the slope overlay, I toggles this panel.</remarks>
+    /// <remarks>
+    /// Keys: O toggles the slope overlay, I toggles this panel. Step 3.9: while drawing a trail the panel
+    /// shows its name field, connections, quote and whether it can be built; with the trail tool off, a
+    /// selected built trail shows its details, a rename field and a two-click Remove button. Shortcuts are
+    /// ignored while a name field has the keyboard (<see cref="UiFocus"/>).
+    /// </remarks>
     [AddComponentMenu("Chairlift & Co./Terrain Inspection Panel")]
     public sealed class TerrainInspectionPanel : MonoBehaviour
     {
@@ -31,12 +38,19 @@ namespace ChairliftCo.Runtime.Inspection
         [SerializeField] TrailDrawingTool trailTool;
 
         /// <summary>Panel area in IMGUI coordinates (origin top-left).</summary>
-        public static readonly Rect PanelArea = new Rect(12, 12, 520, 560);
+        public static readonly Rect PanelArea = new Rect(12, 12, 560, 660);
+
+        public const string DraftNameControl = "trail-draft-name";
+        public const string RenameControl = "trail-rename";
 
         static readonly string[] CompassPoints = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 
         GUIStyle _style;
         Texture2D _swatch;
+        int _renameId;
+        string _renameText = "";
+        int _confirmRemoveId;
+        int _pendingRemoveId;
 
         public TerrainView Terrain
         {
@@ -83,7 +97,7 @@ namespace ChairliftCo.Runtime.Inspection
 
         void Update()
         {
-            var keyboard = Keyboard.current;
+            var keyboard = UiFocus.IsTyping ? null : Keyboard.current;
             if (keyboard != null)
             {
                 if (keyboard.oKey.wasPressedThisFrame && terrain != null) terrain.SetSlopeOverlayVisible(!terrain.SlopeOverlayVisible);
@@ -159,9 +173,24 @@ namespace ChairliftCo.Runtime.Inspection
             return CompassPoints[index < 0 ? index + 8 : index];
         }
 
+        void OnDisable() => UiFocus.IsTyping = false;
+
         void OnGUI()
         {
-            if (!showPanel || terrain == null || terrain.Query == null) return;
+            if (!showPanel || terrain == null || terrain.Query == null)
+            {
+                UiFocus.IsTyping = false;
+                return;
+            }
+
+            if (Event.current.type == EventType.Layout && _pendingRemoveId != 0)
+            {
+                // Removing changes the panel's controls, so it waits for the next layout pass.
+                if (trailTool != null) trailTool.RemoveTrail(_pendingRemoveId);
+                _pendingRemoveId = 0;
+                _renameId = 0;
+            }
+
             if (_style == null)
             {
                 _style = new GUIStyle(GUI.skin.label) { fontSize = 13, richText = false };
@@ -190,14 +219,28 @@ namespace ChairliftCo.Runtime.Inspection
                 GUILayout.Label("Select    left click   clear [Esc]", _style);
             }
 
+            bool typingField = false;
             if (trailTool != null && trailTool.isActiveAndEnabled)
             {
                 GUILayout.Label(trailTool.StatusLine(), _style);
-                string difficulty = trailTool.DifficultyLine();
-                if (difficulty.Length > 0) GUILayout.Label(difficulty, _style);
-                string profile = trailTool.MetricsLine();
-                if (profile.Length > 0) GUILayout.Label(profile, _style);
+                if (trailTool.IsActive && trailTool.Draft != null)
+                {
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label("Name     ", _style, GUILayout.Width(80));
+                    GUI.SetNextControlName(DraftNameControl);
+                    string shown = trailTool.EffectiveDraftName;
+                    string typed = GUILayout.TextField(shown, TrailNames.MaxLength + 8, GUILayout.Width(220));
+                    if (typed != shown) trailTool.DraftName = typed;
+                    typingField = true;
+                    GUILayout.EndHorizontal();
+                }
+
+                foreach (string line in new[] { trailTool.EndsLine(), trailTool.QuoteLine(), trailTool.DifficultyLine(), trailTool.MetricsLine(), trailTool.BuildLine() })
+                    if (line.Length > 0) GUILayout.Label(line, _style);
                 if (trailTool.IsActive) GUILayout.Label(TrailDrawingTool.HintLine, _style);
+                else typingField |= DrawSelectedTrail();
+                GUILayout.Label("Cash      " + (trailTool.Funds.Unlimited ? "unlimited (sandbox), " + Funds.Format(trailTool.Funds.Spent) + " spent" : Funds.Format(trailTool.Funds.Balance))
+                    + string.Format(CultureInfo.InvariantCulture, " · {0} trail{1} built", trailTool.BuiltTrails.Count, trailTool.BuiltTrails.Count == 1 ? "" : "s"), _style);
             }
 
             if (camera != null)
@@ -226,6 +269,111 @@ namespace ChairliftCo.Runtime.Inspection
             GUILayout.EndArea();
 
             if (Current.HasValue && camera != null) DrawMarker(camera, Current.Value);
+            UpdateTyping(typingField);
+        }
+
+        /// <summary>Keyboard focus: Enter or Escape leaves a name field, a click outside the panel too.</summary>
+        void UpdateTyping(bool fieldShown)
+        {
+            var e = Event.current;
+            if (GUIUtility.keyboardControl != 0)
+            {
+                bool leave = !fieldShown
+                    || e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter || e.keyCode == KeyCode.Escape)
+                    || e.type == EventType.MouseDown && !PanelArea.Contains(e.mousePosition);
+                if (leave)
+                {
+                    if (e.type == EventType.KeyDown && e.keyCode != KeyCode.Escape && GUI.GetNameOfFocusedControl() == RenameControl) ApplyRename();
+                    GUIUtility.keyboardControl = 0;
+                    if (e.type == EventType.KeyDown) e.Use();
+                }
+            }
+
+            UiFocus.IsTyping = fieldShown && GUIUtility.keyboardControl != 0;
+        }
+
+        /// <summary>The built trail under the picking selection (trail tool off), or null.</summary>
+        public BuiltTrail SelectedTrail
+        {
+            get
+            {
+                if (trailTool == null || trailTool.IsActive || picking == null || !picking.isActiveAndEnabled || !picking.HasSelection) return null;
+                return trailTool.Network.FindAt(picking.Selection.Point);
+            }
+        }
+
+        /// <summary>Panel lines describing a built trail (also used by tests).</summary>
+        public static List<string> DescribeTrail(BuiltTrail trail, TrailNetwork network)
+        {
+            var c = CultureInfo.InvariantCulture;
+            var lines = new List<string>
+            {
+                string.Format(c, "Trail     {0} {1} — {2} · {3} · traffic — skiers/h", trail.Difficulty.Symbol, trail.Name, trail.Difficulty.Name,
+                    trail.IsOpen ? "open" : "closed (no lift serves it yet)"),
+                TrailDrawingTool.DescribeProfile(trail.Profile),
+                string.Format(c, "Width     {0:0} m · built for {1} · upkeep {2}/day · {3} tree{4} cleared", trail.WidthMeters,
+                    Funds.Format(trail.Quote.Total), Funds.Format(trail.Quote.DailyMaintenance), trail.TreesCleared, trail.TreesCleared == 1 ? "" : "s"),
+                "Ends      " + TrailDrawingTool.DescribeEnd(trail.Start, true, network) + " · " + TrailDrawingTool.DescribeEnd(trail.End, false, network),
+            };
+            return lines;
+        }
+
+        bool DrawSelectedTrail()
+        {
+            var trail = SelectedTrail;
+            if (trail == null)
+            {
+                _renameId = 0;
+                _confirmRemoveId = 0;
+                if (trailTool.LastNetworkMessage.Length > 0) GUILayout.Label("Trails    " + trailTool.LastNetworkMessage, _style);
+                return false;
+            }
+
+            if (_renameId != trail.Id)
+            {
+                _renameId = trail.Id;
+                _renameText = trail.Name;
+                _confirmRemoveId = 0;
+            }
+
+            foreach (var line in DescribeTrail(trail, trailTool.Network)) GUILayout.Label(line, _style);
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Rename   ", _style, GUILayout.Width(80));
+            GUI.SetNextControlName(RenameControl);
+            _renameText = GUILayout.TextField(_renameText, TrailNames.MaxLength + 8, GUILayout.Width(220));
+            if (GUILayout.Button("Apply", GUILayout.Width(60))) ApplyRename();
+            GUILayout.EndHorizontal();
+
+            string blocker = trailTool.RemovalBlocker(trail.Id);
+            GUILayout.BeginHorizontal();
+            bool enabled = GUI.enabled;
+            GUI.enabled = blocker == null;
+            string label = _confirmRemoveId == trail.Id ? "Click again to remove " + trail.Name : "Remove trail";
+            if (GUILayout.Button(label, GUILayout.Width(260)))
+            {
+                if (_confirmRemoveId == trail.Id)
+                {
+                    _pendingRemoveId = trail.Id;
+                    _confirmRemoveId = 0;
+                }
+                else
+                {
+                    _confirmRemoveId = trail.Id;
+                }
+            }
+
+            GUI.enabled = enabled;
+            if (blocker != null) GUILayout.Label("can't remove: " + blocker, _style);
+            GUILayout.EndHorizontal();
+            if (trailTool.LastNetworkMessage.Length > 0) GUILayout.Label("Trails    " + trailTool.LastNetworkMessage, _style);
+            return true;
+        }
+
+        void ApplyRename()
+        {
+            if (_renameId == 0 || trailTool == null) return;
+            if (trailTool.RenameTrail(_renameId, _renameText) == null) _renameText = trailTool.Network.Find(_renameId).Name;
         }
 
         string ScaleLine(Camera camera)

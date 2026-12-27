@@ -1,0 +1,45 @@
+using ChairliftCo.Core.Economy;
+using UnityEngine;
+
+namespace ChairliftCo.Runtime.Simulation
+{
+    /// <summary>
+    /// The resort's cash for this session (Step 3.9): <see cref="Funds"/> created on first use from the
+    /// starting cash and sandbox setting. Construction tools spend from it. Not saved yet (saving is M10);
+    /// the M8 ledger takes it over.
+    /// </summary>
+    [DisallowMultipleComponent]
+    [AddComponentMenu("Chairlift & Co./Resort Funds")]
+    public sealed class ResortFunds : MonoBehaviour
+    {
+        [Tooltip("Cash at the start of a game, whole dollars (design default $50,000).")]
+        [SerializeField, Min(0)] long startingCash = Funds.DefaultStartingCash;
+
+        [Tooltip("Sandbox: construction is never refused for lack of money.")]
+        [SerializeField] bool sandbox;
+
+        Funds _funds;
+
+        public long StartingCash
+        {
+            get => startingCash;
+            set => startingCash = System.Math.Max(0, value);
+        }
+
+        public bool Sandbox
+        {
+            get => _funds != null ? _funds.Unlimited : sandbox;
+            set
+            {
+                sandbox = value;
+                if (_funds != null) _funds.Unlimited = value;
+            }
+        }
+
+        /// <summary>The cash, created on first access.</summary>
+        public Funds Funds => _funds ??= new Funds(startingCash, sandbox);
+
+        /// <summary>Starts over with the starting cash (and the current sandbox setting).</summary>
+        public void ResetFunds() => _funds = new Funds(startingCash, sandbox);
+    }
+}

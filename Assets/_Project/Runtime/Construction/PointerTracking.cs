@@ -124,7 +124,7 @@ namespace ChairliftCo.Runtime.Construction
             if (mouse == null || camera == null || !Application.isFocused) return default;
 
             var position = mouse.position.ReadValue();
-            var keyboard = Keyboard.current;
+            var keyboard = UiFocus.IsTyping ? null : Keyboard.current; // typed letters belong to the text field
             return new PointerFrame
             {
                 Position = position,

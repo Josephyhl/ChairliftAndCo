@@ -1,7 +1,7 @@
 // Flat, vertex-colored props such as conifers (Step 2.3). Meshes carry one normal per face, so each
 // face is lit evenly. Lighting matches the snow: sunlit faces take the main light's color, faces turned
 // away and cast shadows fall to a cool blue shade (art direction: "blue shadows"). Vertex colors are
-// linear. Casts and receives main-light shadows.
+// linear; vertex alpha below 1 makes a face partly self-lit (sign panels, Step 3.9). Casts and receives main-light shadows.
 Shader "ChairliftCo/Faceted Vertex Color"
 {
     Properties
@@ -72,7 +72,10 @@ Shader "ChairliftCo/Faceted Vertex Color"
             {
                 Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
                 half sun = saturate(dot(normalize(input.normalWS), light.direction)) * light.shadowAttenuation;
-                half3 color = input.color.rgb * _Tint.rgb * lerp(_ShadeColor.rgb, light.color, sun);
+                half3 lit = input.color.rgb * _Tint.rgb * lerp(_ShadeColor.rgb, light.color, sun);
+                // Vertex alpha = share of scene lighting; the rest is the face's own color. Trees use 1;
+                // sign faces use less so their white and colors stay legible in shade (reflective signs).
+                half3 color = lerp(input.color.rgb * _Tint.rgb, lit, input.color.a);
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1.0h);
             }

@@ -126,7 +126,7 @@ namespace ChairliftCo.Runtime.Viewing
         CameraInput ReadInput(float dt)
         {
             var input = new CameraInput();
-            var keyboard = Keyboard.current;
+            var keyboard = ChairliftCo.Runtime.Inspection.UiFocus.IsTyping ? null : Keyboard.current; // typing a name, not steering
             var mouse = Mouse.current;
             double distance = _rig.Pose.Distance;
 
