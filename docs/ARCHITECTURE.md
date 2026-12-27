@@ -1020,7 +1020,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 - Runtime: `FacilityPlacementTool` on the terrain object beside the trail and lift tools (one construction tool at a
   time; each ends the others and picking pauses while one is on). [B] toggles it ([F] tilts the camera), [C] the next
   facility (Shift+C back), [ and ] turn the footprint 15°, a click places it, Backspace removes the latest, Esc leaves.
-  The only refusal is a footprint whose body or approach would leave the map. Placed footprints stay drawn when the
+  Since Step 7.2 every candidate is checked (next section); in 7.1 the only refusal was leaving the map. Placed footprints stay drawn when the
   tool is off and are cleared when the terrain is rebuilt. `FacilityFootprintView` drapes each outline on the ground
   in its kind's color (lodge orange, ticket office yellow, rental shop violet, restaurant pink, lot blue-grey), the
   entrance as a bold white bar with an arrow out across the approach, and the approach as a thinner outline; the
@@ -1029,6 +1029,40 @@ reference; every model, palette and interface stays original (design doc §1). R
   status, kind, access and placed lines.
 - Setup adds the tool to both scenes' terrain object and links it to the terrain, camera, panel, picking mode and the
   pick-marker material, and the panel back to it.
+
+### Facility placement check (Step 7.2: `Core/Buildings/FacilityPlacementCheck.cs`)
+- `FacilityPlacementCheck.Check(footprint, query, baseTarget, plan, lifts, trails, mask, starter, settings)` →
+  `FacilityPlacementReport`: the access report (7.1), the lowest and highest ground under the body (a grid at most
+  2 m apart), whether it stands on the base pad, and every `FacilityIssue` (severity, stable code, message), errors
+  first, then warnings, then context. `HasErrors`, `FirstError` and `Has(code)` for the tool and tests. Everything
+  but the footprint and the terrain may be left out.
+- Errors (the footprint cannot be placed):
+
+  | Code | When | Message |
+  |---|---|---|
+  | edge | body or approach off the map | it would leave the map |
+  | uneven | ground under the body varies by more than 4 m | the ground under it varies by 9.6 m (at most 4 m) |
+  | steep-entrance | approach steeper than 15 % | its entrance is too steep: the approach runs at 18 % (at most 15 %) |
+  | overlap | body over another facility's body (touching is fine) | it overlaps Lodge 1 |
+  | blocks-entrance | body over another facility's approach | it would block Lodge 1's entrance |
+  | entrance-blocked | approach into another facility's body or a lift terminal | its entrance would open into Lodge 1 |
+  | lift | body over a built lift's terminal | it overlaps Lift 2's lower terminal |
+  | lift-line | body within 8 m of a built lift's line between its terminals | it would stand under Lift 2's line |
+  | trail | body within a built trail's half width of its centerline | it would sit on Home Run (a built trail) |
+  | protected | protected land other than the base pad, or a protected corridor or path | it would block the Starter lift line |
+  | reserved | body over the starter lift's reserved lower station | it overlaps the place reserved for the starter lift's lower station |
+
+- Warnings (allowed): `grading` (ground varies by more than 2 m), `sloping-entrance` (approach steeper than 8 %),
+  `entrance-trail` (the approach reaches a built trail: skiers pass there). Context: `base-pad` (on the base pad,
+  level ground). A body that overlaps a facility reports only the overlap for it. Limits live in
+  `FacilityPlacementSettings` (provisional; M8 balances them).
+- Runtime: `FacilityPlacementTool.Report` checks the candidate against the plan, the lift tool's built lifts, the
+  trail tool's built trails, the forest's exclusion mask and the starter sites, cached by draft, pointer point,
+  terrain, plan version and lift and trail counts; `Check(footprint)` checks any footprint now. `CandidateFits` is "no
+  errors": the candidate is red otherwise, the status line gives the first error ("Restaurant can't go here — it
+  overlaps Parking lot 1") and a click is refused with it. The panel adds a ground line ("Ground    320.0–321.2 m
+  under it (1.1 m) · on the base pad") and up to six warning and error lines ("✗ …", "! …") under the access line.
+- Trees under a footprint are not an obstacle: building (7.3) clears them as trails and lifts do.
 
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
@@ -1123,7 +1157,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Guest inspector as IMGUI text beside the panel; the selected figure is not highlighted | Inspector in the game UI with a marker on the guest | M11 (management interface) |
 | Run and lift choices weigh difficulty, novelty, length, walks and waits, not needs | Choices by hunger, fatigue and spending intent | M7 (somewhere to eat and rest) |
 | Guest requests (ticket, rental, meal, rest) stay pending; nothing fulfils or charges them | Ticket window, rental shop and lodge that serve and charge once | M7 |
-| Facility footprints are only recorded: no ground, overlap or entrance checks, no cost, trees stay, no building or service | Validated footprints (7.2), the base lodge with walking paths and seating (7.3), services (7.4–7.8) | M7 |
+| Facility footprints are only recorded: checked (7.2) but no cost, no grading, trees stay, no building or service; check limits are provisional | The base lodge with walking paths and seating (7.3), services (7.4–7.8), balanced limits and costs (M8) | M7 |
 | Ticket $75, rental $40 and meal $20 as fixed prices guests plan with | Prices the player sets | M8 (pricing) |
 | Need rates and thresholds (D68) a starting set, timed from the clock's start | Tuned rates over an operating day | 6.8 (operating day), playtests |
 | Satisfaction points (D69) a starting set; every guest starts at 70 | Tuned weights; reputation from departing satisfaction | Playtests, M8–M9 (reputation) |
@@ -1207,6 +1241,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D71 | 2026-12-27 | Art pass 2 (owner A9): groomed runs are painted by the terrain shader from a map-wide distance field instead of being drawn as strips; relief is baked once per mountain; built lifts are generated models with the rope drawn down to boarding height at the stations; crags, snow-laden trees and a cut map edge; MSAA 4× | The owner found the picture far from the wanted look and asked for fine polish of mountain, runs, lifts and the join between run and mountain. Strips on top of the snow can only meet it at a hard edge and flicker where they cross; one surface can blend, merge and be edited by name. The real rope comes down at stations, but lowering the checked line would change clearance, costs and timing, so only the drawing follows it. Replaces D33 for built runs; the run being drawn keeps its strip. Everything stays procedural and cosmetic: no imported models, own random stream, no effect on the simulation |
 | D72 | 2026-12-27 | Facility footprints (Step 7.1): a catalog of five facilities (lodge, ticket office, rental shop, restaurant, parking lot) placed by a turned rectangle with one entrance in the middle of its front side and an approach strip in front; facing in 15° steps; the preview shows the way from the approach to the base and whether the entrance faces it; a click records the footprint, refused only off the map | The step asks to preview rotation and access; the design keeps service points separate so a combined lodge and a later restaurant share logic, so each facility is its own kind with services in words for now. One entrance per facility is the least that lets 7.2 reject blocked entries and 7.3 join walking paths; the approach strip gives them the ground to check. Showing the way to the base, not refusing, keeps 7.1 to its boundary: ground, overlap and entrances are 7.2. [B] because [F] already tilts the camera |
 | D73 | 2026-12-27 | Lift models to choose from (owner A11): two presets added, Express six (6 seats, 5.0 m/s, 6 s, 3,600/h) and Gondola (cabins of 8, 6.0 m/s, 10 s, 2,880/h); each preset has a carrier (chair or cabin) and a role (lower mountain, mid-mountain, base to summit) that advises and never refuses; cards with a picture of every model while the lift tool is on; chairs of detachable lifts and guests entering cabins are drawn at walking pace in the stations; the demo's Summit Express is a gondola | The owner set the roles and asked for a picture per model so the player can choose. The simulation stays one even line at one speed: a slower station would change spacing, capacity and every timing test, so slowing down (`LiftDisplayPace`) and walking onto the deck and into the cabin (`CabinBoarding`) only change where things are drawn, and meet the simulation at the load and unload points. Pictures are rendered in the game from the real models, so they cannot go out of date and no image files are stored. The cards are a canvas because IMGUI shows pictures washed out in linear color; it stays owned by the inspection panel until M11. Role as advice, not a rule, keeps the choice the player's. Cabin costs are placeholders like the others (terminals ×3, towers ×1.25) until M8 balances them |
+| D74 | 2026-12-27 | Facility placement check (Step 7.2): one Core check lists every reason a footprint cannot go somewhere — off the map, ground under it varying by more than 4 m, an approach steeper than 15 %, over another facility or its approach, an entrance opening into a facility or a lift terminal, on a lift terminal or within 8 m of its line, on a built trail, on protected land or corridors (the base pad excepted) or the starter lift's reserved station — with warnings above 2 m and 8 %, and for an entrance onto a trail; the tool draws errors red, lists them and refuses the click with the first | The step asks to reject obstructed entries; 7.1 left one entrance and an approach strip per facility for this. Listing every reason, as the lift check does, lets the owner see what to move instead of guessing. Ground is refused rather than graded because nothing grades yet; 4 m is about one storey under a 20–40 m building, and 15 % is a steep ramp for guests in ski boots. 8 m from a lift line is the same reach the lift check uses for lines. Trees do not refuse: building clears them, as trails and lifts do. The base pad is protected from trees and trails, not from the base buildings it was levelled for |
 
 ## Package dependencies
 

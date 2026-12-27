@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 7.1 — Place footprints (batch)
+- **Last verified step:** 7.2 — Validate grounding and overlap (batch)
 - **Milestone:** M7 · Facilities — In progress (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 7.2 — Validate grounding and overlap (awaiting the owner's go-ahead)
+- **Next assignment:** Step 7.3 — Create the base lodge (awaiting the owner's go-ahead)
 - **Owner change 2026-12-27:** grooming is the owner's choice per trail (corduroy only when groomed, guests react by skill, nightly charge by area), planned in Step 10.8 (`Chairlift_and_Co.md` §5)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Outside the numbered steps:** Art pass 2 on mountain, runs and lifts (owner A9, D71) — Verified (batch), look approved by the owner from pictures, not yet looked at in the editor
@@ -105,10 +105,54 @@ tools), 60 guests, one simulated hour.
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
 
+### 7.2 · Validate grounding and overlap — Verified (batch) · not yet looked at in the editor
+- Every facility preview is now checked; one that cannot go there is drawn red, the panel lists why, and a click is
+  refused with the first reason ("Restaurant can't go here: it overlaps Parking lot 1"). Design: D74.
+- Refused: off the map; ground under it varying by more than 4 m; an approach steeper than 15 %; over another
+  facility, over its entrance approach, or with its own entrance opening into a facility or a lift terminal; on a lift
+  terminal or within 8 m of a lift line; on a built trail; on protected land (the starter lift line and top station;
+  the base pad itself is buildable) or the starter lift's reserved lower station.
+- Warnings, still placeable: ground varying by more than 2 m (needs grading), an approach steeper than 8 %, an
+  entrance opening onto a trail. Trees are not an obstacle (building clears them, Step 7.3).
+- The panel, for example:
+
+  ```
+  Facility  Restaurant can't go here — it would stand under Lift 5's line
+  Kind      Restaurant 24 × 16 m · entrance 4 m · kitchen · dining room · facing E (90°)
+  Ground    325.6–328.6 m under it (3.0 m)
+  Access    entrance 327.0 m · approach 8 m at -0.6 % · Base 174 m away, 7.0 m lower · entrance faces away from it (151° off)
+            ✗ it would stand under Lift 5's line
+            ! the ground under it varies by 3.0 m; it will need grading
+  ```
+
+- Acceptance ("reject obstructed entries"):
+  - `FacilityPlacementCheckTests` (11, Core, on level and sloping planes and the default seed): level ground fits
+    clean; uneven ground refused at 9.6 m and a warning at 3.2 m, and turning the lodge changes which applies; steep
+    and moderate approaches; off the map first; overlap refused, touching fine; standing on another entrance and
+    opening into a facility refused, turning round fits; a lift terminal, 7 m from a lift line (10 m fits) and opening
+    into a terminal refused; on a trail refused, an entrance onto one a warning; protected corridor and rect refused,
+    base pad context only, clearings ignored; on the starter base the lodge and lot places fit facing north or south
+    and the lower-station place is reserved; issues are ordered errors, warnings, context.
+  - `FacilityPlacementToolTests` (10, default seed): the off-map refusal now reads "can't go here: it would leave the
+    map"; the parking-lot preview on its reserved place fits; a restaurant over the placed lodge is red, gives the
+    reason in the status and issue lines and is refused, and fits again once the lodge is removed; a built lift's
+    line refuses a lodge under it.
+- Found in the demo resort: the lodge's reserved place on the base pad is crossed by Birch Run where it runs out onto
+  the pad, so a lodge cannot go exactly there now; it fits elsewhere on the pad. Left as it is: the demo was laid out
+  before facilities existed; whether Birch Run or the lodge place moves is the owner's call when the lodge is built
+  (7.3).
+- Batch render of the demo base area (temporary capture script, not committed): a restaurant over the parking lot,
+  on uneven ground (4.3 m), under Lift 5's line, the lodge on its reserved place crossed by Birch Run (all red, with
+  their reasons) and a restaurant west of the pad facing the base (fits). The first render listed both "overlaps" and
+  "entrance would open into" for the same lot; a facility the body overlaps now reports only the overlap.
+- Merged in the lift-model work (D73) before the final check; only the panel's facility branch touched the same file.
+- `tools/verify.sh setup all` after the merge: both scenes already up to date; EditMode 691/691 (`20261227T232359Z-editmode`),
+  PlayMode 6/6, macOS build, 0 warnings.
+
 ### Lift models to choose from (owner A11) — Verified (batch) · look approved by the owner from pictures
 - Owner, 2026-12-27: Double and Fixed quad for green runs and the lower mountain, Express quad for mid-mountain, from
   base to summit a gondola or a six-seat express, and a profile picture of every lift so the player can choose. Outside
-  the numbered steps, like art pass 2; Step 7.2 stays the next assignment. Design: D73; words and meaning: A11.
+  the numbered steps, like art pass 2; Step 7.2 stayed the next assignment. Design: D73; words and meaning: A11.
 - Two new models: Express six (6 seats, 5.0 m/s, every 6 s, 3,600/h) and Gondola (cabins of 8, 6.0 m/s, every 10 s,
   2,880/h). On the same 1,060 m line: Double $81,666, Fixed quad $108,066, Express quad $106,666, Express six $128,266,
   Gondola $152,720. On a line this long the Fixed quad costs a little more than the Express quad, because it needs twice

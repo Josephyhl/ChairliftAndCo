@@ -345,8 +345,11 @@ namespace ChairliftCo.Runtime.Inspection
             GUILayout.Label(ModeLine(), _style);
             if (facilityTool != null && facilityTool.isActiveAndEnabled && facilityTool.IsActive)
             {
-                foreach (string line in new[] { facilityTool.StatusLine(), facilityTool.KindLine(), facilityTool.AccessLine(), facilityTool.PlacedLine() })
+                foreach (string line in new[] { facilityTool.StatusLine(), facilityTool.KindLine(), facilityTool.GroundLine(), facilityTool.AccessLine() })
                     if (line.Length > 0) GUILayout.Label(line, _style);
+                foreach (string line in facilityTool.IssueLines()) GUILayout.Label(line, _style);
+                string placed = facilityTool.PlacedLine();
+                if (placed.Length > 0) GUILayout.Label(placed, _style);
                 GUILayout.Label(FacilityPlacementTool.HintLine, _style);
             }
             else if (liftTool != null && liftTool.isActiveAndEnabled && liftTool.IsActive)

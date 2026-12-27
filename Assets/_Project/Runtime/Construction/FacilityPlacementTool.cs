@@ -17,7 +17,8 @@ namespace ChairliftCo.Runtime.Construction
     /// chosen facility follows the pointer, [C] picks the next facility, [ and ] turn it by 15°, a click places it, Backspace
     /// removes the latest placed footprint, Esc leaves. The preview shows the outline, the entrance with its approach, and
     /// the way from the approach to the base with its distance, height difference and whether the entrance faces it.
-    /// A footprint that would leave the map is refused; ground, overlap and blocked entrances are checked in Step 7.2.
+    /// Step 7.2: every candidate is checked (<see cref="FacilityPlacementCheck"/>) against the ground, the placed facilities,
+    /// built lifts and trails and protected land; one with an error is drawn red, its reasons are listed and a click is refused.
     /// Placed footprints stay drawn when the tool is off; they are cleared when the terrain is rebuilt.
     /// </summary>
     [DisallowMultipleComponent]
@@ -45,10 +46,9 @@ namespace ChairliftCo.Runtime.Construction
         FacilityFootprintView _view;
         Material _ownMaterial;
 
-        FacilityAccessReport _access;
-        int _accessVersion = -1;
-        MapPoint? _accessPoint;
-        TerrainQuery _accessQuery;
+        readonly FacilityPlacementSettings _settings = new FacilityPlacementSettings();
+        FacilityPlacementReport _report;
+        (int draft, MapPoint point, TerrainQuery query, int plan, int lifts, int trails) _reportKey;
 
         public TerrainView Terrain { get => terrain; set => terrain = value; }
         public Camera ViewCamera { get => viewCamera; set => viewCamera = value; }
@@ -75,8 +75,10 @@ namespace ChairliftCo.Runtime.Construction
         /// <summary>The footprint the next click would place: the draft at the pointer while the tool is active and the pointer is on the terrain.</summary>
         public FacilityFootprint? Candidate => IsActive && _hover.Pick.IsValid ? Draft.At(_hover.Pick.Point) : (FacilityFootprint?)null;
 
-        /// <summary>Whether the candidate lies on the map (with its approach).</summary>
-        public bool CandidateFits => Candidate is FacilityFootprint f && _query != null && f.InsideMap(_query.Field.Frame);
+        /// <summary>Whether the candidate may be placed: checked with no errors (Step 7.2).</summary>
+        public bool CandidateFits => Report is FacilityPlacementReport r && !r.HasErrors;
+
+        public FacilityPlacementSettings Settings => _settings;
 
         /// <summary>Where guests come from: the base pad's center, if the terrain has starter sites.</summary>
         public MapPoint? BaseTarget
@@ -88,23 +90,50 @@ namespace ChairliftCo.Runtime.Construction
             }
         }
 
-        /// <summary>The candidate's access report; null without a candidate. Cached by draft version, pointer point and terrain.</summary>
-        public FacilityAccessReport Access
+        /// <summary>The candidate's access report; null without a candidate.</summary>
+        public FacilityAccessReport Access => Report?.Access;
+
+        /// <summary>
+        /// The candidate's placement check (Step 7.2); null without a candidate. Cached by draft version, pointer point,
+        /// terrain, placed footprints, built lifts and built trails.
+        /// </summary>
+        public FacilityPlacementReport Report
         {
             get
             {
                 var candidate = Candidate;
-                if (!candidate.HasValue || _query == null) return _access = null;
-                var point = candidate.Value.Center;
-                if (_access == null || _accessVersion != Draft.Version || !Equals(_accessPoint, point) || !ReferenceEquals(_accessQuery, _query))
-                {
-                    _access = FacilityAccess.For(candidate.Value, _query, BaseTarget);
-                    _accessVersion = Draft.Version;
-                    _accessPoint = point;
-                    _accessQuery = _query;
-                }
+                if (!candidate.HasValue || _query == null) return _report = null;
+                var key = (Draft.Version, candidate.Value.Center, _query, Plan.Version, LiftNetwork?.Count ?? 0, TrailNetwork?.Count ?? 0);
+                if (_report == null || !key.Equals(_reportKey)) _report = Check(candidate.Value);
+                _reportKey = key;
+                return _report;
+            }
+        }
 
-                return _access;
+        /// <summary>Checks a footprint against everything on the map now (Step 7.2).</summary>
+        public FacilityPlacementReport Check(FacilityFootprint footprint)
+        {
+            SyncTerrain();
+            if (_query == null) return null;
+            return FacilityPlacementCheck.Check(footprint, _query, BaseTarget, Plan, LiftNetwork, TrailNetwork,
+                _forest != null ? _forest.Exclusions : null, _forest != null ? _forest.StarterSites : null, _settings);
+        }
+
+        ChairliftCo.Core.Lifts.LiftNetwork LiftNetwork
+        {
+            get
+            {
+                var lifts = GetComponent<LiftPlacementTool>();
+                return lifts != null ? lifts.Lifts : null;
+            }
+        }
+
+        ChairliftCo.Core.Trails.TrailNetwork TrailNetwork
+        {
+            get
+            {
+                var trails = GetComponent<TrailDrawingTool>();
+                return trails != null ? trails.Network : null;
             }
         }
 
@@ -203,7 +232,7 @@ namespace ChairliftCo.Runtime.Construction
             if (frame.PrimaryReleased && _click.Release(frame, clickSlopPixels) && _hover.Pick.IsValid) TryPlace(_hover.Pick.Point);
         }
 
-        /// <summary>Places the draft's facility at <paramref name="center"/>; null (with <see cref="LastMessage"/> saying why) if it would leave the map.</summary>
+        /// <summary>Places the draft's facility at <paramref name="center"/>; null (with <see cref="LastMessage"/> saying why) if its check finds an error.</summary>
         public FacilitySite TryPlace(MapPoint center)
         {
             SyncTerrain();
@@ -214,9 +243,10 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             var footprint = Draft.At(center);
-            if (!footprint.InsideMap(_query.Field.Frame))
+            var report = Check(footprint);
+            if (report.HasErrors)
             {
-                LastMessage = footprint.Spec.Name + " would leave the map";
+                LastMessage = footprint.Spec.Name + " can't go here: " + report.FirstError;
                 return null;
             }
 
@@ -297,7 +327,7 @@ namespace ChairliftCo.Runtime.Construction
             if (!IsActive)
                 return Plan.Count == 0 ? "Facility  mode off  [B]" : string.Format(CultureInfo.InvariantCulture, "Facility  mode off  [B] · {0} footprint{1} placed", Plan.Count, Plan.Count == 1 ? "" : "s");
             string state = Candidate is FacilityFootprint f
-                ? CandidateFits ? "placing " + f.Spec.Name + " — click to place" : f.Spec.Name + " would leave the map here"
+                ? CandidateFits ? "placing " + f.Spec.Name + " — click to place" : f.Spec.Name + " can't go here — " + Report.FirstError
                 : "point at the terrain to place a " + Draft.Spec.Name.ToLowerInvariant();
             return "Facility  " + state + (LastMessage != null ? " · " + LastMessage : "");
         }
@@ -316,6 +346,34 @@ namespace ChairliftCo.Runtime.Construction
         {
             var access = IsActive ? Access : null;
             return access != null ? "Access    " + access.Describe() : "";
+        }
+
+        /// <summary>"Ground    427.1–428.3 m (1.2 m)" for the candidate; empty without one.</summary>
+        public string GroundLine()
+        {
+            var r = IsActive ? Report : null;
+            return r != null ? string.Format(CultureInfo.InvariantCulture, "Ground    {0:0.0}–{1:0.0} m under it ({2:0.0} m){3}", r.GroundMinMeters, r.GroundMaxMeters, r.GroundRangeMeters, r.OnBasePad ? " · on the base pad" : "") : "";
+        }
+
+        /// <summary>The candidate's issues, errors first ("          ✗ it overlaps Lodge 1"), at most <paramref name="max"/>.</summary>
+        public System.Collections.Generic.List<string> IssueLines(int max = 6)
+        {
+            var lines = new System.Collections.Generic.List<string>();
+            var r = IsActive ? Report : null;
+            if (r == null) return lines;
+            foreach (var issue in r.Issues)
+            {
+                if (issue.Severity == FacilityIssueSeverity.Info) continue;
+                if (lines.Count == max)
+                {
+                    lines.Add("          …");
+                    break;
+                }
+
+                lines.Add("          " + issue.Line);
+            }
+
+            return lines;
         }
 
         /// <summary>"Placed    Lodge 1, Restaurant 1 (2 footprints; checks and buildings come later)"; empty when none.</summary>

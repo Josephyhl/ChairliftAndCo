@@ -136,7 +136,7 @@ Milestone status: **In progress** · estimate 6–12 h
 | Step | Title | Status | Commit |
 |---|---|---|---|
 | 7.1 | Place footprints | Verified (batch) |  |
-| 7.2 | Validate grounding and overlap | Planned |  |
+| 7.2 | Validate grounding and overlap | Verified (batch) |  |
 | 7.3 | Create the base lodge | Planned |  |
 | 7.4 | Serve meals | Planned |  |
 | 7.5 | Process ticket requests | Planned |  |

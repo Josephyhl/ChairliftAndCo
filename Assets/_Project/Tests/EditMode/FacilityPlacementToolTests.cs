@@ -278,8 +278,10 @@ namespace ChairliftCo.Tests.EditMode
             Assert.Less(_tool.View.CandidateOutline.positionCount, lodgePoints, "a ticket office is smaller than the lodge");
             StringAssert.StartsWith("Kind      Ticket office 8 × 6 m", _tool.KindLine());
             _tool.CycleKind(-2);
-            Hover(_spot);
+            var lot = _forest.StarterSites.Base.ParkingLot.Center; // the level place the base pad keeps for it
+            Hover(lot);
             Assert.AreEqual(FacilityKind.ParkingLot, _tool.Candidate.Value.Kind);
+            Assert.IsTrue(_tool.CandidateFits, string.Join("; ", _tool.Report.Issues));
             Assert.Greater(_tool.View.CandidateOutline.positionCount, lodgePoints);
             Assert.AreEqual(FacilityFootprintView.ParkingColor.b, _tool.View.CandidateColor.b, 1e-4);
         }
@@ -338,7 +340,7 @@ namespace ChairliftCo.Tests.EditMode
             _tool.Activate();
             Hover(_spot);
             Assert.IsNull(_tool.TryPlace(new MapPoint(8, 1000)));
-            Assert.AreEqual("Lodge would leave the map", _tool.LastMessage);
+            Assert.AreEqual("Lodge can't go here: it would leave the map", _tool.LastMessage);
             Assert.AreEqual(0, _tool.Plan.Count);
 
             var edge = new MapPoint(1000, 6);
@@ -348,9 +350,49 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsFalse(_tool.CandidateFits);
             Assert.AreEqual(FacilityFootprintView.ErrorColor.r, _tool.View.CandidateColor.r, 1e-4);
             Assert.IsFalse(_tool.View.AccessLine.gameObject.activeSelf, "no way to the base from a refused footprint");
-            StringAssert.StartsWith("Facility  Lodge would leave the map here", _tool.StatusLine());
+            StringAssert.StartsWith("Facility  Lodge can't go here — it would leave the map", _tool.StatusLine());
             Click(edge);
             Assert.AreEqual(0, _tool.Plan.Count);
+        }
+
+        [Test]
+        public void AnObstructedFootprint_IsShownRedWithItsReasons_AndAClickIsRefused()
+        {
+            _tool.Activate();
+            Click(_spot);
+            Assert.AreEqual(1, _tool.Plan.Count);
+
+            _tool.CycleKind(3); // restaurant, 10 m east: it overlaps the lodge
+            var near = new MapPoint(_spot.East + 10, _spot.North);
+            Hover(near);
+            Assert.IsTrue(_tool.Report.HasErrors);
+            Assert.IsFalse(_tool.CandidateFits);
+            Assert.AreEqual(FacilityFootprintView.ErrorColor.r, _tool.View.CandidateColor.r, 1e-4);
+            StringAssert.StartsWith("Facility  Restaurant can't go here — it overlaps Lodge 1", _tool.StatusLine());
+            Assert.AreEqual("          ✗ it overlaps Lodge 1", _tool.IssueLines()[0]);
+            StringAssert.StartsWith("Ground    ", _tool.GroundLine());
+
+            Click(near);
+            Assert.AreEqual(1, _tool.Plan.Count);
+            Assert.AreEqual("Restaurant can't go here: it overlaps Lodge 1", _tool.LastMessage);
+
+            // Removing the lodge clears the way: the cached check follows the plan.
+            Key(undo: true);
+            Hover(near);
+            Assert.IsFalse(_tool.Report.Has("overlap"), string.Join("; ", _tool.Report.Issues));
+        }
+
+        [Test]
+        public void ABuiltLiftsLine_RefusesAFootprintUnderIt()
+        {
+            _tool.Activate();
+            Hover(_spot);
+            Assert.IsTrue(_tool.CandidateFits, string.Join("; ", _tool.Report.Issues));
+            var lift = LiftLoopTests.BuildLift(_lifts.Lifts, new MapPoint(_spot.East, _spot.North - 200), new MapPoint(_spot.East, _spot.North + 200));
+            Hover(_spot);
+            Assert.IsTrue(_tool.Report.Has("lift-line"), string.Join("; ", _tool.Report.Issues));
+            Assert.IsNull(_tool.TryPlace(_spot));
+            Assert.AreEqual("Lodge can't go here: it would stand under " + lift.Name + "'s line", _tool.LastMessage);
         }
 
         [Test]
