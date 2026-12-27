@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
@@ -120,6 +121,23 @@ namespace ChairliftCo.Runtime.Construction
 
         /// <summary>Built trails, their names and junctions.</summary>
         public TrailNetwork Network => _network;
+
+        LiftNetwork _liftsOverride;
+
+        /// <summary>
+        /// The built lifts trail ends can reach (M4 gate): a value set here (tests), else the lift tool's on the
+        /// same object, else none.
+        /// </summary>
+        public LiftNetwork Lifts
+        {
+            get
+            {
+                if (_liftsOverride != null) return _liftsOverride;
+                var tool = GetComponent<LiftPlacementTool>();
+                return tool != null ? tool.Lifts : null;
+            }
+            set => _liftsOverride = value;
+        }
 
         /// <summary>Trail prices (proposed defaults from the design's economy section).</summary>
         public TrailCostSettings CostSettings => _costs;
@@ -493,9 +511,12 @@ namespace ChairliftCo.Runtime.Construction
             if (path == null || Draft.Count < 2 || path.Points.Count < 2) return null;
             var point = start ? Draft.Points[0] : Draft.Points[Draft.Count - 1];
             if (_network.TryFindJunction(point, out var junction) && Distance(junction.Point, point) <= JunctionToleranceMeters) return junction;
+            var end = start ? path.Points[0] : path.Points[path.Points.Count - 1];
+            // A run starts at a lift's top station (riders unload there) and ends at a lift's bottom station.
+            var lift = LiftStationReach.Find(Lifts, point, upper: start);
+            if (lift != null) return TrailEnd.AtLift(lift.Id, start, LiftStationReach.StationName(lift, start), end);
             var site = TrailSiteCheck.Check(path.Points, _forest != null ? _forest.Exclusions : null);
             string station = start ? site.StartsAt : site.EndsAt;
-            var end = start ? path.Points[0] : path.Points[path.Points.Count - 1];
             return station != null ? TrailEnd.AtStation(station, end) : TrailEnd.Open(end);
         }
 
@@ -769,6 +790,7 @@ namespace ChairliftCo.Runtime.Construction
                     string name = other != null ? other.Name : BuiltTrail.ClearingName(end.TrailId);
                     return (start ? "starts from " : "joins ") + name + string.Format(CultureInfo.InvariantCulture, " at {0:0} m", end.DistanceMeters);
                 case TrailEndKind.Station:
+                case TrailEndKind.Lift:
                     return (start ? "starts at the " : "ends at the ") + end.StationName;
                 default:
                     return start ? "top on open snow" : "bottom on open snow";

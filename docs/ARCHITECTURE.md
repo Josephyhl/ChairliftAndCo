@@ -452,6 +452,19 @@ reference; every model, palette and interface stays original (design doc §1). R
   travel with placeholder riders (`ChairMeshFactory.CreateRiders`); the panel lists each built lift's
   status with Close/Open, Stop/Resume and Remove buttons. Removal destroys the lift's view, keeps the
   line cleared and refunds nothing.
+- Loops (M4 gate, `Core/Lifts/LiftStationReach.cs`, `Core/Trails/LiftLoop.cs`): trail ends can sit at a
+  built lift's station — `TrailEndKind.Lift` with the lift id, top or bottom, and a name ("Lift 1 top
+  station"). The trail tool asks `LiftStationReach.Find` for a start within 15 m of a lift's upper footprint
+  (riders unload there) or an end within 15 m of a lower footprint (they board there); a junction on a
+  built trail still wins, a protected station zone comes after. It finds the lifts through the
+  `LiftPlacementTool` on the same object (or a `Lifts` override in tests). `LiftLoops.Find(lift, trails)` is a
+  breadth-first search over (trail, distance where it is entered): from trails starting at the lift's top
+  station, along merges (the end's junction) and forks downhill of the entry, to a trail ending at the same
+  lift's bottom station; fewest trails first, then the shorter ski. A loop is working while its lift is
+  open. The panel adds a loop line under each built lift ("Loop      Lift 1 up, ski Homeward back down
+  (618 m) · working", or what is missing) and the trail line names its service ("closed until skiers arrive
+  · on Lift 1's loop"). Ends are recorded when a trail is built; removing a lift leaves them pointing at a
+  lift that no longer exists, which simply makes no loop.
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -640,6 +653,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D47 | 2026-12-26 | The dispatch interval is exact and the line speed gives way: a loop gets ceil(loop / spacing) chairs and runs at spacing / interval, at most the rated speed; ideal capacity is seats × 3,600 / interval; actual throughput is counted from boarding events at the load point | The design defines capacity by dispatch, so every line reproduces the table exactly while speed only changes the ride; slowing by under one chair in a lap (~1 %) is invisible and never exceeds the rating; counting boardings rather than computing makes empty seats and closures show up in the numbers later (M6) |
 | D48 | 2026-12-26 | Lifts are priced part by part from the checked line (proposed defaults: terminals $8k/$5k, towers $1k + $60/m, rope $6/m, chairs $100/seat, detachable ×2 terminals and ×1.5 chairs, $40/tree) and built all at once with Enter; one blocking reason is shown, chosen by a fixed rank rather than list order; built lifts block terminals on them or under their line | One reason ranked by what to fix first keeps the message actionable (moving a terminal off protected land is pointless while the line runs downhill); building all-or-nothing like trails keeps cash and trees consistent; with $50,000 the starter double line is just affordable and quads are a goal to save for, all editable |
 | D49 | 2026-12-26 | A built lift runs as an operation advanced by rope passes (not per-chair ticking): closing stops boarding and drains, stop holds rope and riders, removal needs an empty line; riders are a deterministic development fixture (a fixed share of seats) until guests board in M6; removal refunds nothing and keeps the line cleared | Exact passes make draining and throughput independent of frame or tick slicing, matching D46; the fixture exercises stop, resume and removal with people aboard as the step requires, and is replaced by real boarding without changing the operation; no refund keeps building a deliberate decision, like trails |
+| D50 | 2026-12-26 | Trails join lifts by recorded ends: a trail starts at a lift's top station or ends at its bottom station when its end point is within 15 m of that terminal's footprint; a loop is a chain of built trails from a lift's top station back to the same lift's bottom station through recorded merges and forks downhill of the entry, working while the lift is open | Same explicit-connection rule as junctions (D38, owner: only deliberate connections count), so the M6 graph reads loops from data instead of guessing from geometry; 15 m lets the player put the end beside the terminal without hitting its footprint; skiers never climb to a fork above where they came in; a loop is checked, not yet skied — guests and trail opening come in M5–M6 |
 
 ## Package dependencies
 

@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M4 Step 4.10 — Add controls and status (batch)
-- **Milestone:** M4 · Chairlifts — In progress (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M4 gate — "Construct a working loop from base to summit and back via a marked run"
+- **Last verified step:** M4 gate — working loop from base to summit and back via a marked run (batch)
+- **Milestone:** M4 · Chairlifts — Verified 2026-12-26 (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Next assignment:** M5 · NPC movement — Step 5.1 "Generate a seeded guest roster"
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -55,9 +55,35 @@ through the trail tool and selected by clicking with the picking mode, as a play
 | Visual check | Batch renders (temporary capture script, not committed): the three runs from three poses each with the panel's lines for the selected run | Verified (batch) |
 | Not checked | Doing it by hand in the editor (the IMGUI panel and fields); other seeds | — |
 
+### M4 gate (closed): "Construct a working loop from base to summit and back via a marked run"
+
+Checked by `M4GateTests` (Unity EditMode, default seed, 1600 × 900, the lift and the run built by clicking
+the screen through the lift and trail tools, as a player would; sandbox cash, see below).
+
+| Part | Evidence | Status |
+|---|---|---|
+| Lift from base to summit | Starter double built as Lift 1 on the base pad and starter top station reservations: 600 m, 6 towers, 95 chairs, 1,200 riders/h ideal, $50,022 | Met |
+| Marked run back | "Homeward" ◆ black (steepest 28.4°, drop 223 m, 664 m surface, 24 m wide, $13,037), drawn beside the lift line; named, rated and signed; ends recorded as "starts at the Lift 1 top station · ends at the Lift 1 bottom station" | Met |
+| A loop | `LiftLoops.Find`: Lift 1 up, ski Homeward back down (618 m); the panel shows the loop line and the trail line "on Lift 1's loop" | Met |
+| Working | After the ride time + 2 min on the clock: open, riders boarded at the base and unloaded at the summit (70 aboard, 903 riders/h measured); closing the lift makes the loop not working, reopening restores it | Met |
+| No false loops | A run stopping on open snow half way makes no loop ("no run leads back to the Lift 1 bottom station"); `LiftLoopTests` (4): forks only downhill of the entry, merges, the same lift's bottom station required, 15 m reach | Met |
+| Visual check | Batch renders (temporary capture script, not committed; `Logs/Verification/m4-gate-loop.png`): draft ending at the lift, overview, top-down loop, run start beside the top station, run end beside the bottom station | Verified (batch) |
+| Not checked | Doing it by hand in the editor; other seeds; skiers actually using the loop (M5–M6) | — |
+
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### M4 gate · Working loop via a marked run — Verified (batch) · not yet looked at in the editor
+- `M4GateTests` (2) and `LiftLoopTests` (4): see the gate table above. Trails now record lift-station ends
+  (`TrailEndKind.Lift`, within 15 m of a terminal footprint) and `LiftLoops` finds loops through merges
+  and forks (D50); the panel shows each lift's loop and each trail's service.
+- `tools/verify.sh setup all`: EditMode 532/532, PlayMode 5/5, build OK, 0 warnings.
+- Cash: the starter double clicked in the gate quotes $50,022 (towers $10,159–10,161), $22 over the
+  $50,000 start, so the gate uses sandbox cash; with exact reservation points it was $49,759 (4.9). The
+  start leaves nothing for a run either way — starting cash or prices need tuning (M8, owner's call).
+- Known limits: trail ends near a lift are recorded at build time (removing the lift leaves them, and
+  there is no loop); lift terminals are not obstacles for trails; trails stay closed until skiers exist.
 
 ### 4.10 · Add controls and status — Verified (batch) · not yet looked at in the editor
 - Acceptance: test stop, resume and removal with simulated occupancy. `LiftOperationTests` (5), on a double:
@@ -85,7 +111,7 @@ Newest first. Logs referenced below live in `Logs/Verification/` of the machine 
   riders on a chair from the front and side, riders up the line, the closed empty line, after removal.
 - Known limits: riders are a development fixture until guests board (M5–M6), so there is no queue to
   reroute yet; built lifts are controlled from the panel's buttons only (no picking a lift in the scene);
-  trails do not yet connect to lift stations (needed for the M4 gate's "via a marked run").
+  trails did not yet connect to lift stations (done in the M4 gate).
 - D49. M4 steps are complete; the gate is next.
 
 ### 4.9 · Validate placement and quote construction — Verified (batch) · not yet looked at in the editor

@@ -15,13 +15,18 @@ namespace ChairliftCo.Core.Trails
 
         /// <summary>A protected station site (the base pad, a top station).</summary>
         Station,
+
+        /// <summary>A built lift's station: the top (unload) station at a start, the bottom (load) station at an end (M4 gate).</summary>
+        Lift,
     }
 
     /// <summary>One end of a trail and what it connects to.</summary>
     public readonly struct TrailEnd
     {
-        TrailEnd(TrailEndKind kind, int trailId, double distanceMeters, string stationName, MapPoint point)
+        TrailEnd(TrailEndKind kind, int trailId, double distanceMeters, string stationName, MapPoint point, int liftId = 0, bool upperStation = false)
         {
+            LiftId = liftId;
+            IsUpperStation = upperStation;
             Kind = kind;
             TrailId = trailId;
             DistanceMeters = distanceMeters;
@@ -37,8 +42,17 @@ namespace ChairliftCo.Core.Trails
         /// <summary>Horizontal distance of the junction along the joined trail's centerline from its start.</summary>
         public double DistanceMeters { get; }
 
-        /// <summary>The station site's zone name (null unless <see cref="Kind"/> is <see cref="TrailEndKind.Station"/>).</summary>
+        /// <summary>
+        /// The station site's zone name for <see cref="TrailEndKind.Station"/>, or the lift station's name
+        /// ("Lift 1 top station") for <see cref="TrailEndKind.Lift"/>; null otherwise.
+        /// </summary>
         public string StationName { get; }
+
+        /// <summary>The built lift whose station this end is at (0 unless <see cref="Kind"/> is <see cref="TrailEndKind.Lift"/>).</summary>
+        public int LiftId { get; }
+
+        /// <summary>For a lift end: the top (unload) station rather than the bottom (load) station.</summary>
+        public bool IsUpperStation { get; }
 
         public MapPoint Point { get; }
 
@@ -47,6 +61,10 @@ namespace ChairliftCo.Core.Trails
         public static TrailEnd Open(MapPoint point) => new TrailEnd(TrailEndKind.Open, 0, 0.0, null, point);
         public static TrailEnd OnTrail(int trailId, double distanceMeters, MapPoint point) => new TrailEnd(TrailEndKind.Trail, trailId, distanceMeters, null, point);
         public static TrailEnd AtStation(string stationName, MapPoint point) => new TrailEnd(TrailEndKind.Station, 0, 0.0, stationName, point);
+
+        /// <summary>An end at built lift <paramref name="liftId"/>'s top or bottom station, named for the panel.</summary>
+        public static TrailEnd AtLift(int liftId, bool upperStation, string stationName, MapPoint point) =>
+            new TrailEnd(TrailEndKind.Lift, 0, 0.0, stationName, point, liftId, upperStation);
     }
 
     /// <summary>

@@ -69,7 +69,7 @@ Milestone status: **Verified** (gate checked 2026-12-26, see PROGRESS.md) · est
 
 ## M4 · Chairlifts
 
-Milestone status: **In progress** · estimate 10–16 h
+Milestone status: **Verified** (gate checked 2026-12-26, see PROGRESS.md) · estimate 10–16 h
 
 | Step | Title | Status | Commit |
 |---|---|---|---|

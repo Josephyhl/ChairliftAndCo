@@ -359,13 +359,14 @@ namespace ChairliftCo.Runtime.Inspection
         }
 
         /// <summary>Panel lines describing a built trail (also used by tests).</summary>
-        public static List<string> DescribeTrail(BuiltTrail trail, TrailNetwork network)
+        public static List<string> DescribeTrail(BuiltTrail trail, TrailNetwork network, LiftNetwork lifts = null)
         {
             var c = CultureInfo.InvariantCulture;
+            string service = LiftLoops.ServiceOf(trail, lifts, network);
             var lines = new List<string>
             {
                 string.Format(c, "Trail     {0} {1} — {2} · {3} · traffic — skiers/h", trail.Difficulty.Symbol, trail.Name, trail.Difficulty.Name,
-                    trail.IsOpen ? "open" : "closed (no lift serves it yet)"),
+                    trail.IsOpen ? "open" : service != null ? "closed until skiers arrive · " + service : "closed (no lift serves it yet)"),
                 TrailDrawingTool.DescribeProfile(trail.Profile),
                 string.Format(c, "Width     {0:0} m · built for {1} · upkeep {2}/day · {3} tree{4} cleared", trail.WidthMeters,
                     Funds.Format(trail.Quote.Total), Funds.Format(trail.Quote.DailyMaintenance), trail.TreesCleared, trail.TreesCleared == 1 ? "" : "s"),
@@ -382,6 +383,7 @@ namespace ChairliftCo.Runtime.Inspection
             foreach (var lift in lifts.ToArray())
             {
                 GUILayout.Label(liftTool.LiftStatusLine(lift), _style);
+                if (trailTool != null) GUILayout.Label(LiftLoops.Describe(lift, trailTool.Network), _style);
                 var op = lift.Operation;
                 GUILayout.BeginHorizontal();
                 GUILayout.Space(80);
@@ -414,7 +416,7 @@ namespace ChairliftCo.Runtime.Inspection
                 _confirmRemoveId = 0;
             }
 
-            foreach (var line in DescribeTrail(trail, trailTool.Network)) GUILayout.Label(line, _style);
+            foreach (var line in DescribeTrail(trail, trailTool.Network, liftTool != null ? liftTool.Lifts : null)) GUILayout.Label(line, _style);
 
             GUILayout.BeginHorizontal();
             GUILayout.Label("Rename   ", _style, GUILayout.Width(80));
