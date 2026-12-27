@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M6 Step 6.9 — Inspect a guest (batch)
-- **Milestone:** M6 · Decisions and routing — In progress (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M6 gate — Close a popular route mid-day and account for every affected visitor (owner, 2026-12-27: finish M6, committing and pushing each verified step)
+- **Last verified step:** M6 gate — Close a popular route mid-day and account for every affected visitor (batch)
+- **Milestone:** M6 · Decisions and routing — Verified 2026-12-27 (batch); M7 · Facilities next (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Next assignment:** Step 7.1 — Place footprints (awaiting the owner's go-ahead)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -69,6 +69,20 @@ the screen through the lift and trail tools, as a player would; sandbox cash, se
 | No false loops | A run stopping on open snow half way makes no loop ("no run leads back to the Lift 1 bottom station"); `LiftLoopTests` (4): forks only downhill of the entry, merges, the same lift's bottom station required, 15 m reach | Met |
 | Visual check | Batch renders (temporary capture script, not committed; `Logs/Verification/m4-gate-loop.png`): draft ending at the lift, overview, top-down loop, run start beside the top station, run end beside the bottom station | Verified (batch) |
 | Not checked | Doing it by hand in the editor; other seeds; skiers actually using the loop (M5–M6) | — |
+
+### M6 gate (closed): "Close a popular route mid-day and account for every affected visitor"
+
+Checked by `M6GateTests` (Unity EditMode) on the demo resort with a timed day (9:00–16:00, 250 potential visitors
+arriving in the morning bands; Steps 6.6–6.9 running).
+
+| Part | Evidence | Status |
+|---|---|---|
+| A popular route | At 11:30 Lift 2 had carried 629 of the morning's 1591 boardings (Lift 5 476, Lift 3 347, Lift 1 87, Lift 4 52); 163 guests at the resort, 28 turned away for money | Met |
+| Closed mid-day | Closed at 11:30. In the next hour nobody joined its line or boarded it; its 31 riders rode to the top and got off; it reached Closed | Met |
+| Every affected visitor | 46 affected: 1 in line, 31 aboard, 14 on the way to its line. An hour later each was followed: 33 on another lift, 13 skiing; none lost, none still heading for Lift 2, none in its line. The one in line was taken out once ("Lift 2 closed while it queued") and rode Lift 3; those on the way found it closed ("Lift 2 closed while it was on its way") and chose again. Each visitor's line in the test log reads, for example, "guest 5 (in line): riding Lift 3 (chair 7) → Lift 3 top station" | Met |
+| Counts conserved | Every 100 ticks: every visitor counted once (expected + at the resort + turned away + left + recovered = 250), departures = departed, and queueing, riding, skiing and walking match the lines, chairs and movers | Met |
+| Draining a long line | At mid-day the demo's lines are short (about one guest each). The 6.8 rush test closed Lift 5 with 24 in line and 31 aboard: the line drained in one tick and nobody was in two places | Met (6.8) |
+| Not checked | Watching it in the editor by hand; a day with longer lines (demand comes with M8) | — |
 
 ### M5 gate (closed): "Watch a continuously operating, populated lift and trail with conserved guest counts"
 

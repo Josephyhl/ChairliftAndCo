@@ -104,7 +104,7 @@ Milestone status: **Verified** (gate checked 2026-12-27 in batch, see PROGRESS.m
 
 ## M6 · Decisions and routing
 
-Milestone status: **In progress** · estimate 8–15 h
+Milestone status: **Verified** (gate checked 2026-12-27 in batch, see PROGRESS.md) · estimate 8–15 h
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
