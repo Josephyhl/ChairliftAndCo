@@ -94,7 +94,7 @@ Milestone status: **In progress** · estimate 10–18 h
 | 5.2 | Add miniature skiers and snowboarders | Verified | `git log --grep 'Step 5.2'` |
 | 5.3 | Move by path distance | Verified | `git log --grep 'Step 5.3'` |
 | 5.4 | Add varied turns | Verified | `git log --grep 'Step 5.4'` |
-| 5.5 | Adjust speed by pitch and skill | Planned |  |
+| 5.5 | Adjust speed by pitch and skill | Verified | `git log --grep 'Step 5.5'` |
 | 5.6 | Add local spacing | Planned |  |
 | 5.7 | Form a boarding queue | Planned |  |
 | 5.8 | Board and ride | Planned |  |

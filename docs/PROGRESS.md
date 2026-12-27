@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M5 Step 5.4 — Add varied turns (batch)
+- **Last verified step:** M5 Step 5.5 — Adjust speed by pitch and skill (batch)
 - **Milestone:** M5 · NPC movement — In progress (M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 5.5 — Adjust speed by pitch and skill
+- **Next assignment:** Step 5.6 — Add local spacing
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -73,6 +73,31 @@ the screen through the lift and trail tools, as a player would; sandbox cash, se
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 5.5 · Adjust speed by pitch and skill — Verified (batch) · not yet looked at in the editor
+- Acceptance: enforce minimum and maximum speeds. `GuestPaceTests` (5): for 400 guests × 4 skills on pitches
+  −40° to 80°, every target speed lies within the skill's [min, max], never falls as the pitch steepens, is
+  exactly the minimum on the flat and uphill and exactly the guest's own maximum from the full-speed pitch
+  on; approaching any speed (0, negative, 100 m/s, NaN) stays inside too. Guests moving down a run with a flat
+  start, a 32° wall, an 8° cruise, a −3° climb and a flat runout stay within their skill's limits on every
+  tick, gain at most 1.2 m/s² and brake at most 2.5 m/s², reach exactly their own maximum on the wall and
+  drop to their minimum on the climb; experts beat advanced beat intermediate beat beginners (95, 113, 139,
+  188 s), and turning is slower than straight for every skill (e.g. expert 103 vs 95 s). Each guest has its
+  own pace (more than 390 distinct maxima per 400), the same for the same seed; mean speed at 15°: beginner
+  21 km/h, intermediate 30, advanced 35, expert 39. A 20° ramp reads 20° along its whole length; paced
+  arrivals are the same at 30, 144 fps and 0.37 s frames.
+- `GuestTrafficTests`: on the M3 green run (160 m, mean pitch 5.4°) speeds stay within every guest's skill
+  limits on every tick, range 1.6–7.3 m/s and differ between guests; the panel line ends "· mean 19 km/h".
+  With speed by terrain off, everyone keeps the fixed 8 m/s (5.4's arrival check moved there).
+- Batch capture (temporary script, not committed; default seed, "Homeward" run, 618 m, mean 19.8°, steepest
+  28.4°): after 75 s twelve guests ski at 19–36 km/h, beginners and intermediates held at their own maximum
+  on the 24–28° middle, experts 26 km/h on the 6° runout; mean 28 km/h. `Logs/Verification/step5.5-pace.png`,
+  `step5.5-pace-motion.gif`.
+- `tools/verify.sh setup all`: EditMode 570/570, PlayMode 5/5, build OK, 0 warnings; setup up to date.
+- Known limits: faster guests ski through slower ones (no spacing until 5.6); snow conditions do not change
+  speed yet (weather); a trail built before the terrain exists has no elevation and is skied at minimum
+  speed; not tried by hand in the editor.
+- D56.
 
 ### 5.4 · Add varied turns — Verified (batch) · not yet looked at in the editor
 - Acceptance: remain within narrow trail bounds. `GuestTurnsTests` (4): 200 guests of all skills on

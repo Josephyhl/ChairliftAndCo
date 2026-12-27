@@ -21,6 +21,9 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>Each guest's turn pattern on a run (Step 5.4): affects the path length and so arrival times.</summary>
         public const ulong GuestTurns = 8;
+
+        /// <summary>Each guest's own pace within its skill's speed limits (Step 5.5): affects arrival times.</summary>
+        public const ulong GuestSpeed = 9;
     }
 
     /// <summary>

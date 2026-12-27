@@ -18,6 +18,7 @@ namespace ChairliftCo.Tests.EditMode
     /// <summary>
     /// Step 5.3 in the game: guests ski a trail built through the trail tool on the default seed, sent off
     /// spaced, moved by simulation ticks and drawn on the trail surface; the same arrivals at 30 and 144 fps.
+    /// Step 5.5: speeds follow the terrain under each guest within its skill's limits (or one fixed speed).
     /// </summary>
     public class GuestTrafficTests
     {
@@ -140,6 +141,10 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(2, _traffic.Movement.MovingCount);
 
             // Run long enough for several laps; never more than five on the trail, counts always agree.
+            // Speeds follow the terrain, each within its skill's limits.
+            var limits = new GuestSpeedSettings();
+            var speeds = new HashSet<double>();
+            double slowest = double.MaxValue, fastest = 0.0;
             long firstArrivalTick = 0;
             int maxMoving = 0;
             for (int t = 0; t < 1200; t++)
@@ -148,15 +153,27 @@ namespace ChairliftCo.Tests.EditMode
                 if (firstArrivalTick == 0 && _traffic.LastArrivals.Count > 0) firstArrivalTick = _traffic.LastArrivals[0].Tick;
                 maxMoving = Mathf.Max(maxMoving, _traffic.Movement.MovingCount);
                 Assert.AreEqual(_traffic.Movement.MovingCount, roster.CountIn(GuestState.Skiing), $"tick {t}: skiing guests are the moving ones");
+                foreach (var progress in _traffic.Movement.Moving)
+                {
+                    var skill = limits.For(roster.Find(progress.GuestId).Skill);
+                    double v = progress.SpeedMetersPerSecond;
+                    Assert.That(v, Is.InRange(skill.MinMetersPerSecond, skill.MaxMetersPerSecond), $"tick {t}: guest {progress.GuestId} within its skill's speeds");
+                    Assert.IsNotNull(progress.Pace);
+                    speeds.Add(System.Math.Round(v, 3));
+                    slowest = System.Math.Min(slowest, v);
+                    fastest = System.Math.Max(fastest, v);
+                }
             }
 
-            TestContext.WriteLine($"trail {route.LengthMeters:0.0} m; first arrival tick {firstArrivalTick}; {_traffic.CompletedRuns} runs; {_traffic.StatusLine()}");
+            TestContext.WriteLine($"trail {route.LengthMeters:0.0} m, mean pitch {trail.Profile.AverageAngleDegrees:0.0}°, steepest {trail.Profile.SteepestSustainedDegrees:0.0}°; first arrival tick {firstArrivalTick}; {_traffic.CompletedRuns} runs; speeds {slowest:0.00}–{fastest:0.00} m/s; {_traffic.StatusLine()}");
             Assert.AreEqual(5, maxMoving);
-            long straightTick = 10 + (long)System.Math.Ceiling(route.LengthMeters / 8.0 / 0.1 - 1e-9);
-            Assert.That(firstArrivalTick, Is.InRange(straightTick, straightTick + (long)(0.15 * (straightTick - 10))),
-                "first guest (sent before tick 11) arrives after its line's length / speed: a little longer than the centerline");
+            Assert.Greater(speeds.Count, 100, "speeds change with the slope and differ between guests");
+            Assert.Greater(fastest, slowest + 2.0);
+            double topSpeed = limits.For(GuestSkill.Expert).MaxMetersPerSecond;
+            Assert.GreaterOrEqual(firstArrivalTick, 10 + (long)(route.LengthMeters / topSpeed / 0.1), "nobody outruns the fastest skill's limit");
             Assert.Greater(_traffic.CompletedRuns, 10);
             StringAssert.StartsWith("Skiing    5 guests on 1 trail", _traffic.StatusLine());
+            StringAssert.EndsWith(" km/h", _traffic.StatusLine());
 
             // Drawn on the trail surface on their own line, inside the trail, facing along the line.
             _traffic.DrawFrame(0.5);
@@ -180,6 +197,30 @@ namespace ChairliftCo.Tests.EditMode
                 double drop = _view.Query.HeightAt(progress.Turns.PointOn(route, s - 2)) - _view.Query.HeightAt(progress.Turns.PointOn(route, s + 2));
                 if (System.Math.Abs(drop) > 0.05) Assert.AreEqual(-System.Math.Sign(drop), System.Math.Sign(forward.y), "tipped forward downhill, back uphill");
             }
+        }
+
+        [Test]
+        public void SpeedByTerrainOff_EveryoneSkisTheFixedSpeed()
+        {
+            _traffic.GuestsPerTrail = 5;
+            _traffic.SpeedByTerrain = false;
+            _traffic.SpeedMetersPerSecond = 8f;
+            var route = GuestRoute.FromTrail(BuildRun());
+            long firstArrivalTick = 0;
+            for (int t = 0; t < 600 && firstArrivalTick == 0; t++)
+            {
+                _traffic.AdvanceTicks(1);
+                if (_traffic.LastArrivals.Count > 0) firstArrivalTick = _traffic.LastArrivals[0].Tick;
+                foreach (var progress in _traffic.Movement.Moving)
+                {
+                    Assert.AreEqual(8.0, progress.SpeedMetersPerSecond, 1e-6);
+                    Assert.IsNull(progress.Pace);
+                }
+            }
+
+            long straightTick = (long)System.Math.Ceiling(route.LengthMeters / 8.0 / 0.1 - 1e-9);
+            Assert.That(firstArrivalTick, Is.InRange(straightTick, straightTick + (long)(0.15 * straightTick)),
+                "first guest arrives after its line's length / speed: a little longer than the centerline");
         }
 
         [Test]

@@ -629,6 +629,18 @@ reference; every model, palette and interface stays original (design doc §1). R
   ground length of the guest's own line per meter of centerline (± 0.5 m, taken at the tick's midpoint),
   so guests cover their speed in ground on any line; poses use the line's heading, descent and
   three-point radius. `GuestTraffic.TurnsEnabled` (default on) switches back to the centerline.
+- Speed (Step 5.5, D56, `Core/Guests/GuestPace.cs`): routes built with the terrain carry the ground
+  elevation at each centerline point (`GuestRoute.FromTrail(trail, query)`, `ElevationAt`, `PitchAt` = drop
+  over a 10 m window, positive downhill). A guest's line pitch is the route pitch flattened by its turns'
+  stretch, atan(tan p / stretch), so swinging wide is slower. Target speed = min + (max − min) · x^0.5 with
+  x = (line pitch − 2°) / (full-speed pitch − 2°) clamped to [0, 1]: flat and uphill give the minimum (never
+  stopping), steeper than the full-speed pitch holds the maximum. Limits by skill (min–max m/s, full-speed
+  pitch): beginner 1.5–6.5 at 12°, intermediate 2–10 at 18°, advanced 2.5–13 at 24°, expert 3–16 at 30°;
+  each guest's maximum is a seeded 80–100 % share of its skill's (`RandomStreams.GuestSpeed` = 9). Each tick
+  `GuestMovement` first moves the speed toward the target (+1.2 m/s² speeding up, −2.5 m/s² braking, always
+  inside the guest's [min, max]), then moves at that speed for the tick. Guests leave the top at their
+  minimum. `GuestTraffic.SpeedByTerrain` (default on) switches back to one fixed speed; the panel's skiing
+  line ends with the mean speed in km/h.
 
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
@@ -752,6 +764,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D53 | 2026-12-27 | Ski-area art pass inside Step 5.2 (owner A5–A7): smooth snow with layered world-space relief that fades by pixel footprint (facets kept as a mode), forest layout v3 with clumped groves and clean meadows, a lower side sun (32°, from the ESE) upgraded in old scenes, corduroy lit as relief on trails with a berm and an always-visible edge line, rounded guests (~1,270 triangles) | The owner found the faceted mountain did not read as a ski area and asked for rounder guests and groomed vs off-piste contrast now; relief in the shader needs no new geometry, keeps `TerrainQuery` and the simulation unchanged and stays calm far away; one shared mesh per guest kind keeps 1,270 triangles affordable for a hundred-odd guests, with a cheaper distant mesh in M13 |
 | D54 | 2026-12-27 | Guests move by distance along a route polyline, advanced only on fixed simulation ticks and drawn by interpolating between the last two ticks; arrivals carry their exact time; until lifts and arrivals exist, guests ski each built trail from the top in spaced departures and return to the expected pool at the bottom | Distance along a path is what the design asks for and what later steps change (speed by pitch and skill, spacing, lift rides); ticking makes positions and arrival order independent of frame rate and clock speed (tested at 24–240 fps, jitter and hitches), interpolation keeps motion smooth at any frame rate; the temporary loop makes the movement visible in play without inventing lift or arrival behaviour early |
 | D55 | 2026-12-27 | Varied turns as a seeded sideways offset from the trail's centerline (lane + main turn + drift, eased at both ends), bounded by half the trail width less a 1.2 m margin and by a 9 m minimum radius; movement advances the centerline by ground speed over the line's stretch | The bounds are guaranteed by construction (the wave never exceeds 1), so every guest stays inside even an 8 m trail without collision checks; lanes spread guests across wide trails; skill changes the rhythm; keeping distance along the centerline as the state keeps arrivals, spacing (5.6) and junctions simple while guests still cover their speed in ground |
+| D56 | 2026-12-27 | Speed from the pitch of each guest's own line and its skill: a square-root rise from the skill's minimum (flat, uphill) to its maximum (at the skill's full-speed pitch and steeper), a seeded per-guest share of the maximum, limited acceleration and braking, read from the route's own elevation profile | Clamping the target and every step to [min, max] enforces the limits by construction; the square root gives gentle runs believable speeds (about 20 km/h on a 5° green) while steep runs separate the skills; measuring pitch along the guest's line makes turning a natural speed control; elevations stored on the route keep movement inside Core and free of terrain queries per tick |
 
 ## Package dependencies
 

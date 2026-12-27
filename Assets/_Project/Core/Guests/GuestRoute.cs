@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ChairliftCo.Core.Spatial;
+using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
 
 namespace ChairliftCo.Core.Guests
@@ -35,28 +36,36 @@ namespace ChairliftCo.Core.Guests
     /// <summary>
     /// The line a guest follows (Step 5.3): a polyline on the map with cumulative horizontal distance, so
     /// movement is "distance along the route" and positions follow from it. Built from a trail's centerline
-    /// (in its skiing direction, start to end); later steps add lift rides and walks. Immutable.
+    /// (in its skiing direction, start to end); later steps add lift rides and walks. Optionally carries the
+    /// ground elevation at each point (Step 5.5), so movement can read the pitch ahead. Immutable.
     /// </summary>
     public sealed class GuestRoute
     {
         readonly MapPoint[] _points;
         readonly double[] _distances;
+        readonly double[] _elevations; // null: no elevation (flat)
 
         /// <param name="points">At least two points with some length between them; repeated points are dropped.</param>
         /// <param name="trailId">The trail it follows (0 for none).</param>
         /// <param name="widthMeters">Width of the trail around the line (0 for none): bounds guests' turns (Step 5.4).</param>
-        public GuestRoute(IReadOnlyList<MapPoint> points, int trailId = 0, double widthMeters = 0.0)
+        /// <param name="elevations">Ground elevation at each of <paramref name="points"/> (same count), or null for none.</param>
+        public GuestRoute(IReadOnlyList<MapPoint> points, int trailId = 0, double widthMeters = 0.0, IReadOnlyList<double> elevations = null)
         {
             if (points == null) throw new ArgumentNullException(nameof(points));
             if (!(widthMeters >= 0.0) || double.IsInfinity(widthMeters)) throw new ArgumentOutOfRangeException(nameof(widthMeters), widthMeters, "Must be finite and not negative.");
+            if (elevations != null && elevations.Count != points.Count) throw new ArgumentException("Need one elevation per point.", nameof(elevations));
             WidthMeters = widthMeters;
             var kept = new List<MapPoint>(points.Count);
             var distances = new List<double>(points.Count);
+            var heights = elevations != null ? new List<double>(points.Count) : null;
             double total = 0.0;
-            foreach (var p in points)
+            for (int i = 0; i < points.Count; i++)
             {
+                var p = points[i];
                 if (double.IsNaN(p.East) || double.IsNaN(p.North) || double.IsInfinity(p.East) || double.IsInfinity(p.North))
                     throw new ArgumentException("Route points must be finite.", nameof(points));
+                if (elevations != null && (double.IsNaN(elevations[i]) || double.IsInfinity(elevations[i])))
+                    throw new ArgumentException("Elevations must be finite.", nameof(elevations));
                 if (kept.Count > 0)
                 {
                     double step = Distance(kept[kept.Count - 1], p);
@@ -66,19 +75,56 @@ namespace ChairliftCo.Core.Guests
 
                 kept.Add(p);
                 distances.Add(total);
+                heights?.Add(elevations[i]);
             }
 
             if (kept.Count < 2) throw new ArgumentException("A route needs two distinct points.", nameof(points));
             _points = kept.ToArray();
             _distances = distances.ToArray();
+            _elevations = heights?.ToArray();
             TrailId = trailId;
         }
 
-        /// <summary>A route down a built trail, start to end.</summary>
-        public static GuestRoute FromTrail(BuiltTrail trail)
+        /// <summary>A route down a built trail, start to end; with <paramref name="terrain"/>, it knows the ground elevation.</summary>
+        public static GuestRoute FromTrail(BuiltTrail trail, TerrainQuery terrain = null)
         {
             if (trail == null) throw new ArgumentNullException(nameof(trail));
-            return new GuestRoute(trail.Centerline, trail.Id, trail.WidthMeters);
+            double[] heights = null;
+            if (terrain != null)
+            {
+                heights = new double[trail.Centerline.Count];
+                for (int i = 0; i < heights.Length; i++) heights[i] = terrain.HeightAt(trail.Centerline[i]);
+            }
+
+            return new GuestRoute(trail.Centerline, trail.Id, trail.WidthMeters, heights);
+        }
+
+        /// <summary>Whether the route knows its ground elevation (otherwise it reads as flat).</summary>
+        public bool HasElevation => _elevations != null;
+
+        /// <summary>Ground elevation <paramref name="distanceMeters"/> along the route (0 without elevation; clamped to its ends).</summary>
+        public double ElevationAt(double distanceMeters)
+        {
+            if (_elevations == null) return 0.0;
+            int i = SegmentAt(distanceMeters);
+            double length = _distances[i + 1] - _distances[i];
+            double t = Clamp((distanceMeters - _distances[i]) / length, 0.0, 1.0);
+            return _elevations[i] + (_elevations[i + 1] - _elevations[i]) * t;
+        }
+
+        /// <summary>
+        /// Pitch of the route at <paramref name="distanceMeters"/> in degrees, positive downhill: the drop over the
+        /// <paramref name="windowMeters"/> of horizontal distance centered there (a full window kept inside the
+        /// route near its ends), so single bumps of the height grid do not jolt speeds. 0 without elevation.
+        /// </summary>
+        public double PitchAt(double distanceMeters, double windowMeters = 10.0)
+        {
+            if (!(windowMeters > 0.0)) throw new ArgumentOutOfRangeException(nameof(windowMeters), windowMeters, "Must be positive.");
+            if (_elevations == null) return 0.0;
+            double window = Math.Min(windowMeters, LengthMeters);
+            double from = Clamp(distanceMeters - 0.5 * window, 0.0, LengthMeters - window);
+            double to = from + window;
+            return Math.Atan2(ElevationAt(from) - ElevationAt(to), window) * 180.0 / Math.PI;
         }
 
         public int TrailId { get; }
