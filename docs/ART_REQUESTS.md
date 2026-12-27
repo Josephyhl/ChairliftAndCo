@@ -19,9 +19,11 @@ commit).
 | A3 | Trail signs as real-resort named panels; the owner names trails | 2026-12-26 | Done (placeholder shapes) | Step 3.9, D39 |
 | A4 | Lift signs: white panel, black pictogram and text | 2026-12-26 | Open | Planned with D39 for M4, not built yet |
 | A5 | Rounder, more detailed guests (keep the motion) | 2026-12-27 | Done (first pass) | Step 5.2 art pass: rounded figures with gear detail; pole plants and arm swing later |
-| A6 | Groomed trails look different from snow off the trails, with a clear boundary | 2026-12-27 | Partial | Step 5.2 art pass: corduroy relief, groomer berm and edge line; ski tracks off-piste and rope lines later |
-| A7 | The mountain must look like a ski area, seen from afar | 2026-12-27 | Partial | Step 5.2 art pass: smooth snow with relief, clumped forest, low side sun, broken-up rock; more to tune |
-| A8 | Lifts shaped like a real fixed-grip chairlift | 2026-12-27 | Open | Reference noted; current lift is the Step 4.x placeholder |
+| A6 | Groomed trails look different from snow off the trails, with a clear boundary | 2026-12-27 | Partial | Art pass 2: runs are part of the mountain's own snow, told apart by tone, corduroy and a soft edge (A10), ski tracks on and beside them; rope lines later |
+| A7 | The mountain must look like a ski area, seen from afar | 2026-12-27 | Partial | Art pass 2: gullies and drifts, crags, snow-laden trees, diorama edge; to be tuned with the owner |
+| A8 | Lifts shaped like a real fixed-grip chairlift | 2026-12-27 | Partial | Art pass 2: full models of towers, rope, chairs and stations; safety nets and lift signs (A4) later |
+| A9 | Fine polish of mountain, runs and lifts, and a natural join between run and mountain | 2026-12-27 | Done | Art pass 2 (D71), approved by the owner from pictures; what is left of A6–A8 stays there |
+| A10 | The edges of the runs: not the outlined, ragged edge of art pass 2 | 2026-12-27 | Done | Soft blend without an outline, approved by the owner from pictures |
 
 ## A1 · Overall style
 
@@ -102,6 +104,10 @@ commit).
   snowboard tracks, footprints and soft lumps, inside it is regular stripes. The boundary reads at a
   glance even where both are white. So: a crisp, always-visible trail boundary (berm lip and a thin
   edge line), stronger corduroy, and later tracks in the off-piste snow.
+- Art pass 2 (A9, D71): runs are no longer strips laid on the snow. The terrain shader paints them, so the
+  off-piste relief calms down toward the edge (a soft one since A10), junctions round into each other,
+  and ski tracks weave down the run and through the soft snow beside it. The strip
+  (`TrailRibbon.shader`) now only shows the run being drawn.
 
 ## A7 · A mountain that looks like a ski area — Partial
 
@@ -120,10 +126,12 @@ commit).
 - Current state (Step 5.2 art pass, D53): all of the above in a first pass (`TerrainSnow.shader`,
   `ForestLayout` v3, `SceneLook.SunEuler` 32°/−70°). The facets stay available (`_Faceting` 1,
   `_SnowDetail` 0).
-- Still open: rock reads as soft patches more than streaks; open the glades wider where runs will go;
-  stronger diorama edge; tune against the owner's references in a later art pass.
+- Art pass 2 (A9, D71): gullies run down the fall line and drifts lie across the wind, baked per mountain; rock
+  breaks along the gullies into tilted faces with strata and snowy ledges; crags and boulders stand on steep and
+  sharp ground; every bough of a tree carries snow; the map ends in a cut block with rock layers.
+- Still open: open the glades wider where runs will go; tune against the owner's references with the owner.
 
-## A8 · Chairlift look — Open
+## A8 · Chairlift look — Partial
 
 > 缆车可以是类似这种造型
 
@@ -136,3 +144,37 @@ commit).
   slalom gates, ski racks by the huts, snow-covered roofs.
 - Where it fits: the lift art pass (with A4 lift signs). The lift's geometry and colours live in its
   runtime view; simulation is unaffected (D29).
+- Art pass 2 (A9, D71, `Runtime/Construction/LiftModel.cs`, `ChairMeshFactory.cs`): thin dark rope; benches of
+  orange slats on one bent hanger; single-pole towers with a short crossarm, wheel trains and a padded foot; at
+  each terminal of a fixed-grip lift a turning disc with round openings on one leaning column; a log hut with a
+  snowy roof; wooden rails along the line-up. The express gets an enclosed station of its own. One accent colour
+  per model: Double yellow, Fixed quad blue, Express red.
+- Still open: safety nets, slalom gates, ski racks, lift signs (A4).
+
+## A9 · Fine polish of mountain, runs and lifts — Done
+
+> 我现在需要你精细的polish这个游戏，现在距离我想要的画面相差很远， 对于山体 雪道缆车的部分 我觉得你可以参考 grandmountain adventure2的美术风格。目前npc暂时不需要去polish，主要是山体的美术，雪道，缆车，雪道和山体直接的自然连接 还需要很精细的polish
+
+- Scope (owner, 2026-12-27): the mountain, the runs, the lifts and the natural join between run and mountain.
+  Guests are left alone for now. The reference stays a mood (A1): every model and colour is our own.
+- What was in the way: runs were strips lying on the terrain (hard double edges, square ends, flicker where
+  they crossed); built lifts were still drawn with the coloured lines of the placement preview; trees carried almost no
+  snow; steep ground had no form; the map ended in nothing.
+- Delivered as art pass 2 (D71); details under A6, A7 and A8 and in PROGRESS.md.
+- Owner, 2026-12-27, on the before/after pictures: the direction is right and they are quite happy with it, except for
+  the edges of the runs (A10).
+- Next: whatever reads wrong in motion or at the owner's usual zoom in the editor; then safety nets and rope lines, lift signs (A4), buildings with M7.
+
+## A10 · Edges of the runs — Done
+
+> 方向非常对！ 其实我挺满意的，我唯一不是很喜欢的是 雪道边缘化的处理，
+
+- What it looked like: a ragged blue line of even thickness down both sides of every run, like an outline from afar and
+  torn paper from near. It came from a narrow, steep windrow, an edge that jittered every 2 m, and stray tracks that
+  ran along it.
+- Three treatments were compared on the same views: a wide soft blend (blurred from near), a clean narrow blend, and a
+  rounded bank (an outline again). Chosen: the clean blend, straying in slow bends, with blown-in snow burying the last
+  stripes and a low bank that comes and goes. Stray tracks are fewer and swing in and out.
+- Owner, 2026-12-27, on the pictures of the new edge: "可以，就这样".
+- This softens A6's "crisp, always-visible trail boundary": the boundary still reads at every distance, from the brighter
+  packed snow and its stripes, not from a line. Rope lines and safety nets (later) can mark it where that matters.

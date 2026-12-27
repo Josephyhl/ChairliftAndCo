@@ -10,6 +10,11 @@ A milestone stays open until its integrated gate is checked. Evidence for finish
 Gameplay steps use simple, readable placeholder visuals that follow the art direction (ARCHITECTURE,
 "Art direction") without detailed modelling; art refinement is collected for later (M14 and polish passes).
 
+**Art pass 2 (owner, 2026-12-27, A9, D71), outside the numbered steps:** fine polish of the mountain, the runs, the
+lifts and the join between run and mountain — **Verified** (batch; look approved by the owner from
+pictures, not yet looked at in the editor; see PROGRESS.md). It covers part of 14.2 and 14.5; both stay
+Planned for what is left (safety nets, lift signs, tracks that build up with traffic).
+
 ## M0 · Project foundation
 
 Milestone status: **Verified** (gate checked 2026-12-25, see PROGRESS.md) · estimate 2–4 h

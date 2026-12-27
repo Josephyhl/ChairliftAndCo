@@ -27,6 +27,14 @@ namespace ChairliftCo.Runtime.Vegetation
             mesh.SetVertices(vertices);
             mesh.SetNormals(normals);
             mesh.SetColors(colors);
+
+            // Snow on the boughs is marked in the second UV set: seen from far off, the shader lets it sink into the
+            // dark of the forest, where it would otherwise blend with the needles to a flat gray.
+            var marks = new Vector2[count];
+            for (int t = 0; t < data.TriangleCount; t++)
+                if (data.TriangleParts[t] == ConiferPart.Snow)
+                    for (int c = 0; c < 3; c++) marks[data.Triangles[3 * t + c]] = new Vector2(0f, -1f);
+            mesh.SetUVs(1, marks);
             mesh.SetTriangles(data.Triangles, 0, calculateBounds: true);
             return mesh;
         }

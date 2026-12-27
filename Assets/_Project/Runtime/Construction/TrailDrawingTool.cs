@@ -611,6 +611,14 @@ namespace ChairliftCo.Runtime.Construction
             mesh.SetTint(Color.white);
             mesh.Apply(_ribbon, trail.WidthMeters);
             _builtMeshes.Add(mesh);
+
+            // A built trail is part of the mountain's snow: the terrain paints it, and the strip only stands in for
+            // terrain materials that cannot.
+            if (terrain != null && terrain.Groomed != null)
+            {
+                terrain.Groomed.SetTrail(BuiltTrail.ClearingName(trail.Id), trail.Centerline, trail.WidthMeters);
+                mesh.Renderer.enabled = !terrain.PaintsGroomedSnow;
+            }
         }
 
         void AddBuiltSign(BuiltTrail trail, IReadOnlyList<MapPoint> centerline, IReadOnlyList<MapPoint> left, IReadOnlyList<MapPoint> right)
@@ -669,6 +677,7 @@ namespace ChairliftCo.Runtime.Construction
 
             int index = IndexOf(id);
             _network.Remove(id);
+            if (terrain != null) terrain.Groomed?.Remove(BuiltTrail.ClearingName(id));
             if (index >= 0)
             {
                 _builtMeshes[index].Destroy();
@@ -703,6 +712,8 @@ namespace ChairliftCo.Runtime.Construction
             var forest = terrain != null ? terrain.GetComponent<ForestView>() : null;
             if (removeClearings && forest != null)
                 foreach (var trail in _network.Trails) forest.RemoveClearing(trail.Clearing.Name);
+            if (terrain != null && terrain.Groomed != null)
+                foreach (var trail in _network.Trails) terrain.Groomed.Remove(BuiltTrail.ClearingName(trail.Id));
             foreach (var mesh in _builtMeshes) mesh.Destroy();
             _builtMeshes.Clear();
             _builtSignObjects.Clear(); // children of the built root, destroyed with it

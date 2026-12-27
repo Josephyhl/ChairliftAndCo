@@ -6,38 +6,93 @@ using UnityEngine;
 namespace ChairliftCo.Runtime.Construction
 {
     /// <summary>
-    /// Builds a placeholder chair mesh from a <see cref="ChairLayout"/> (Step 4.6): one box per part, flat
-    /// normals, vertex colors for the faceted vertex-color shader (seats and backs red, metal grey). Chair
-    /// space: origin at the cable grip, +Y up, +Z the riders' facing, +X their right.
+    /// Builds a chair mesh from a <see cref="ChairLayout"/>: benches of warm orange slats where the layout puts the seats
+    /// and backs (owner A8), on a frame of bent steel tube with arm rests, a foot rest and a hanger that swings out to the right of the rope so it
+    /// clears the sheave trains (art pass 2; the riders' right is the lift's outer side on both strands). Vertex colors
+    /// for the faceted vertex-color shader. Chair space: origin at the cable grip, +Y up, +Z the riders' facing, +X their right.
     /// </summary>
     public static class ChairMeshFactory
     {
-        public static readonly Color SeatColor = new Color(0.80f, 0.16f, 0.14f, 0.6f);
-        public static readonly Color MetalColor = new Color(0.32f, 0.34f, 0.38f, 1f);
+        public static readonly Color SeatColor = new Color(0.78f, 0.19f, 0.030f, 1f);
+        public static readonly Color MetalColor = new Color(0.12f, 0.14f, 0.175f, 1f);
+        static readonly Color GripColor = new Color(0.30f, 0.33f, 0.38f, 1f);
+
+        /// <summary>How far the hanger swings out past the rope, meters.</summary>
+        public const float HangerReachMeters = 0.42f;
 
         /// <summary>Shader used for chairs (the same flat vertex-color shader as conifers).</summary>
         public const string ShaderName = ConiferMeshFactory.ShaderName;
 
         public static Mesh Create(ChairLayout layout)
         {
-            var vertices = new List<Vector3>();
-            var normals = new List<Vector3>();
-            var colors = new List<Color>();
-            var triangles = new List<int>();
+            var m = new PropMeshBuilder();
+            float seatY = -(float)ChairLayout.HangerMeters;
+            float half = (float)layout.WidthMeters / 2f + 0.07f;
             foreach (var part in layout.Parts)
             {
-                var color = part.Kind == ChairPartKind.Seat || part.Kind == ChairPartKind.Back ? SeatColor : MetalColor;
-                AddBox(vertices, normals, colors, triangles,
-                    new Vector3((float)part.CenterX, (float)part.CenterY, (float)part.CenterZ),
-                    new Vector3((float)part.SizeX, (float)part.SizeY, (float)part.SizeZ) * 0.5f, color);
+                var center = new Vector3((float)part.CenterX, (float)part.CenterY, (float)part.CenterZ);
+                var size = new Vector3((float)part.SizeX, (float)part.SizeY, (float)part.SizeZ);
+                // Slats side by side with a narrow gap: across the seat from front to back, up the back rest.
+                int slats = part.Kind == ChairPartKind.Seat ? 4 : part.Kind == ChairPartKind.Back ? 4 : 0;
+                bool seat = part.Kind == ChairPartKind.Seat;
+                float across = seat ? size.z : size.y, slat = across / Mathf.Max(slats, 1);
+                for (int k = 0; k < slats; k++)
+                {
+                    float at = (k + 0.5f) * slat - across / 2f;
+                    m.Box(center + (seat ? Vector3.forward : Vector3.up) * at,
+                        seat ? new Vector3(size.x, size.y * 0.8f, slat - 0.022f) : new Vector3(size.x, slat - 0.022f, size.z * 0.8f),
+                        SeatColor * (k % 2 == 0 ? 1f : 0.9f), 0.014f);
+                }
             }
 
-            var mesh = new Mesh { name = $"Chair ({layout.Seats} seats)", hideFlags = HideFlags.DontSave };
-            mesh.SetVertices(vertices);
-            mesh.SetNormals(normals);
-            mesh.SetColors(colors);
-            mesh.SetTriangles(triangles, 0, calculateBounds: true);
-            return mesh;
+            // Grip on the rope and the hanger: out, down past the sheaves, back over the middle of the chair.
+            m.Box(new Vector3(0f, -0.02f, 0f), new Vector3(0.13f, 0.17f, 0.34f), GripColor, 0.03f);
+            float beam = seatY + 0.98f;
+            m.MinPixels = 0.8f;
+            m.Pipe(PropMeshBuilder.Curve(5,
+                new Vector3(0f, -0.04f, 0f),
+                new Vector3(HangerReachMeters * 0.78f, -0.12f, 0f),
+                new Vector3(HangerReachMeters, -0.55f, -0.03f),
+                new Vector3(HangerReachMeters * 0.80f, -1.05f, -0.12f),
+                new Vector3(0.05f, beam + 0.12f, -0.28f),
+                new Vector3(0f, beam - 0.02f, -0.30f)), 0.042f, 7, MetalColor);
+            m.MinPixels = 0f;
+
+            // The bail: one tube over the backs, down both sides and forward under the seats.
+            var bail = new List<Vector3>();
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var leg = PropMeshBuilder.Curve(3,
+                    new Vector3(side * half, seatY - 0.03f, 0.30f),
+                    new Vector3(side * half, seatY - 0.05f, -0.14f),
+                    new Vector3(side * half, seatY + 0.16f, -0.32f),
+                    new Vector3(side * half, beam - 0.20f, -0.33f),
+                    new Vector3(side * (half - 0.20f), beam, -0.32f));
+                if (side > 0f) leg.Reverse();
+                bail.AddRange(leg);
+            }
+
+            m.Pipe(bail, 0.03f, 6, MetalColor);
+            m.Tube(new Vector3(-half, seatY - 0.05f, 0.20f), new Vector3(half, seatY - 0.05f, 0.20f), 0.026f, 0.026f, 6, MetalColor);
+            m.Tube(new Vector3(-half, seatY - 0.05f, -0.16f), new Vector3(half, seatY - 0.05f, -0.16f), 0.026f, 0.026f, 6, MetalColor);
+
+            // Arm rests, and the foot rest hanging in front.
+            foreach (float side in new[] { -1f, 1f })
+            {
+                m.Pipe(PropMeshBuilder.Curve(3,
+                    new Vector3(side * half, seatY + 0.36f, -0.33f),
+                    new Vector3(side * half, seatY + 0.33f, 0.14f),
+                    new Vector3(side * half, seatY + 0.12f, 0.30f),
+                    new Vector3(side * half, seatY - 0.03f, 0.27f)), 0.024f, 6, MetalColor);
+                float foot = side * Mathf.Min(half - 0.1f, 0.75f);
+                m.Pipe(PropMeshBuilder.Curve(2,
+                    new Vector3(foot, seatY - 0.05f, 0.18f),
+                    new Vector3(foot, seatY - 0.25f, 0.40f),
+                    new Vector3(foot, seatY - 0.45f, 0.42f)), 0.02f, 5, MetalColor);
+            }
+
+            m.Tube(new Vector3(-half + 0.05f, seatY - 0.45f, 0.42f), new Vector3(half - 0.05f, seatY - 0.45f, 0.42f), 0.028f, 0.028f, 6, MetalColor);
+            return m.ToMesh($"Chair ({layout.Seats} seats)");
         }
 
         public static readonly Color JacketColor = new Color(0.16f, 0.36f, 0.78f, 1f);

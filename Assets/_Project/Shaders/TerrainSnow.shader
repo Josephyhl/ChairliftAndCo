@@ -17,28 +17,43 @@
 // cool blue shade color (art direction D24: bright snow, soft blue-violet shadows, moderate contrast;
 // retuned in Step 2.6). _Faceting blends back
 // to the smooth vertex normals (0 = smooth).
-// Ski-area look (Step 5.2 art pass, owner A6/A7): by default the snow is smooth (_Faceting 0) and carries
-// cosmetic relief that exists only in the lighting: world-space gradient noise in octaves from 120 m
-// down to 1 m (rounded mounds, ridged wind drifts stretched across the wind, fine texture near the
-// camera), each octave faded out before it is smaller than a few pixels. Hollows of that relief are a
-// little darker. Rock is the bilinear rock weight broken up by the same noise, warm red-brown and dusted
-// with snow where the relief faces up. _SnowDetail 0 and _Faceting 1 give back the Step 2.1 facets.
-// Geometry, shadows and TerrainQuery are unchanged; nothing here feeds the simulation.
+// Ski-area look (Step 5.2, rebuilt in art pass 2, owner A6/A7): by default the snow is smooth (_Faceting 0) and
+// carries cosmetic relief that exists only in the lighting:
+// - _TerrainRelief, baked once per terrain (ReliefBake pass): gullies down the fall line, wind drifts, hollows;
+// - close to the camera, lumps, wind-carved ripples and grain, each faded out before it is smaller than a pixel.
+// Groomed snow (_GroomedSnow, see GroomedSurfaceMap) is painted here rather than drawn as strips on top, so a run is
+// the same snow as the mountain around it: the relief calms down toward it, its edge is a soft blend that strays
+// in slow bends with blown-in snow over the last stripes and a low bank that comes and goes (never an outline: owner
+// A10), junctions round into each other, and inside it lie corduroy that follows the bends, groomer passes and ski tracks weaving down the run.
+// Rock is the bilinear rock weight frayed by the relief, broken into tilted crag faces with strata, snow on ledges.
+// Light: flat sunlit snow is bright; slopes turned away fall smoothly to blue. _SnowDetail 0 and _Faceting 1 give
+// back the Step 2.1 facets. Geometry, shadows and TerrainQuery are unchanged; nothing here feeds the simulation.
 Shader "ChairliftCo/Terrain Snow"
 {
     Properties
     {
-        _SnowColor ("Snow color", Color) = (0.95, 0.96, 0.99, 1)
-        _ShadeColor ("Shade color (blue shadows)", Color) = (0.50, 0.59, 0.84, 1)
-        _RockColor ("Rock color", Color) = (0.46, 0.39, 0.38, 1)
+        _SnowColor ("Snow color", Color) = (0.900, 0.932, 0.985, 1)
+        _GroomedColor ("Groomed snow color", Color) = (0.975, 0.988, 1.0, 1)
+        _ShadeColor ("Shade color (blue shadows)", Color) = (0.49, 0.625, 0.885, 1)
+        _RockColor ("Rock color", Color) = (0.46, 0.385, 0.355, 1)
         _Faceting ("Faceting (0 smooth, 1 flat facets)", Range(0, 1)) = 0
         _SnowDetail ("Snow relief detail (0 none)", Range(0, 2)) = 1
         _Wrap ("Soft light wrap", Range(0, 1)) = 0.12
-        _Cavity ("Darkening in hollows", Range(0, 0.5)) = 0.18
+        _Cavity ("Darkening in hollows", Range(0, 0.5)) = 0.28
+        _ReliefLight ("Light on snow relief", Range(0, 1)) = 0.75
+        _GroomedStrength ("Corduroy strength", Range(0, 1)) = 0.21
+        _TrackStrength ("Ski track strength", Range(0, 1)) = 0.35
+        _EdgeSoftness ("Groomed edge: width of the blend (m)", Range(0, 12)) = 2.2
+        _EdgeWander ("Groomed edge: how far it strays (m)", Range(0, 3)) = 0.8
+        _WindrowHeight ("Groomed edge: bank height (m)", Range(0, 1)) = 0.16
+        _WindrowWidth ("Groomed edge: bank width (m)", Range(1, 12)) = 5
+        _Sparkle ("Sparkle close up", Range(0, 1)) = 0.35
         [IntRange] _FacetSamples ("Facet size (sample cells)", Range(1, 16)) = 8
         _FacetJitter ("Facet irregularity", Range(0, 0.3)) = 0.25
         _Contrast ("Light contrast", Range(1, 4)) = 1.5
         [HideInInspector] _ChunkGrid ("Chunk grid (first column, first row, spacing, last index)", Vector) = (0, 0, 4, 500)
+        [HideInInspector] _TerrainReliefInfo ("Relief (1 if baked, map size, 0, 0)", Vector) = (0, 2000, 0, 0)
+        [HideInInspector] _GroomedInfo ("Groomed map (1 if painted, texel size, last texel, 0)", Vector) = (0, 1, 0, 0)
     }
 
     SubShader
@@ -60,6 +75,17 @@ Shader "ChairliftCo/Terrain Snow"
             half _SnowDetail;
             half _Wrap;
             half _Cavity;
+            half _ReliefLight;
+            half4 _GroomedColor;
+            half _GroomedStrength;
+            half _TrackStrength;
+            float _WindrowHeight;
+            float _WindrowWidth;
+            float _EdgeSoftness;
+            float _EdgeWander;
+            half _Sparkle;
+            float4 _TerrainReliefInfo;
+            float4 _GroomedInfo;
         CBUFFER_END
         ENDHLSL
 
@@ -76,8 +102,12 @@ Shader "ChairliftCo/Terrain Snow"
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "SnowNoise.hlsl"
 
             TEXTURE2D_FLOAT(_TerrainHeights);
+            TEXTURE2D(_TerrainRelief);
+            SAMPLER(sampler_TerrainRelief);
+            TEXTURE2D(_GroomedSnow);
 
             struct Attributes
             {
@@ -111,14 +141,6 @@ Shader "ChairliftCo/Terrain Snow"
                 return LOAD_TEXTURE2D(_TerrainHeights, int2(column, row)).r;
             }
 
-            uint FacetHash(uint x)
-            {
-                x ^= x >> 16; x *= 0x7feb352du;
-                x ^= x >> 15; x *= 0x846ca68bu;
-                x ^= x >> 16;
-                return x;
-            }
-
             // Lattice vertex (I, J) in sample coordinates: on the regular lattice, moved by up to
             // `reach` whole samples per axis; vertices near the map edge are not moved.
             int2 LatticeVertex(int2 ij, int k, int reach, int last)
@@ -126,7 +148,7 @@ Shader "ChairliftCo/Terrain Snow"
                 int2 v = ij * k;
                 if (reach > 0)
                 {
-                    uint h = FacetHash((uint)ij.x * 73856093u ^ FacetHash((uint)ij.y * 19349663u + 1u));
+                    uint h = SnowHash((uint)ij.x * 73856093u ^ SnowHash((uint)ij.y * 19349663u + 1u));
                     int2 offset = int2((int)(h % (uint)(2 * reach + 1)), (int)((h >> 16) % (uint)(2 * reach + 1))) - reach;
                     // Vertices within `reach` of the map edge stay put, so no cell can fold over.
                     v += (v > reach && v < last - reach) ? offset : int2(0, 0);
@@ -200,54 +222,6 @@ Shader "ChairliftCo/Terrain Snow"
                 return none;
             }
 
-            // Gradient noise with its derivatives: (value in about [-0.7, 0.7], d/dx, d/dy). Integer hashing,
-            // so it stays exact far from the origin.
-            float2 Gradient(int2 cell)
-            {
-                uint h = FacetHash((uint)cell.x * 1597334677u ^ FacetHash((uint)cell.y * 3812015801u + 7u));
-                float a = (h & 0xFFFFu) * (6.2831853 / 65536.0);
-                return float2(cos(a), sin(a));
-            }
-
-            float3 Noised(float2 p)
-            {
-                float2 fi = floor(p);
-                int2 i = (int2)fi;
-                float2 f = p - fi;
-                float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-                float2 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
-                float2 ga = Gradient(i), gb = Gradient(i + int2(1, 0)), gc = Gradient(i + int2(0, 1)), gd = Gradient(i + int2(1, 1));
-                float va = dot(ga, f), vb = dot(gb, f - float2(1, 0)), vc = dot(gc, f - float2(0, 1)), vd = dot(gd, f - float2(1, 1));
-                float k = va - vb - vc + vd;
-                float v = va + u.x * (vb - va) + u.y * (vc - va) + u.x * u.y * k;
-                float2 d = ga + u.x * (gb - ga) + u.y * (gc - ga) + u.x * u.y * (ga - gb - gc + gd) + du * (u.yx * k + float2(vb, vc) - va);
-                return float3(v, d);
-            }
-
-            // Adds one octave of relief (height and its gradient in meters per meter) at `scale` meters with
-            // amplitude `amp`; `stretch` squeezes it across the wind; `ridged` folds it into sharp crests.
-            // Faded out as a cycle approaches a few pixels.
-            void Octave(float2 xz, float scale, float amp, float stretch, bool ridged, float footprint, inout float h, inout float2 g)
-            {
-                float fade = 1.0 - saturate(footprint / scale * 4.0 - 0.5);
-                if (fade <= 0.0) return;
-                float2 q = float2(xz.x * stretch, xz.y) / scale;
-                float3 n = Noised(q + scale * 0.137);
-                float v = n.x;
-                float2 d = n.yz * float2(stretch, 1.0) / scale;
-                if (ridged)
-                {
-                    // Rounded crest: |v| softened to sqrt(v² + e²), so the light turns over the crest instead of
-                    // flipping along the noise's zero line (which would draw hard closed loops).
-                    const float e = 0.12;
-                    float soft = sqrt(v * v + e * e);
-                    d = -(v / soft) * d;
-                    v = 0.35 - soft;
-                }
-                h += amp * fade * v;
-                g += amp * fade * d;
-            }
-
             float SampleRockBilinear(float2 positionOS)
             {
                 float2 p = _ChunkGrid.xy + positionOS / _ChunkGrid.z;
@@ -259,53 +233,262 @@ Shader "ChairliftCo/Terrain Snow"
                 return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
             }
 
+            // Groomed snow around a map point, interpolated from the four texels around it with its own gradients.
+            struct Groomed
+            {
+                float inside;      // meters inside the groomed edge (negative outside)
+                float2 inward;     // direction toward the inside
+                float across;      // meters right of the trail's centerline
+                float2 rightward;  // direction across the trail
+                float laid;        // 1 where the stripes run cleanly, 0 along seams between trails
+                float2 wave;       // cos, sin of the distance along the trail
+            };
+
+            Groomed SampleGroomed(float2 map)
+            {
+                Groomed g;
+                g.inside = -16.0;
+                g.inward = 0.0;
+                g.across = 0.0;
+                g.rightward = 0.0;
+                g.laid = 0.0;
+                g.wave = float2(1.0, 0.0);
+                if (_GroomedInfo.x < 0.5) return g;
+                float2 p = map / _GroomedInfo.y - 0.5;
+                float2 fl = floor(p), f = p - fl;
+                int last = (int)_GroomedInfo.z;
+                int2 i = (int2)fl;
+                float4 a = LOAD_TEXTURE2D(_GroomedSnow, clamp(i, 0, last));
+                float4 b = LOAD_TEXTURE2D(_GroomedSnow, clamp(i + int2(1, 0), 0, last));
+                float4 c = LOAD_TEXTURE2D(_GroomedSnow, clamp(i + int2(0, 1), 0, last));
+                float4 d = LOAD_TEXTURE2D(_GroomedSnow, clamp(i + int2(1, 1), 0, last));
+                float4 v = lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+                float2 dx = lerp(b.xy - a.xy, d.xy - c.xy, f.y) / _GroomedInfo.y;
+                float2 dy = lerp(c.xy - a.xy, d.xy - b.xy, f.x) / _GroomedInfo.y;
+                g.inside = v.x * 16.0;
+                float2 inward = float2(dx.x, dy.x) * 16.0;
+                // Where two edges meet the direction flips from texel to texel and its length drops: no bank there.
+                float clear_ = length(inward);
+                g.inward = inward / max(clear_, 0.2) * smoothstep(0.35, 0.95, clear_);
+                g.across = v.y * 64.0;
+                float2 rightward = float2(dx.y, dy.y) * 64.0;
+                float run = length(rightward);
+                g.rightward = rightward / max(run, 0.2);
+                // The wave's length says how clearly one trail owns this spot (GroomedSurfaceMap): stripes fade out at seams.
+                float owned = length(v.zw);
+                g.laid = saturate(1.0 - abs(run - 1.0) * 4.0) * smoothstep(0.0, 1.0, owned);
+                g.wave = v.zw / max(owned, 0.05);
+                return g;
+            }
+
+            // One cosmetic layer, faded out as its size approaches a few pixels.
+            float LayerFade(float footprint, float size) { return 1.0 - saturate(footprint / size * 3.0 - 0.35); }
+
+            // Close-up natural snow: lumps, wind-carved ripples, grain.
+            void NearSnow(float2 map, float footprint, inout float2 gradient)
+            {
+                float unused = 0.0;
+                float fade = LayerFade(footprint, 3.4);
+                if (fade > 0.0) AddDrift(map, 3.4, 0.085 * fade, 0.8, false, unused, gradient);
+                fade = LayerFade(footprint, 1.3);
+                if (fade > 0.0) AddDrift(map, 1.3, 0.042 * fade, 0.35, true, unused, gradient);
+                fade = LayerFade(footprint, 0.45);
+                if (fade > 0.0) AddDrift(map, 0.45, 0.009 * fade, 0.8, false, unused, gradient);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 half3 smooth = normalize(input.normalWS);
-                Facet f = FacetAt(input.positionOS);
-                half3 facet = (half3)normalize(TransformObjectToWorldNormal(f.normal));
-                half3 normal = normalize(lerp(smooth, facet, _Faceting));
-
-                // Cosmetic snow relief (lighting only).
-                float2 xz = input.positionWS.xz;
-                float footprint = max(fwidth(xz.x), fwidth(xz.y));
-                float h = 0.0;
-                float2 g = 0.0;
-                if (_SnowDetail > 0.0)
+                half3 normal = smooth;
+                float facetRock = 0.0;
+                if (_Faceting > 0.0)
                 {
-                    Octave(xz, 150.0, 26.0, 1.0, false, footprint, h, g);
-                    Octave(xz, 60.0, 12.0, 0.55, true, footprint, h, g);
-                    Octave(xz, 26.0, 4.5, 0.6, true, footprint, h, g);
-                    Octave(xz, 10.0, 1.2, 1.0, false, footprint, h, g);
-                    Octave(xz, 3.5, 0.22, 0.7, false, footprint, h, g);
-                    Octave(xz, 1.2, 0.05, 1.0, false, footprint, h, g);
-                    h *= _SnowDetail;
-                    g *= _SnowDetail;
-                    // Tilt the surface by the relief's slope (the relief is a height added along world up).
-                    float3 tilt = float3(-g.x, 0.0, -g.y);
-                    normal = normalize(normal + (half3)(tilt - dot(tilt, normal) * normal));
+                    Facet f = FacetAt(input.positionOS);
+                    normal = normalize(lerp(smooth, (half3)normalize(TransformObjectToWorldNormal(f.normal)), _Faceting));
+                    facetRock = f.rock;
+                }
+
+                float2 map = _ChunkGrid.xy * _ChunkGrid.z + input.positionOS;
+                float footprint = max(length(ddx(input.positionOS)), length(ddy(input.positionOS)));
+                float rockWeight = lerp(SampleRockBilinear(input.positionOS), facetRock, _Faceting);
+
+                float2 gradient = 0.0; // slope of everything cosmetic, meters per meter
+                float crest = 0.0, relief = 0.0;
+                if (_SnowDetail > 0.0 && _TerrainReliefInfo.x > 0.5)
+                {
+                    float4 baked = SAMPLE_TEXTURE2D(_TerrainRelief, sampler_TerrainRelief, map / _TerrainReliefInfo.y);
+                    gradient = baked.xy * _SnowDetail;
+                    crest = baked.z * _SnowDetail;
+                    relief = baked.w * _SnowDetail;
+                }
+
+                // Groomed snow. A run has no outline: its edge strays in long, slow bends, the packed surface thins out under
+                // blown-in snow over _EdgeSoftness meters, and the mountain's relief comes back over the next ten.
+                Groomed g = SampleGroomed(map);
+                float groomed = 0.0, packed = 0.0, shade = 1.0;
+                if (g.inside > -12.0)
+                {
+                    float bend = Noised(map / 27.0).x, drift = Noised(map / 6.5 + 5.3).x;
+                    float inside = g.inside + _EdgeWander * (1.9 * bend + 0.9 * drift);
+                    float soft = max(0.5 * _EdgeSoftness * (1.0 + 1.2 * drift), 0.22 + 0.6 * footprint);
+                    float blown = 0.55 * Noised(map / 1.7).x * LayerFade(footprint, 1.7) + 0.35 * Noised(map / 0.55 + 3.1).x * LayerFade(footprint, 0.55);
+                    groomed = smoothstep(-soft, soft, inside + 0.6 * blown);
+                    packed = smoothstep(-0.1 * soft, 1.3 * soft, inside + 1.1 * blown); // stripes start further in, buried one by one
+                    float calm = smoothstep(-11.5, 2.5, inside);
+                    gradient *= lerp(1.0, 0.22, calm);
+                    crest *= lerp(1.0, 0.30, calm);
+
+                    // Bank: the snow pushed aside, a low rounded swell that comes and goes along the run.
+                    float t = (inside + 0.75 * _WindrowWidth) / _WindrowWidth;
+                    if (t > 0.0 && t < 1.0)
+                    {
+                        float swell = saturate(0.55 + 1.3 * Noised(map / 34.0 + 11.0).x);
+                        gradient += _WindrowHeight * swell * 3.14159265 / _WindrowWidth * sin(6.2831853 * t) * LayerFade(footprint, _WindrowWidth) * g.inward;
+                    }
+                }
+
+                // Natural snow between the baked relief and the camera.
+                if (_SnowDetail > 0.0 && groomed < 1.0)
+                {
+                    float2 near = 0.0;
+                    NearSnow(map, footprint, near);
+                    gradient += near * _SnowDetail * (1.0 - groomed);
+
+                    // Tracks beside the runs: skiers dip into the soft snow and come back. They come and go along the
+                    // edge and thin out away from it, so a run fades into the mountain instead of stopping at a line.
+                    float trackFade = LayerFade(footprint, 0.9) * _TrackStrength * saturate(length(g.rightward) * 1.4 - 0.4);
+                    if (g.inside > -12.0 && g.inside < -0.5 && trackFade > 0.0)
+                    {
+                        float width = max(0.20, footprint * 0.8);
+                        float side = g.across < 0.0 ? 1.0 : 0.0;
+                        float2 fast = float2(g.wave.x * g.wave.x - g.wave.y * g.wave.y, 2.0 * g.wave.x * g.wave.y);
+                        for (int k = 0; k < 4; k++)
+                        {
+                            float a = 2.3 * k + 1.9 * side;
+                            float2 rhythm = (k & 1) == 0 ? g.wave : fast;
+                            float path = -2.4 - 2.0 * k + (rhythm.x * cos(a) + rhythm.y * sin(a)) * ((k & 1) == 0 ? 3.4 : 2.0);
+                            float there = smoothstep(0.14, 0.34, Noised(map / 58.0 + 7.0 * k + 31.0 * side).x);
+                            float d = (g.inside + 1.2 * Noised(map / 19.0 + k).x - path) / width;
+                            gradient += 1.1 * trackFade * there * d * exp(-d * d) * g.inward * saturate(0.20 / width);
+                        }
+                    }
+                }
+
+                if (groomed > 0.0)
+                {
+                    float half_ = g.inside + abs(g.across); // half the trail's width here
+
+                    // Corduroy: ridges along the run; where they are under a pixel only the passes remain.
+                    const float spacing = 0.28;
+                    float ridges = 1.0 - saturate(footprint / spacing * 2.2 - 0.35);
+                    float phase = 6.2831853 * g.across / spacing;
+                    float2 laid = -sin(phase) * _GroomedStrength * ridges * g.laid * g.rightward;
+
+                    // Groomer passes 5.4 m wide: alternate faintly, with a low seam of snow between two passes.
+                    const float passWidth = 5.4;
+                    float x = g.across / passWidth + 0.5;
+                    float seam = abs(frac(x) - 0.5) * passWidth; // meters from the pass's middle
+                    float seamSide = passWidth * 0.5 - seam;     // meters from the seam
+                    float bands = LayerFade(footprint, passWidth) * g.laid;
+                    shade += (abs(frac(x * 0.5) - 0.5) < 0.25 ? 0.012 : -0.012) * bands;
+                    float seamFade = LayerFade(footprint, 0.9) * g.laid;
+                    laid += (frac(x) < 0.5 ? 1.0 : -1.0) * 0.22 * seamFade * smoothstep(0.42, 0.18, seamSide) * smoothstep(0.0, 0.12, seamSide) * g.rightward;
+
+                    // Ski tracks: a few lines weaving down the run, two turn rhythms.
+                    float trackFade = LayerFade(footprint, 0.8) * g.laid * smoothstep(1.0, 3.0, g.inside) * _TrackStrength;
+                    if (trackFade > 0.0)
+                    {
+                        float2 fast = float2(g.wave.x * g.wave.x - g.wave.y * g.wave.y, 2.0 * g.wave.x * g.wave.y);
+                        float drift = 5.0 * Noised(map / 47.0).x;
+                        float width = max(0.17, footprint * 0.8);
+                        float worn = 0.0;
+                        for (int k = 0; k < 4; k++)
+                        {
+                            float2 rhythm = (k & 1) == 0 ? g.wave : fast;
+                            float a = 1.7 * k + 0.6;
+                            float swing = (rhythm.x * cos(a) + rhythm.y * sin(a)) * ((k & 1) == 0 ? 0.26 : 0.13);
+                            float line_ = (half_ - 1.5) * (-0.62 + 0.41 * k + swing) + drift * (0.5 + 0.2 * k);
+                            float d = (g.across - line_) / width;
+                            float groove = exp(-d * d);
+                            worn += groove;
+                            laid += 0.75 * trackFade * d * groove * g.rightward * saturate(0.17 / width);
+                        }
+                        laid *= 1.0 - 0.5 * trackFade * saturate(worn);
+                        shade -= 0.035 * trackFade * saturate(worn);
+                    }
+
+                    gradient += laid * packed;
+                }
+
+                // Tilt the surface by the cosmetic slope (heights added along world up).
+                half3 form = normal;
+                float3 tilt = float3(-gradient.x, 0.0, -gradient.y);
+                normal = normalize(normal + (half3)(tilt - dot(tilt, normal) * normal));
+
+                half3 albedo = lerp(_SnowColor.rgb, _GroomedColor.rgb, (half)groomed) * (half)shade;
+
+                // Rock.
+                float rock = rockWeight;
+                if (_SnowDetail > 0.0 && rockWeight > 0.0)
+                {
+                    float3 fray = Noised(map / 11.0), chip = Noised(map / 3.3);
+                    float edge = rockWeight + _SnowDetail * (0.44 * relief + 0.22 * fray.x + 0.20 * chip.x * LayerFade(footprint, 3.3));
+                    float w = 0.05 + 0.03 * footprint;
+                    rock = smoothstep(0.5 - w, 0.5 + w, edge);
+                    if (rock > 0.0)
+                    {
+                        // Tilted faces at three sizes, cracks between them, strata across them.
+                        float4 big = Crag(map / 13.0), mid = Crag(map / 4.6 + 3.0), small = Crag(map / 1.6 + 9.0);
+                        float midFade = LayerFade(footprint, 4.6), smallFade = LayerFade(footprint, 1.6);
+                        float2 face = 0.50 * big.xy + 0.42 * mid.xy * midFade + 0.28 * small.xy * smallFade;
+                        float3 lean = float3(face.x, 0.0, face.y);
+                        half3 crag = normalize(smooth + (half3)(lean - dot(lean, smooth) * smooth));
+                        float strata = Noised(float2(input.positionWS.y / 2.4 + 1.6 * Noised(map / 24.0).x, 3.7)).x;
+                        half tone = (half)(0.78 + 0.34 * big.z + 0.20 * (mid.z - 0.5) * midFade + 0.45 * strata * LayerFade(footprint, 2.4));
+                        tone *= (half)lerp(1.0, 0.62 + 0.38 * smoothstep(0.02, 0.14, mid.w), midFade);
+                        half3 stone = _RockColor.rgb * tone * lerp(half3(1.03, 1.0, 0.96), half3(0.95, 0.99, 1.06), (half)big.z);
+                        // Snow lies on the flatter faces and in the hollows.
+                        float ledge = smoothstep(0.80, 0.90, crag.y + 0.10 * chip.x - 0.06 * relief);
+                        rock *= 1.0 - _SnowDetail * 0.92 * ledge;
+                        rock *= 1.0 - groomed;
+                        normal = normalize(lerp(normal, crag, (half)rock));
+                        albedo = lerp(albedo, stone, (half)rock);
+                    }
+                }
+                else
+                {
+                    albedo = lerp(albedo, _RockColor.rgb, (half)saturate(rock));
                 }
 
                 Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
-                // Contrast > 1 spreads gentle differences over more of the light-to-shade range; wrap softens the
-                // terminator like light scattered in snow.
-                half ndl = (half)((dot(normal, light.direction) + _Wrap) / (1.0 + _Wrap));
-                half lambert = pow(saturate(ndl), _Contrast);
-                half sun = lambert * light.shadowAttenuation;
+                // Light relative to flat snow, wrapped (snow scatters light past the terminator), then a shoulder: flat
+                // sunlit snow stays bright and slopes facing the sun do not burn out, while turning away darkens quickly.
+                // The shoulder shapes the mountain's own form; drifts, gullies and tracks are added on top at one
+                // strength, or they would vanish on every slope that faces the sun. Straight toward the sun a tilt hardly
+                // changes the light at all; there the hollows, which see less of the sky, keep the relief readable.
+                float flat_ = max((light.direction.y + _Wrap) / (1.0 + _Wrap), 0.05);
+                float2 facing = saturate((float2(dot(form, light.direction), dot(normal, light.direction)) + _Wrap) / (1.0 + _Wrap)) / flat_;
+                float2 lit = pow(facing, _Contrast);
+                float2 tone_ = 1.27 * lit / (lit + 0.70);
+                float bowl = _Cavity * (0.45 * saturate(crest) - 2.0 * saturate(-crest)) * saturate(2.0 * tone_.x);
+                float carved = max(tone_.x + _ReliefLight * clamp(facing.y - facing.x, -0.9, 0.5) + bowl, 0.0);
+                half sun = (half)min(lerp(carved, tone_.y, saturate(rock)), 1.06) * light.shadowAttenuation;
 
-                // Rock: the facet's mean weight (faceted) or the bilinear weight, broken up by the relief and
-                // dusted with snow where the relief faces up.
-                float rockWeight = lerp(SampleRockBilinear(input.positionOS), f.rock, _Faceting);
-                // Broken rock: crests of the relief and faces turned steeply show rock, hollows hold snow;
-                // fine noise frays the edges into streaks.
-                float3 fray = Noised(float2(xz.x * 0.5, xz.y) / 7.0);
-                float rock = rockWeight + _SnowDetail * (0.035 * h + 0.35 * fray.x - 0.05);
-                rock = saturate((rock - 0.5) * lerp(1.0, 3.0, saturate(_SnowDetail)) + 0.5);
-                rock *= 1.0 - _SnowDetail * 0.75 * saturate((normal.y - 0.80) * 6.0);
+                half open = (half)(1.0 - _Cavity * saturate(-crest) + 0.10 * saturate(crest));
+                half3 ambient = _ShadeColor.rgb * open * (half)(0.90 + 0.14 * normal.y);
+                half3 color = albedo * lerp(ambient, light.color * lerp(1.0h, open, 0.35h), sun);
 
-                half3 albedo = lerp(_SnowColor.rgb, _RockColor.rgb, (half)saturate(rock));
-                half cavity = 1.0h - _Cavity * (half)saturate(-h / 18.0);
-                half3 color = albedo * lerp(_ShadeColor.rgb * cavity, light.color, sun);
+                // Sparkle: a few ice crystals catch the sun close to the camera.
+                float sparkleFade = _Sparkle * _SnowDetail * saturate(1.0 - footprint / 0.05) * (1.0 - saturate(rock)) * light.shadowAttenuation;
+                if (sparkleFade > 0.0)
+                {
+                    int2 cell = (int2)floor(map / 0.055);
+                    float2 r = Hash2(cell);
+                    float3 view = normalize(GetCameraPositionWS() - input.positionWS);
+                    float3 glint = normalize(normal + 0.8 * float3(r.x - 0.5, 0.0, r.y - 0.5));
+                    color += (half)(sparkleFade * pow(saturate(dot(glint, normalize(view + light.direction))), 600.0)) * light.color;
+                }
+
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1.0h);
             }
@@ -396,6 +579,20 @@ Shader "ChairliftCo/Terrain Snow"
             {
                 return half4(NormalizeNormalPerPixel(input.normalWS), 0.0h);
             }
+            ENDHLSL
+        }
+
+        // Drawn by TerrainRelief once per terrain, never by a camera.
+        Pass
+        {
+            Name "ReliefBake"
+            Tags { "LightMode" = "ChairliftReliefBake" }
+            ZTest Always ZWrite Off Cull Off
+
+            HLSLPROGRAM
+            #pragma vertex BakeVert
+            #pragma fragment BakeFrag
+            #include "TerrainReliefBake.hlsl"
             ENDHLSL
         }
     }

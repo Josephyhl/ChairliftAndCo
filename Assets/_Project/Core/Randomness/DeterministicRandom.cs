@@ -36,6 +36,9 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>Each guest's arrival time in the operating day (Step 6.8): affects when it comes and so everything after.</summary>
         public const ulong GuestArrivals = 13;
+
+        /// <summary>Cosmetic rock outcrops: shapes and places (art pass 2); never feeds simulation results.</summary>
+        public const ulong Rocks = 14;
     }
 
     /// <summary>

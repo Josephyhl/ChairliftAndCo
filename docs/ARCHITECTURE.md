@@ -109,6 +109,26 @@ reference; every model, palette and interface stays original (design doc §1). R
   of following the threshold as a line. Colours: snow (0.95, 0.96, 0.99), shade (0.50, 0.59, 0.84), rock
   (0.46, 0.39, 0.38) warmer. `_SnowDetail` 0 with `_Faceting` 1, `_Wrap` 0, `_Contrast` 1.6 is exactly the
   Step 2.1 look (the facet tests pin it).
+- Art pass 2 (owner A9, D71) replaces the look described in the bullet above; the facet mode stays.
+  - Relief: `TerrainRelief` bakes slope, crest/hollow and height of the cosmetic relief once per terrain
+    (`TerrainReliefBake.hlsl`, pass `ReliefBake` of the terrain shader) into a mip-mapped 2,048² half-float
+    texture: gullies down the fall line on steep ground, wind drifts everywhere. Near the camera
+    `SnowNoise.hlsl` adds lumps, ripples and grain, each faded out before it is smaller than a pixel.
+  - Light: the mountain's own form goes through a curve with a shoulder, so slopes facing the sun do not burn out;
+    the relief is added on top at one strength (`_ReliefLight`) and its hollows take less sun (`_Cavity`), because
+    the shoulder alone flattened it there.
+  - Groomed snow: `GroomedSurfaceMap` (Core) paints trails and packed areas into a map-wide 2,048² field — signed
+    distance to the edge, distance across, a wave along the run — joined by a smooth union of 6 m; stripes fade
+    toward seams. `GroomedSurface` (Runtime, `TerrainView.Groomed`) keeps the named shapes and uploads the field
+    before the next camera renders. The shader calms the relief toward the edge and draws corduroy, groomer
+    passes and ski tracks inside, and stray tracks beside it. The edge has no outline (owner A10): the packed snow
+    blends into the soft snow over about 2 m (`_EdgeSoftness`), strays in slow bends (`_EdgeWander`), and a low bank
+    comes and goes along it (`_WindrowHeight`, `_WindrowWidth`). The run is told apart by its tone and its stripes.
+    `TerrainView.PaintsGroomedSnow` is false for materials that cannot show it; then the ribbons draw the runs.
+  - Edge and rock: `RockOutcrops` (Core, stream `Rocks` = 14) places crags and boulders on steep or sharp ground,
+    off every exclusion zone and tree; `RockScatter` draws them instanced; `TerrainSkirt` draws the cut edge of
+    the map. `ForestView` owns both, so clearings take rocks away with trees. Neither has objects or colliders.
+  - Anti-aliasing: MSAA 4× in `Settings/PC_RPAsset.asset`.
 - Exposed rock (Step 2.2, `Core/Terrain/RockCover.cs`): `RockSettings` (threshold 32°, blend 4°) give
   each sample a rock weight from the overlay's slope (8 m window): 0 below threshold − 2°, 1 above
   threshold + 2°, smoothstep between, exactly 0.5 at the threshold. A sample is rock when its slope is
@@ -427,6 +447,15 @@ reference; every model, palette and interface stays original (design doc §1). R
   pointer); an anchor off the map is an error, an exit steeper than 30° a warning. The view draws each
   station's corner posts, roof outline and bullwheel, and each anchor as a post with a ring and a facing
   arrow (entry cyan, exit magenta, load/unload white); the panel adds a stations line.
+- Built lifts (art pass 2, owner A8/A9, D71): `LiftModel` generates a built lift's towers, rope, stations, hut and
+  line-up from its report with `PropMeshBuilder` (beveled boxes, tubes, lofts; vertex colors, the conifer
+  material); `LiftProposalView` keeps the preview lines for proposals only and hangs the chairs from the model.
+  `LiftDisplayLine` (Core) is where the rope is drawn: level at boarding height (3.4 m where the ground allows)
+  through each station, then up to the nearest tower, and the checked line between the towers. Simulation,
+  clearance, capacity and cost still use the checked line. Ropes and poles carry their radius and a least width
+  in pixels (UV2), which `FacetedVertexColor.shader` keeps, so they stay lines at any distance.
+- Snow on tree boughs is marked in the same UV set (y = −1): from far off the shader lets it sink into deep green,
+  so a distant forest stays a dark mass that sets off the runs, and does not flicker.
 - Chairs (Step 4.6, `Core/Lifts/LiftChairs.cs`, `Runtime/Construction/ChairMeshFactory.cs`): a `LiftPreset`
   names the model (seats, line speed, dispatch interval, detachable); chair spacing is speed × interval.
   `ChairLayout.For(seats)` (1–8) lists the boxes of one chair in its own frame (grip at the origin, +z the
@@ -494,11 +523,12 @@ reference; every model, palette and interface stays original (design doc §1). R
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
   jittered cone tiers over a hexagonal trunk, in tree space (trunk base at the origin, Y up, meters).
-  Each tier has a snow band near its apex, a dark-green skirt and a dark underside that dips upward;
-  tiers get a random twist, ring radius jitter, a drooping skirt edge and a slight lean (≤ ~2.4°).
-- Forms cycle by variant: Slender (12–16 m, 5–6 tiers, spruce-like), Broad (9–12 m, 3–4 wide tiers,
+  Each tier is a skirt of 4–7 drooping boughs with notches between them, a load of snow along every bough and
+  a dark underside that dips upward (art pass 2; before, plain cones with a snow band near the apex); tiers get a
+  random twist, bough length and angle jitter and a slight lean (≤ ~2.4°).
+- Forms cycle by variant: Slender (12–16 m, 6–7 tiers, spruce-like), Broad (9–12 m, 3–4 wide tiers,
   fir-like), Windswept (10–14 m, bare lower trunk for ~35 % of the height, compact crown). The standard
-  library is variants 0–5 (`StandardVariations`): 84–204 triangles each (budget 400), flat-shaded (one
+  library is variants 0–5 (`StandardVariations`): 114–258 triangles each (budget 400), flat-shaded (one
   vertex per triangle corner, face normals), each triangle tagged `ConiferPart` (trunk, foliage, snow,
   underside) and colored per part (linear vertex colors; foliage RGB ≈ 0.05/0.12/0.08).
 - Randomness: `RandomStreams.Vegetation` (cosmetic, never feeds the simulation). Shapes use Math.Sin/Cos,
@@ -1121,6 +1151,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D68 | 2026-12-27 | Needs (Step 6.6): hunger and energy run 0–1, start from a stream of their own and change per hour by state (hunger +0.10, +0.08 more skiing or walking; energy −0.30 × skill effort skiing, −0.25 walking, +0.06 riding); a day guest asks for a ticket and a guest without gear for a rental on arrival, anyone for a meal at hunger 0.65 and a rest at energy 0.30, once until the need falls back; a request counts in the intended spend only if the rest of the budget covers it, and nothing is charged until services fulfil it | The design lists hunger and energy among a guest's attributes and charges once at fulfilment; with no services before M7, requests record what guests want and plan to pay without touching the cash. State-based rates make the needs follow what guests do (beginners on skis tire fastest) and stay reproducible; on the demo first meals come 2½ h after arrival (median 3½ h: lunchtime once the day starts at 9:00 in 6.8) and first rests about 2½ h in. Re-arming stops a request every tick; over-budget wants stay visible for satisfaction and pricing |
 | D69 | 2026-12-27 | Satisfaction (Step 6.7): every guest starts at 70 and each experience adds an event with its driver, points and reason — runs add (decaying, by liking, plus new trails by variety); waits beyond half the patience, impatient choices, long walks, forced runs, no way down, unaffordable wants and each half hour hungry or tired with nowhere to go deduct by fixed rules — and the score is the start plus the events, kept within 0–100 | The step asks to explain each deduction: an event log with a reason per event explains any score exactly and gives the departure reason (the driver that took the most) for 6.8. Decaying run enjoyment keeps a long day from outweighing everything (at most +20); comfort tied to each guest's patience makes the same wait cost a passholder more than a patient first-timer. Rules over a log stay deterministic and cheap; weights are a starting set for playtests |
 | D70 | 2026-12-27 | Arrivals and exits (Step 6.8): guests arrive at seeded times in bands of a 9:00–16:00 day and are admitted only if their budget covers ticket and rental and a lift they can ski from is open, else turned away with the reason; at decision points they go home once the day is over, at 15 % energy or below 40 satisfaction, walking or skiing to the base, riding a lift with a way home, or brought back by staff; a closed lift's queue is drained at once, each guest choosing again; every departure is recorded with its reason | The design admits or turns away with a reason, replans at closures and decision points, records satisfaction, spending, runs, waiting and the main reason on departure, and recovers guests with no reachable exit. Deciding only at decision points keeps guests out of two places at once and needs no mid-route replanning; draining the whole queue in one step, in order, is what "without duplicating riders" checks. Riding home before calling staff keeps recoveries for real dead ends (none on the demo); instant recovery and fixed hours are fixtures until staff and the calendar exist |
+| D71 | 2026-12-27 | Art pass 2 (owner A9): groomed runs are painted by the terrain shader from a map-wide distance field instead of being drawn as strips; relief is baked once per mountain; built lifts are generated models with the rope drawn down to boarding height at the stations; crags, snow-laden trees and a cut map edge; MSAA 4× | The owner found the picture far from the wanted look and asked for fine polish of mountain, runs, lifts and the join between run and mountain. Strips on top of the snow can only meet it at a hard edge and flicker where they cross; one surface can blend, merge and be edited by name. The real rope comes down at stations, but lowering the checked line would change clearance, costs and timing, so only the drawing follows it. Replaces D33 for built runs; the run being drawn keeps its strip. Everything stays procedural and cosmetic: no imported models, own random stream, no effect on the simulation |
 
 ## Package dependencies
 

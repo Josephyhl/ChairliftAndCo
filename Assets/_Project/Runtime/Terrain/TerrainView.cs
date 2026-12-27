@@ -4,6 +4,7 @@ using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Viewing;
 using ChairliftCo.Runtime.Spatial;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace ChairliftCo.Runtime.Terrain
 {
@@ -57,6 +58,26 @@ namespace ChairliftCo.Runtime.Terrain
 
         static readonly int HeightsId = Shader.PropertyToID("_TerrainHeights");
         static readonly int ChunkGridId = Shader.PropertyToID("_ChunkGrid");
+        static readonly int ReliefId = Shader.PropertyToID("_TerrainRelief");
+        static readonly int ReliefInfoId = Shader.PropertyToID("_TerrainReliefInfo");
+        static readonly int GroomedId = Shader.PropertyToID("_GroomedSnow");
+        static readonly int GroomedInfoId = Shader.PropertyToID("_GroomedInfo");
+
+        readonly TerrainRelief _relief = new TerrainRelief();
+        bool _watchingCameras;
+
+        /// <summary>
+        /// The groomed parts of the snow: trails and packed areas the construction tools add. The snow material
+        /// paints them into the terrain itself (<see cref="PaintsGroomedSnow"/>). Null before the first build; a new
+        /// build starts empty.
+        /// </summary>
+        public GroomedSurface Groomed { get; private set; }
+
+        /// <summary>Whether the terrain material can show <see cref="Groomed"/>; otherwise trails draw their own surface.</summary>
+        public bool PaintsGroomedSnow => material != null && material.HasProperty(GroomedInfoId);
+
+        /// <summary>The baked cosmetic relief; its texture is null without a GPU or with another material.</summary>
+        public TerrainRelief Relief => _relief;
 
         /// <summary>
         /// Per-sample terrain data for the shaders, one texel per sample (row 0 = south): R = elevation
@@ -136,6 +157,12 @@ namespace ChairliftCo.Runtime.Terrain
                 : MountainGenerator.Generate(MapFrame.Default, new MountainSettings { Seed = seed });
             BuildChunks(mountain.Field);
             Mountain = mountain;
+            if (mountain.BaseSite != null)
+            {
+                // The base area is packed snow: people walk, queue and unload there all day.
+                var pad = mountain.BaseSite.Pad;
+                Groomed.SetArea("base area", pad.Center, 1.0, 0.0, pad.WidthEast, pad.DepthNorth, 20.0);
+            }
             Built?.Invoke(this);
             return mountain;
         }
@@ -161,6 +188,8 @@ namespace ChairliftCo.Runtime.Terrain
             Layout = new TerrainChunkLayout(field.Frame, chunkIntervals);
             Rock = RockCover.Compute(SlopeMap, RockSettings);
             HeightTexture = CreateHeightTexture(field, Rock);
+            Groomed = new GroomedSurface(field.Frame.SizeMeters);
+            _relief.Bake(material, HeightTexture, (float)field.Frame.SampleSpacingMeters, field.Frame.SamplesPerSide - 1);
             var properties = new MaterialPropertyBlock();
 
             foreach (var chunk in Layout.Chunks)
@@ -181,8 +210,44 @@ namespace ChairliftCo.Runtime.Terrain
                 properties.SetTexture(HeightsId, HeightTexture);
                 properties.SetVector(ChunkGridId, new Vector4(chunk.FirstColumn, chunk.FirstRow,
                     (float)field.Frame.SampleSpacingMeters, field.Frame.SamplesPerSide - 1));
+                if (_relief.Texture != null)
+                {
+                    properties.SetTexture(ReliefId, _relief.Texture);
+                    properties.SetVector(ReliefInfoId, new Vector4(1f, (float)field.Frame.SizeMeters, 0f, 0f));
+                }
+
                 meshRenderer.SetPropertyBlock(properties);
                 _chunkObjects.Add(go);
+            }
+
+            if (!_watchingCameras && PaintsGroomedSnow)
+            {
+                RenderPipelineManager.beginContextRendering += OnBeginRendering;
+                _watchingCameras = true;
+            }
+        }
+
+        // Before any camera draws: paint what the tools changed since the last frame.
+        void OnBeginRendering(ScriptableRenderContext context, List<Camera> cameras)
+        {
+            if (this != null) RefreshSurface();
+        }
+
+        /// <summary>Shows pending changes of <see cref="Groomed"/> now (otherwise done before the next camera renders).</summary>
+        public void RefreshSurface()
+        {
+            _relief.Restore();
+            if (Groomed == null || !PaintsGroomedSnow || !Groomed.Refresh()) return;
+            var map = Groomed.Map;
+            var info = new Vector4(1f, (float)map.MetersPerTexel, map.Size - 1, 0f);
+            var properties = new MaterialPropertyBlock();
+            foreach (var go in _chunkObjects)
+            {
+                var meshRenderer = go.GetComponent<MeshRenderer>();
+                meshRenderer.GetPropertyBlock(properties);
+                properties.SetTexture(GroomedId, Groomed.Texture);
+                properties.SetVector(GroomedInfoId, info);
+                meshRenderer.SetPropertyBlock(properties);
             }
         }
 
@@ -269,6 +334,11 @@ namespace ChairliftCo.Runtime.Terrain
 
             _chunkObjects.Clear();
             _meshes.Clear();
+            if (_watchingCameras) RenderPipelineManager.beginContextRendering -= OnBeginRendering;
+            _watchingCameras = false;
+            Groomed?.Destroy();
+            Groomed = null;
+            _relief.Destroy();
             DestroyOwned(HeightTexture);
             HeightTexture = null;
             Rock = null;

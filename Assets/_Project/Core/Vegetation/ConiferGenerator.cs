@@ -74,9 +74,9 @@ namespace ChairliftCo.Core.Vegetation
     }
 
     /// <summary>
-    /// Original procedural conifers: stacked, slightly jittered cones over a short trunk, built from a
-    /// variant number so every variation is reproducible. Dark evergreen foliage with snow on the upper
-    /// band of each tier (art direction: "dark evergreens"). Cosmetic only — it uses the
+    /// Original procedural conifers: stacked tiers of drooping boughs over a short trunk, built from a
+    /// variant number so every variation is reproducible. Dark evergreen foliage with a load of snow on each
+    /// bough (art direction: "dark evergreens"; snow-laden since art pass 2). Cosmetic only — it uses the
     /// <see cref="RandomStreams.Vegetation"/> stream and Math.Sin/Cos, so shapes are reproducible on a
     /// given runtime but are not part of the bit-exact simulation contract.
     /// </summary>
@@ -107,14 +107,14 @@ namespace ChairliftCo.Core.Vegetation
             var random = DeterministicRandom.ForStream(variant, RandomStreams.Vegetation);
             var form = FormOf(variant);
 
-            double height, radiusFactor, trunkRadius, bareTrunk, snow;
-            int tiers, sides;
+            double height, radiusFactor, trunkRadius, bareTrunk;
+            int tiers, boughs;
             switch (form)
             {
                 case ConiferForm.Slender:
                     height = random.Range(12.0, 16.0);
                     radiusFactor = random.Range(0.17, 0.21);
-                    tiers = random.Range(5, 7);
+                    tiers = random.Range(6, 8);
                     bareTrunk = random.Range(0.06, 0.10);
                     break;
                 case ConiferForm.Broad:
@@ -131,13 +131,12 @@ namespace ChairliftCo.Core.Vegetation
                     break;
             }
 
-            sides = random.Range(6, 9);
+            boughs = form == ConiferForm.Slender ? random.Range(5, 7) : random.Range(6, 8);
             trunkRadius = height * random.Range(0.020, 0.026);
-            snow = random.Range(0.28, 0.42);
             double leanX = random.Range(-0.03, 0.03), leanZ = random.Range(-0.03, 0.03); // ≤ ~2.4°
             var foliage = new[]
             {
-                (float)random.Range(0.045, 0.065), (float)random.Range(0.10, 0.135), (float)random.Range(0.065, 0.09),
+                (float)random.Range(0.045, 0.065), (float)random.Range(0.115, 0.150), (float)random.Range(0.065, 0.085),
             };
 
             var b = new Builder();
@@ -148,32 +147,38 @@ namespace ChairliftCo.Core.Vegetation
             double trunkTop = canopyBase + 0.5 * (height - canopyBase) / tiers;
             AddPrism(b, trunkRadius, 0.0, trunkTop, 6, random.Range(0.0, Math.PI), leanX, leanZ, TrunkColor);
 
-            // Tiers from the bottom up, overlapping; each narrower, with a random twist and jittered ring.
+            // Tiers from the bottom up, overlapping; each narrower, with a random twist. A tier is a skirt of boughs:
+            // every bough is a ridge from the trunk to a drooping tip, with a notch between neighbors.
             double span = height - canopyBase;
             for (int t = 0; t < tiers; t++)
             {
                 double f0 = (double)t / tiers, f1 = (double)(t + 1) / tiers;
+                bool last = t == tiers - 1;
                 double bottom = canopyBase + span * f0 * (form == ConiferForm.Windswept ? 0.9 : 1.0);
-                double top = t == tiers - 1 ? height : canopyBase + span * (f1 + 0.45 / tiers);
+                double top = last ? height : canopyBase + span * (f1 + 0.45 / tiers);
                 double taper = 1.0 - 0.78 * f0;
                 double radius = baseRadius * taper * random.Range(0.92, 1.08);
                 if (form == ConiferForm.Windswept && t == 0) radius *= 1.15;
-                double droop = (top - bottom) * random.Range(0.08, 0.16);   // skirt edge hangs below the ring
+                double droop = (top - bottom) * random.Range(0.12, 0.22);   // tips hang below the notches
                 double twist = random.Range(0.0, 2.0 * Math.PI);
-                var ring = new double[sides * 3];
-                for (int i = 0; i < sides; i++)
+                int count = last ? Math.Max(4, boughs - 1) : boughs;
+                var ring = new double[count * 6]; // tip 0, notch 0, tip 1, notch 1, …
+                for (int i = 0; i < 2 * count; i++)
                 {
-                    double angle = twist + 2.0 * Math.PI * i / sides;
-                    double r = radius * random.Range(0.82, 1.12);
-                    double y = bottom - droop * random.Range(0.6, 1.0);
+                    bool tip = i % 2 == 0;
+                    double angle = twist + Math.PI * (i + (tip ? random.Range(-0.18, 0.18) : 0.0)) / count;
+                    double r = radius * (tip ? random.Range(0.90, 1.12) : random.Range(0.66, 0.78));
+                    double y = bottom - droop * (tip ? random.Range(0.7, 1.0) : random.Range(-0.35, 0.0));
                     ring[3 * i] = r * Math.Cos(angle) + leanX * y;
                     ring[3 * i + 1] = y;
                     ring[3 * i + 2] = r * Math.Sin(angle) + leanZ * y;
                 }
 
                 var apex = new[] { leanX * top, top, leanZ * top };
-                var center = new[] { leanX * bottom, bottom + 0.15 * (top - bottom), leanZ * bottom }; // underside dips up
-                AddTier(b, apex, ring, center, sides, snow, foliage);
+                var center = new[] { leanX * bottom, bottom + 0.25 * (top - bottom), leanZ * bottom }; // underside dips up
+                float shade = (float)(0.86 + 0.24 * f0); // the crown gets more light than the skirts
+                var needles = new[] { foliage[0] * shade, foliage[1] * shade, foliage[2] * shade };
+                AddTier(b, random, apex, ring, center, count, needles, last);
             }
 
             var mesh = b.Build(variant, form, height, tiers);
@@ -181,22 +186,32 @@ namespace ChairliftCo.Core.Vegetation
             return mesh;
         }
 
-        static void AddTier(Builder b, double[] apex, double[] ring, double[] center, int sides, double snow, float[] foliage)
+        static void AddTier(Builder b, DeterministicRandom random, double[] apex, double[] ring, double[] center, int boughs, float[] foliage, bool crown)
         {
-            for (int i = 0; i < sides; i++)
+            int n = 2 * boughs;
+            double thickness = 0.035 * (apex[1] - center[1]) + 0.05;
+            for (int k = 0; k < boughs; k++)
             {
-                int j = (i + 1) % sides;
-                var r0 = Point(ring, i);
-                var r1 = Point(ring, j);
-                var m0 = Lerp(apex, r0, snow);
-                var m1 = Lerp(apex, r1, snow);
-                var outward = Sub(Mid(r0, r1), new[] { apex[0], r0[1], apex[2] });
+                var tip = Point(ring, 2 * k);
+                var right = Point(ring, 2 * k + 1);
+                var left = Point(ring, (2 * k + n - 1) % n);
+                foreach (var notch in new[] { left, right })
+                {
+                    var outward = Sub(Mid(tip, notch), new[] { apex[0], Mid(tip, notch)[1], apex[2] });
+                    b.Triangle(apex, tip, notch, outward, foliage, ConiferPart.Foliage);
+                    b.Triangle(center, tip, notch, new[] { 0.0, -1.0, 0.0 }, UndersideColor, ConiferPart.Underside);
+                }
 
-                // Snow-covered band near the tier's apex, then green skirt, then the dark underside.
-                b.Triangle(apex, m0, m1, Up(outward), SnowColor, ConiferPart.Snow);
-                b.Triangle(m0, r0, r1, outward, foliage, ConiferPart.Foliage);
-                b.Triangle(m0, r1, m1, outward, foliage, ConiferPart.Foliage);
-                b.Triangle(center, r0, r1, new[] { 0.0, -1.0, 0.0 }, UndersideColor, ConiferPart.Underside);
+                // Snow lies along the bough's ridge, thickest over its outer half, and leaves the tip and the notches green.
+                double load = random.Range(0.72, 0.94), spread = random.Range(0.50, 0.80);
+                double from = crown ? 0.0 : random.Range(0.18, 0.34);
+                var inner = Lift(Lerp(apex, tip, from), crown ? 0.0 : thickness);
+                var outer = Lift(Lerp(apex, tip, load), thickness);
+                foreach (var notch in new[] { left, right })
+                {
+                    var side = Lift(Lerp(apex, Lerp(tip, notch, spread), load * 0.84), thickness * 0.6);
+                    b.Triangle(inner, outer, side, Up(Sub(outer, apex)), SnowColor, ConiferPart.Snow);
+                }
             }
         }
 
@@ -220,7 +235,8 @@ namespace ChairliftCo.Core.Vegetation
         static double[] Lerp(double[] a, double[] b, double t) => new[] { a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t };
         static double[] Mid(double[] a, double[] b) => Lerp(a, b, 0.5);
         static double[] Sub(double[] a, double[] b) => new[] { a[0] - b[0], a[1] - b[1], a[2] - b[2] };
-        static double[] Up(double[] v) => new[] { v[0], v[1] + 1.0, v[2] };
+        static double[] Up(double[] v) => new[] { 0.2 * v[0], 1.0, 0.2 * v[2] };
+        static double[] Lift(double[] v, double up) => new[] { v[0], v[1] + up, v[2] };
 
         sealed class Builder
         {

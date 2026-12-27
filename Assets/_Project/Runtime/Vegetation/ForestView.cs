@@ -90,6 +90,12 @@ namespace ChairliftCo.Runtime.Vegetation
         }
         GameObject _container;
         TerrainView _subscribed;
+        readonly RockScatter _rocks = new RockScatter();
+        readonly TerrainSkirt _skirt = new TerrainSkirt();
+
+        /// <summary>Rock outcrops between the trees (art pass 2), and the cut edge of the map; drawn with the same material, cosmetic only.</summary>
+        public RockScatter Rocks => _rocks;
+        public TerrainSkirt Skirt => _skirt;
 
         public TerrainView Terrain
         {
@@ -197,6 +203,7 @@ namespace ChairliftCo.Runtime.Vegetation
             ForestClearing.FindCleared(Trees, zone, Settings.ExclusionClearanceMeters, _cleared);
             _clearings.Add(zone);
             Exclusions.Add(zone);
+            _rocks.Remove(zone);
             if (_cleared.Count == 0) return 0;
 
             var kept = new List<PlacedTree>(Trees.Count - _cleared.Count);
@@ -350,6 +357,16 @@ namespace ChairliftCo.Runtime.Vegetation
             ActiveRenderMode = renderMode == ForestRenderMode.Instanced && canInstance ? ForestRenderMode.Instanced : ForestRenderMode.PerTreeObjects;
             if (ActiveRenderMode == ForestRenderMode.Instanced) BuildInstancedDraws();
             else BuildTreeObjects();
+            if (!canInstance) return;
+            _rocks.Build(terrain.Query, terrain.Seed, Exclusions, Trees, terrain.transform.localToWorldMatrix);
+            _skirt.Build(terrain.HeightField, terrain.Query);
+            StartDrawing();
+        }
+
+        void StartDrawing()
+        {
+            if (!_drawing) RenderPipelineManager.beginCameraRendering += DrawForCamera;
+            _drawing = true;
         }
 
         void BuildInstancedDraws()
@@ -381,8 +398,7 @@ namespace ChairliftCo.Runtime.Vegetation
                 _draws.Add(new InstancedDraw(batch.Variant, matrices, bounds));
             }
 
-            if (!_drawing) RenderPipelineManager.beginCameraRendering += DrawForCamera;
-            _drawing = true;
+            StartDrawing();
         }
 
         void DrawForCamera(ScriptableRenderContext context, Camera camera)
@@ -400,6 +416,9 @@ namespace ChairliftCo.Runtime.Vegetation
                 };
                 Graphics.RenderMeshInstanced(parameters, _variantMeshes[draw.Variant], 0, draw.Matrices);
             }
+
+            _rocks.Draw(camera, material, gameObject.layer);
+            if (terrain != null) _skirt.Draw(camera, material, gameObject.layer, terrain.transform.localToWorldMatrix);
 
             if (_highlightMaterial == null) return;
             for (int d = 0; d < _highlightDrawCount; d++)
@@ -445,6 +464,8 @@ namespace ChairliftCo.Runtime.Vegetation
             if (_drawing) RenderPipelineManager.beginCameraRendering -= DrawForCamera;
             _drawing = false;
             _draws.Clear();
+            _rocks.Clear();
+            _skirt.Clear();
             foreach (var go in _treeObjects) DestroyOwned(go);
             foreach (var mesh in _variantMeshes) DestroyOwned(mesh);
             DestroyOwned(_container);

@@ -21,6 +21,33 @@ Shader "ChairliftCo/Faceted Vertex Color"
             half4 _ShadeColor;
             half4 _Tint;
         CBUFFER_END
+
+        // Ropes and thin poles carry (radius in meters, least width in pixels) in a second UV set: where they would be
+        // thinner on screen they are widened about their own axis, so they stay a line instead of breaking into dots.
+        // Meshes without that UV set read zero and are drawn as they are.
+        float3 KeepVisible(float3 positionWS, float3 normalWS, float2 thin)
+        {
+            if (thin.y <= 0.0) return positionWS;
+            float metersPerPixel = 2.0 * abs(TransformWorldToHClip(positionWS).w) / (_ScreenParams.y * abs(UNITY_MATRIX_P._m11));
+            return positionWS + normalWS * max(0.0, 0.5 * thin.y * metersPerPixel - thin.x);
+        }
+
+        // The share of its drawn width such a line really covers: 1 at its true width.
+        half ThinCoverage(float3 positionWS, float2 thin)
+        {
+            if (thin.y <= 0.0) return 1.0h;
+            float metersPerPixel = 2.0 * abs(TransformWorldToHClip(positionWS).w) / (_ScreenParams.y * abs(UNITY_MATRIX_P._m11));
+            return (half)saturate(2.0 * thin.x / max(thin.y * metersPerPixel, 1e-4));
+        }
+
+        // Snow on tree boughs (marked with a negative y in the second UV set) turns to deep green where a bough is
+        // smaller than a pixel: a far forest keeps its dark mass and does not flicker as the camera moves.
+        half3 SinkFarSnow(half3 color, float3 positionWS, float2 mark)
+        {
+            if (mark.y >= 0.0) return color;
+            float metersPerPixel = 2.0 * abs(TransformWorldToHClip(positionWS).w) / (_ScreenParams.y * abs(UNITY_MATRIX_P._m11));
+            return lerp(color, half3(0.045h, 0.100h, 0.082h), (half)(0.78 * smoothstep(0.35, 1.7, metersPerPixel)));
+        }
         ENDHLSL
 
         Pass
@@ -43,6 +70,7 @@ Shader "ChairliftCo/Faceted Vertex Color"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 half4 color : COLOR;
+                float2 thin : TEXCOORD1;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -59,11 +87,14 @@ Shader "ChairliftCo/Faceted Vertex Color"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 Varyings output;
-                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                float3 positionWS = KeepVisible(TransformObjectToWorld(input.positionOS.xyz), output.normalWS, input.thin);
                 output.positionHCS = TransformWorldToHClip(positionWS);
                 output.positionWS = positionWS;
-                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.color = input.color;
+                // A widened line lets the pale mountain behind it through, as a line thinner than a pixel would.
+                output.color.rgb = lerp(half3(0.27h, 0.34h, 0.47h), output.color.rgb, 0.45h + 0.55h * ThinCoverage(positionWS, input.thin));
+                output.color.rgb = SinkFarSnow(output.color.rgb, positionWS, input.thin);
                 output.fogFactor = ComputeFogFactor(output.positionHCS.z);
                 return output;
             }
@@ -146,13 +177,15 @@ Shader "ChairliftCo/Faceted Vertex Color"
             struct DepthAttributes
             {
                 float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float2 thin : TEXCOORD1;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             float4 DepthVert(DepthAttributes input) : SV_POSITION
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                return TransformObjectToHClip(input.positionOS.xyz);
+                return TransformWorldToHClip(KeepVisible(TransformObjectToWorld(input.positionOS.xyz), TransformObjectToWorldNormal(input.normalOS), input.thin));
             }
 
             half DepthFrag() : SV_Target { return 0; }

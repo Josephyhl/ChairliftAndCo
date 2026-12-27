@@ -22,7 +22,8 @@ namespace ChairliftCo.Runtime.Construction
     /// each station is drawn turned to the line — corner posts and roof outline, the bullwheel circle — with
     /// its anchors as posts with a ring and a facing arrow on the ground (entry cyan, exit magenta, load and
     /// unload white). Step 4.6: chairs of the chosen preset hang along the loop (pooled mesh renderers, no
-    /// colliders). Nothing here can be hit by picking.
+    /// colliders). Nothing here can be hit by picking. Art pass 2: a built lift stands as a <see cref="LiftModel"/>
+    /// instead of these lines; its view carries the chairs only, hung from the model's drawn rope.
     /// </summary>
     public sealed class LiftProposalView
     {
@@ -108,6 +109,16 @@ namespace ChairliftCo.Runtime.Construction
             public StationAnchorKind Kind;
         }
 
+        /// <summary>The view of a built lift: its model and chairs, no preview lines.</summary>
+        public LiftProposalView(Transform parent, Material material, BuiltLift built, TerrainQuery query)
+        {
+            _material = material;
+            Root = new GameObject(built.Name) { hideFlags = HideFlags.DontSave };
+            Root.transform.SetParent(parent, false);
+            Model = new LiftModel(Root.transform, material, built, query);
+        }
+
+        /// <summary>The proposal preview: lines over the ground.</summary>
         public LiftProposalView(Transform parent, Material material)
         {
             _material = material;
@@ -123,6 +134,10 @@ namespace ChairliftCo.Runtime.Construction
         }
 
         public GameObject Root { get; }
+
+        /// <summary>The lift's model; null for a proposal, which is drawn with lines. The line members below are for proposals only.</summary>
+        public LiftModel Model { get; }
+
         public LineRenderer LowerOutline => _lower.Outline;
         public LineRenderer UpperOutline => _upper.Outline;
         public LineRenderer Line => _line;
@@ -220,12 +235,13 @@ namespace ChairliftCo.Runtime.Construction
             if (n > 0) ShowRiders(set, material, n, riders);
             if (travelMeters == ChairTravel) return;
             ChairTravel = travelMeters;
+            Model?.Turn(travelMeters);
             if (n == 0) return;
             set.PosesAtTravel(travelMeters, _poses);
             for (int i = 0; i < n; i++)
             {
                 var pose = _poses[i];
-                var w = frame.MapToWorld(pose.Point, pose.GripElevationMeters);
+                var w = frame.MapToWorld(pose.Point, pose.GripElevationMeters - (Model != null ? Model.Line.DropAt(pose.Point) : 0.0));
                 var facing = new Vector3((float)pose.HeadingEast, 0f, (float)pose.HeadingNorth);
                 _chairs[i].transform.SetPositionAndRotation(new Vector3((float)w.X, (float)w.Y, (float)w.Z), Quaternion.LookRotation(facing, Vector3.up));
             }
@@ -279,6 +295,7 @@ namespace ChairliftCo.Runtime.Construction
         /// </summary>
         public void Update(LiftPlacementReport report, bool lowerPlaced, bool upperPlaced, TerrainQuery query, Camera camera, bool visible)
         {
+            if (Model != null) throw new System.InvalidOperationException("A built lift's view has no preview lines.");
             bool show = visible && report != null && query != null && camera != null && _material != null && (report.Lower.HasValue || report.Upper.HasValue);
             if (Root.activeSelf != show) Root.SetActive(show);
             if (!show) return;
@@ -677,6 +694,7 @@ namespace ChairliftCo.Runtime.Construction
             _chairMeshes.Clear();
             foreach (var mesh in _riderMeshes.Values) Destroy(mesh);
             _riderMeshes.Clear();
+            Model?.Destroy();
             Destroy(Root);
             Destroy(_ring);
         }

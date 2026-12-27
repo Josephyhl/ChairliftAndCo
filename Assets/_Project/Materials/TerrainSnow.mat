@@ -31,8 +31,8 @@ Material:
     - _Faceting: 0
     m_Colors:
     - _ChunkGrid: {r: 0, g: 0, b: 4, a: 500}
-    - _RockColor: {r: 0.46, g: 0.39, b: 0.38, a: 1}
-    - _ShadeColor: {r: 0.5, g: 0.59, b: 0.84, a: 1}
-    - _SnowColor: {r: 0.95, g: 0.96, b: 0.99, a: 1}
+    - _RockColor: {r: 0.46, g: 0.385, b: 0.355, a: 1}
+    - _ShadeColor: {r: 0.49, g: 0.625, b: 0.885, a: 1}
+    - _SnowColor: {r: 0.9, g: 0.932, b: 0.985, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

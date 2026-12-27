@@ -6,6 +6,7 @@
 - **Milestone:** M6 · Decisions and routing — Verified 2026-12-27 (batch); M7 · Facilities next (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Next assignment:** Step 7.1 — Place footprints (awaiting the owner's go-ahead)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
+- **Outside the numbered steps:** Art pass 2 on mountain, runs and lifts (owner A9, D71) — Verified (batch), look approved by the owner from pictures, not yet looked at in the editor
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -101,6 +102,45 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### Art pass 2 · Mountain, runs and lifts (owner A9, A10, outside the numbered steps) — Verified (batch) · look approved by the owner from pictures · not yet looked at in the editor
+- Asked by the owner on 2026-12-27 (words in `docs/ART_REQUESTS.md` A9): fine polish of the mountain, the runs, the
+  lifts and the natural join between run and mountain, in the mood of Grand Mountain Adventure 2. Guests were left
+  alone. It goes ahead of D29's "art later" for these parts only; Step 7.1 stays the next assignment. Design: D71.
+- Mountain: gullies down the fall line and wind drifts, baked once per terrain (`TerrainRelief`); rock faces with
+  strata and snowy ledges; crags and boulders on steep and sharp ground (`RockOutcrops`, own random stream);
+  snow on every bough of the trees; the map ends in a cut block with rock layers (`TerrainSkirt`).
+- Runs: no longer strips on the snow. `GroomedSurfaceMap` paints every trail and packed area into one map-wide
+  field and the terrain shader draws it: relief calms down toward the edge, a soft edge without an outline (A10), crossings
+  round into each other, corduroy and ski tracks inside, stray tracks beside. The strip only shows the run being drawn.
+- Lifts: built lifts are models (`LiftModel`, `PropMeshBuilder`) instead of the preview's coloured lines: thin dark
+  rope, towers with crossarm and wheel trains, leaning-column terminals with a turning perforated disc, log hut, wooden
+  rails, an enclosed station for the express, orange slat benches. The rope is drawn down to boarding height at the
+  stations (`LiftDisplayLine`); the checked line, clearance, timing and cost are unchanged.
+- Found by the existing tests: `SkiAreaLook_PlaneCarriesFixedSnowRelief…` failed on the first full run (brightness
+  spread 3, wants more than 12), because the new light curve flattened the relief on slopes that face the sun. The
+  shader now lights the mountain's form and the relief separately and gives hollows less sun; spread 15, test unchanged.
+- Far trees: snow on the boughs turned a distant forest gray and the runs stopped standing out; the shader now lets
+  that snow sink into deep green with distance.
+- New tests: `GroomedSurfaceTests` (3), `LiftModelTests` (5: rope at boarding height and clear of the ground, no
+  preview lines on built lifts, chairs on the drawn rope, stations on packed snow, rocks off runs, lifts and trees).
+- Checks: `tools/verify.sh setup` (both scenes already up to date), PlayMode 6/6, macOS build, 0 warnings. EditMode 649/649,
+  run as two halves at once in two copies of the project (`20261227T220858Z-editmode-parallel`; every one of the 649
+  tests ran once). The built player ran 14 s without a window and logged no error; its picture was not looked at.
+- Frame time, same machine and views, 1,920 × 1,080, CPU and GPU one after the other in the batch editor (temporary
+  script, not committed): median before → after 21.0 → 17.7 ms (home), 29.2 → 29.4 (resort), 18.8 → 20.0
+  (summit), 19.5 → 22.0 (run), 25.5 → 27.6 (lift base), with MSAA 4× included. Not a frame rate of the built game.
+- Before and after: `Logs/Verification/art-pass-2-before-after.jpg` (left before, right after).
+- Owner's look at the pictures, 2026-12-27: the direction is right and they are quite happy, except for the edges of
+  the runs (A10). Edge redone: no outline, a blend of about 2 m that strays in slow bends, blown-in snow over the last
+  stripes, a low bank that comes and goes, fewer stray tracks; the stepped spot where two runs meet is gone. Checked
+  again after it: EditMode 649/649 (`20261227T223318Z-editmode-parallel`), PlayMode 6/6, macOS build, 0 warnings. Pictures:
+  `Logs/Verification/art-pass-2-run-edges.jpg`. Frame time was not measured again.
+  The owner approved the new edge from these pictures.
+- Settings: MSAA 4× in `Settings/PC_RPAsset.asset` (was off). Unity rewrote `ProjectSettings/QualitySettings.asset`
+  to match and to its current format.
+- Not checked: the look in motion and by hand in the editor; other machines. Still open: safety nets, rope lines, lift
+  signs (A4), stations' signs and buildings (M7).
 
 ### 6.9 · Inspect a guest — Verified (batch) · not yet looked at in the editor
 - The guest inspector, in a box beside the panel. Select a guest with [G] (nearest the pointer), [,] [.] or ◀ ▶.

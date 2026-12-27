@@ -501,19 +501,7 @@ namespace ChairliftCo.Runtime.Construction
             var camera = ActiveCamera;
             if (IsActive && _markers == null)
             {
-                var material = markerMaterial;
-                if (material == null)
-                {
-                    if (_ownMarkerMaterial == null)
-                    {
-                        var shader = Shader.Find(PickMarkers.ShaderName);
-                        if (shader != null) _ownMarkerMaterial = new Material(shader) { name = "Lift marker (runtime)", hideFlags = HideFlags.DontSave };
-                    }
-
-                    material = _ownMarkerMaterial;
-                }
-
-                _markers = new PickMarkers(transform, material);
+                _markers = new PickMarkers(transform, MarkerMaterialResolved);
             }
 
             if (IsActive && _view == null && _markers != null) _view = new LiftProposalView(transform, _markers.Material);
@@ -526,19 +514,38 @@ namespace ChairliftCo.Runtime.Construction
             UpdateBuiltVisuals();
         }
 
-        /// <summary>Draws every built lift (stations, towers, cable) with its chairs at the clock's time.</summary>
+        /// <summary>Snow packed around a station, a little larger than its footprint so it runs into the trails that meet it.</summary>
+        const double PackedMarginMeters = 6.0, PackedCornerMeters = 9.0;
+
+        static string PackedName(BuiltLift lift, TerminalEnd end) => BuiltLift.ClearingName(lift.Id) + " " + (end == TerminalEnd.Lower ? "lower" : "upper") + " station";
+
+        void PackStation(BuiltLift lift, TerminalEnd end)
+        {
+            var foot = end == TerminalEnd.Lower ? lift.Lower : lift.Upper;
+            terrain.Groomed?.SetArea(PackedName(lift, end), foot.Center, foot.DirectionEast, foot.DirectionNorth,
+                foot.LengthMeters + 2 * PackedMarginMeters, foot.WidthMeters + 2 * PackedMarginMeters, PackedCornerMeters);
+        }
+
+        void UnpackStations(BuiltLift lift)
+        {
+            if (terrain == null) return;
+            terrain.Groomed?.Remove(PackedName(lift, TerminalEnd.Lower));
+            terrain.Groomed?.Remove(PackedName(lift, TerminalEnd.Upper));
+        }
+
+        /// <summary>Draws every built lift (its model: stations, towers, rope) with its chairs at the clock's time.</summary>
         public void UpdateBuiltVisuals()
         {
             if (!enabled || !gameObject.activeInHierarchy) return;
             var query = terrain != null ? terrain.Query : null;
-            var camera = ActiveCamera;
-            var material = MarkerMaterialResolved;
+            var material = ChairMaterialResolved;
             if (query == null || material == null) return;
             while (_builtViews.Count < _lifts.Count)
             {
-                var view = new LiftProposalView(transform, material);
-                view.Root.name = _lifts.Lifts[_builtViews.Count].Name;
-                _builtViews.Add(view);
+                var lift = _lifts.Lifts[_builtViews.Count];
+                _builtViews.Add(new LiftProposalView(transform, material, lift, query));
+                PackStation(lift, TerminalEnd.Lower);
+                PackStation(lift, TerminalEnd.Upper);
             }
 
             AdvanceLifts();
@@ -546,8 +553,7 @@ namespace ChairliftCo.Runtime.Construction
             {
                 var lift = _lifts.Lifts[i];
                 var op = lift.Operation;
-                _builtViews[i].Update(lift.Report, true, true, query, camera, true);
-                _builtViews[i].ShowChairsAtTravel(lift.Chairs, ChairMaterialResolved, query.Field.Frame, op.TravelMeters, op.RidersOnChair);
+                _builtViews[i].ShowChairsAtTravel(lift.Chairs, material, query.Field.Frame, op.TravelMeters, op.RidersOnChair);
             }
         }
 
@@ -604,6 +610,7 @@ namespace ChairliftCo.Runtime.Construction
             {
                 _builtViews[index].Destroy();
                 _builtViews.RemoveAt(index);
+                UnpackStations(lift);
             }
 
             LiftRemoved?.Invoke(this, lift);
