@@ -1,0 +1,229 @@
+using System.Collections.Generic;
+using System.Linq;
+using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Spatial;
+using ChairliftCo.Core.Trails;
+using ChairliftCo.Runtime.Construction;
+using ChairliftCo.Runtime.Guests;
+using ChairliftCo.Runtime.Simulation;
+using ChairliftCo.Runtime.Terrain;
+using ChairliftCo.Runtime.Vegetation;
+using NUnit.Framework;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace ChairliftCo.Tests.EditMode
+{
+    /// <summary>
+    /// Step 5.3 in the game: guests ski a trail built through the trail tool on the default seed, sent off
+    /// spaced, moved by simulation ticks and drawn on the trail surface; the same arrivals at 30 and 144 fps.
+    /// </summary>
+    public class GuestTrafficTests
+    {
+        const int Width = 1600, Height = 900;
+
+        /// <summary>The green run of the M3 gate, top to bottom.</summary>
+        static readonly MapPoint[] Run = { new MapPoint(1270, 560), new MapPoint(1396, 461) };
+
+        GameObject _terrainObject, _cameraObject, _simulationObject;
+        TerrainView _view;
+        Camera _camera;
+        RenderTexture _target;
+        TrailDrawingTool _tool;
+        ResortGuests _guests;
+        SimulationClockDriver _clock;
+        GuestTraffic _traffic;
+        Material _material;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _terrainObject = new GameObject("Terrain (guest traffic)");
+            _view = _terrainObject.AddComponent<TerrainView>();
+            _view.Generate();
+            _cameraObject = new GameObject("Camera (guest traffic)");
+            _camera = _cameraObject.AddComponent<Camera>();
+            _camera.farClipPlane = 8000f;
+            _target = new RenderTexture(Width, Height, 24);
+            _camera.targetTexture = _target;
+            _tool = _terrainObject.AddComponent<TrailDrawingTool>();
+            _tool.Terrain = _view;
+            _tool.ViewCamera = _camera;
+            _tool.Funds = new Funds();
+
+            _simulationObject = new GameObject("SimulationRoot (guest traffic)");
+            _clock = _simulationObject.AddComponent<SimulationClockDriver>();
+            _guests = _simulationObject.AddComponent<ResortGuests>();
+            _guests.Terrain = _view;
+            _guests.InitialGuests = 40;
+            _material = new Material(Shader.Find(ConiferMeshFactory.ShaderName));
+            _traffic = NewTraffic();
+        }
+
+        GuestTraffic NewTraffic()
+        {
+            var traffic = _simulationObject.AddComponent<GuestTraffic>();
+            traffic.Clock = _clock;
+            traffic.Guests = _guests;
+            traffic.TrailTool = _tool;
+            traffic.Terrain = _view;
+            traffic.Material = _material;
+            return traffic;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _tool.DestroyVisuals();
+            Object.DestroyImmediate(_simulationObject);
+            Object.DestroyImmediate(_material);
+            _camera.targetTexture = null;
+            Object.DestroyImmediate(_target);
+            Object.DestroyImmediate(_cameraObject);
+            Object.DestroyImmediate(_terrainObject);
+        }
+
+        Vector2 Screen(MapPoint p)
+        {
+            var w = MapFrame.Default.MapToWorld(p, _view.Query.HeightAt(p));
+            var s = _camera.WorldToScreenPoint(new Vector3((float)w.X, (float)w.Y, (float)w.Z));
+            return new Vector2(s.x, s.y);
+        }
+
+        BuiltTrail BuildRun()
+        {
+            var mid = new MapPoint((Run[0].East + Run[1].East) / 2, (Run[0].North + Run[1].North) / 2);
+            var w = MapFrame.Default.MapToWorld(mid, _view.Query.HeightAt(mid));
+            var rotation = Quaternion.Euler(70f, 0f, 0f);
+            _camera.transform.SetPositionAndRotation(new Vector3((float)w.X, (float)w.Y, (float)w.Z) - rotation * Vector3.forward * 500f, rotation);
+            _tool.Activate();
+            _tool.Step(default);
+            foreach (var p in Run)
+            {
+                var at = Screen(p);
+                var press = PointerFrame.At(at);
+                press.PrimaryPressed = true;
+                var release = PointerFrame.At(at);
+                release.PrimaryReleased = true;
+                foreach (var f in new[] { PointerFrame.At(at), press, release }) _tool.Step(f);
+            }
+
+            _tool.Step(PointerFrame.At(new Vector2(20, 20)));
+            _tool.DraftName = "Meadow";
+            var trail = _tool.TryConfirm();
+            Assert.IsNotNull(trail, _tool.LastConfirmMessage);
+            _tool.Deactivate();
+            return trail;
+        }
+
+        [Test]
+        public void Guests_SkiTheBuiltTrail_SpacedApart_OnItsSurface_AndFinishRuns()
+        {
+            _traffic.GuestsPerTrail = 5;
+            _traffic.DepartureSpacingSeconds = 4f;
+            _traffic.SpeedMetersPerSecond = 8f;
+            var roster = _guests.Roster;
+
+            _traffic.AdvanceTicks(10);
+            Assert.AreEqual(0, _traffic.Movement.MovingCount, "no trail, nobody skis");
+
+            var trail = BuildRun();
+            var route = GuestRoute.FromTrail(trail);
+            _traffic.AdvanceTicks(1);
+            Assert.AreEqual(1, _traffic.Movement.MovingCount, "the first guest leaves at once");
+            Assert.AreEqual(1, roster.CountIn(GuestState.Skiing));
+            Assert.AreEqual(1, roster.Present);
+            _traffic.AdvanceTicks(39);
+            Assert.AreEqual(1, _traffic.Movement.MovingCount, "next one only after 4 s");
+            _traffic.AdvanceTicks(1);
+            Assert.AreEqual(2, _traffic.Movement.MovingCount);
+
+            // Run long enough for several laps; never more than five on the trail, counts always agree.
+            long firstArrivalTick = 0;
+            int maxMoving = 0;
+            for (int t = 0; t < 1200; t++)
+            {
+                _traffic.AdvanceTicks(1);
+                if (firstArrivalTick == 0 && _traffic.LastArrivals.Count > 0) firstArrivalTick = _traffic.LastArrivals[0].Tick;
+                maxMoving = Mathf.Max(maxMoving, _traffic.Movement.MovingCount);
+                Assert.AreEqual(_traffic.Movement.MovingCount, roster.CountIn(GuestState.Skiing), $"tick {t}: skiing guests are the moving ones");
+            }
+
+            TestContext.WriteLine($"trail {route.LengthMeters:0.0} m; first arrival tick {firstArrivalTick}; {_traffic.CompletedRuns} runs; {_traffic.StatusLine()}");
+            Assert.AreEqual(5, maxMoving);
+            Assert.AreEqual(10 + (long)System.Math.Ceiling(route.LengthMeters / 8.0 / 0.1 - 1e-9), firstArrivalTick, "first guest (sent before tick 11) arrives after length / speed");
+            Assert.Greater(_traffic.CompletedRuns, 10);
+            StringAssert.StartsWith("Skiing    5 guests on 1 trail", _traffic.StatusLine());
+
+            // Drawn on the trail surface, facing down the trail.
+            _traffic.DrawFrame(0.5);
+            Assert.AreEqual(5, _traffic.View.ShownCount);
+            foreach (var progress in _traffic.Movement.Moving)
+            {
+                var figure = _traffic.View.Figure(progress.GuestId).transform;
+                var sample = route.Sample(progress.InterpolatedDistance(0.5));
+                var world = MapFrame.Default.MapToWorld(sample.Point, _view.Query.HeightAt(sample.Point) + GuestTraffic.SurfaceLiftMeters);
+                Assert.AreEqual((float)world.X, figure.position.x, 1e-3f);
+                Assert.AreEqual((float)world.Y, figure.position.y, 1e-3f, "feet on the trail surface");
+                Assert.AreEqual((float)world.Z, figure.position.z, 1e-3f);
+                var forward = figure.forward;
+                var along = new Vector2((float)sample.DirectionEast, (float)sample.DirectionNorth);
+                Assert.Greater(Vector2.Dot(new Vector2(forward.x, forward.z).normalized, along), 0.99f, "facing down the trail");
+                double d = progress.InterpolatedDistance(0.5);
+                double drop = _view.Query.HeightAt(route.PointAt(d - 2)) - _view.Query.HeightAt(route.PointAt(d + 2));
+                if (System.Math.Abs(drop) > 0.05) Assert.AreEqual(-System.Math.Sign(drop), System.Math.Sign(forward.y), "tipped forward downhill, back uphill");
+            }
+        }
+
+        [Test]
+        public void Arrivals_AreTheSame_At30And144FramesPerSecond()
+        {
+            BuildRun();
+            var at30 = Record(1.0 / 30);
+            Object.DestroyImmediate(_traffic);
+            _guests.ResetRoster();
+            _clock.Clock.Reset();
+            _traffic = NewTraffic();
+            var at144 = Record(1.0 / 144);
+
+            TestContext.WriteLine($"{at30.Count} arrivals; first {at30.First()}; last {at30.Last()}");
+            Assert.Greater(at30.Count, 20);
+            // Compare up to tick 1150 (115 s), clear of where the two frame sequences stop feeding time.
+            CollectionAssert.AreEqual(at30.Where(a => a.tick <= 1150).ToList(), at144.Where(a => a.tick <= 1150).ToList(), "same guests arrive in the same ticks at the same times");
+        }
+
+        List<(int guest, long tick, double seconds)> Record(double frameSeconds)
+        {
+            var arrivals = new List<(int, long, double)>();
+            for (double fed = 0; fed < 120.0; fed += frameSeconds)
+            {
+                _clock.Step(frameSeconds);
+                _traffic.AdvanceTicks(_clock.LastStepTicks);
+                foreach (var a in _traffic.LastArrivals) arrivals.Add((a.GuestId, a.Tick, System.Math.Round(a.ArrivalSeconds, 9)));
+                _traffic.DrawFrame(_clock.Clock.InterpolationAlpha);
+            }
+
+            return arrivals;
+        }
+
+        [Test]
+        public void RemovingTheTrail_SendsItsSkiersBackToTheExpectedPool()
+        {
+            var trail = BuildRun();
+            _traffic.AdvanceTicks(200);
+            int moving = _traffic.Movement.MovingCount;
+            Assert.Greater(moving, 1);
+            _traffic.DrawFrame(1.0);
+            Assert.AreEqual(moving, _traffic.View.ShownCount);
+
+            Assert.IsNull(_tool.RemoveTrail(trail.Id));
+            _traffic.AdvanceTicks(1);
+            _traffic.DrawFrame(1.0);
+            Assert.AreEqual(0, _traffic.Movement.MovingCount);
+            Assert.AreEqual(0, _guests.Roster.CountIn(GuestState.Skiing));
+            Assert.AreEqual(_guests.Roster.Count, _guests.Roster.CountIn(GuestState.Expected));
+            Assert.AreEqual(0, _traffic.View.ShownCount, "their figures are hidden");
+        }
+    }
+}

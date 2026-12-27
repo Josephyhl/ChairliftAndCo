@@ -596,6 +596,27 @@ reference; every model, palette and interface stays original (design doc §1). R
   expected guests (fixture until arrivals, M6–M7); the panel shows "Guests    100 · 100 expected · 0 at the
   resort · 0 departed" and the skill/equipment mix. Setup adds it and links terrain and panel.
 
+### Guest movement (`Core/Guests/GuestRoute.cs`, `GuestMovement.cs`, `Runtime/Guests/GuestTraffic.cs`)
+- Step 5.3 (D54): `GuestRoute` is a map polyline with cumulative horizontal distance (repeated points
+  dropped): `Sample(d)` gives point, unit direction, heading (clockwise from north) and segment, clamped
+  to the ends; `TurnRadiusAt(d)` is the signed radius from the heading change over ± 4 m (positive right,
+  infinite on straights). `FromTrail` follows a built trail's centerline start to end.
+- `GuestMovement(tickSeconds)` holds every moving guest (sorted by id): `Begin(id, route, speed, start)`,
+  `Tick()` adds speed × tick to each distance, clamps at the end and reports arrivals in id order with
+  the exact arrival time (tick start + remaining / speed), then drops them; `Stop`, `StopWhere`,
+  `SetSpeed`. The distance before the tick is kept, and `InterpolatedDistance(alpha)` draws between ticks
+  with `SimulationClock.InterpolationAlpha`. Because it advances only on clock ticks, positions and
+  arrivals depend on the tick count alone, not on frame rate or clock speed.
+- `GuestTraffic` (on SimulationRoot, after the clock driver: execution order 50) runs the clock's ticks
+  of the frame: departures, then movement, then arrivals. Each built trail gets a route (rebuilt when
+  trails change; guests on a removed trail go back to Expected); the next expected guest (lowest id)
+  leaves the top of a trail every 4 s while fewer than 12 are on it, at 8 m/s, and is `Skiing` in the
+  roster; at the bottom it returns to Expected (development loop until lifts carry guests, 5.8–5.9, and
+  arrivals exist, M6–M7). `DrawFrame(alpha)` places each figure on the trail surface (terrain height +
+  8 cm), heading along the route, pitched by the descent over ± 2 m and leaning by `GuestLean` from speed
+  and turn radius. The panel shows "Skiing    N guests on M trails · K runs finished". Setup adds and
+  links it (clock, roster, trail tool, terrain, the conifer material shared with chairs).
+
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
   since the art pass (owner A5, D53): capsule limbs, ellipsoid hips, body, boots and gloves, round helmet,
@@ -716,6 +737,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D51 | 2026-12-26 | Guests are drawn per id (`ForItem(seed, Guests, id)`), looks from a separate cosmetic stream; ids from 1 never reused; one state per guest changed only through the roster, which keeps the per-state counts | A guest stays the same whatever order or batch size the roster grows in, so later arrivals and saves (M10) cannot reshuffle existing guests; changing a jacket palette cannot change skills or results (design: cosmetic randomness never changes receipts); counting by state at the only place states change makes "never in two places" checkable at any tick |
 | D52 | 2026-12-26 | Guests are box-built figures with shared meshes per equipment and jacket (16 at most), posed each frame by one transform: heading, slope pitch and a lean from the turn's balance angle (capped at 40°), pivoting at the feet; no skinning or per-limb animation yet | Skier and snowboarder read apart by their gear and stance (poles and square shoulders vs one board and a sideways body), which is what the step asks to inspect; one transform per guest keeps 500 guests cheap (M5.10) and the lean follows from speed and radius that movement provides; limb animation and distant cheaper visuals wait for art polish (D29) and M13 |
 | D53 | 2026-12-27 | Ski-area art pass inside Step 5.2 (owner A5–A7): smooth snow with layered world-space relief that fades by pixel footprint (facets kept as a mode), forest layout v3 with clumped groves and clean meadows, a lower side sun (32°, from the ESE) upgraded in old scenes, corduroy lit as relief on trails with a berm and an always-visible edge line, rounded guests (~1,270 triangles) | The owner found the faceted mountain did not read as a ski area and asked for rounder guests and groomed vs off-piste contrast now; relief in the shader needs no new geometry, keeps `TerrainQuery` and the simulation unchanged and stays calm far away; one shared mesh per guest kind keeps 1,270 triangles affordable for a hundred-odd guests, with a cheaper distant mesh in M13 |
+| D54 | 2026-12-27 | Guests move by distance along a route polyline, advanced only on fixed simulation ticks and drawn by interpolating between the last two ticks; arrivals carry their exact time; until lifts and arrivals exist, guests ski each built trail from the top in spaced departures and return to the expected pool at the bottom | Distance along a path is what the design asks for and what later steps change (speed by pitch and skill, spacing, lift rides); ticking makes positions and arrival order independent of frame rate and clock speed (tested at 24–240 fps, jitter and hitches), interpolation keeps motion smooth at any frame rate; the temporary loop makes the movement visible in play without inventing lift or arrival behaviour early |
 
 ## Package dependencies
 

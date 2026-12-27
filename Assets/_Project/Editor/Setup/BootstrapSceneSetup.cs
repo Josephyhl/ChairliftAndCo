@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using ChairliftCo.Runtime.Construction;
+using ChairliftCo.Runtime.Guests;
 using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Setup;
 using ChairliftCo.Runtime.Simulation;
@@ -284,6 +285,7 @@ namespace ChairliftCo.Editor.Setup
             EnsureComponent<SimulationClockDriver>(go, createdObject, result, out _);
             EnsureComponent<ResortFunds>(go, createdObject, result, out _);
             EnsureComponent<ResortGuests>(go, createdObject, result, out _);
+            EnsureComponent<GuestTraffic>(go, createdObject, result, out _);
         }
 
         /// <summary>Links the guest roster to the terrain (its seed) and the panel to the roster (Step 5.1).</summary>
@@ -305,8 +307,33 @@ namespace ChairliftCo.Editor.Setup
                 if (panelLinked) panelSerialized.ApplyModifiedPropertiesWithoutUndo();
             }
 
+            // Guest traffic (Step 5.3): clock, roster, trails, terrain heights and the figure material.
+            bool trafficLinked = false;
+            var traffic = simulationRoot.GetComponent<GuestTraffic>();
+            if (traffic != null)
+            {
+                var trafficSerialized = new SerializedObject(traffic);
+                trafficLinked |= LinkIfEmpty(trafficSerialized, "clock", simulationRoot.GetComponent<SimulationClockDriver>());
+                trafficLinked |= LinkIfEmpty(trafficSerialized, "guests", guests);
+                trafficLinked |= LinkIfEmpty(trafficSerialized, "trailTool", terrainObject.GetComponent<TrailDrawingTool>());
+                trafficLinked |= LinkIfEmpty(trafficSerialized, "terrain", terrainObject.GetComponent<TerrainView>());
+                if (trafficSerialized.FindProperty("material").objectReferenceValue == null)
+                    trafficLinked |= LinkIfEmpty(trafficSerialized, "material", EnsureConiferMaterial(result));
+                if (trafficLinked) trafficSerialized.ApplyModifiedPropertiesWithoutUndo();
+                if (panel != null)
+                {
+                    var panelSerialized = new SerializedObject(panel);
+                    if (LinkIfEmpty(panelSerialized, "traffic", traffic))
+                    {
+                        panelSerialized.ApplyModifiedPropertiesWithoutUndo();
+                        trafficLinked = true;
+                    }
+                }
+            }
+
             bool fresh = result.Created.Contains(TerrainName) || result.Created.Contains(SimulationRootName);
             if ((linked || panelLinked) && !fresh) result.Repaired.Add($"{simulationRoot.name}: linked guest roster");
+            if (trafficLinked && !fresh) result.Repaired.Add($"{simulationRoot.name}: linked guest traffic");
         }
 
         static void EnsureTerrain(Scene scene, BootstrapSetupResult result)

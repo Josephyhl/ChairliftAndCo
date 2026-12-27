@@ -7,6 +7,7 @@ using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Core.Viewing;
+using ChairliftCo.Runtime.Guests;
 using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Spatial;
 using ChairliftCo.Runtime.Construction;
@@ -43,6 +44,8 @@ namespace ChairliftCo.Runtime.Inspection
         [SerializeField] LiftPlacementTool liftTool;
         [Tooltip("Guest roster whose counts the panel shows (optional).")]
         [SerializeField] ResortGuests guests;
+        [Tooltip("Guest traffic whose skiers the panel counts (optional).")]
+        [SerializeField] GuestTraffic traffic;
 
         /// <summary>Panel area in IMGUI coordinates (origin top-left).</summary>
         public static readonly Rect PanelArea = new Rect(12, 12, 560, 660);
@@ -99,6 +102,12 @@ namespace ChairliftCo.Runtime.Inspection
         {
             get => guests;
             set => guests = value;
+        }
+
+        public GuestTraffic Traffic
+        {
+            get => traffic;
+            set => traffic = value;
         }
 
         /// <summary>"Mode      inspect · trail [T] · lift [L]" with the active mode in capitals.</summary>
@@ -313,6 +322,8 @@ namespace ChairliftCo.Runtime.Inspection
                 GUILayout.Label(roster.SummaryLine(), _style);
                 if (roster.Count > 0) GUILayout.Label(roster.MixLine(), _style);
             }
+
+            if (traffic != null) GUILayout.Label(traffic.StatusLine(), _style);
 
             if (camera != null)
             {

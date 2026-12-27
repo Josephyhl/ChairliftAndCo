@@ -179,11 +179,13 @@ namespace ChairliftCo.Tests.EditMode
 
             Assert.IsTrue(result.Saved);
             CollectionAssert.IsEmpty(result.Created);
-            // The restored driver, and the lift tool relinked to it (its chairs run on that clock).
-            Assert.AreEqual(2, result.Repaired.Count, string.Join("; ", result.Repaired));
+            // The restored driver, and the lift tool and guest traffic relinked to it (both run on that clock).
+            Assert.AreEqual(3, result.Repaired.Count, string.Join("; ", result.Repaired));
             Assert.IsTrue(result.Repaired.Any(r => r.Contains("linked lift placement tool")), string.Join("; ", result.Repaired));
+            Assert.IsTrue(result.Repaired.Any(r => r.Contains("linked guest traffic")), string.Join("; ", result.Repaired));
             Assert.AreEqual(1, All<SimulationClockDriver>(Active).Length);
             Assert.AreSame(All<SimulationClockDriver>(Active).Single(), All<LiftPlacementTool>(Active).Single().Clock);
+            Assert.AreSame(All<SimulationClockDriver>(Active).Single(), All<ChairliftCo.Runtime.Guests.GuestTraffic>(Active).Single().Clock);
             Assert.AreEqual(5, Active.rootCount);
         }
 
@@ -268,6 +270,16 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreSame(Managed(Active, BootstrapSceneSetup.SimulationRootId), guests.gameObject);
             Assert.AreSame(view, guests.Terrain);
             Assert.AreSame(guests, panels[0].Guests);
+
+            // Step 5.3: guest traffic on SimulationRoot drives guests down the built trails.
+            var traffic = All<ChairliftCo.Runtime.Guests.GuestTraffic>(Active).Single();
+            Assert.AreSame(guests.gameObject, traffic.gameObject);
+            Assert.AreSame(guests, traffic.Guests);
+            Assert.AreSame(view, traffic.Terrain);
+            Assert.AreSame(All<TrailDrawingTool>(Active).Single(), traffic.TrailTool);
+            Assert.AreSame(guests.GetComponent<ChairliftCo.Runtime.Simulation.SimulationClockDriver>(), traffic.Clock);
+            Assert.AreEqual(BootstrapSceneSetup.ConiferMaterialPath, AssetDatabase.GetAssetPath(traffic.Material));
+            Assert.AreSame(traffic, panels[0].Traffic);
         }
 
         [Test]

@@ -132,6 +132,7 @@ GameObject:
   - component: {fileID: 227673600}
   - component: {fileID: 227673603}
   - component: {fileID: 227673604}
+  - component: {fileID: 227673605}
   m_Layer: 0
   m_Name: SimulationRoot
   m_TagString: Untagged
@@ -211,6 +212,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: ChairliftCo.Runtime::ChairliftCo.Runtime.Simulation.ResortGuests
   terrain: {fileID: 605959327}
   initialGuests: 100
+--- !u!114 &227673605
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 227673599}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 39d42b83c6d1e46d8b5e1af4fec2fb26, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ChairliftCo.Runtime::ChairliftCo.Runtime.Guests.GuestTraffic
+  clock: {fileID: 227673600}
+  guests: {fileID: 227673604}
+  trailTool: {fileID: 605959333}
+  terrain: {fileID: 605959327}
+  material: {fileID: 2100000, guid: 826a94f86ab5e43a19985984674cc379, type: 2}
+  speedMetersPerSecond: 8
+  guestsPerTrail: 12
+  departureSpacingSeconds: 4
 --- !u!1 &605959326
 GameObject:
   m_ObjectHideFlags: 0
@@ -300,6 +321,7 @@ MonoBehaviour:
   trailTool: {fileID: 605959333}
   liftTool: {fileID: 605959334}
   guests: {fileID: 227673604}
+  traffic: {fileID: 227673605}
 --- !u!114 &605959331
 MonoBehaviour:
   m_ObjectHideFlags: 0

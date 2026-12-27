@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M5 Step 5.2 — Add miniature skiers and snowboarders, with the ski-area art pass (batch)
+- **Last verified step:** M5 Step 5.3 — Move by path distance (batch)
 - **Milestone:** M5 · NPC movement — In progress (M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 5.3 — Move by path distance
+- **Next assignment:** Step 5.4 — Add varied turns
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -73,6 +73,31 @@ the screen through the lift and trail tools, as a player would; sandbox cash, se
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 5.3 · Move by path distance — Verified (batch) · not yet looked at in the editor
+- Acceptance: reach endpoints at different frame rates. `GuestMovementTests` (7): six guests at 4–14 m/s
+  from different starts on a 482.8 m zigzag, driven through `SimulationClock` at 24, 30, 60, 144 and
+  240 fps, random 1–250 ms frames and 10 fps with 3 s hitches, all arrive in the same ticks at the same
+  times (each exactly (length − start) / speed, e.g. 120.711 s in tick 1,208) with identical positions at
+  ticks 1, 77, 300 and 512; drawn positions never go back or past the end; a 10× clock gives the same
+  ticks in a tenth of the real time; 5 km at 0.7 m/s over 71,429 ticks still ends exactly; route
+  sampling, headings, signed turn radius (30 m circle within 3 %), stop, stop-where and speed changes.
+- In the game, `GuestTrafficTests` (3): on a trail built through the trail tool (the M3 gate's green run,
+  160.3 m), guests leave the top 4 s apart, at most five on it, `Skiing` in the roster exactly while they
+  move, the first arrives after length / speed (tick 211) and 26 runs finish in 2 min; figures stand on the
+  trail surface facing down it and tip with the slope; the same arrivals at 30 and 144 fps (25 compared);
+  removing the trail sends its skiers back to Expected and hides them. Setup test: traffic added and
+  linked, and relinked when the clock driver is restored.
+- Batch capture (temporary script, not committed; default seed, starter double plus the 617.9 m
+  "Homeward" run, 75 s warm-up at 30 fps): `Logs/Verification/step5.3-traffic.png` (whole run, middle,
+  a frame from the motion, bottom), `step5.3-traffic-motion.gif` (60 frames, camera following one skier).
+  Panel line: "Skiing    12 guests on 1 trail · 1 run finished"; roster 88 expected, 12 at the resort.
+- `tools/verify.sh setup all`: setup added and linked GuestTraffic in Bootstrap.unity; EditMode 560/560,
+  PlayMode 5/5, build OK, 0 warnings.
+- Known limits: straight down the centerline (turns are 5.4), one speed for everyone (5.5), no spacing,
+  so guests never meet only because they leave 4 s apart at the same speed (5.6); arriving guests return
+  to the expected pool instead of riding a lift (5.8–5.9); not tried by hand in the editor.
+- D54.
 
 ### 5.2 · Add miniature skiers and snowboarders — Verified (batch) · not yet looked at in the editor
 - Acceptance: inspect silhouettes in motion. `GuestFigureTests` (6): both figures about 1.73 m tall,
