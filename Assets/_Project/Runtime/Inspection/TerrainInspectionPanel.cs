@@ -243,6 +243,8 @@ namespace ChairliftCo.Runtime.Inspection
                 GUILayout.Label(liftTool.StatusLine(), _style);
                 string line = liftTool.MetricsLine();
                 if (line.Length > 0) GUILayout.Label(line, _style);
+                string stations = liftTool.StationsLine();
+                if (stations.Length > 0) GUILayout.Label(stations, _style);
                 string profile = liftTool.ProfileLine();
                 if (profile.Length > 0) GUILayout.Label(profile, _style);
                 string towers = liftTool.TowersLine();

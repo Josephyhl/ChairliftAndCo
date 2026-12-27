@@ -77,7 +77,7 @@ Milestone status: **In progress** · estimate 10–16 h
 | 4.2 | Sample line clearance | Verified | `git log --grep 'Step 4.2'` |
 | 4.3 | Place towers | Verified | `git log --grep 'Step 4.3'` |
 | 4.4 | Generate cable loops | Verified | `git log --grep 'Step 4.4'` |
-| 4.5 | Orient stations | Planned |  |
+| 4.5 | Orient stations | Verified | `git log --grep 'Step 4.5'` |
 | 4.6 | Build seat variants | Planned |  |
 | 4.7 | Animate circulation | Planned |  |
 | 4.8 | Derive dispatch and capacity | Planned |  |

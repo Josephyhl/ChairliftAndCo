@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M4 Step 4.4 — Generate cable loops (batch)
+- **Last verified step:** M4 Step 4.5 — Orient stations (batch)
 - **Milestone:** M4 · Chairlifts — In progress (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M4 Step 4.5 — Orient stations
+- **Next assignment:** M4 Step 4.6 — Build seat variants
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -58,6 +58,24 @@ through the trail tool and selected by clicking with the picking mode, as a play
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 4.5 · Orient stations — Verified (batch) · not yet looked at in the editor
+- Acceptance: show entry and exit anchors. `LiftStationTests` (5): in 7 directions on a cone the lower
+  station faces the line's bearing and the upper the opposite, up-strand side on the right; bullwheels at
+  the centers, at the line height, radius 2.5 m; entry 9 m behind the center and load 3 m in front, both
+  2.5 m to the up side; unload 3 m before the upper bullwheel under the up strand; exit 11 m to the up side
+  facing away; every anchor on the ground and the map. Load and unload lie exactly under the cable's up
+  strand and the cable's turns lie on the bullwheels. A lower terminal alone faces north with its anchors;
+  an anchor off the map is an error; an exit steeper than the threshold is a warning.
+- `LiftPlacementToolTests`: each anchor post stands on the ground at its anchor in its color, no exit at
+  the lower station and no entry at the upper, the bullwheel circle at the cable height, the stations line
+  ("lower faces 7° … upper faces 187° … exit toward 97°"), and stations turn when a terminal moves.
+- Default seed: starter lift stations face 0° and 180°; the queue entry is on the base pad; the top site's
+  36–38° slope gives a "steep exit" warning (grading comes later).
+- `tools/verify.sh setup all`: EditMode 499/499, PlayMode 5/5, build OK, 0 warnings.
+- Batch captures (temporary script, not committed): both stations of the free proposal close up and an
+  overview; both starter stations close up and the top station from above.
+- D44. Not in this step: chairs, motion, capacity, cost and building (4.6–4.10).
 
 ### 4.4 · Generate cable loops — Verified (batch) · not yet looked at in the editor
 - Acceptance: verify continuity at both turnarounds. `LiftCableTests` (7) check every loop from its points

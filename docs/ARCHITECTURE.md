@@ -393,6 +393,16 @@ reference; every model, palette and interface stays original (design doc §1). R
   the first point. Strands pass exactly through the cross-arm ends at the tower tops; points every 2 m or
   less, 24 pieces per turn. The report carries `Cable` and an info line; the view draws the closed loop;
   the panel adds a cable line (lengths, turns, sag).
+- Stations (Step 4.5, `Core/Lifts/LiftStation.cs`): `LiftStation.For(end, footprint, query, profile, settings)`
+  turns a station to its line: the lower one faces uphill, the upper one downhill (`FacingDegrees`); the
+  bullwheel sits at the terminal center at the line height with radius half the gauge (the cable's turns
+  lie on it). Anchors (`StationAnchor`: kind, point, ground, facing, on map): lower Entry 3 m behind the
+  back edge and Load 3 m in front of the bullwheel, both under the up strand and facing uphill; upper
+  Unload 3 m before the bullwheel under the up strand and Exit 3 m beyond the up-strand side, facing away
+  from the lift. The report carries `LowerStation`/`UpperStation` (also for a terminal still following the
+  pointer); an anchor off the map is an error, an exit steeper than 30° a warning. The view draws each
+  station's corner posts, roof outline and bullwheel, and each anchor as a post with a ring and a facing
+  arrow (entry cyan, exit magenta, load/unload white); the panel adds a stations line.
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -575,6 +585,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D41 | 2026-12-26 | Line clearance is checked on the straight line 8 m above both terminals against an 8 m minimum; stretches short of it are warnings ("ridge" when the ground rises through the line), not errors | Even and concave slopes pass and only bulges toward the line are flagged; towers (4.3) are what clear ridges, so 4.2 reports where and by how much the line must rise, and 4.3/4.9 turn whatever towers cannot fix into errors |
 | D42 | 2026-12-26 | Towers are placed automatically by a greedy rule (farthest clear span, lowest working height, one raise when stuck) under 100 m span and 8–20 m height limits; a line they cannot carry is an error, ridges they carry become info | Keeps the player on terminal choice (the design's "preview towers") with a predictable, testable layout; limits are editable game rules; greedy can miss a layout a search would find on extreme terrain, which shows as an error naming the spot, not a bad line |
 | D43 | 2026-12-26 | One closed haul-rope loop: up strand on the right looking uphill, down strand on the left, 5 m gauge, horizontal half turns of radius 2.5 m at the terminal line height; parabolic sag of 2 % of the span, kept clear by tower placement (standard 10 m towers, 5 m clearance right at the terminals) | One list of points around the loop is what chairs (4.6–4.7) will travel along; continuity is checkable at both turns; sag and both strands are included in the clearance guarantee instead of being checked after the fact; gauge and sag ratio are editable defaults |
+| D44 | 2026-12-26 | Stations face their line; guests use four anchors on the up-strand side — lower entry behind the station and load in front of the bullwheel, upper unload before the bullwheel and exit off the side — placed by fixed offsets from the footprint | Guests (M5) and the network (M6) get explicit points with facings instead of guessing from geometry; one side for loading and unloading matches the up strand (D43); offsets are editable defaults; mirroring the side is left for later |
 
 ## Package dependencies
 

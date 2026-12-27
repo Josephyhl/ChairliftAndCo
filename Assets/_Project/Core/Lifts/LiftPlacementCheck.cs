@@ -36,6 +36,9 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>How the cable loop is sampled (Step 4.4).</summary>
         public LiftCableSettings Cable { get; set; } = new LiftCableSettings();
 
+        /// <summary>Station anchors and roof (Step 4.5).</summary>
+        public LiftStationSettings Stations { get; set; } = new LiftStationSettings();
+
         /// <summary>Clearance problems listed one per issue; any beyond this are summed up in one more issue.</summary>
         public int MaxClearanceIssues { get; set; } = 3;
 
@@ -121,6 +124,10 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>The haul rope loop (Step 4.4); null unless the towers carry the whole line.</summary>
         public LiftCableLoop Cable { get; internal set; }
 
+        /// <summary>Stations turned to the line with their anchors (Step 4.5); null where that terminal is missing or off the map.</summary>
+        public LiftStation? LowerStation { get; internal set; }
+        public LiftStation? UpperStation { get; internal set; }
+
         public IReadOnlyList<LiftIssue> Issues => _issues;
         public IReadOnlyList<TerminalTrailLink> TrailLinks => _links;
 
@@ -203,6 +210,11 @@ namespace ChairliftCo.Core.Lifts
             if (lowerFoot.HasValue) CheckTerminal(report, TerminalEnd.Lower, lowerFoot.Value, query, frame, mask, starter, trails, settings);
             if (upperFoot.HasValue) CheckTerminal(report, TerminalEnd.Upper, upperFoot.Value, query, frame, mask, starter, trails, settings);
             if (alignment.HasValue) CheckLine(report, alignment.Value, lowerFoot.Value, upperFoot.Value, mask, settings);
+            if (lowerFoot.HasValue && frame.Contains(lowerFoot.Value.Center))
+                report.LowerStation = LiftStation.For(TerminalEnd.Lower, lowerFoot.Value, query, settings.Profile, settings.Stations);
+            if (upperFoot.HasValue && frame.Contains(upperFoot.Value.Center))
+                report.UpperStation = LiftStation.For(TerminalEnd.Upper, upperFoot.Value, query, settings.Profile, settings.Stations);
+            CheckStations(report, query, settings);
             if (alignment.HasValue && !alignment.Value.IsDegenerate && frame.Contains(lower.Value) && frame.Contains(upper.Value))
             {
                 report.Profile = LiftProfile.Sample(lower.Value, upper.Value, query, settings.Profile);
@@ -383,6 +395,34 @@ namespace ChairliftCo.Core.Lifts
                             report.Add(LiftIssueSeverity.Warning, null, "crosses-corridor", "the line crosses the " + zone.Name + "");
                             break;
                         }
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Every anchor must be on the map (guests have to reach it); an exit on steep ground is a warning.
+        /// </summary>
+        static void CheckStations(LiftPlacementReport report, TerrainQuery query, LiftPlacementSettings s)
+        {
+            var c = CultureInfo.InvariantCulture;
+            foreach (var station in new[] { report.LowerStation, report.UpperStation })
+            {
+                if (!station.HasValue) continue;
+                foreach (var anchor in station.Value.Anchors)
+                {
+                    string name = Name(station.Value.End) + "'s " + anchor.Kind.ToString().ToLowerInvariant();
+                    if (!anchor.OnMap)
+                    {
+                        report.Add(LiftIssueSeverity.Error, station.Value.End, "anchor-off-map", "the " + name + " is off the map");
+                        continue;
+                    }
+
+                    if (anchor.Kind == StationAnchorKind.Exit)
+                    {
+                        double slope = query.SlopeAt(anchor.Point).InclinationDegrees;
+                        if (slope > s.Stations.SteepExitWarningDegrees)
+                            report.Add(LiftIssueSeverity.Warning, station.Value.End, "steep-exit", string.Format(c, "the ground at the {0} is steep ({1:0}°)", name, slope));
                     }
                 }
             }

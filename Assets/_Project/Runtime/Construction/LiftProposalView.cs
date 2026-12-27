@@ -18,8 +18,10 @@ namespace ChairliftCo.Runtime.Construction
     /// towers (a pole from the lowest footing corner to the line, a cross-arm, the footing outlined on the
     /// ground); the red stretches then only show while the towers cannot carry the line, and the part
     /// beyond the last tower is drawn red. Step 4.4: with a cable loop, the line is the closed loop itself
-    /// (both strands with sag, through the cross-arm ends, and the half turns at the terminals). Lines
-    /// only: no colliders, nothing that picking could hit.
+    /// (both strands with sag, through the cross-arm ends, and the half turns at the terminals). Step 4.5:
+    /// each station is drawn turned to the line — corner posts and roof outline, the bullwheel circle — with
+    /// its anchors as posts with a ring and a facing arrow on the ground (entry cyan, exit magenta, load and
+    /// unload white). Lines only: no colliders, nothing that picking could hit.
     /// </summary>
     public sealed class LiftProposalView
     {
@@ -36,6 +38,15 @@ namespace ChairliftCo.Runtime.Construction
         public static readonly Color ValidColor = new Color(0.20f, 0.78f, 0.30f, 1f);
         public static readonly Color WarningColor = new Color(1f, 0.72f, 0.05f, 1f);
         public static readonly Color TowerColor = new Color(0.30f, 0.32f, 0.36f, 1f);
+        public static readonly Color EntryColor = new Color(0.10f, 0.78f, 0.88f, 1f);
+        public static readonly Color ExitColor = new Color(0.88f, 0.22f, 0.78f, 1f);
+        public static readonly Color BoardingColor = new Color(0.97f, 0.97f, 0.97f, 1f);
+
+        /// <summary>Height of an anchor post above the ground, meters.</summary>
+        public const float AnchorPostMeters = 4f;
+
+        public static Color AnchorColor(StationAnchorKind kind) =>
+            kind == StationAnchorKind.Entry ? EntryColor : kind == StationAnchorKind.Exit ? ExitColor : BoardingColor;
 
         /// <summary>Cross-arm width of a placeholder tower when the profile has no gauge, meters (otherwise the gauge).</summary>
         public const float CrossArmMeters = 5f;
@@ -73,6 +84,19 @@ namespace ChairliftCo.Runtime.Construction
             public LineRenderer Outline;
             public LineRenderer Arrow;
             public GameObject Ring;
+            public LineRenderer Roof;
+            public LineRenderer[] Posts;
+            public LineRenderer Bullwheel;
+            public AnchorVisual[] Anchors;
+        }
+
+        sealed class AnchorVisual
+        {
+            public GameObject Root;
+            public LineRenderer Post;
+            public LineRenderer Arrow;
+            public GameObject Ring;
+            public StationAnchorKind Kind;
         }
 
         public LiftProposalView(Transform parent, Material material)
@@ -134,6 +158,8 @@ namespace ChairliftCo.Runtime.Construction
 
             ShowTerminal(_lower, report.Lower, report.HasErrorAt(TerminalEnd.Lower) ? ErrorColor : LowerColor, lowerPlaced, frame, query, camera, width);
             ShowTerminal(_upper, report.Upper, report.HasErrorAt(TerminalEnd.Upper) ? ErrorColor : UpperColor, upperPlaced, frame, query, camera, width);
+            ShowStation(_lower, report.LowerStation, lowerPlaced, frame, query, camera, width);
+            ShowStation(_upper, report.UpperStation, upperPlaced, frame, query, camera, width);
             LowerOutlineColor = report.HasErrorAt(TerminalEnd.Lower) ? ErrorColor : LowerColor;
             UpperOutlineColor = report.HasErrorAt(TerminalEnd.Upper) ? ErrorColor : UpperColor;
 
@@ -295,6 +321,95 @@ namespace ChairliftCo.Runtime.Construction
             return new Vector3((float)w.X, (float)w.Y, (float)w.Z);
         }
 
+        /// <summary>The station frame, bullwheel and anchors of one terminal (hidden without a station).</summary>
+        void ShowStation(TerminalVisual v, LiftStation? station, bool placed, MapFrame frame, TerrainQuery query, Camera camera, float width)
+        {
+            bool show = station.HasValue && v.Root.activeSelf;
+            SetActive(v.Roof, show);
+            foreach (var p in v.Posts) SetActive(p, show);
+            SetActive(v.Bullwheel, show);
+            if (!show)
+            {
+                foreach (var a in v.Anchors) if (a.Root.activeSelf) a.Root.SetActive(false);
+                return;
+            }
+
+            var st = station.Value;
+            var frameColor = TowerColor;
+            if (!placed) frameColor.a = PreviewAlpha;
+            var corners = st.Footprint.Corners();
+            _buffer.Clear();
+            for (int i = 0; i < 4; i++)
+            {
+                var ground = Ground(frame, query, corners[i]);
+                var roof = World(frame, corners[i], st.RoofMeters);
+                SetPositions(v.Posts[i], ground, roof, frameColor, width * 0.6f);
+                _buffer.Add(roof);
+            }
+
+            v.Roof.loop = true;
+            v.Roof.positionCount = 4;
+            v.Roof.SetPositions(_buffer.ToArray());
+            v.Roof.widthMultiplier = width * 0.6f;
+            Tint(v.Roof, frameColor);
+
+            // Bullwheel: a full circle at the cable height around the station center.
+            const int segments = 32;
+            _buffer.Clear();
+            for (int k = 0; k < segments; k++)
+            {
+                double a = 2 * System.Math.PI * k / segments;
+                var p = new MapPoint(st.Center.East + st.BullwheelRadiusMeters * System.Math.Cos(a), st.Center.North + st.BullwheelRadiusMeters * System.Math.Sin(a));
+                _buffer.Add(World(frame, p, st.BullwheelElevationMeters));
+            }
+
+            v.Bullwheel.loop = true;
+            v.Bullwheel.positionCount = segments;
+            v.Bullwheel.SetPositions(_buffer.ToArray());
+            v.Bullwheel.widthMultiplier = width * 0.5f;
+            Tint(v.Bullwheel, frameColor);
+
+            var anchors = st.Anchors;
+            for (int i = 0; i < v.Anchors.Length; i++)
+            {
+                var av = v.Anchors[i];
+                bool on = i < anchors.Count;
+                if (av.Root.activeSelf != on) av.Root.SetActive(on);
+                if (!on) continue;
+                var anchor = anchors[i];
+                av.Kind = anchor.Kind;
+                av.Root.name = anchor.Kind + " anchor";
+                var color = AnchorColor(anchor.Kind);
+                if (!placed) color.a = PreviewAlpha;
+                var foot = World(frame, anchor.Point, anchor.GroundMeters) + Vector3.up * OutlineLiftMeters;
+                SetPositions(av.Post, foot, foot + Vector3.up * AnchorPostMeters, color, width * 0.7f);
+                var dir = new Vector3((float)anchor.FacingEast, 0f, (float)anchor.FacingNorth);
+                var tip = foot + dir * 3f;
+                var side = Vector3.Cross(Vector3.up, dir) * 0.8f;
+                av.Arrow.positionCount = 5;
+                av.Arrow.SetPositions(new[] { foot, tip, tip - dir * 1.1f + side, tip, tip - dir * 1.1f - side });
+                av.Arrow.widthMultiplier = width * 0.6f;
+                Tint(av.Arrow, color);
+                float radius = Mathf.Max(PickMarkers.MinRadiusMeters * 0.6f, Vector3.Distance(camera.transform.position, foot) * PickMarkers.RadiusPerMeterOfDistance * 0.6f);
+                av.Ring.transform.SetPositionAndRotation(foot, Quaternion.identity);
+                av.Ring.transform.localScale = new Vector3(radius, radius, radius);
+                _properties.SetColor(ColorId, color);
+                av.Ring.GetComponent<MeshRenderer>().SetPropertyBlock(_properties);
+            }
+        }
+
+        /// <summary>The post of a station anchor (bottom on the ground at the anchor, top 4 m up), or null when not shown.</summary>
+        public LineRenderer AnchorPost(TerminalEnd end, StationAnchorKind kind)
+        {
+            var v = end == TerminalEnd.Lower ? _lower : _upper;
+            foreach (var a in v.Anchors)
+                if (a.Root.activeInHierarchy && a.Kind == kind) return a.Post;
+            return null;
+        }
+
+        public LineRenderer StationRoof(TerminalEnd end) => (end == TerminalEnd.Lower ? _lower : _upper).Roof;
+        public LineRenderer Bullwheel(TerminalEnd end) => (end == TerminalEnd.Lower ? _lower : _upper).Bullwheel;
+
         void ShowTerminal(TerminalVisual v, TerminalFootprint? foot, Color color, bool placed, MapFrame frame, TerrainQuery query, Camera camera, float width)
         {
             bool show = foot.HasValue;
@@ -381,7 +496,28 @@ namespace ChairliftCo.Runtime.Construction
             mr.sharedMaterial = _material;
             mr.shadowCastingMode = ShadowCastingMode.Off;
             mr.receiveShadows = false;
-            return new TerminalVisual { Root = root, Outline = CreateLine(root.transform, "Footprint"), Arrow = CreateLine(root.transform, "Direction"), Ring = ring };
+            var posts = new LineRenderer[4];
+            for (int i = 0; i < 4; i++) posts[i] = CreateLine(root.transform, "Station post " + i);
+            var anchors = new AnchorVisual[2];
+            for (int i = 0; i < anchors.Length; i++)
+            {
+                var a = new GameObject("Anchor " + i) { hideFlags = HideFlags.DontSave };
+                a.transform.SetParent(root.transform, false);
+                var aring = new GameObject("Ring") { hideFlags = HideFlags.DontSave };
+                aring.transform.SetParent(a.transform, false);
+                aring.AddComponent<MeshFilter>().sharedMesh = _ring;
+                var amr = aring.AddComponent<MeshRenderer>();
+                amr.sharedMaterial = _material;
+                amr.shadowCastingMode = ShadowCastingMode.Off;
+                amr.receiveShadows = false;
+                anchors[i] = new AnchorVisual { Root = a, Post = CreateLine(a.transform, "Post"), Arrow = CreateLine(a.transform, "Facing"), Ring = aring };
+            }
+
+            return new TerminalVisual
+            {
+                Root = root, Outline = CreateLine(root.transform, "Footprint"), Arrow = CreateLine(root.transform, "Direction"), Ring = ring,
+                Roof = CreateLine(root.transform, "Station roof"), Posts = posts, Bullwheel = CreateLine(root.transform, "Bullwheel"), Anchors = anchors,
+            };
         }
 
         LineRenderer CreateLine(Transform parent, string name)

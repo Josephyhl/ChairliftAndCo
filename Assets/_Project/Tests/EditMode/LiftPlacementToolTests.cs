@@ -532,6 +532,71 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void Stations_ShowEntryAndExitAnchors_TurnedToTheLine()
+        {
+            // Step 4.5 acceptance in the tool: the free proposal shows both stations with their anchors.
+            Start();
+            Hover(FreeLower);
+            var preview = _tool.Report.LowerStation;
+            Assert.IsTrue(preview.HasValue, "a following lower terminal already shows its station");
+            Assert.IsNotNull(_tool.View.AnchorPost(TerminalEnd.Lower, StationAnchorKind.Entry));
+            Click(FreeLower);
+            Click(FreeUpper);
+            var report = _tool.Report;
+            var lower = report.LowerStation.Value;
+            var upper = report.UpperStation.Value;
+
+            foreach (var (end, kind, station) in new[] { (TerminalEnd.Lower, StationAnchorKind.Entry, lower), (TerminalEnd.Lower, StationAnchorKind.Load, lower), (TerminalEnd.Upper, StationAnchorKind.Unload, upper), (TerminalEnd.Upper, StationAnchorKind.Exit, upper) })
+            {
+                var anchor = station.Find(kind).Value;
+                var post = _tool.View.AnchorPost(end, kind);
+                Assert.IsNotNull(post, kind + " shown");
+                var w = MapFrame.Default.MapToWorld(anchor.Point, anchor.GroundMeters);
+                var foot = post.GetPosition(0);
+                Assert.AreEqual((float)w.X, foot.x, 0.01f, kind + " post at the anchor");
+                Assert.AreEqual((float)w.Z, foot.z, 0.01f);
+                Assert.AreEqual((float)w.Y + LiftProposalView.OutlineLiftMeters, foot.y, 0.01f, kind + " post stands on the ground");
+                Assert.AreEqual(LiftProposalView.AnchorPostMeters, post.GetPosition(1).y - foot.y, 0.01f);
+                var block = new MaterialPropertyBlock();
+                post.GetPropertyBlock(block);
+                var color = block.GetColor("_Color");
+                var expected = LiftProposalView.AnchorColor(kind);
+                Assert.AreEqual(expected.r, color.r, 1e-3f, kind + " color");
+                Assert.AreEqual(expected.g, color.g, 1e-3f);
+                Assert.AreEqual(expected.b, color.b, 1e-3f);
+            }
+
+            Assert.IsNull(_tool.View.AnchorPost(TerminalEnd.Lower, StationAnchorKind.Exit), "the lower station has no exit");
+            Assert.IsNull(_tool.View.AnchorPost(TerminalEnd.Upper, StationAnchorKind.Entry), "the upper station has no entry");
+            Assert.IsTrue(_tool.View.StationRoof(TerminalEnd.Lower).gameObject.activeInHierarchy);
+            Assert.IsTrue(_tool.View.Bullwheel(TerminalEnd.Upper).gameObject.activeInHierarchy);
+            var wheel = _tool.View.Bullwheel(TerminalEnd.Upper);
+            var center = MapFrame.Default.MapToWorld(upper.Center, upper.BullwheelElevationMeters);
+            for (int k = 0; k < wheel.positionCount; k++)
+            {
+                var p = wheel.GetPosition(k);
+                Assert.AreEqual(2.5f, Vector2.Distance(new Vector2(p.x, p.z), new Vector2((float)center.X, (float)center.Z)), 0.01f, "bullwheel radius");
+                Assert.AreEqual((float)center.Y, p.y, 0.01f, "bullwheel at the cable height");
+            }
+
+            StringAssert.Contains("Stations  lower faces 7°", _tool.StationsLine());
+            StringAssert.Contains("upper faces 187°", _tool.StationsLine());
+            StringAssert.Contains("exit toward 97°", _tool.StationsLine());
+
+            // Moving the upper terminal turns both stations with the line.
+            Pose(Mid(FreeLower, FreeUpper), 0f, 80f, 700f);
+            var moved = new MapPoint(1400, 680);
+            Key(undo: true);
+            Click(moved);
+            var turned = _tool.Report;
+            Assert.AreEqual(turned.Alignment.Value.BearingDegrees, turned.LowerStation.Value.FacingDegrees, 1e-6);
+            Assert.AreNotEqual(System.Math.Round(lower.FacingDegrees), System.Math.Round(turned.LowerStation.Value.FacingDegrees));
+
+            _tool.Deactivate();
+            Assert.AreEqual("", _tool.StationsLine());
+        }
+
+        [Test]
         public void BuiltTrailEnds_AreCompatible_ButATrailsMiddleIsNot()
         {
             // Build a trail that ends exactly where the lower terminal will go.

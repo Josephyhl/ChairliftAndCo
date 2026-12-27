@@ -402,6 +402,31 @@ namespace ChairliftCo.Runtime.Construction
             "Cable     loop {0:#,0} m · up {1:0} m · down {2:0} m · 2 × 180° turns, r {3:0.0} m · sag up to {4:0.0} m · closed",
             cable.LengthMeters, cable.UpStrandMeters, cable.DownStrandMeters, cable.BullwheelRadiusMeters, cable.MaxSagMeters);
 
+        /// <summary>"Stations  lower faces 7° (entry → load) · upper faces 187° (unload → exit to the 97° side)"; empty without a station.</summary>
+        public string StationsLine()
+        {
+            var r = Report;
+            if (r == null || !r.LowerStation.HasValue && !r.UpperStation.HasValue) return "";
+            return DescribeStations(r.LowerStation, r.UpperStation);
+        }
+
+        public static string DescribeStations(LiftStation? lower, LiftStation? upper)
+        {
+            var c = CultureInfo.InvariantCulture;
+            var parts = new List<string>();
+            if (lower.HasValue) parts.Add(string.Format(c, "lower faces {0}° (entry behind → load under the up strand)", Compass(lower.Value.FacingDegrees)));
+            if (upper.HasValue)
+            {
+                var exit = upper.Value.Find(StationAnchorKind.Exit);
+                parts.Add(string.Format(c, "upper faces {0}° (unload → exit toward {1}°)", Compass(upper.Value.FacingDegrees), Compass(exit.HasValue ? exit.Value.FacingDegrees : 0.0)));
+            }
+
+            return "Stations  " + string.Join(" · ", parts);
+        }
+
+        /// <summary>A bearing rounded to whole degrees, 0–359.</summary>
+        static int Compass(double degrees) => ((int)Math.Round(degrees) % 360 + 360) % 360;
+
         public static string DescribeTowers(LiftTowerPlan plan)
         {
             var c = CultureInfo.InvariantCulture;
