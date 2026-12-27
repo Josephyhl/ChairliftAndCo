@@ -18,6 +18,9 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>Cosmetic guest looks: jacket colors (Step 5.1); never feeds simulation results.</summary>
         public const ulong GuestLooks = 7;
+
+        /// <summary>Each guest's turn pattern on a run (Step 5.4): affects the path length and so arrival times.</summary>
+        public const ulong GuestTurns = 8;
     }
 
     /// <summary>

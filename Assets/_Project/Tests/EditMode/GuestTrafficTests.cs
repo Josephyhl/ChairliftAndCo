@@ -152,26 +152,32 @@ namespace ChairliftCo.Tests.EditMode
 
             TestContext.WriteLine($"trail {route.LengthMeters:0.0} m; first arrival tick {firstArrivalTick}; {_traffic.CompletedRuns} runs; {_traffic.StatusLine()}");
             Assert.AreEqual(5, maxMoving);
-            Assert.AreEqual(10 + (long)System.Math.Ceiling(route.LengthMeters / 8.0 / 0.1 - 1e-9), firstArrivalTick, "first guest (sent before tick 11) arrives after length / speed");
+            long straightTick = 10 + (long)System.Math.Ceiling(route.LengthMeters / 8.0 / 0.1 - 1e-9);
+            Assert.That(firstArrivalTick, Is.InRange(straightTick, straightTick + (long)(0.15 * (straightTick - 10))),
+                "first guest (sent before tick 11) arrives after its line's length / speed: a little longer than the centerline");
             Assert.Greater(_traffic.CompletedRuns, 10);
             StringAssert.StartsWith("Skiing    5 guests on 1 trail", _traffic.StatusLine());
 
-            // Drawn on the trail surface, facing down the trail.
+            // Drawn on the trail surface on their own line, inside the trail, facing along the line.
             _traffic.DrawFrame(0.5);
             Assert.AreEqual(5, _traffic.View.ShownCount);
             foreach (var progress in _traffic.Movement.Moving)
             {
                 var figure = _traffic.View.Figure(progress.GuestId).transform;
-                var sample = route.Sample(progress.InterpolatedDistance(0.5));
-                var world = MapFrame.Default.MapToWorld(sample.Point, _view.Query.HeightAt(sample.Point) + GuestTraffic.SurfaceLiftMeters);
+                double s = progress.InterpolatedDistance(0.5);
+                var point = progress.Turns.PointOn(route, s);
+                var world = MapFrame.Default.MapToWorld(point, _view.Query.HeightAt(point) + GuestTraffic.SurfaceLiftMeters);
+                Assert.LessOrEqual(GuestTurnsTests.DistanceToLine(route, point), GuestTurns.MaxOffsetMeters(trail.WidthMeters) + 0.05, "inside the trail");
+                var sample = route.Sample(s);
                 Assert.AreEqual((float)world.X, figure.position.x, 1e-3f);
                 Assert.AreEqual((float)world.Y, figure.position.y, 1e-3f, "feet on the trail surface");
                 Assert.AreEqual((float)world.Z, figure.position.z, 1e-3f);
                 var forward = figure.forward;
-                var along = new Vector2((float)sample.DirectionEast, (float)sample.DirectionNorth);
-                Assert.Greater(Vector2.Dot(new Vector2(forward.x, forward.z).normalized, along), 0.99f, "facing down the trail");
-                double d = progress.InterpolatedDistance(0.5);
-                double drop = _view.Query.HeightAt(route.PointAt(d - 2)) - _view.Query.HeightAt(route.PointAt(d + 2));
+                float heading = (float)(progress.Turns.HeadingOn(route, s) * System.Math.PI / 180.0);
+                var along = new Vector2(Mathf.Sin(heading), Mathf.Cos(heading));
+                Assert.Greater(Vector2.Dot(new Vector2(forward.x, forward.z).normalized, along), 0.99f, "facing along its own line");
+                Assert.Greater(along.x * (float)sample.DirectionEast + along.y * (float)sample.DirectionNorth, 0.3f, "and still down the trail");
+                double drop = _view.Query.HeightAt(progress.Turns.PointOn(route, s - 2)) - _view.Query.HeightAt(progress.Turns.PointOn(route, s + 2));
                 if (System.Math.Abs(drop) > 0.05) Assert.AreEqual(-System.Math.Sign(drop), System.Math.Sign(forward.y), "tipped forward downhill, back uphill");
             }
         }

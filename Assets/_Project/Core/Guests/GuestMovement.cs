@@ -6,8 +6,9 @@ namespace ChairliftCo.Core.Guests
     /// <summary>Where a moving guest is: its route, distance now and at the start of the last tick, and speed.</summary>
     public readonly struct GuestProgress
     {
-        public GuestProgress(int guestId, GuestRoute route, double distanceMeters, double previousDistanceMeters, double speedMetersPerSecond)
+        public GuestProgress(int guestId, GuestRoute route, double distanceMeters, double previousDistanceMeters, double speedMetersPerSecond, GuestTurns turns = null)
         {
+            Turns = turns ?? GuestTurns.None;
             GuestId = guestId;
             Route = route;
             DistanceMeters = distanceMeters;
@@ -20,6 +21,9 @@ namespace ChairliftCo.Core.Guests
         public double DistanceMeters { get; }
         public double PreviousDistanceMeters { get; }
         public double SpeedMetersPerSecond { get; }
+
+        /// <summary>The guest's turns on this route (Step 5.4); <see cref="GuestTurns.None"/> for straight down the line.</summary>
+        public GuestTurns Turns { get; }
 
         /// <summary>Distance for display between ticks: <paramref name="alpha"/> 0 = start of the last tick, 1 = now.</summary>
         public double InterpolatedDistance(double alpha)
@@ -54,9 +58,10 @@ namespace ChairliftCo.Core.Guests
     /// <summary>
     /// Moves guests by distance along their routes (Step 5.3), one fixed simulation tick at a time, so
     /// where a guest is and when it arrives depend only on the number of ticks, never on the frame rate.
-    /// Each tick a guest advances speed × tick seconds, clamped at the end of its route; arriving guests
-    /// are reported (in guest id order) and removed. The previous distance is kept for drawing between
-    /// ticks. Speeds are set per guest (fixed until Step 5.5 adds pitch and skill).
+    /// Each tick a guest covers speed × tick seconds of ground: along the centerline that is that distance
+    /// divided by its turns' stretch (Step 5.4: crossing the trail makes the line longer), clamped at the
+    /// end of its route; arriving guests are reported (in guest id order) and removed. The previous
+    /// distance is kept for drawing between ticks. Speeds are set per guest (fixed until Step 5.5).
     /// </summary>
     public sealed class GuestMovement
     {
@@ -67,6 +72,7 @@ namespace ChairliftCo.Core.Guests
             public double Distance;
             public double Previous;
             public double Speed;
+            public GuestTurns Turns;
         }
 
         // Sorted by guest id, so ticks and arrivals are in a fixed order.
@@ -90,7 +96,7 @@ namespace ChairliftCo.Core.Guests
         public int MovingCount => _movers.Count;
 
         /// <summary>Puts a guest on a route at <paramref name="startDistanceMeters"/>; a guest follows one route at a time.</summary>
-        public void Begin(int guestId, GuestRoute route, double speedMetersPerSecond, double startDistanceMeters = 0.0)
+        public void Begin(int guestId, GuestRoute route, double speedMetersPerSecond, double startDistanceMeters = 0.0, GuestTurns turns = null)
         {
             if (route == null) throw new ArgumentNullException(nameof(route));
             ValidateSpeed(speedMetersPerSecond);
@@ -98,7 +104,7 @@ namespace ChairliftCo.Core.Guests
                 throw new ArgumentOutOfRangeException(nameof(startDistanceMeters), startDistanceMeters, "Must be on the route.");
             int index = IndexOf(guestId);
             if (index >= 0) throw new InvalidOperationException($"Guest {guestId} is already moving.");
-            _movers.Insert(~index, new Mover { Id = guestId, Route = route, Distance = startDistanceMeters, Previous = startDistanceMeters, Speed = speedMetersPerSecond });
+            _movers.Insert(~index, new Mover { Id = guestId, Route = route, Distance = startDistanceMeters, Previous = startDistanceMeters, Speed = speedMetersPerSecond, Turns = turns ?? GuestTurns.None });
         }
 
         public bool IsMoving(int guestId) => IndexOf(guestId) >= 0;
@@ -179,10 +185,14 @@ namespace ChairliftCo.Core.Guests
                 var m = _movers[read];
                 m.Previous = m.Distance;
                 double length = m.Route.LengthMeters;
-                double next = m.Distance + m.Speed * TickSeconds;
+                // Centerline rate = ground speed / stretch (1 without turns), taken at the tick's midpoint.
+                double rate = m.Speed / m.Turns.StretchOn(m.Route, m.Distance);
+                if (!ReferenceEquals(m.Turns, GuestTurns.None))
+                    rate = m.Speed / m.Turns.StretchOn(m.Route, Math.Min(length, m.Distance + 0.5 * rate * TickSeconds));
+                double next = m.Distance + rate * TickSeconds;
                 if (next >= length)
                 {
-                    double arrival = tickStart + (length - m.Distance) / m.Speed;
+                    double arrival = tickStart + (length - m.Distance) / rate;
                     arrivals.Add(new GuestArrival(m.Id, m.Route, arrival, TickCount));
                     continue; // removed
                 }
@@ -201,7 +211,7 @@ namespace ChairliftCo.Core.Guests
             for (long i = 0; i < ticks; i++) Tick(arrivals);
         }
 
-        static GuestProgress Progress(Mover m) => new GuestProgress(m.Id, m.Route, m.Distance, m.Previous, m.Speed);
+        static GuestProgress Progress(Mover m) => new GuestProgress(m.Id, m.Route, m.Distance, m.Previous, m.Speed, m.Turns);
 
         static void ValidateSpeed(double speed)
         {

@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M5 Step 5.3 — Move by path distance (batch)
+- **Last verified step:** M5 Step 5.4 — Add varied turns (batch)
 - **Milestone:** M5 · NPC movement — In progress (M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 5.4 — Add varied turns
+- **Next assignment:** Step 5.5 — Adjust speed by pitch and skill
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -73,6 +73,28 @@ the screen through the lift and trail tools, as a player would; sandbox cash, se
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 5.4 · Add varied turns — Verified (batch) · not yet looked at in the editor
+- Acceptance: remain within narrow trail bounds. `GuestTurnsTests` (4): 200 guests of all skills on
+  meanders 8, 12, 24, 40 and 60 m wide and on linked 16 m switchbacks 8, 12 and 24 m wide never come
+  closer than 1.2 m to the edge (8 m trail: farthest 2.74 m from the centerline, limit 2.8 m, edge 4 m;
+  60 m: 26.4 of 28.8 m), and the widest swingers use most of the width (median swing 2.3 m on 8 m, 15.8 m
+  on 60 m); turns differ by guest (more than 295 distinct wavelengths, lanes left and right), by seed and by
+  skill (mean wavelength beginner 50.5 m, intermediate 35.8, advanced 33.9, expert 27.9) and repeat for the
+  same seed; lines start and end on the centerline, never jump sideways, and are no tighter than 9 m
+  radius away from the ends (9.0 m measured; 6.3 m at worst while easing in); a turning guest covers its
+  speed in ground each tick within 1 % (own line 780.7 m vs 694.4 m centerline, arrival 97.59 s = line /
+  speed) and arrives in the same tick at 30, 144 fps and 0.37 s frames.
+- `GuestTrafficTests` now check that drawn guests stay inside the built trail, face along their own line
+  and still head down the trail; the first arrival comes a little later than straight down (tick 222 vs
+  210). 5.3's movement tests pass unchanged (no turns = exactly as before).
+- Batch capture (temporary script, not committed; default seed, "Homeward" run): `Logs/Verification/step5.4-turns.png`
+  (top-down over the middle, uphill view, middle, bottom), `step5.4-turns-motion.gif` (60 frames following
+  one snowboarder across the trail and back).
+- `tools/verify.sh setup all`: EditMode 564/564, PlayMode 5/5, build OK, 0 warnings; setup up to date.
+- Known limits: one speed for everyone (5.5), no spacing between guests, whose lines may cross (5.6);
+  turns follow a fixed pattern, not the terrain or other guests; not tried by hand in the editor.
+- D55.
 
 ### 5.3 · Move by path distance — Verified (batch) · not yet looked at in the editor
 - Acceptance: reach endpoints at different frame rates. `GuestMovementTests` (7): six guests at 4–14 m/s

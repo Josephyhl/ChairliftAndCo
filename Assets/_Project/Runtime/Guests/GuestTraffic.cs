@@ -15,8 +15,10 @@ namespace ChairliftCo.Runtime.Guests
     /// next expected guest from the roster to the top of each trail that has room (one departure per
     /// <see cref="DepartureSpacingSeconds"/>, at most <see cref="GuestsPerTrail"/> on a trail) and moves
     /// everyone by distance along the trail's centerline (<see cref="GuestMovement"/>), so arrival times
-    /// do not depend on the frame rate. Every frame it draws the figures between the last two ticks on
-    /// the trail surface, facing along the trail, pitched with the slope and leaning into bends.
+    /// do not depend on the frame rate. Each guest carves its own seeded S-turns inside the trail (Step 5.4,
+    /// <see cref="GuestTurns"/>: never closer than the edge margin to the trail's edge). Every frame it
+    /// draws the figures between the last two ticks on the trail surface, facing along their own line,
+    /// pitched with the slope and leaning into each turn.
     /// Development loop until lifts carry guests (5.8–5.9) and arrivals exist (M6–M7): a guest who reaches
     /// the bottom goes back to the expected pool. One speed for everyone until Step 5.5.
     /// </summary>
@@ -41,6 +43,8 @@ namespace ChairliftCo.Runtime.Guests
         [SerializeField, Min(0.5f)] float speedMetersPerSecond = DefaultSpeedMetersPerSecond;
         [SerializeField, Min(0)] int guestsPerTrail = DefaultGuestsPerTrail;
         [SerializeField, Min(0.1f)] float departureSpacingSeconds = DefaultDepartureSpacingSeconds;
+        [Tooltip("S-turns inside the trail (Step 5.4); off = straight down the centerline.")]
+        [SerializeField] bool turnsEnabled = true;
 
         readonly Dictionary<BuiltTrail, GuestRoute> _routes = new Dictionary<BuiltTrail, GuestRoute>();
         readonly Dictionary<GuestRoute, double> _lastDeparture = new Dictionary<GuestRoute, double>();
@@ -57,6 +61,7 @@ namespace ChairliftCo.Runtime.Guests
         public float SpeedMetersPerSecond { get => speedMetersPerSecond; set => speedMetersPerSecond = Mathf.Max(0.5f, value); }
         public int GuestsPerTrail { get => guestsPerTrail; set => guestsPerTrail = Mathf.Max(0, value); }
         public float DepartureSpacingSeconds { get => departureSpacingSeconds; set => departureSpacingSeconds = Mathf.Max(0.1f, value); }
+        public bool TurnsEnabled { get => turnsEnabled; set => turnsEnabled = value; }
 
         /// <summary>The movement state, created with the clock's tick length on first use.</summary>
         public GuestMovement Movement => _movement ??= new GuestMovement(clock != null ? clock.Clock.TickDurationSeconds : 0.1);
@@ -116,33 +121,40 @@ namespace ChairliftCo.Runtime.Guests
             {
                 var guest = roster.Find(progress.GuestId);
                 if (guest == null) continue;
-                _view.Show(guest, PoseAt(progress.Route, progress.InterpolatedDistance(alpha), progress.SpeedMetersPerSecond));
+                _view.Show(guest, PoseAt(progress.Route, progress.InterpolatedDistance(alpha), progress.SpeedMetersPerSecond, progress.Turns));
             }
 
             _view.EndFrame();
         }
 
-        /// <summary>The figure pose <paramref name="distanceMeters"/> down <paramref name="route"/>.</summary>
-        public GuestPose PoseAt(GuestRoute route, double distanceMeters, double speed)
+        /// <summary>
+        /// The figure pose <paramref name="distanceMeters"/> down <paramref name="route"/> on the guest's own line
+        /// (its <paramref name="turns"/>): on the trail surface, facing along the line, pitched by the descent
+        /// along it and leaning by its radius.
+        /// </summary>
+        public GuestPose PoseAt(GuestRoute route, double distanceMeters, double speed, GuestTurns turns = null)
         {
+            turns ??= GuestTurns.None;
             var query = terrain.Query;
             var frame = query.Field.Frame;
-            var sample = route.Sample(distanceMeters);
-            double height = query.HeightAt(sample.Point);
-            var world = frame.MapToWorld(sample.Point, height + SurfaceLiftMeters);
+            var point = turns.PointOn(route, distanceMeters);
+            var world = frame.MapToWorld(point, query.HeightAt(point) + SurfaceLiftMeters);
 
-            // Pitch: the descent along the route over ± 2 m (positive downhill tips the figure forward).
+            // Pitch: the descent along the guest's line over ± 2 m of centerline (positive downhill tips it forward).
             const double half = 2.0;
             double from = System.Math.Max(0.0, distanceMeters - half), to = System.Math.Min(route.LengthMeters, distanceMeters + half);
             double pitch = 0.0;
             if (to - from > 1e-6)
             {
-                double drop = query.HeightAt(route.PointAt(from)) - query.HeightAt(route.PointAt(to));
-                pitch = System.Math.Atan2(drop, to - from) * 180.0 / System.Math.PI;
+                var a = turns.PointOn(route, from);
+                var b = turns.PointOn(route, to);
+                double run = System.Math.Sqrt((b.East - a.East) * (b.East - a.East) + (b.North - a.North) * (b.North - a.North));
+                double drop = query.HeightAt(a) - query.HeightAt(b);
+                if (run > 1e-6) pitch = System.Math.Atan2(drop, run) * 180.0 / System.Math.PI;
             }
 
-            double lean = GuestLean.Degrees(speed, route.TurnRadiusAt(distanceMeters));
-            return new GuestPose(new Vector3((float)world.X, (float)world.Y, (float)world.Z), (float)sample.HeadingDegrees, (float)pitch, (float)lean);
+            double lean = GuestLean.Degrees(speed, turns.TurnRadiusOn(route, distanceMeters));
+            return new GuestPose(new Vector3((float)world.X, (float)world.Y, (float)world.Z), (float)turns.HeadingOn(route, distanceMeters), (float)pitch, (float)lean);
         }
 
         /// <summary>One line for the panel: how many are skiing and on how many trails.</summary>
@@ -164,7 +176,8 @@ namespace ChairliftCo.Runtime.Guests
                 if (_lastDeparture.TryGetValue(route, out double last) && now - last < departureSpacingSeconds - 1e-9) continue;
                 var guest = NextExpected(roster);
                 if (guest == null) return;
-                Movement.Begin(guest.Id, route, speedMetersPerSecond);
+                var turns = turnsEnabled ? GuestTurns.For(roster.Seed, guest.Id, guest.Skill, route.WidthMeters) : GuestTurns.None;
+                Movement.Begin(guest.Id, route, speedMetersPerSecond, 0.0, turns);
                 roster.SetState(guest.Id, GuestState.Skiing);
                 _onRoute[route] = count + 1;
                 _lastDeparture[route] = now;

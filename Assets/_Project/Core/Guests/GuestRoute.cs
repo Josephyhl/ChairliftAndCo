@@ -44,9 +44,12 @@ namespace ChairliftCo.Core.Guests
 
         /// <param name="points">At least two points with some length between them; repeated points are dropped.</param>
         /// <param name="trailId">The trail it follows (0 for none).</param>
-        public GuestRoute(IReadOnlyList<MapPoint> points, int trailId = 0)
+        /// <param name="widthMeters">Width of the trail around the line (0 for none): bounds guests' turns (Step 5.4).</param>
+        public GuestRoute(IReadOnlyList<MapPoint> points, int trailId = 0, double widthMeters = 0.0)
         {
             if (points == null) throw new ArgumentNullException(nameof(points));
+            if (!(widthMeters >= 0.0) || double.IsInfinity(widthMeters)) throw new ArgumentOutOfRangeException(nameof(widthMeters), widthMeters, "Must be finite and not negative.");
+            WidthMeters = widthMeters;
             var kept = new List<MapPoint>(points.Count);
             var distances = new List<double>(points.Count);
             double total = 0.0;
@@ -75,10 +78,13 @@ namespace ChairliftCo.Core.Guests
         public static GuestRoute FromTrail(BuiltTrail trail)
         {
             if (trail == null) throw new ArgumentNullException(nameof(trail));
-            return new GuestRoute(trail.Centerline, trail.Id);
+            return new GuestRoute(trail.Centerline, trail.Id, trail.WidthMeters);
         }
 
         public int TrailId { get; }
+
+        /// <summary>Trail width around the line (0 if none).</summary>
+        public double WidthMeters { get; }
         public IReadOnlyList<MapPoint> Points => _points;
 
         /// <summary>Horizontal distance from the start to each point.</summary>
@@ -101,6 +107,37 @@ namespace ChairliftCo.Core.Guests
             double t = Clamp((distanceMeters - _distances[i]) / length, 0.0, 1.0);
             double de = (b.East - a.East) / length, dn = (b.North - a.North) / length;
             return new RouteSample(new MapPoint(a.East + (b.East - a.East) * t, a.North + (b.North - a.North) * t), de, dn, i);
+        }
+
+        /// <summary>
+        /// Direction of travel at <paramref name="distanceMeters"/> smoothed over ± <paramref name="halfWindowMeters"/>
+        /// (the chord between those points), so it turns gradually through the polyline's corners; used to
+        /// offset guests sideways without jumps.
+        /// </summary>
+        public void SmoothDirection(double distanceMeters, out double directionEast, out double directionNorth, double halfWindowMeters = 1.0)
+        {
+            double from = Clamp(distanceMeters - halfWindowMeters, 0.0, LengthMeters);
+            double to = Clamp(distanceMeters + halfWindowMeters, 0.0, LengthMeters);
+            if (to - from < halfWindowMeters)
+            {
+                // Near an end: keep a full window inside the route.
+                from = Clamp(to - 2.0 * halfWindowMeters, 0.0, LengthMeters);
+                to = Clamp(from + 2.0 * halfWindowMeters, 0.0, LengthMeters);
+            }
+
+            var a = PointAt(from);
+            var b = PointAt(to);
+            double de = b.East - a.East, dn = b.North - a.North, length = Math.Sqrt(de * de + dn * dn);
+            if (length < 1e-9)
+            {
+                var sample = Sample(distanceMeters);
+                directionEast = sample.DirectionEast;
+                directionNorth = sample.DirectionNorth;
+                return;
+            }
+
+            directionEast = de / length;
+            directionNorth = dn / length;
         }
 
         /// <summary>

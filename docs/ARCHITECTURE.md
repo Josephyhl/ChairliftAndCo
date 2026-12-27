@@ -616,6 +616,19 @@ reference; every model, palette and interface stays original (design doc §1). R
   8 cm), heading along the route, pitched by the descent over ± 2 m and leaning by `GuestLean` from speed
   and turn radius. The panel shows "Skiing    N guests on M trails · K runs finished". Setup adds and
   links it (clock, roster, trail tool, terrain, the conifer material shared with chairs).
+- Turns (Step 5.4, D55, `Core/Guests/GuestTurns.cs`): each guest's line is a sideways offset from the
+  centerline, offset(s) = e(s) · (c + A · ((1 − w) sin(k₁ s + φ₁) + w sin(k₂ s + φ₂))): a preferred
+  lane c, a main turn (wavelength 24–56 m × skill factor: beginner 1.3, intermediate 1, advanced 0.85,
+  expert 0.72) and a slow drift (2.5–4× longer, weight ≤ 0.35), eased in from the top and out to the
+  centerline at the bottom with smootherstep over max(15 m, ¾ wavelength, √(23.1 |c| R)). Bounds:
+  |c| + A ≤ half the trail width − 1.2 m (`GuestRoute.WidthMeters` from the trail), so the line never
+  comes closer than 1.2 m to the edge; A · ((1 − w) k₁² + w k₂²) ≤ 1 / 9 m, so no turn is tighter than
+  9 m radius away from the ends. Seeded per guest (`RandomStreams.GuestTurns` = 8, same draws on any
+  width). Positions offset along `GuestRoute.SmoothDirection` (the ± 1 m chord), so polyline corners do
+  not make guests jump. `GuestMovement` advances the centerline by speed / stretch, where stretch is the
+  ground length of the guest's own line per meter of centerline (± 0.5 m, taken at the tick's midpoint),
+  so guests cover their speed in ground on any line; poses use the line's heading, descent and
+  three-point radius. `GuestTraffic.TurnsEnabled` (default on) switches back to the centerline.
 
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
@@ -738,6 +751,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D52 | 2026-12-26 | Guests are box-built figures with shared meshes per equipment and jacket (16 at most), posed each frame by one transform: heading, slope pitch and a lean from the turn's balance angle (capped at 40°), pivoting at the feet; no skinning or per-limb animation yet | Skier and snowboarder read apart by their gear and stance (poles and square shoulders vs one board and a sideways body), which is what the step asks to inspect; one transform per guest keeps 500 guests cheap (M5.10) and the lean follows from speed and radius that movement provides; limb animation and distant cheaper visuals wait for art polish (D29) and M13 |
 | D53 | 2026-12-27 | Ski-area art pass inside Step 5.2 (owner A5–A7): smooth snow with layered world-space relief that fades by pixel footprint (facets kept as a mode), forest layout v3 with clumped groves and clean meadows, a lower side sun (32°, from the ESE) upgraded in old scenes, corduroy lit as relief on trails with a berm and an always-visible edge line, rounded guests (~1,270 triangles) | The owner found the faceted mountain did not read as a ski area and asked for rounder guests and groomed vs off-piste contrast now; relief in the shader needs no new geometry, keeps `TerrainQuery` and the simulation unchanged and stays calm far away; one shared mesh per guest kind keeps 1,270 triangles affordable for a hundred-odd guests, with a cheaper distant mesh in M13 |
 | D54 | 2026-12-27 | Guests move by distance along a route polyline, advanced only on fixed simulation ticks and drawn by interpolating between the last two ticks; arrivals carry their exact time; until lifts and arrivals exist, guests ski each built trail from the top in spaced departures and return to the expected pool at the bottom | Distance along a path is what the design asks for and what later steps change (speed by pitch and skill, spacing, lift rides); ticking makes positions and arrival order independent of frame rate and clock speed (tested at 24–240 fps, jitter and hitches), interpolation keeps motion smooth at any frame rate; the temporary loop makes the movement visible in play without inventing lift or arrival behaviour early |
+| D55 | 2026-12-27 | Varied turns as a seeded sideways offset from the trail's centerline (lane + main turn + drift, eased at both ends), bounded by half the trail width less a 1.2 m margin and by a 9 m minimum radius; movement advances the centerline by ground speed over the line's stretch | The bounds are guaranteed by construction (the wave never exceeds 1), so every guest stays inside even an 8 m trail without collision checks; lanes spread guests across wide trails; skill changes the rhythm; keeping distance along the centerline as the state keeps arrivals, spacing (5.6) and junctions simple while guests still cover their speed in ground |
 
 ## Package dependencies
 
