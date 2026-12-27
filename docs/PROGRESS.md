@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M4 Step 4.1 — Select terminals (batch)
+- **Last verified step:** M4 Step 4.2 — Sample line clearance (batch)
 - **Milestone:** M4 · Chairlifts — In progress (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M4 Step 4.2 — Sample line clearance
+- **Next assignment:** M4 Step 4.3 — Place towers
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -58,6 +58,22 @@ through the trail tool and selected by clicking with the picking mode, as a play
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 4.2 · Sample line clearance — Verified (batch) · not yet looked at in the editor
+- Acceptance: detect a ridge between valid endpoints. `LiftProfileTests` (10): a 40 m bump on a 20°
+  ramp between valid terminals is one "ridge" stretch with its crest at 200 m (±2), 32 m above the line
+  and a 40 m shortfall; a 5 m knoll is "low-clearance", not a ridge; an even slope and a hollow are clear;
+  two ridges are separate and in order (extra ones summed); a single 30 m grid spike is caught; finer
+  sampling finds the same crest; the approach rule; no profile without two separate terminals on the map.
+- Default seed: the starter lift is clear (lowest 8.0 m, concave slope). Spur line (802, 806) → (378, 1017),
+  both terminals valid: one ridge, the ground 48.6 m above the straight line at 194 m. `LiftPlacementToolTests`
+  checks it in the tool: amber line, red stretch, crest post spanning 48.6 m, clearance line, chart with a red
+  column over the crest; moving to a clear line removes the red parts.
+- `tools/verify.sh setup all`: EditMode 476/476, PlayMode 5/5, build OK, 0 warnings.
+- Batch captures (temporary script, not committed): the spur line from above and three side angles, the
+  starter lift, and both profile charts saved from the panel texture. From above the red stretch is partly
+  hidden where the line runs inside the hill (depth-tested lines); the side views and the chart show it.
+- D41. Not in this step: towers, cable and sag, stations, cost and building (4.3–4.10).
 
 ### 4.1 · Select terminals — Verified (batch) · not yet looked at in the editor
 - Acceptance: place a lower and an upper terminal with live validation, metrics and previews, and no

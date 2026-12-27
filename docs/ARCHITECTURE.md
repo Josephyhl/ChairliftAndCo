@@ -357,6 +357,16 @@ reference; every model, palette and interface stays original (design doc §1). R
   direction arrow and center ring (lower blue, upper orange, red while in error), plus a line between the
   terminals 8 m up (green OK, amber warnings, red errors). The panel shows the mode line
   (`[INSPECT] · trail [T] · lift [L]`), status, metrics and up to 7 issue lines.
+- Line clearance (Step 4.2, `Core/Lifts/LiftProfile.cs`): `LiftProfile.Sample(lower, upper, query, settings)`
+  samples the ground every 2 m or less (the grid is 4 m) under a straight line 8 m above each terminal
+  center (no sag: the cable comes in 4.4). Required clearance is 8 m, easing from the terminal line height
+  over 40 m near each terminal when the two differ. Each continuous stretch short of it is a
+  `ClearanceProblem` (start, end, crest, lowest clearance, shortfall; `GroundAboveLine` when the ground
+  rises through the line). `LiftPlacementCheck` attaches the profile to the report (`Profile`, null until
+  two separate terminals are on the map) and adds a warning per stretch, "ridge" or "low-clearance" (at
+  most 3, then "clearance-more"). The view draws each stretch red on the line with a red post from the
+  crest to the line; the panel adds a clearance line and a 420 × 90 profile chart (`LiftProfileChart`:
+  ground silhouette, line in the status color, red columns where short).
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -536,6 +546,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D38 | 2026-12-26 | Trails connect only where the player puts an end on another trail (it snaps to that centerline and records trail and distance); a trail another one joins cannot be removed; removal keeps the clearing and refunds nothing | Matches the owner's rule that crossings never connect; the graph (M6) can be built from recorded junctions without guessing; nothing dangles after a removal |
 | D39 | 2026-12-26 | Trail signs as named panels like real resort signs (owner): difficulty-colored panel, white badge with the symbol, the player's trail name; letters from an OS font with a small depth-tested text shader instead of TextMesh Pro | Readable, recognisable signs now (still placeholder shapes per D29); OS fonts draw names in any script the player types, Chinese included; no TMP import; lift signs (white panel, black pictogram and text) follow the same builder in M4 |
 | D40 | 2026-12-26 | Lift terminals are proposed as plain data (`LiftProposal`) and checked in Core into errors, warnings and info; footprints default to the starter reservations (16 × 12 m); each starter reservation accepts only its own terminal; the preview never claims a lift is buildable | Same draft/check/view split as trails, testable without Unity; one footprint size keeps the starter lift valid on its own sites; warnings let the player choose steep or long lines while errors stop impossible ones; clearance, towers and cost (4.2–4.9) add to the same report |
+| D41 | 2026-12-26 | Line clearance is checked on the straight line 8 m above both terminals against an 8 m minimum; stretches short of it are warnings ("ridge" when the ground rises through the line), not errors | Even and concave slopes pass and only bulges toward the line are flagged; towers (4.3) are what clear ridges, so 4.2 reports where and by how much the line must rise, and 4.3/4.9 turn whatever towers cannot fix into errors |
 
 ## Package dependencies
 

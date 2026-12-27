@@ -294,6 +294,13 @@ namespace ChairliftCo.Runtime.Construction
             _markers = null;
             _view?.Destroy();
             _view = null;
+            if (_chart != null)
+            {
+                if (Application.isPlaying) Destroy(_chart);
+                else DestroyImmediate(_chart);
+                _chart = null;
+                _chartFor = null;
+            }
             if (_ownMarkerMaterial != null)
             {
                 if (Application.isPlaying) Destroy(_ownMarkerMaterial);
@@ -317,7 +324,7 @@ namespace ChairliftCo.Runtime.Construction
                 : "proposal placed";
             string verdict = report == null ? ""
                 : report.HasErrors ? " · not valid: " + report.FirstError.Value.Message
-                : Proposal.IsComplete ? " · OK so far (clearance, towers and cost come in later steps)" : "";
+                : Proposal.IsComplete ? " · OK so far (towers and cost come in later steps)" : "";
             return "Lift      " + next + verdict;
         }
 
@@ -326,6 +333,55 @@ namespace ChairliftCo.Runtime.Construction
         {
             var a = Report?.Alignment;
             return a.HasValue ? DescribeAlignment(a.Value) : "";
+        }
+
+        /// <summary>
+        /// "Clearance clear · lowest 8.0 m above ground" or "Clearance 1 stretch short · worst: ground 51.6 m above the line at 388 m";
+        /// empty without a profile.
+        /// </summary>
+        public string ProfileLine()
+        {
+            var profile = Report?.Profile;
+            return profile == null ? "" : DescribeProfile(profile);
+        }
+
+        /// <summary>Profile chart size in pixels.</summary>
+        public const int ChartWidth = 420, ChartHeight = 90;
+
+        Texture2D _chart;
+        LiftPlacementReport _chartFor;
+
+        /// <summary>The ground profile of the current proposal as a small texture (redrawn when the report changes); null without a profile.</summary>
+        public Texture2D ProfileChart
+        {
+            get
+            {
+                var report = Report;
+                if (report?.Profile == null) return null;
+                if (_chart == null) _chart = new Texture2D(ChartWidth, ChartHeight, TextureFormat.RGBA32, false) { name = "Lift profile (runtime)", hideFlags = HideFlags.DontSave, wrapMode = TextureWrapMode.Clamp };
+                if (!ReferenceEquals(_chartFor, report))
+                {
+                    var color = report.HasErrors ? LiftProposalView.ErrorColor : report.HasWarnings ? LiftProposalView.WarningColor : LiftProposalView.ValidColor;
+                    LiftProfileChart.Draw(_chart, report.Profile, color);
+                    _chartFor = report;
+                }
+
+                return _chart;
+            }
+        }
+
+        public static string DescribeProfile(LiftProfile profile)
+        {
+            var c = CultureInfo.InvariantCulture;
+            if (profile.IsClear)
+                return string.Format(c, "Clearance clear · lowest {0:0.0} m above ground (straight line, no sag)", profile.LowestClearanceMeters);
+            ClearanceProblem worst = profile.Problems[0];
+            foreach (var p in profile.Problems) if (p.ShortfallMeters > worst.ShortfallMeters) worst = p;
+            string what = worst.GroundAboveLine
+                ? string.Format(c, "ground {0:0.0} m above the line", -worst.LowestClearanceMeters)
+                : string.Format(c, "{0:0.0} m of {1:0.0} m", worst.LowestClearanceMeters, worst.RequiredAtCrestMeters);
+            int n = profile.Problems.Count;
+            return string.Format(c, "Clearance {0} stretch{1} short · worst: {2} at {3:0} m (towers come in the next step)", n, n == 1 ? "" : "es", what, worst.CrestMeters);
         }
 
         /// <summary>Errors and warnings (most important first), one per line; info lines after them.</summary>

@@ -421,6 +421,63 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void Ridge_IsDrawnRed_WithACrestPost_AProfileLineAndChart()
+        {
+            // Step 4.2 acceptance in the tool: a spur between two valid terminals on the default seed.
+            var lower = LiftProfileTests.RidgeLower;
+            var upper = LiftProfileTests.RidgeUpper;
+            Pose(Mid(lower, upper), 0f, 80f, 900f);
+            Start();
+            Click(lower);
+            Click(upper);
+            Assert.IsTrue(_tool.Proposal.IsComplete);
+            var report = _tool.Report;
+            Assert.IsFalse(report.HasErrors);
+            Assert.IsTrue(report.Has("ridge"));
+            StringAssert.Contains("OK so far (towers and cost come in later steps)", _tool.StatusLine());
+            Assert.AreEqual(LiftProposalView.WarningColor, _tool.View.LineColor, "warnings only: amber line");
+
+            Assert.AreEqual(1, _tool.View.ProblemsShown);
+            var stretch = _tool.View.ProblemLines[0];
+            Assert.IsTrue(stretch.gameObject.activeInHierarchy);
+            var block = new MaterialPropertyBlock();
+            stretch.GetPropertyBlock(block);
+            var red = block.GetColor("_Color");
+            Assert.AreEqual(LiftProposalView.ErrorColor.r, red.r, 1e-3f, "the stretch is red");
+            Assert.AreEqual(LiftProposalView.ErrorColor.g, red.g, 1e-3f);
+            Assert.AreEqual(LiftProposalView.ErrorColor.b, red.b, 1e-3f);
+            var post = _tool.View.CrestPosts[0];
+            Assert.IsTrue(post.gameObject.activeInHierarchy);
+            var ridge = report.Profile.Problems[0];
+            Assert.AreEqual(-ridge.LowestClearanceMeters, post.GetPosition(0).y - post.GetPosition(1).y, 0.05, "the post spans the crest down to the line");
+
+            StringAssert.Contains("1 stretch short", _tool.ProfileLine());
+            StringAssert.Contains("above the line", _tool.ProfileLine());
+            StringAssert.Contains("ridge: the ground rises", string.Join("\n", _tool.IssueLines()));
+            var chart = _tool.ProfileChart;
+            Assert.IsNotNull(chart);
+            Assert.AreEqual(LiftPlacementTool.ChartWidth, chart.width);
+            int x = (int)(ridge.CrestMeters / report.Profile.LengthMeters * (chart.width - 1));
+            var top = chart.GetPixel(x, chart.height - 1);
+            Assert.Greater(top.r, 0.4f, "a red column over the crest");
+            Assert.Less(top.g, 0.3f);
+
+            // Moving the upper terminal onto a clear line removes the red parts; leaving the mode removes everything.
+            Key(undo: true);
+            Pose(Mid(FreeLower, FreeUpper), 0f, 80f, 700f);
+            Key(cancel: true);
+            Click(FreeLower);
+            Click(FreeUpper);
+            Assert.IsTrue(_tool.Report.Profile.IsClear);
+            Assert.AreEqual(0, _tool.View.ProblemsShown);
+            Assert.IsFalse(stretch.gameObject.activeSelf);
+            StringAssert.Contains("Clearance clear", _tool.ProfileLine());
+            _tool.Deactivate();
+            Assert.IsNull(_tool.View);
+            Assert.AreEqual("", _tool.ProfileLine());
+        }
+
+        [Test]
         public void BuiltTrailEnds_AreCompatible_ButATrailsMiddleIsNot()
         {
             // Build a trail that ends exactly where the lower terminal will go.

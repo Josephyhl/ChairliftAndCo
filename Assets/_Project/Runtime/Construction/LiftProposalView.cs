@@ -12,14 +12,18 @@ namespace ChairliftCo.Runtime.Construction
     /// (lower blue, upper orange; red while that terminal has an error), a ring at its center and an arrow
     /// pointing up the line, and a straight line between the terminals at chair height (green: no
     /// findings, amber: warnings, red: errors). The line is the proposed alignment, not a cable. A terminal
-    /// still following the pointer is drawn fainter than a placed one. Lines only: no colliders, nothing
-    /// that picking could hit.
+    /// still following the pointer is drawn fainter than a placed one. Step 4.2: stretches where the ground
+    /// comes too close to the line are drawn red on the line, each with a red post from the crest up to
+    /// the line. Lines only: no colliders, nothing that picking could hit.
     /// </summary>
     public sealed class LiftProposalView
     {
         /// <summary>Height of the outlines above the ground and of the line above the terminals, meters.</summary>
         public const float OutlineLiftMeters = 0.5f;
         public const float LineHeightMeters = 8f;
+
+        /// <summary>Clearance stretches drawn at most (the rest stay in the report and the panel).</summary>
+        public const int MaxProblemsShown = 8;
 
         public static readonly Color LowerColor = new Color(0.15f, 0.45f, 0.95f, 1f);
         public static readonly Color UpperColor = new Color(1f, 0.55f, 0.10f, 1f);
@@ -41,6 +45,8 @@ namespace ChairliftCo.Runtime.Construction
         readonly LineRenderer _lowerPost;
         readonly LineRenderer _upperPost;
         readonly List<Vector3> _buffer = new List<Vector3>();
+        readonly List<LineRenderer> _problemLines = new List<LineRenderer>();
+        readonly List<LineRenderer> _crestPosts = new List<LineRenderer>();
 
         sealed class TerminalVisual
         {
@@ -70,6 +76,11 @@ namespace ChairliftCo.Runtime.Construction
         public bool LowerShown => _lower.Root.activeSelf && Root.activeSelf;
         public bool UpperShown => _upper.Root.activeSelf && Root.activeSelf;
         public bool LineShown => _line.gameObject.activeSelf && Root.activeSelf;
+
+        /// <summary>Clearance stretches currently drawn (red segments with a crest post each).</summary>
+        public int ProblemsShown { get; private set; }
+        public IReadOnlyList<LineRenderer> ProblemLines => _problemLines;
+        public IReadOnlyList<LineRenderer> CrestPosts => _crestPosts;
 
         /// <summary>Colors last applied (for tests and captures).</summary>
         public Color LowerOutlineColor { get; private set; }
@@ -103,16 +114,62 @@ namespace ChairliftCo.Runtime.Construction
             SetActive(_line, line);
             SetActive(_lowerPost, line);
             SetActive(_upperPost, line);
+            ShowProblems(line ? report.Profile : null, frame, query, width, upperPlaced);
             if (!line) return;
 
             var color = report.HasErrors ? ErrorColor : report.HasWarnings ? WarningColor : ValidColor;
             if (!upperPlaced) color.a = PreviewAlpha + 0.2f;
             LineColor = color;
-            var a = Ground(frame, query, report.Lower.Value.Center) + Vector3.up * LineHeightMeters;
-            var b = Ground(frame, query, report.Upper.Value.Center) + Vector3.up * LineHeightMeters;
+            float height = report.Profile != null ? (float)report.Profile.Settings.TerminalLineHeightMeters : LineHeightMeters;
+            var a = Ground(frame, query, report.Lower.Value.Center) + Vector3.up * height;
+            var b = Ground(frame, query, report.Upper.Value.Center) + Vector3.up * height;
             SetPositions(_line, a, b, color, width * 1.2f);
-            SetPositions(_lowerPost, a - Vector3.up * LineHeightMeters, a, color, width * 0.8f);
-            SetPositions(_upperPost, b - Vector3.up * LineHeightMeters, b, color, width * 0.8f);
+            SetPositions(_lowerPost, a - Vector3.up * height, a, color, width * 0.8f);
+            SetPositions(_upperPost, b - Vector3.up * height, b, color, width * 0.8f);
+        }
+
+        /// <summary>Red segments on the line over each stretch lacking clearance, and a red post from its crest up to the line.</summary>
+        void ShowProblems(LiftProfile profile, MapFrame frame, TerrainQuery query, float width, bool placed)
+        {
+            int n = profile == null ? 0 : Mathf.Min(profile.Problems.Count, MaxProblemsShown);
+            while (_problemLines.Count < n)
+            {
+                _problemLines.Add(CreateLine(Root.transform, "Clearance stretch " + _problemLines.Count));
+                _crestPosts.Add(CreateLine(Root.transform, "Clearance crest " + _crestPosts.Count));
+            }
+
+            var color = ErrorColor;
+            if (!placed) color.a = PreviewAlpha + 0.2f;
+            for (int i = 0; i < _problemLines.Count; i++)
+            {
+                bool show = i < n;
+                SetActive(_problemLines[i], show);
+                SetActive(_crestPosts[i], show);
+                if (!show) continue;
+                var p = profile.Problems[i];
+                var start = LineAt(profile, frame, p.StartMeters);
+                var end = LineAt(profile, frame, p.EndMeters);
+                if ((end - start).sqrMagnitude < 0.25f) end = start + (end - start).normalized * 0.5f + Vector3.up * 0.01f;
+                SetPositions(_problemLines[i], start, end, color, width * 1.8f);
+                var crestTop = LineAt(profile, frame, p.CrestMeters);
+                var w = frame.MapToWorld(p.CrestPoint, p.CrestGroundMeters);
+                var crestGround = new Vector3((float)w.X, (float)w.Y, (float)w.Z);
+                // Ground above the line: the post goes from the line up to the ground (the part the line cuts through).
+                SetPositions(_crestPosts[i], crestGround, crestTop, color, width * 0.8f);
+            }
+
+            ProblemsShown = n;
+        }
+
+        /// <summary>World position of the straight line at horizontal distance <paramref name="d"/> from the lower terminal.</summary>
+        static Vector3 LineAt(LiftProfile profile, MapFrame frame, double d)
+        {
+            var first = profile.Samples[0];
+            var last = profile.Samples[profile.Samples.Count - 1];
+            double t = profile.LengthMeters > 0.0 ? System.Math.Max(0.0, System.Math.Min(1.0, d / profile.LengthMeters)) : 0.0;
+            var p = new MapPoint(first.Point.East + (last.Point.East - first.Point.East) * t, first.Point.North + (last.Point.North - first.Point.North) * t);
+            var w = frame.MapToWorld(p, first.LineMeters + (last.LineMeters - first.LineMeters) * t);
+            return new Vector3((float)w.X, (float)w.Y, (float)w.Z);
         }
 
         void ShowTerminal(TerminalVisual v, TerminalFootprint? foot, Color color, bool placed, MapFrame frame, TerrainQuery query, Camera camera, float width)

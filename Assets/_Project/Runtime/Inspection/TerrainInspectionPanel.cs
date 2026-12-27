@@ -243,6 +243,17 @@ namespace ChairliftCo.Runtime.Inspection
                 GUILayout.Label(liftTool.StatusLine(), _style);
                 string line = liftTool.MetricsLine();
                 if (line.Length > 0) GUILayout.Label(line, _style);
+                string profile = liftTool.ProfileLine();
+                if (profile.Length > 0) GUILayout.Label(profile, _style);
+                var chart = liftTool.ProfileChart;
+                if (chart != null)
+                {
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label("Profile  ", _style, GUILayout.Width(80));
+                    GUILayout.Box(chart, GUIStyle.none, GUILayout.Width(LiftPlacementTool.ChartWidth), GUILayout.Height(LiftPlacementTool.ChartHeight));
+                    GUILayout.EndHorizontal();
+                }
+
                 var issues = liftTool.IssueLines();
                 for (int i = 0; i < issues.Count && i < 7; i++) GUILayout.Label(issues[i], _style);
                 GUILayout.Label(LiftPlacementTool.HintLine, _style);

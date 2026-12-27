@@ -27,6 +27,12 @@ namespace ChairliftCo.Core.Lifts
         public double LongWarningMeters { get; set; } = 2_500.0;
         public double GroundVariationWarningMeters { get; set; } = 4.0;
 
+        /// <summary>Ground sampling under the line and the clearance it needs (Step 4.2).</summary>
+        public LiftProfileSettings Profile { get; set; } = new LiftProfileSettings();
+
+        /// <summary>Clearance problems listed one per issue; any beyond this are summed up in one more issue.</summary>
+        public int MaxClearanceIssues { get; set; } = 3;
+
         public double WidthOf(TerminalEnd end) => end == TerminalEnd.Lower ? LowerWidthMeters : UpperWidthMeters;
         public double LengthOf(TerminalEnd end) => end == TerminalEnd.Lower ? LowerLengthMeters : UpperLengthMeters;
     }
@@ -100,6 +106,9 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>The line between the terminals; null until both points are known.</summary>
         public LiftAlignment? Alignment { get; }
 
+        /// <summary>Ground under the line and its clearance problems; null until both terminals are on the map and apart.</summary>
+        public LiftProfile Profile { get; internal set; }
+
         public IReadOnlyList<LiftIssue> Issues => _issues;
         public IReadOnlyList<TerminalTrailLink> TrailLinks => _links;
 
@@ -149,8 +158,9 @@ namespace ChairliftCo.Core.Lifts
     /// other, the upper higher than the lower, far enough apart, clear of protected land and of built
     /// trails except where a trail starts or ends at the terminal. Starter reservations may be used for
     /// their purpose: lower terminals on the base pad, an upper terminal on the starter top station site;
-    /// a terminal may then also cover the starter lift line. Terrain clearance under the line, towers and
-    /// cost are later steps, so a proposal with no errors is "OK so far", not buildable.
+    /// a terminal may then also cover the starter lift line. Step 4.2 adds the ground profile under the
+    /// line and warns about stretches without clearance. Towers and cost are later steps, so a proposal
+    /// with no errors is "OK so far", not buildable.
     /// </summary>
     public static class LiftPlacementCheck
     {
@@ -180,6 +190,12 @@ namespace ChairliftCo.Core.Lifts
             if (lowerFoot.HasValue) CheckTerminal(report, TerminalEnd.Lower, lowerFoot.Value, query, frame, mask, starter, trails, settings);
             if (upperFoot.HasValue) CheckTerminal(report, TerminalEnd.Upper, upperFoot.Value, query, frame, mask, starter, trails, settings);
             if (alignment.HasValue) CheckLine(report, alignment.Value, lowerFoot.Value, upperFoot.Value, mask, settings);
+            if (alignment.HasValue && !alignment.Value.IsDegenerate && frame.Contains(lower.Value) && frame.Contains(upper.Value))
+            {
+                report.Profile = LiftProfile.Sample(lower.Value, upper.Value, query, settings.Profile);
+                CheckClearance(report, report.Profile, settings);
+            }
+
             return report;
         }
 
@@ -345,12 +361,37 @@ namespace ChairliftCo.Core.Lifts
                         if (lower.Contains(p) || upper.Contains(p)) continue;
                         if (zone.DistanceTo(p) <= 0.0)
                         {
-                            report.Add(LiftIssueSeverity.Warning, null, "crosses-corridor", "the line crosses the " + zone.Name + " (clearance is checked in a later step)");
+                            report.Add(LiftIssueSeverity.Warning, null, "crosses-corridor", "the line crosses the " + zone.Name + "");
                             break;
                         }
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Each stretch where the straight line lacks clearance becomes a warning: towers (Step 4.3) carry the
+        /// line over ridges, so it is a finding to resolve, not a refusal yet.
+        /// </summary>
+        static void CheckClearance(LiftPlacementReport report, LiftProfile profile, LiftPlacementSettings s)
+        {
+            var c = CultureInfo.InvariantCulture;
+            int shown = 0;
+            foreach (var p in profile.Problems)
+            {
+                if (shown == Math.Max(0, s.MaxClearanceIssues)) break;
+                shown++;
+                string where = p.LengthMeters < 1.0
+                    ? string.Format(c, "at {0:0} m", p.CrestMeters)
+                    : string.Format(c, "{0:0}–{1:0} m along the line (crest at {2:0} m)", p.StartMeters, p.EndMeters, p.CrestMeters);
+                if (p.GroundAboveLine)
+                    report.Add(LiftIssueSeverity.Warning, null, "ridge", string.Format(c, "ridge: the ground rises {0:0.0} m above the straight line {1} — towers must carry the line over it", -p.LowestClearanceMeters, where));
+                else
+                    report.Add(LiftIssueSeverity.Warning, null, "low-clearance", string.Format(c, "low clearance: {0:0.0} m above the ground {1} (needs {2:0.0} m)", p.LowestClearanceMeters, where, p.RequiredAtCrestMeters));
+            }
+
+            int more = profile.Problems.Count - shown;
+            if (more > 0) report.Add(LiftIssueSeverity.Warning, null, "clearance-more", string.Format(c, "{0} more stretch{1} without clearance", more, more == 1 ? "" : "es"));
         }
 
         static bool FootprintTouchesCorridor(TerminalFootprint foot, ExclusionZone corridor)
