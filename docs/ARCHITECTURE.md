@@ -407,7 +407,7 @@ reference; every model, palette and interface stays original (design doc §1). R
   names the model (seats, line speed, dispatch interval, detachable); chair spacing is speed × interval.
   `ChairLayout.For(seats)` (1–8) lists the boxes of one chair in its own frame (grip at the origin, +z the
   way riders face): hanger, two frame bars, footrest, and one seat cushion and back per rider, 0.58 m apart.
-  `LiftChairSet.Place(loop, preset)` spreads `floor(loop / spacing)` chairs evenly around the whole loop and
+  `LiftChairSet.Place(loop, preset)` spreads `ceil(loop / spacing)` chairs evenly around the whole loop (4.8) and
   gives each a `ChairPose` (distance, grip point and height, heading, cable part). `ChairMeshFactory` turns a
   layout into one vertex-colored mesh (red seats, grey metal) for the faceted shader; the view keeps one
   mesh per seat count and a pool of chair renderers. The tool's preset defaults to the fixed quad and C
@@ -420,6 +420,15 @@ reference; every model, palette and interface stays original (design doc §1). R
   reads the scene's `SimulationClockDriver` (`clock`, linked by setup) and draws chairs at the clock's
   elapsed time plus the banked part of the next tick (`CirculationSeconds`), so motion is smooth between
   fixed ticks, stops when paused and scales with speed; the view moves the pooled chairs each frame.
+- Dispatch and capacity (Step 4.8, `Core/Lifts/LiftCapacity.cs`): the chair set keeps the preset's dispatch
+  interval exactly — whole chairs no farther apart than the preset's spacing, and the line slowed to
+  spacing / interval (never above the rated speed). `LiftPreset.IdealRidersPerHour` = seats × 3,600 /
+  interval. `LiftCapacity.For(chairs, lower, upper)` projects the lower load anchor and upper unload anchor
+  onto the up strand (`LiftCableLoop.NearestDistance`) and gives the ride (meters, seconds), chairs riding up
+  and riders aboard when full; `DispatchesBetween(from, to]` lists the chairs passing the load point in a
+  time window, so consecutive ticks see each dispatch once. `ThroughputMeter` records boardings (time,
+  riders) and gives riders per hour over a window: actual throughput, which M6 feeds from real boardings.
+  The panel adds a capacity line (ideal, ride, speed, riders aboard).
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -605,6 +614,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D44 | 2026-12-26 | Stations face their line; guests use four anchors on the up-strand side — lower entry behind the station and load in front of the bullwheel, upper unload before the bullwheel and exit off the side — placed by fixed offsets from the footprint | Guests (M5) and the network (M6) get explicit points with facings instead of guessing from geometry; one side for loading and unloading matches the up strand (D43); offsets are editable defaults; mirroring the side is left for later |
 | D45 | 2026-12-26 | Lift models are presets of seats, line speed and dispatch interval (double, fixed quad, express quad); chairs are built from one box layout per seat count, one seat and back per rider, and spaced evenly around the whole loop at speed × interval | Capacity follows from data that 4.8 can price and compare, and visible seats always match it because the mesh is generated from the seat count; one mesh per seat count keeps hundreds of chairs cheap; detachable express chairs only space wider for now — detaching at the stations comes with circulation (4.7) |
 | D46 | 2026-12-26 | Chairs circulate as a pure function of simulation time: all clamped to the rope at line speed, chair k at k × spacing + speed × t along the loop; the view interpolates within the tick; express chairs keep line speed through the stations for now | Spacing through the turns is preserved by construction and testable exactly; nothing per chair needs ticking or saving, and any speed or time skip lands in the same place; detaching (slower chairs, bunching in the stations) changes spacing and is left for when boarding needs it (M6) |
+| D47 | 2026-12-26 | The dispatch interval is exact and the line speed gives way: a loop gets ceil(loop / spacing) chairs and runs at spacing / interval, at most the rated speed; ideal capacity is seats × 3,600 / interval; actual throughput is counted from boarding events at the load point | The design defines capacity by dispatch, so every line reproduces the table exactly while speed only changes the ride; slowing by under one chair in a lap (~1 %) is invisible and never exceeds the rating; counting boardings rather than computing makes empty seats and closures show up in the numbers later (M6) |
 
 ## Package dependencies
 

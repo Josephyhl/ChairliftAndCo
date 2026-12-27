@@ -66,6 +66,7 @@ namespace ChairliftCo.Runtime.Construction
         Material _ownChairMaterial;
         LiftPreset _preset = LiftPreset.FixedQuad;
         LiftChairSet _chairs;
+        LiftCapacity _capacity;
         bool _pickingWasEnabled;
 
         TerminalEnd? _drag;
@@ -142,6 +143,18 @@ namespace ChairliftCo.Runtime.Construction
                 if (cable == null) return _chairs = null;
                 if (_chairs == null || !ReferenceEquals(_chairs.Loop, cable) || !ReferenceEquals(_chairs.Preset, _preset)) _chairs = LiftChairSet.Place(cable, _preset);
                 return _chairs;
+            }
+        }
+
+        /// <summary>Dispatch, ride and capacity of the current chairs (Step 4.8); null without a loop.</summary>
+        public LiftCapacity Capacity
+        {
+            get
+            {
+                var set = Chairs;
+                if (set == null) return _capacity = null;
+                if (_capacity == null || !ReferenceEquals(_capacity.Chairs, set)) _capacity = LiftCapacity.For(set, Report.LowerStation, Report.UpperStation);
+                return _capacity;
             }
         }
 
@@ -410,6 +423,22 @@ namespace ChairliftCo.Runtime.Construction
             if (set == null) return model + "  [C]";
             int lap = (int)Math.Round(set.LapSeconds);
             return model + string.Format(c, " · {0} chairs ({1} seats) · lap {2}:{3:00}  [C]", set.Count, set.SeatCount, lap / 60, lap % 60);
+        }
+
+        /// <summary>
+        /// "Capacity  2,400 riders/h ideal (4 seats × 3,600 / 6 s) · ride 4:16 at 2.48 m/s · 171 riders aboard when full";
+        /// the ideal alone without a loop.
+        /// </summary>
+        public string CapacityLine()
+        {
+            if (!IsActive) return "";
+            var c = CultureInfo.InvariantCulture;
+            var p = _preset;
+            string ideal = string.Format(c, "Capacity  {0:#,0} riders/h ideal ({1} seats × 3,600 / {2:0.#} s)", p.IdealRidersPerHour, p.Seats, p.DispatchIntervalSeconds);
+            var cap = Capacity;
+            if (cap == null) return ideal;
+            int ride = (int)Math.Round(cap.RideSeconds);
+            return ideal + string.Format(c, " · ride {0}:{1:00} at {2:0.00} m/s · {3:0} riders aboard when full", ride / 60, ride % 60, cap.Chairs.LineSpeedMetersPerSecond, cap.RidersAboardWhenFull);
         }
 
         public string StatusLine()

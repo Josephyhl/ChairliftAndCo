@@ -699,6 +699,34 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void CapacityLine_ShowsTheIdealThroughput_AndTheRide()
+        {
+            // Step 4.8 in the tool: the ideal capacity follows the preset; the ride follows the line.
+            Start();
+            Assert.AreEqual("Capacity  2,400 riders/h ideal (4 seats × 3,600 / 6 s)", _tool.CapacityLine(), "fixed quad, before there is a line");
+            Assert.IsNull(_tool.Capacity);
+            Click(FreeLower);
+            Click(FreeUpper);
+            var cap = _tool.Capacity;
+            Assert.IsNotNull(cap);
+            Assert.AreSame(_tool.Chairs, cap.Chairs);
+            Assert.AreEqual(2400.0, cap.IdealRidersPerHour, 1e-9);
+            int ride = (int)System.Math.Round(cap.RideSeconds);
+            StringAssert.StartsWith("Capacity  2,400 riders/h ideal (4 seats × 3,600 / 6 s) · ride ", _tool.CapacityLine());
+            StringAssert.Contains($"ride {ride / 60}:{ride % 60:00} at {cap.Chairs.LineSpeedMetersPerSecond.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} m/s", _tool.CapacityLine());
+
+            _tool.CyclePreset();
+            var express = _tool.Capacity;
+            Assert.AreEqual(2400.0, express.IdealRidersPerHour, 1e-9, "express: the same capacity");
+            Assert.Less(express.RideSeconds, cap.RideSeconds * 0.55, "and about half the ride");
+            _tool.CyclePreset();
+            StringAssert.StartsWith("Capacity  1,200 riders/h ideal (2 seats × 3,600 / 6 s)", _tool.CapacityLine());
+
+            _tool.Deactivate();
+            Assert.AreEqual("", _tool.CapacityLine());
+        }
+
+        [Test]
         public void BuiltTrailEnds_AreCompatible_ButATrailsMiddleIsNot()
         {
             // Build a trail that ends exactly where the lower terminal will go.

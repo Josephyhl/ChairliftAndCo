@@ -161,6 +161,34 @@ namespace ChairliftCo.Core.Lifts
             return new CableSample(s, p, z, he, hn, b.Part);
         }
 
+        /// <summary>
+        /// Distance along the loop of the place on one part nearest (in plan) to a map point, e.g. where a
+        /// station's load anchor lies under the up strand. -1 if the loop has no such part.
+        /// </summary>
+        public double NearestDistance(MapPoint point, CablePart part)
+        {
+            double best = double.MaxValue, at = -1;
+            for (int i = 1; i < _points.Count; i++)
+            {
+                var b = _points[i];
+                if (b.Part != part) continue;
+                var a = _points[i - 1];
+                double ex = b.Point.East - a.Point.East, nx = b.Point.North - a.Point.North;
+                double len2 = ex * ex + nx * nx;
+                double t = len2 > 0 ? ((point.East - a.Point.East) * ex + (point.North - a.Point.North) * nx) / len2 : 0.0;
+                t = Math.Max(0.0, Math.Min(1.0, t));
+                double de = a.Point.East + ex * t - point.East, dn = a.Point.North + nx * t - point.North;
+                double d2 = de * de + dn * dn;
+                if (d2 < best)
+                {
+                    best = d2;
+                    at = a.DistanceMeters + (b.DistanceMeters - a.DistanceMeters) * t;
+                }
+            }
+
+            return at;
+        }
+
         /// <summary>Index of the first point of each part (where it joins the part before).</summary>
         public int StartOf(CablePart part)
         {

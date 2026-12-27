@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M4 Step 4.7 — Animate circulation (batch)
+- **Last verified step:** M4 Step 4.8 — Derive dispatch and capacity (batch)
 - **Milestone:** M4 · Chairlifts — In progress (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M4 Step 4.8 — Derive dispatch and capacity
+- **Next assignment:** M4 Step 4.9 — Validate placement and quote construction
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -58,6 +58,31 @@ through the trail tool and selected by clicking with the picking mode, as a play
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 4.8 · Derive dispatch and capacity — Verified (batch) · not yet looked at in the editor
+- Acceptance: reproduce the three preset values. `LiftCapacityTests` (6): the presets' ideal throughput is the
+  design table (double 1,200, fixed quad 2,400, express quad 2,400 riders/h; 600 dispatches/h). On four lines
+  (different lengths, slopes and bearings) every preset keeps the 6 s interval exactly and so the table's
+  capacity; an hour of 0.1 s ticks boarding every chair that passes the load point full gives exactly 600
+  boardings and 1,200 / 2,400 / 2,400 riders, each dispatched chair really at the load point, chairs in
+  order 6 s apart. Throughput halves with half-full chairs or a 12 s interval, drops a quarter with every
+  fourth chair empty, and does not change with twice the speed (the ride halves); a 6-seat, 7.2 s preset
+  gives 3,000. Dispatches are seen once however the time is sliced; the meter counts riders in a window.
+- Change to 4.6/4.7, with tests updated: a loop now gets the fewest whole chairs no farther apart than the
+  preset's spacing (was: the most that fit at least that far apart), and the line runs just below the
+  rated speed so the dispatch interval is exact (was: interval slightly over 6 s, capacity slightly short).
+- `LiftPlacementToolTests`: the capacity line shows the ideal before there is a line, then the ride and
+  speed; express has the same capacity and about half the ride; the double shows 1,200; empty when off.
+- Default seed, starter line (up strand 647 m, load 3 m from the bottom, unload 3.5 m before the top):
+  | Preset | Chairs | Line speed | Ride | Riders aboard when full | Ideal |
+  |---|---:|---:|---:|---:|---:|
+  | Fixed quad | 88 | 2.48 m/s | 4:18 | 172 | 2,400/h |
+  | Express quad | 44 | 4.96 m/s | 2:09 | 86 | 2,400/h |
+  | Double | 95 | 2.30 m/s | 4:39 | 93 | 1,200/h |
+- `tools/verify.sh setup all`: EditMode 514/514, PlayMode 5/5, build OK, 0 warnings; setup already up to date.
+- Batch log (temporary script, not committed): the chairs and capacity lines of each preset on the starter line.
+- D47. Not in this step: boarding real guests and the queue (M5–M6), cost and building (4.9), operating
+  controls (4.10).
 
 ### 4.7 · Animate circulation — Verified (batch) · not yet looked at in the editor
 - Acceptance: preserve spacing through both turns. `LiftChairTests` (2 new): on two lines (straight up the

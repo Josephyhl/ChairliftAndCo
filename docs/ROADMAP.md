@@ -80,7 +80,7 @@ Milestone status: **In progress** · estimate 10–16 h
 | 4.5 | Orient stations | Verified | `git log --grep 'Step 4.5'` |
 | 4.6 | Build seat variants | Verified | `git log --grep 'Step 4.6'` |
 | 4.7 | Animate circulation | Verified | `git log --grep 'Step 4.7'` |
-| 4.8 | Derive dispatch and capacity | Planned |  |
+| 4.8 | Derive dispatch and capacity | Verified | `git log --grep 'Step 4.8'` |
 | 4.9 | Validate placement and quote construction | Planned |  |
 | 4.10 | Add controls and status | Planned |  |
 

@@ -5,8 +5,8 @@ using ChairliftCo.Core.Spatial;
 namespace ChairliftCo.Core.Lifts
 {
     /// <summary>
-    /// A lift model from the design's preset table (Step 4.6): seats per chair, line speed and dispatch
-    /// interval. Ideal throughput and ride numbers come in Step 4.8.
+    /// A lift model from the design's preset table (Step 4.6): seats per chair, rated line speed and dispatch
+    /// interval. Ideal throughput follows from seats and interval alone (Step 4.8).
     /// </summary>
     public sealed class LiftPreset
     {
@@ -34,6 +34,12 @@ namespace ChairliftCo.Core.Lifts
 
         /// <summary>Distance between chairs on the line: one chair leaves every dispatch interval at line speed.</summary>
         public double ChairSpacingMeters => LineSpeedMetersPerSecond * DispatchIntervalSeconds;
+
+        /// <summary>Chairs leaving the load point per hour.</summary>
+        public double DispatchesPerHour => 3600.0 / DispatchIntervalSeconds;
+
+        /// <summary>The design's ideal throughput: seats × 3,600 / dispatch seconds (every seat filled).</summary>
+        public double IdealRidersPerHour => Seats * DispatchesPerHour;
 
         public static readonly LiftPreset Double = new LiftPreset("double", "Double", 2, 2.3, 6.0, false);
         public static readonly LiftPreset FixedQuad = new LiftPreset("fixed-quad", "Fixed quad", 4, 2.5, 6.0, false);
@@ -185,11 +191,13 @@ namespace ChairliftCo.Core.Lifts
     }
 
     /// <summary>
-    /// Chairs spread evenly around a cable loop (Step 4.6) and carried round it (Step 4.7): as many as fit
-    /// at the preset's spacing (line speed × dispatch interval), spaced evenly so the loop closes, the first
-    /// at the start of the up strand at time zero. Every chair is clamped to the rope and moves at line
-    /// speed, so at any time each chair is exactly one spacing (measured along the rope) behind the next,
-    /// through the strands and both turns alike. Positions depend only on simulation time.
+    /// Chairs spread evenly around a cable loop (Step 4.6) and carried round it (Step 4.7): the first at the
+    /// start of the up strand at time zero, all clamped to the rope and moving at the line speed, so at any
+    /// time each chair is exactly one spacing (measured along the rope) behind the next, through the strands
+    /// and both turns alike. Positions depend only on simulation time.
+    /// The dispatch interval is kept exactly (Step 4.8): the loop gets the fewest whole chairs that are no
+    /// farther apart than the preset's spacing, and the line runs just slow enough (never above the rated
+    /// speed, at most one chair's worth below it) that one chair passes every interval.
     /// </summary>
     public sealed class LiftChairSet
     {
@@ -212,15 +220,16 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>Where the chairs hang at time zero.</summary>
         public IReadOnlyList<ChairPose> Chairs => _chairs;
 
-        /// <summary>Actual spacing along the loop (at least the preset's, so the loop closes evenly).</summary>
+        /// <summary>Actual spacing along the loop (at most the preset's, so the loop closes evenly on whole chairs).</summary>
         public double SpacingMeters { get; }
 
         public int SeatCount => Count * Preset.Seats;
 
-        public double LineSpeedMetersPerSecond => Preset.LineSpeedMetersPerSecond;
+        /// <summary>Actual line speed: spacing / dispatch interval, at most the preset's rated speed.</summary>
+        public double LineSpeedMetersPerSecond => SpacingMeters / Preset.DispatchIntervalSeconds;
 
-        /// <summary>Time between two chairs passing the same point (the preset's interval or a little more).</summary>
-        public double HeadwaySeconds => SpacingMeters / LineSpeedMetersPerSecond;
+        /// <summary>Time between two chairs passing the same point: exactly the preset's dispatch interval.</summary>
+        public double HeadwaySeconds => Preset.DispatchIntervalSeconds;
 
         /// <summary>Time for one chair to go once round the loop.</summary>
         public double LapSeconds => Loop.LengthMeters / LineSpeedMetersPerSecond;
@@ -256,7 +265,8 @@ namespace ChairliftCo.Core.Lifts
             if (loop == null) throw new ArgumentNullException(nameof(loop));
             if (preset == null) throw new ArgumentNullException(nameof(preset));
             double length = loop.LengthMeters;
-            int count = Math.Max(1, (int)Math.Floor(length / preset.ChairSpacingMeters));
+            // The tolerance keeps a loop that is an exact multiple of the spacing from gaining a chair by rounding.
+            int count = Math.Max(1, (int)Math.Ceiling(length / preset.ChairSpacingMeters - 1e-9));
             return new LiftChairSet(preset, loop, count, length / count);
         }
     }

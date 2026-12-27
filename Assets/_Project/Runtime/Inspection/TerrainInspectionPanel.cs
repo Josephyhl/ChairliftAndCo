@@ -253,6 +253,8 @@ namespace ChairliftCo.Runtime.Inspection
                 if (cable.Length > 0) GUILayout.Label(cable, _style);
                 string chairs = liftTool.ChairsLine();
                 if (chairs.Length > 0) GUILayout.Label(chairs, _style);
+                string capacity = liftTool.CapacityLine();
+                if (capacity.Length > 0) GUILayout.Label(capacity, _style);
                 var chart = liftTool.ProfileChart;
                 if (chart != null)
                 {

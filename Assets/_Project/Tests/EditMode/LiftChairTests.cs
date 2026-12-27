@@ -81,11 +81,12 @@ namespace ChairliftCo.Tests.EditMode
             foreach (var preset in LiftPreset.All)
             {
                 var set = LiftChairSet.Place(loop, preset);
-                int expected = (int)Math.Floor(loop.LengthMeters / preset.ChairSpacingMeters);
+                // Step 4.8: the fewest whole chairs no farther apart than the preset's spacing.
+                int expected = (int)Math.Ceiling(loop.LengthMeters / preset.ChairSpacingMeters);
                 Assert.AreEqual(expected, set.Chairs.Count, preset.Name);
                 Assert.AreEqual(expected * preset.Seats, set.SeatCount);
-                Assert.GreaterOrEqual(set.SpacingMeters, preset.ChairSpacingMeters);
-                Assert.Less(set.SpacingMeters, preset.ChairSpacingMeters * (1 + 1.0 / expected) + 1e-9, "spacing stretched by less than one chair over the loop");
+                Assert.LessOrEqual(set.SpacingMeters, preset.ChairSpacingMeters + 1e-9);
+                Assert.Greater(set.SpacingMeters, preset.ChairSpacingMeters * (expected - 1) / expected, "spacing shortened by less than one chair over the loop");
                 Assert.AreEqual(loop.LengthMeters, set.SpacingMeters * set.Chairs.Count, 1e-6, "the loop closes evenly");
                 for (int i = 0; i < set.Chairs.Count; i++)
                 {
@@ -141,7 +142,7 @@ namespace ChairliftCo.Tests.EditMode
                     var set = LiftChairSet.Place(loop, preset);
                     int n = set.Count;
                     double dt = 0.1;
-                    double step = preset.LineSpeedMetersPerSecond * dt;
+                    double step = set.LineSpeedMetersPerSecond * dt;
                     double piece = Math.PI * loop.BullwheelRadiusMeters / 24;
                     double maxTurn = (Math.Floor(step / piece) + 1) * 180.0 / 24 + 0.5;
                     double minDot = Math.Cos(maxTurn * Math.PI / 180);
@@ -200,9 +201,9 @@ namespace ChairliftCo.Tests.EditMode
             {
                 var set = LiftChairSet.Place(loop, preset);
                 int n = set.Count;
-                Assert.AreEqual(set.SpacingMeters / preset.LineSpeedMetersPerSecond, set.HeadwaySeconds, 1e-9);
-                Assert.AreEqual(loop.LengthMeters / preset.LineSpeedMetersPerSecond, set.LapSeconds, 1e-9);
-                Assert.GreaterOrEqual(set.HeadwaySeconds, preset.DispatchIntervalSeconds - 1e-9, "never closer than the preset");
+                Assert.AreEqual(set.SpacingMeters / set.LineSpeedMetersPerSecond, set.HeadwaySeconds, 1e-9);
+                Assert.AreEqual(loop.LengthMeters / set.LineSpeedMetersPerSecond, set.LapSeconds, 1e-9);
+                Assert.AreEqual(preset.DispatchIntervalSeconds, set.HeadwaySeconds, 1e-12, "exactly the preset's interval");
                 for (int k = 0; k < n; k++)
                     Assert.AreEqual(set.Chairs[k].DistanceMeters, set.PoseAt(k, 0).DistanceMeters, 1e-9, "time zero is where 4.6 hung them");
 
