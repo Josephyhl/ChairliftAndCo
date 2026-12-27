@@ -118,7 +118,7 @@ Milestone status: **In progress** · estimate 8–15 h
 | 6.6 | Evolve hunger, fatigue and spending intent | Verified | `git log --grep 'Step 6.6'` |
 | 6.7 | Record satisfaction drivers | Verified | `git log --grep 'Step 6.7'` |
 | 6.8 | Manage arrivals, closures and exits | Verified | `git log --grep 'Step 6.8'` |
-| 6.9 | Inspect a guest | Planned |  |
+| 6.9 | Inspect a guest | Verified | `git log --grep 'Step 6.9'` |
 
 ## M7 · Facilities
 

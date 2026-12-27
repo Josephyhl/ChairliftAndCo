@@ -22,6 +22,9 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Different trails skied so far.</summary>
         public int DistinctTrails => _runs.Count;
 
+        /// <summary>Which decision came last: a lift choice or a run choice (Step 6.9).</summary>
+        public GuestDecision LastDecision { get; private set; }
+
         /// <summary>The last run choice, or null before the first.</summary>
         public RunChoice LastChoice { get; private set; }
 
@@ -60,6 +63,7 @@ namespace ChairliftCo.Core.Guests
         {
             if (choice == null) return;
             LastChoice = choice;
+            LastDecision = GuestDecision.Run;
             Descents++;
             if (choice.Forced) ForcedDescents++;
             var counted = new HashSet<int>();
@@ -72,6 +76,7 @@ namespace ChairliftCo.Core.Guests
         {
             if (choice?.Chosen == null) return;
             LastLiftChoice = choice;
+            LastDecision = GuestDecision.Lift;
             LiftChoices++;
             int liftId = choice.Chosen.Candidate.LiftId;
             _lifts[liftId] = ChoicesOf(liftId) + 1;
@@ -93,6 +98,7 @@ namespace ChairliftCo.Core.Guests
             Descents = 0;
             ForcedDescents = 0;
             LastChoice = null;
+            LastDecision = GuestDecision.None;
         }
     }
 }

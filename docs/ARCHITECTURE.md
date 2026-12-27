@@ -933,6 +933,21 @@ reference; every model, palette and interface stays original (design doc §1). R
 - Panel: "Day       11:42 (lifts 9:00–16:00) · 62 arrived · 8 turned away · 3 left · 0 recovered · 54 here · 30
   expected · last: guest 12 left at 11:40: exhausted (energy 14 %) · satisfaction 78 · …".
 
+### Guest inspector (Step 6.9: `Core/Guests/GuestInspection.cs`, `Runtime/Guests/GuestTraffic.cs`, `Runtime/Inspection/TerrainInspectionPanel.cs`)
+- `GuestTraffic.InspectGuest(id)` gives the inspector's lines:
+  - who the guest is (`GuestInspection.Profile`);
+  - "Now" and "Heading" (`Whereabouts`): queueing for a lift (place, time joined) → its top station; riding → its top
+    station; skiing a run (share done) → where the run ends; walking or skiing to a lift → its queue; going home →
+    the base; expected (arrival time) → the base; gone → its departure line;
+  - "Leaving" with the reason when it is heading home;
+  - "Decided": the last decision (`GuestHistory.LastDecision`) with every alternative it weighed, the one taken first
+    (✓), the others by score (·) or rejected with the reason (✗), at most six and "… and N more"
+    (`GuestInspection.LiftAlternatives`, `RunAlternatives`); "Before": the other kind of decision, in one line;
+  - "Needs" (6.6) and "Mood" (6.7), with the three latest deductions and their reasons.
+- `PositionOf(id)` (on its line, or its place in a queue) and `NearestGuest(point, meters)` find guests on the map.
+  The panel selects a guest with [G] (nearest the pointer within 25 m), [,] and [.] or ◀ ▶ (previous or next guest at
+  the resort by id), and shows the inspector in a box beside it (`GuestArea`) until closed.
+
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
   since the art pass (owner A5, D53): capsule limbs, ellipsoid hips, body, boots and gloves, round helmet,
@@ -1023,6 +1038,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Staff recovery is instant (logged with where it happened) | Staff and vehicles that take time | M11–M12 (staff) |
 | Walks between lifts as straight lines through the base pad's center and station centers, drawn as the skiing figure at 1.3 m/s; base walks reach lift bottoms within 100 m of the pad | Walking paths and a walking pose | M7 (7.3 walking paths), art polish (D29) |
 | Lift wait boards as dark placeholder panels with OS-font lettering | Styled resort boards | Art polish (D29) |
+| Guest inspector as IMGUI text beside the panel; the selected figure is not highlighted | Inspector in the game UI with a marker on the guest | M11 (management interface) |
 | Run and lift choices weigh difficulty, novelty, length, walks and waits, not needs | Choices by hunger, fatigue and spending intent | M7 (somewhere to eat and rest) |
 | Guest requests (ticket, rental, meal, rest) stay pending; nothing fulfils or charges them | Ticket window, rental shop and lodge that serve and charge once | M7 |
 | Ticket $75, rental $40 and meal $20 as fixed prices guests plan with | Prices the player sets | M8 (pricing) |

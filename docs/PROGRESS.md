@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M6 Step 6.8 — Manage arrivals, closures and exits (batch)
+- **Last verified step:** M6 Step 6.9 — Inspect a guest (batch)
 - **Milestone:** M6 · Decisions and routing — In progress (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 6.9 — Inspect a guest (owner, 2026-12-27: finish M6, committing and pushing each verified step)
+- **Next assignment:** M6 gate — Close a popular route mid-day and account for every affected visitor (owner, 2026-12-27: finish M6, committing and pushing each verified step)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -87,6 +87,40 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 6.9 · Inspect a guest — Verified (batch) · not yet looked at in the editor
+- The guest inspector, in a box beside the panel. Select a guest with [G] (nearest the pointer), [,] [.] or ◀ ▶.
+- It shows:
+  - who the guest is;
+  - **Now / Heading**: "queueing for Lift 1 (1st of 1; joined 9:11)" → "Lift 1 top station"; "skiing a run (78 % of
+    2077 m)" → "Lift 3 bottom station"; walking to a lift, going home, expected at its time, or gone with its
+    departure line;
+  - **Leaving** with the reason when heading home;
+  - **Decided**: the last decision with every alternative, for example:
+
+    ```
+    Decided   Lift pick Lift 1: here · ~3 s wait · 616 m run (best of 3 lifts)
+      ✓ Lift 1  score 4.61 · ~3 s wait
+      · Lift 2  score 3.45 · ~3 s wait · walk 214 m, ski Express Link 112 m
+      · Lift 3  score 3.43 · ~3 s wait · walk 214 m, ski Express Link → Ridge Link 234 m
+      ✗ Lift 5  a beginner lift (green runs only)
+      ✗ Lift 4  a beginner lift (green runs only)
+    Before    Run pick  Headwall → Upper Traverse → Gunbarrel → Birch Run to Lift 1 bottom station (best of 22 suitable)
+    ```
+
+    and for runs "  ✗ Westward → Ledges → … too hard: black on Ledges", at most six and "… and 16 more";
+  - **Needs** and **Mood**, with the latest deductions and their reasons.
+- Acceptance: `GuestInspectorTests` (demo).
+  - A queueing guest names the line it is in and heads for that lift's top; its last decision is the lift pick that
+    led there, with every lift: scored alternatives show their score, rejected ones their exact reason.
+  - A rider heads for its lift's top; a skier for where its run ends, with the run pick and its alternatives; a
+    walker for the lift it chose.
+  - The panel picks the guest at a point, keeps the selection when nobody is near, and steps through guests,
+    wrapping around.
+  - Timed day: an expected guest shows its arrival time; a turned-away guest its departure line; after the day
+    ends, a guest heading home says "the day is over (…)".
+- Known: the selected figure is not highlighted in the view; the inspector is IMGUI (M11).
+- `tools/verify.sh setup all`: EditMode 640/640, PlayMode 6/6, macOS build, 0 warnings.
 
 ### 6.8 · Manage arrivals, closures and exits — Verified (batch) · not yet looked at in the editor
 - D70: timed arrivals are now the default.

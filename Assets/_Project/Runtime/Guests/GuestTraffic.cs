@@ -1174,6 +1174,15 @@ namespace ChairliftCo.Runtime.Guests
         /// </summary>
         public GuestPose QueuePose(BuiltLift lift, int place)
         {
+            var point = QueuePoint(lift, place, out double heading);
+            var query = terrain.Query;
+            var world = query.Field.Frame.MapToWorld(point, query.HeightAt(point) + SurfaceLiftMeters);
+            return new GuestPose(new Vector3((float)world.X, (float)world.Y, (float)world.Z), (float)heading);
+        }
+
+        /// <summary>Where on the map the guest <paramref name="place"/> places from the front of the queue stands, and its heading (degrees).</summary>
+        public MapPoint QueuePoint(BuiltLift lift, int place, out double heading)
+        {
             var station = lift.Report.LowerStation;
             var entry = station?.Find(StationAnchorKind.Entry);
             var center = lift.Lower.Center;
@@ -1189,11 +1198,162 @@ namespace ChairliftCo.Runtime.Guests
             int lane = place / QueueLaneLength, k = place % QueueLaneLength;
             if ((lane & 1) == 1) k = QueueLaneLength - 1 - k;
             double back = k * QueuePitchMeters, side = lane * QueueLaneGapMeters;
-            var point = new MapPoint(p.East - fe * back + se * side, p.North - fn * back + sn * side);
-            var query = terrain.Query;
-            var world = query.Field.Frame.MapToWorld(point, query.HeightAt(point) + SurfaceLiftMeters);
-            double heading = System.Math.Atan2(fe, fn) * 180.0 / System.Math.PI;
-            return new GuestPose(new Vector3((float)world.X, (float)world.Y, (float)world.Z), (float)heading);
+            heading = System.Math.Atan2(fe, fn) * 180.0 / System.Math.PI;
+            return new MapPoint(p.East - fe * back + se * side, p.North - fn * back + sn * side);
+        }
+
+        /// <summary>
+        /// Where the guest is on the map now (Step 6.9): on its line down a run or walk, or its place in a queue; null when riding,
+        /// expected or gone.
+        /// </summary>
+        public MapPoint? PositionOf(int guestId)
+        {
+            if (_movement != null && _movement.TryGetProgress(guestId, out var p)) return p.InterpolatedPoint(1.0);
+            if (liftTool == null) return null;
+            foreach (var lift in liftTool.Lifts.Lifts)
+            {
+                int at = lift.Operation.Queue.PositionOf(guestId);
+                if (at >= 0) return QueuePoint(lift, at, out _);
+            }
+
+            return null;
+        }
+
+        /// <summary>The guest skiing, walking or queueing nearest <paramref name="point"/> within <paramref name="maxMeters"/>, or null; ties by id (Step 6.9).</summary>
+        public Guest NearestGuest(MapPoint point, double maxMeters)
+        {
+            var roster = guests != null ? guests.Roster : null;
+            if (roster == null) return null;
+            Guest best = null;
+            double bestMeters = maxMeters;
+            foreach (var guest in roster.Guests)
+            {
+                if (guest.State != GuestState.Skiing && guest.State != GuestState.Walking && guest.State != GuestState.Queueing) continue;
+                var at = PositionOf(guest.Id);
+                if (!at.HasValue) continue;
+                double m = System.Math.Sqrt((at.Value.East - point.East) * (at.Value.East - point.East) + (at.Value.North - point.North) * (at.Value.North - point.North));
+                if (m < bestMeters - 1e-9 || best == null && m <= bestMeters)
+                {
+                    best = guest;
+                    bestMeters = m;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>
+        /// What the guest is doing now and where it is heading (Step 6.9): "queueing for Lift 2 (4th of 12; joined 9:42)" and
+        /// "Lift 2 top station"; "skiing a run (62 % of 1840 m)" and "Lift 1 bottom station"; "walking home (120 m to go)" and "the base".
+        /// </summary>
+        public (string now, string heading) Whereabouts(Guest guest)
+        {
+            var day = Day;
+            var graph = LiftsCarryGuests ? Graph : null;
+            switch (guest.State)
+            {
+                case GuestState.Expected:
+                    return timedArrivals && !guest.Needs.Arrived
+                        ? ("expected at " + day.TimeOfDay(guest.ArrivalSeconds), "the base")
+                        : ("in the expected pool (development loop)", "—");
+                case GuestState.Departed:
+                    for (int i = _departures.Count - 1; i >= 0; i--)
+                        if (_departures[i].GuestId == guest.Id) return ("gone: " + _departures[i].Describe(day), "home");
+                    return ("gone", "home");
+                case GuestState.Queueing:
+                    foreach (var lift in liftTool.Lifts.Lifts)
+                    {
+                        var queue = lift.Operation.Queue;
+                        int at = queue.PositionOf(guest.Id);
+                        if (at < 0) continue;
+                        string joined = _joinedAt.TryGetValue(guest.Id, out double j) ? "; joined " + day.TimeOfDay(j) : "";
+                        return (string.Format(CultureInfo.InvariantCulture, "queueing for {0} ({1} of {2}{3})", lift.Name, Ordinal(at + 1), queue.Count, joined),
+                            graph?.LiftTop(lift.Id)?.Name ?? lift.Name + " top station");
+                    }
+
+                    break;
+                case GuestState.Riding:
+                    foreach (var lift in liftTool.Lifts.Lifts)
+                    {
+                        var op = lift.Operation;
+                        for (int c = 0; c < op.Chairs.Count; c++)
+                        for (int seat = 0; seat < op.SeatsPerChair; seat++)
+                            if (op.GuestOnSeat(c, seat) == guest.Id)
+                                return ("riding " + lift.Name + " (chair " + (c + 1).ToString(CultureInfo.InvariantCulture) + ")", graph?.LiftTop(lift.Id)?.Name ?? lift.Name + " top station");
+                    }
+
+                    break;
+                case GuestState.Skiing:
+                case GuestState.Walking:
+                    if (_movement == null || !_movement.TryGetProgress(guest.Id, out var p)) break;
+                    double left = System.Math.Max(0.0, p.Route.LengthMeters - p.DistanceMeters);
+                    string how = guest.State == GuestState.Walking ? "walking" : "skiing";
+                    if (_descents.TryGetValue(p.Route, out var descent))
+                        return (string.Format(CultureInfo.InvariantCulture, "skiing a run ({0:0} % of {1:0} m)", 100.0 * p.DistanceMeters / System.Math.Max(1e-6, p.Route.LengthMeters), p.Route.LengthMeters),
+                            descent.ToLift == null ? "the base" : graph?.LiftBottom(descent.ToLift.Id)?.Name ?? descent.ToLift.Name + " bottom station");
+                    if (_trips.TryGetValue(p.Route, out var trip))
+                    {
+                        left += trip.MetersAfterCurrent;
+                        return trip.Home
+                            ? (string.Format(CultureInfo.InvariantCulture, "{0} home ({1:0} m to go)", how, left), "the base")
+                            : (string.Format(CultureInfo.InvariantCulture, "{0} to {1} ({2:0} m to go)", how, trip.ToLift.Name, left), trip.ToLift.Name + " queue");
+                    }
+
+                    return ("skiing a trail (development loop)", "the end of the trail");
+            }
+
+            return (guest.State.ToString().ToLowerInvariant(), "—");
+        }
+
+        /// <summary>
+        /// The guest inspector's lines (Step 6.9): who it is, what it is doing and where it is heading, why it is leaving, its last
+        /// decision with every alternative weighed (and the other kind of decision, briefly), its needs, its satisfaction with the
+        /// latest deductions, and its departure.
+        /// </summary>
+        public List<string> InspectGuest(int guestId)
+        {
+            var lines = new List<string>();
+            var guest = guests != null ? guests.Roster.Find(guestId) : null;
+            if (guest == null) return lines;
+            var trails = trailTool != null ? trailTool.Network : null;
+            lines.Add(GuestInspection.Profile(guest));
+            var (now, heading) = Whereabouts(guest);
+            lines.Add("Now       " + now);
+            lines.Add("Heading   " + heading);
+            string leaving = LeavingReason(guest.Id);
+            if (leaving != null && guest.State != GuestState.Departed) lines.Add("Leaving   " + leaving);
+
+            var history = guest.History;
+            var lift = GuestInspection.LiftAlternatives(history.LastLiftChoice);
+            var run = GuestInspection.RunAlternatives(history.LastChoice, trails);
+            var (last, other) = history.LastDecision == GuestDecision.Run ? (run, lift) : (lift, run);
+            if (last.Count > 0)
+            {
+                lines.Add("Decided   " + last[0]);
+                for (int i = 1; i < last.Count; i++) lines.Add(last[i]);
+            }
+            else lines.Add("Decided   nothing yet");
+
+            if (other.Count > 0) lines.Add("Before    " + other[0]);
+            lines.Add("Needs     " + guest.Needs.Describe());
+            lines.Add("Mood      " + guest.Satisfaction.Explain());
+            int shown = 0;
+            var events = guest.Satisfaction.Events;
+            for (int i = events.Count - 1; i >= 0 && shown < 3; i--)
+            {
+                if (events[i].Points >= 0.0) continue;
+                lines.Add("  " + GuestSatisfaction.Points(events[i].Points) + " " + events[i].Reason + " at " + Day.TimeOfDay(events[i].Seconds));
+                shown++;
+            }
+
+            return lines;
+        }
+
+        static string Ordinal(int n)
+        {
+            int tens = n % 100;
+            string suffix = tens >= 11 && tens <= 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
+            return n.ToString(CultureInfo.InvariantCulture) + suffix;
         }
 
         /// <summary>

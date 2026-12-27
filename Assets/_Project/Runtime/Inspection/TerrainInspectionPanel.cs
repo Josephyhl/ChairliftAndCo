@@ -51,6 +51,12 @@ namespace ChairliftCo.Runtime.Inspection
         /// <summary>Panel area in IMGUI coordinates (origin top-left).</summary>
         public static readonly Rect PanelArea = new Rect(12, 12, 560, 660);
 
+        /// <summary>Where the guest inspector shows beside the panel while a guest is selected (Step 6.9).</summary>
+        public static readonly Rect GuestArea = new Rect(584, 12, 640, 470);
+
+        /// <summary>[G] selects the guest within this many meters of the pointer.</summary>
+        public const double GuestPickMeters = 25.0;
+
         public const string DraftNameControl = "trail-draft-name";
         public const string RenameControl = "trail-rename";
 
@@ -62,6 +68,7 @@ namespace ChairliftCo.Runtime.Inspection
         string _renameText = "";
         int _confirmRemoveId;
         int _pendingRemoveId;
+        int _guestId;
 
         public TerrainView Terrain
         {
@@ -127,8 +134,49 @@ namespace ChairliftCo.Runtime.Inspection
         public bool BlocksPointer(Vector2 screenPosition, float screenHeight)
         {
             if (!showPanel || !isActiveAndEnabled) return false;
-            return PanelArea.Contains(new Vector2(screenPosition.x, screenHeight - screenPosition.y));
+            var p = new Vector2(screenPosition.x, screenHeight - screenPosition.y);
+            return PanelArea.Contains(p) || _guestId != 0 && GuestArea.Contains(p);
         }
+
+        /// <summary>The guest the inspector shows (Step 6.9), or 0 for none.</summary>
+        public int SelectedGuestId
+        {
+            get => _guestId;
+            set => _guestId = value;
+        }
+
+        /// <summary>Selects the guest skiing, walking or queueing nearest <paramref name="point"/> (within <see cref="GuestPickMeters"/>); false when none is near.</summary>
+        public bool SelectNearestGuest(MapPoint point)
+        {
+            var guest = traffic != null ? traffic.NearestGuest(point, GuestPickMeters) : null;
+            if (guest == null) return false;
+            _guestId = guest.Id;
+            return true;
+        }
+
+        /// <summary>Selects the next (or previous) guest at the resort by id, wrapping around; false when nobody is there.</summary>
+        public bool SelectNextGuest(int step)
+        {
+            if (guests == null) return false;
+            var here = new List<int>();
+            foreach (var g in guests.Roster.Guests)
+                if (ChairliftCo.Core.Guests.GuestNeeds.Present(g.State)) here.Add(g.Id);
+            if (here.Count == 0) return false;
+            int at = here.BinarySearch(_guestId);
+            if (at >= 0) at = ((at + (step >= 0 ? 1 : -1)) % here.Count + here.Count) % here.Count;
+            else
+            {
+                at = ~at; // the first above the current id
+                if (step < 0) at--;
+                at = (at % here.Count + here.Count) % here.Count;
+            }
+
+            _guestId = here[at];
+            return true;
+        }
+
+        /// <summary>The guest inspector's lines for the selected guest (empty without one).</summary>
+        public List<string> GuestLines() => _guestId != 0 && traffic != null ? traffic.InspectGuest(_guestId) : new List<string>();
 
         /// <summary>Inspection of the point under the pointer this frame; null when the pointer is off the terrain.</summary>
         public TerrainInspection? Current { get; private set; }
@@ -140,6 +188,9 @@ namespace ChairliftCo.Runtime.Inspection
             {
                 if (keyboard.oKey.wasPressedThisFrame && terrain != null) terrain.SetSlopeOverlayVisible(!terrain.SlopeOverlayVisible);
                 if (keyboard.iKey.wasPressedThisFrame) showPanel = !showPanel;
+                if (keyboard.gKey.wasPressedThisFrame && Current.HasValue) SelectNearestGuest(Current.Value.Point);
+                if (keyboard.periodKey.wasPressedThisFrame) SelectNextGuest(1);
+                if (keyboard.commaKey.wasPressedThisFrame) SelectNextGuest(-1);
             }
 
             if (picking != null && picking.isActiveAndEnabled)
@@ -355,6 +406,11 @@ namespace ChairliftCo.Runtime.Inspection
                 if (needs != null) GUILayout.Label(needs, _style);
                 string mood = traffic.MoodLine();
                 if (mood != null) GUILayout.Label(mood, _style);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("Guests    inspect: [G] near the pointer · [,] [.] previous/next", _style);
+                if (GUILayout.Button("◀", GUILayout.Width(28))) SelectNextGuest(-1);
+                if (GUILayout.Button("▶", GUILayout.Width(28))) SelectNextGuest(1);
+                GUILayout.EndHorizontal();
             }
 
             if (camera != null)
@@ -381,6 +437,19 @@ namespace ChairliftCo.Runtime.Inspection
             }
 
             GUILayout.EndArea();
+
+            if (_guestId != 0 && traffic != null)
+            {
+                GUILayout.BeginArea(GuestArea, GUI.skin.box);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("Guest inspector", _style);
+                if (GUILayout.Button("◀", GUILayout.Width(28))) SelectNextGuest(-1);
+                if (GUILayout.Button("▶", GUILayout.Width(28))) SelectNextGuest(1);
+                if (GUILayout.Button("Close", GUILayout.Width(60))) _guestId = 0;
+                GUILayout.EndHorizontal();
+                foreach (var line in GuestLines()) GUILayout.Label(line, _style);
+                GUILayout.EndArea();
+            }
 
             if (Current.HasValue && camera != null) DrawMarker(camera, Current.Value);
             UpdateTyping(typingField);
