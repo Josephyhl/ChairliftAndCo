@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M3 Step 3.9 — Complete preview, quote, commit and removal (batch)
-- **Milestone:** M4 · Chairlifts — Planned (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M4 Step 4.1 — Select terminals
+- **Last verified step:** M4 Step 4.1 — Select terminals (batch)
+- **Milestone:** M4 · Chairlifts — In progress (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Next assignment:** M4 Step 4.2 — Sample line clearance
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -58,6 +58,24 @@ through the trail tool and selected by clicking with the picking mode, as a play
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 4.1 · Select terminals — Verified (batch) · not yet looked at in the editor
+- Acceptance: place a lower and an upper terminal with live validation, metrics and previews, and no
+  world changes. `LiftPlacementTests` (Core) and `LiftPlacementToolTests` (tool, view, panel) cover
+  hover preview, click to place, locking the upper, revising by drag, undo, Esc, UI clicks / camera drags /
+  Alt-clicks that place nothing, switching tools, repeated placement without leaks, the same result from
+  different camera poses, and an unchanged world (forest checksum, clearings, trails, cash, scene objects).
+- Fixture: 400 m horizontal, 300 m rise → straight 500 m, 36.8699°.
+- Default seed: starter lift on its reservations (bottom 1188.25, 386 → top 1188.25, 986): rise 221.6 m,
+  horizontal 600 m, straight 640 m, 20.3°, "OK so far" with one warning (ground under the top terminal
+  varies by 14.1 m) and two info lines (base pad, starter top station). Free line (1270, 460) → (1300, 700):
+  rise 89 m, 242 m, 20.2°. Reversed: red, "the upper terminal is 89.0 m lower than the lower one".
+- `tools/verify.sh setup all`: setup added the lift tool to the scene; EditMode 465/465, PlayMode 5/5,
+  build OK, 0 warnings.
+- Batch captures (temporary script, not committed): lower placed, upper following, valid, reversed,
+  starter lift from four poses and close-up. They show colors and placement, not feel, readability at
+  every zoom or the panel (OnGUI is not drawn in batch renders).
+- D40. Not in this step: clearance, towers, cable, stations, cost and building (4.2–4.10).
 
 ### M3 gate · Three runs inspected from many camera angles — Verified (batch)
 - `M3GateTests` (2 tests): see the gate table above. EditMode 432/432, PlayMode 5/5, build OK, 0 warnings.

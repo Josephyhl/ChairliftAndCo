@@ -327,6 +327,37 @@ reference; every model, palette and interface stays original (design doc §1). R
     profile, width, cost and upkeep, ends, a rename field and a two-click Remove (deferred to the next
     layout pass). `UiFocus.IsTyping` mutes tool keys, T, O, I and camera keys while a field has focus.
 
+### Lift terminal placement (Step 4.1: `Core/Lifts`, `Runtime/Construction/LiftPlacementTool.cs`, `LiftProposalView.cs`)
+- Core, plain data, no Unity types:
+  - `LiftAlignment.Between(lower, lowerElevation, upper, upperElevation)`: horizontal √(dx²+dz²), rise
+    (upper − lower, negative when reversed), inclined √(h²+rise²) (straight chord: preliminary, not cable
+    length), inclination atan2(rise, h) in degrees (0 for identical points), bearing and a unit direction
+    (north when degenerate). Non-finite elevations throw; nothing returns NaN.
+  - `TerminalFootprint`: a rectangle `width` across × `length` along the line, centered on the terminal and
+    turned to face the other end (north while only the lower exists). Corners, containment, distance,
+    inside-map, and overlap with another footprint or a `MapRect` (separating axes; touching is not overlap).
+  - `LiftProposal`: the draft — lower, then upper; `Place`, `Move`, `RemoveLast` (upper first), `Clear`,
+    `Version`. Never touches the world.
+  - `LiftPlacementCheck.Check(lower?, upper?, query, mask, starter, trails, settings)` → `LiftPlacementReport`
+    with footprints, alignment, issues (`Error` / `Warning` / `Info`, code, terminal, message) and trail links.
+    Defaults (`LiftPlacementSettings`): footprints 16 × 12 m like the starter station reservations, minimum
+    100 m horizontal; warnings for rise under 20 m, steeper than 30°, longer than 2,500 m, ground varying
+    more than 4 m under a footprint.
+  - Errors: off the map or over its edge, same spot, upper not higher, under the minimum, footprints overlap,
+    on another reserved/protected area (the base pad is for the lower terminal and the starter top station
+    for the upper; the wrong terminal there is an error), blocking the starter lift line, on the lodge or
+    lot, over a built trail except at its start or end. A footprint on a trail end is an info line and a
+    recorded `TerminalTrailLink`. A line crossing the starter lift line is a warning unless it is the
+    starter lift itself. Nothing here says a proposal is buildable: clearance, towers and cost are later steps.
+- Runtime: `LiftPlacementTool` (L toggles; switching to the trail tool or inspection ends it and removes its
+  previews; it ends the trail tool first). Hover previews the next terminal, a click places it (same click
+  slop, UI and camera-modifier rules as trails), a placed terminal can be dragged (Esc during a drag puts it
+  back), Backspace removes the last terminal, Esc clears then leaves. The report is cached by proposal
+  version, hover point and trail count. `LiftProposalView` drapes the footprint outlines on the ground with a
+  direction arrow and center ring (lower blue, upper orange, red while in error), plus a line between the
+  terminals 8 m up (green OK, amber warnings, red errors). The panel shows the mode line
+  (`[INSPECT] · trail [T] · lift [L]`), status, metrics and up to 7 issue lines.
+
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
   jittered cone tiers over a hexagonal trunk, in tree space (trunk base at the origin, Y up, meters).
@@ -504,6 +535,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D37 | 2026-12-26 | Cash as whole dollars spent all-or-nothing through one `Funds` object; a trail's price is quoted from its surface area and cleared trees, and every check runs before anything changes | A refused or cancelled build cannot leave money, trees and trails out of step (tested for each refusal); prices are proposed defaults to tune in M8; sandbox only lifts the cash check |
 | D38 | 2026-12-26 | Trails connect only where the player puts an end on another trail (it snaps to that centerline and records trail and distance); a trail another one joins cannot be removed; removal keeps the clearing and refunds nothing | Matches the owner's rule that crossings never connect; the graph (M6) can be built from recorded junctions without guessing; nothing dangles after a removal |
 | D39 | 2026-12-26 | Trail signs as named panels like real resort signs (owner): difficulty-colored panel, white badge with the symbol, the player's trail name; letters from an OS font with a small depth-tested text shader instead of TextMesh Pro | Readable, recognisable signs now (still placeholder shapes per D29); OS fonts draw names in any script the player types, Chinese included; no TMP import; lift signs (white panel, black pictogram and text) follow the same builder in M4 |
+| D40 | 2026-12-26 | Lift terminals are proposed as plain data (`LiftProposal`) and checked in Core into errors, warnings and info; footprints default to the starter reservations (16 × 12 m); each starter reservation accepts only its own terminal; the preview never claims a lift is buildable | Same draft/check/view split as trails, testable without Unity; one footprint size keeps the starter lift valid on its own sites; warnings let the player choose steep or long lines while errors stop impossible ones; clearance, towers and cost (4.2–4.9) add to the same report |
 
 ## Package dependencies
 

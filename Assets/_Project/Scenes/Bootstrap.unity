@@ -211,6 +211,7 @@ GameObject:
   - component: {fileID: 605959331}
   - component: {fileID: 605959332}
   - component: {fileID: 605959333}
+  - component: {fileID: 605959334}
   m_Layer: 0
   m_Name: Terrain
   m_TagString: Untagged
@@ -282,6 +283,7 @@ MonoBehaviour:
   showPanel: 1
   picking: {fileID: 605959332}
   trailTool: {fileID: 605959333}
+  liftTool: {fileID: 605959334}
 --- !u!114 &605959331
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -339,6 +341,27 @@ MonoBehaviour:
   funds: {fileID: 227673603}
   clickSlopPixels: 6
   grabRadiusPixels: 12
+--- !u!114 &605959334
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 605959326}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 51630650d0abd44fea0380950476c58f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ChairliftCo.Runtime::ChairliftCo.Runtime.Construction.LiftPlacementTool
+  terrain: {fileID: 605959327}
+  viewCamera: {fileID: 1916707259}
+  cameraController: {fileID: 1916707262}
+  panel: {fileID: 605959330}
+  picking: {fileID: 605959332}
+  trailTool: {fileID: 605959333}
+  markerMaterial: {fileID: 2100000, guid: 8a949c8be4e1744bdbb40a099bc38d91, type: 2}
+  clickSlopPixels: 6
+  grabRadiusPixels: 14
 --- !u!1 &740222333
 GameObject:
   m_ObjectHideFlags: 0

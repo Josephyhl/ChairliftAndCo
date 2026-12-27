@@ -36,6 +36,8 @@ namespace ChairliftCo.Runtime.Inspection
         [SerializeField] TerrainPickingMode picking;
         [Tooltip("Trail drawing tool whose draft the panel shows (optional).")]
         [SerializeField] TrailDrawingTool trailTool;
+        [Tooltip("Lift placement tool whose proposal the panel shows (optional).")]
+        [SerializeField] LiftPlacementTool liftTool;
 
         /// <summary>Panel area in IMGUI coordinates (origin top-left).</summary>
         public static readonly Rect PanelArea = new Rect(12, 12, 560, 660);
@@ -80,6 +82,21 @@ namespace ChairliftCo.Runtime.Inspection
         {
             get => trailTool;
             set => trailTool = value;
+        }
+
+        public LiftPlacementTool LiftTool
+        {
+            get => liftTool;
+            set => liftTool = value;
+        }
+
+        /// <summary>"Mode      inspect · trail [T] · lift [L]" with the active mode in capitals.</summary>
+        public string ModeLine()
+        {
+            bool trail = trailTool != null && trailTool.isActiveAndEnabled && trailTool.IsActive;
+            bool lift = liftTool != null && liftTool.isActiveAndEnabled && liftTool.IsActive;
+            string Mark(string name, bool on) => on ? "[" + name.ToUpperInvariant() + "]" : name;
+            return "Mode      " + Mark("inspect", !trail && !lift) + " · " + Mark("trail", trail) + " [T] · " + Mark("lift", lift) + " [L]";
         }
 
         /// <summary>
@@ -220,7 +237,17 @@ namespace ChairliftCo.Runtime.Inspection
             }
 
             bool typingField = false;
-            if (trailTool != null && trailTool.isActiveAndEnabled)
+            GUILayout.Label(ModeLine(), _style);
+            if (liftTool != null && liftTool.isActiveAndEnabled && liftTool.IsActive)
+            {
+                GUILayout.Label(liftTool.StatusLine(), _style);
+                string line = liftTool.MetricsLine();
+                if (line.Length > 0) GUILayout.Label(line, _style);
+                var issues = liftTool.IssueLines();
+                for (int i = 0; i < issues.Count && i < 7; i++) GUILayout.Label(issues[i], _style);
+                GUILayout.Label(LiftPlacementTool.HintLine, _style);
+            }
+            else if (trailTool != null && trailTool.isActiveAndEnabled)
             {
                 GUILayout.Label(trailTool.StatusLine(), _style);
                 if (trailTool.IsActive && trailTool.Draft != null)

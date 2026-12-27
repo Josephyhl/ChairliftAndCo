@@ -1,0 +1,479 @@
+using System.Linq;
+using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Spatial;
+using ChairliftCo.Runtime.Construction;
+using ChairliftCo.Runtime.Inspection;
+using ChairliftCo.Runtime.Terrain;
+using ChairliftCo.Runtime.Vegetation;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace ChairliftCo.Tests.EditMode
+{
+    /// <summary>
+    /// Step 4.1 acceptance: select terminals — reject reversed or overlapping placements. Drives the lift
+    /// placement mode with pointer frames on the default seed, as a player would.
+    /// </summary>
+    public class LiftPlacementToolTests
+    {
+        const int Width = 1600, Height = 900;
+        static readonly Vector2 Corner = new Vector2(20, 20);
+
+        /// <summary>A free proposal on the default seed (open slope east of the base): only an uneven-ground warning.</summary>
+        static readonly MapPoint FreeLower = new MapPoint(1270, 460), FreeUpper = new MapPoint(1300, 700);
+
+        GameObject _terrainObject, _cameraObject;
+        TerrainView _view;
+        ForestView _forest;
+        Camera _camera;
+        RenderTexture _target;
+        Material _treeMaterial;
+        TrailDrawingTool _trails;
+        TerrainPickingMode _picking;
+        TerrainInspectionPanel _panel;
+        LiftPlacementTool _tool;
+        bool _async;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _async = ShaderUtil.allowAsyncCompilation;
+            ShaderUtil.allowAsyncCompilation = false;
+            _terrainObject = new GameObject("Terrain (lift placement test)");
+            _view = _terrainObject.AddComponent<TerrainView>();
+            _treeMaterial = new Material(Shader.Find(ConiferMeshFactory.ShaderName)) { enableInstancing = true };
+            _forest = _terrainObject.AddComponent<ForestView>();
+            var serialized = new SerializedObject(_forest);
+            serialized.FindProperty("material").objectReferenceValue = _treeMaterial;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            _forest.Terrain = _view;
+            _view.Generate();
+
+            _cameraObject = new GameObject("Camera (lift placement test)");
+            _camera = _cameraObject.AddComponent<Camera>();
+            _camera.farClipPlane = 8000f;
+            _target = new RenderTexture(Width, Height, 24);
+            _camera.targetTexture = _target;
+
+            _picking = _terrainObject.AddComponent<TerrainPickingMode>();
+            _picking.Terrain = _view;
+            _picking.ViewCamera = _camera;
+            _picking.ShowMarkers = false;
+            _trails = _terrainObject.AddComponent<TrailDrawingTool>();
+            _trails.Terrain = _view;
+            _trails.ViewCamera = _camera;
+            _trails.Picking = _picking;
+            _trails.Funds = new Funds();
+            _tool = _terrainObject.AddComponent<LiftPlacementTool>();
+            _tool.Terrain = _view;
+            _tool.ViewCamera = _camera;
+            _tool.Picking = _picking;
+            _tool.TrailTool = _trails;
+            _panel = _terrainObject.AddComponent<TerrainInspectionPanel>();
+            _panel.Terrain = _view;
+            _panel.Picking = _picking;
+            _panel.TrailTool = _trails;
+            _panel.LiftTool = _tool;
+            Pose(Mid(FreeLower, FreeUpper), 0f, 80f, 700f);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _tool.DestroyVisuals();
+            _trails.DestroyVisuals();
+            Object.DestroyImmediate(_tool);
+            Object.DestroyImmediate(_trails);
+            _camera.targetTexture = null;
+            Object.DestroyImmediate(_target);
+            Object.DestroyImmediate(_cameraObject);
+            Object.DestroyImmediate(_terrainObject);
+            Object.DestroyImmediate(_treeMaterial);
+            ShaderUtil.allowAsyncCompilation = _async;
+        }
+
+        static MapPoint Mid(MapPoint a, MapPoint b) => new MapPoint((a.East + b.East) / 2, (a.North + b.North) / 2);
+
+        Vector3 World(MapPoint p)
+        {
+            var w = MapFrame.Default.MapToWorld(p, _view.Query.HeightAt(p));
+            return new Vector3((float)w.X, (float)w.Y, (float)w.Z);
+        }
+
+        Vector2 Screen(MapPoint p)
+        {
+            var s = _camera.WorldToScreenPoint(World(p));
+            return new Vector2(s.x, s.y);
+        }
+
+        void Pose(MapPoint focus, float yaw, float pitch, float distance)
+        {
+            var rotation = Quaternion.Euler(pitch, yaw, 0f);
+            _camera.transform.SetPositionAndRotation(World(focus) - rotation * Vector3.forward * distance, rotation);
+        }
+
+        void Hover(MapPoint p)
+        {
+            _tool.Step(PointerFrame.At(Screen(p)));
+            _tool.UpdateVisuals();
+        }
+
+        void Click(MapPoint p, bool overUi = false)
+        {
+            var at = Screen(p);
+            var hover = PointerFrame.At(at);
+            hover.OverUi = overUi;
+            _tool.Step(hover);
+            var press = hover;
+            press.PrimaryPressed = true;
+            _tool.Step(press);
+            var release = hover;
+            release.PrimaryReleased = true;
+            _tool.Step(release);
+            _tool.UpdateVisuals();
+        }
+
+        void Key(bool cancel = false, bool undo = false)
+        {
+            _tool.Step(new PointerFrame { Position = Corner, HasPointer = true, Cancel = cancel, Undo = undo });
+            _tool.UpdateVisuals();
+        }
+
+        void Start()
+        {
+            _tool.Activate();
+            _tool.Step(default);
+        }
+
+        static int CountUnder(Transform t) => t.GetComponentsInChildren<Transform>(true).Length;
+
+        static double Distance(MapPoint a, MapPoint b) => System.Math.Sqrt((a.East - b.East) * (a.East - b.East) + (a.North - b.North) * (a.North - b.North));
+
+        [Test]
+        public void Hover_PreviewsTheLowerTerminal_ClickPlacesIt()
+        {
+            Start();
+            Hover(FreeLower);
+            Assert.IsFalse(_tool.Proposal.HasLower, "hovering places nothing");
+            var report = _tool.Report;
+            Assert.IsTrue(report.Lower.HasValue);
+            Assert.Less(Distance(report.Lower.Value.Center, FreeLower), 0.5);
+            Assert.IsTrue(_tool.View.LowerShown);
+            Assert.IsFalse(_tool.View.LineShown);
+            Assert.AreEqual(LiftProposalView.PreviewAlpha, _tool.View.LowerOutline.GetPropertyBlockColor(), 1e-4f, "a following terminal is faint");
+
+            Click(FreeLower);
+            Assert.IsTrue(_tool.Proposal.HasLower);
+            Assert.Less(Distance(_tool.Proposal.Lower, FreeLower), 0.5);
+            StringAssert.Contains("click to place the upper terminal", _tool.StatusLine());
+        }
+
+        [Test]
+        public void SecondClick_LocksAValidUpperTerminal_WithLineAndMetrics()
+        {
+            Start();
+            Click(FreeLower);
+            Hover(FreeUpper);
+            Assert.IsFalse(_tool.Proposal.HasUpper);
+            Assert.IsTrue(_tool.View.LineShown, "the line follows the pointer");
+            Click(FreeUpper);
+            Assert.IsTrue(_tool.Proposal.IsComplete);
+            Assert.Less(Distance(_tool.Proposal.Upper, FreeUpper), 0.5);
+            var report = _tool.Report;
+            Assert.IsFalse(report.HasErrors, string.Join("; ", report.Issues));
+            var a = report.Alignment.Value;
+            Assert.AreEqual(Distance(_tool.Proposal.Lower, _tool.Proposal.Upper), a.HorizontalMeters, 1e-9);
+            Assert.AreEqual(_view.Query.HeightAt(_tool.Proposal.Upper) - _view.Query.HeightAt(_tool.Proposal.Lower), a.RiseMeters, 1e-9);
+            StringAssert.Contains("OK so far", _tool.StatusLine());
+            StringAssert.Contains("(preliminary, not cable)", _tool.MetricsLine());
+            var expectedLine = report.HasWarnings ? LiftProposalView.WarningColor : LiftProposalView.ValidColor;
+            Assert.AreEqual(expectedLine, _tool.View.LineColor);
+            Assert.AreEqual(LiftProposalView.LowerColor, _tool.View.LowerOutlineColor);
+            Assert.AreEqual(LiftProposalView.UpperColor, _tool.View.UpperOutlineColor);
+
+            // A third click changes nothing; the proposal is revised by dragging instead.
+            int v = _tool.Proposal.Version;
+            Click(new MapPoint(1350, 650));
+            Assert.AreEqual(v, _tool.Proposal.Version);
+        }
+
+        [Test]
+        public void Reversed_AndOverlapping_AreRejected_WithReasonsAndRed()
+        {
+            Start();
+            Click(FreeUpper); // the higher point first: a reversed lift
+            Click(FreeLower);
+            Assert.IsTrue(_tool.Report.Has("reversed"));
+            StringAssert.Contains("not valid: ", _tool.StatusLine());
+            Assert.AreEqual(LiftProposalView.ErrorColor, _tool.View.LineColor);
+            Assert.IsTrue(_tool.IssueLines()[0].StartsWith("  ✖ "), "errors are listed first");
+
+            Key(cancel: true);
+            Pose(FreeLower, 0f, 70f, 80f); // close in: a click near a placed terminal would otherwise grab it
+            Click(FreeLower);
+            Click(new MapPoint(FreeLower.East + 5, FreeLower.North + 8));
+            Assert.IsTrue(_tool.Proposal.IsComplete);
+            Assert.IsTrue(_tool.Report.Has("overlap"));
+            Assert.AreEqual(LiftProposalView.ErrorColor, _tool.View.LineColor);
+        }
+
+        [Test]
+        public void Undo_RemovesTheLastTerminal_EscapeCancels_ThenLeaves()
+        {
+            Start();
+            Click(FreeLower);
+            Click(FreeUpper);
+            Key(undo: true);
+            Assert.IsTrue(_tool.Proposal.HasLower);
+            Assert.IsFalse(_tool.Proposal.HasUpper);
+            Key(undo: true);
+            Assert.IsTrue(_tool.Proposal.IsEmpty);
+            Key(undo: true);
+            Assert.IsTrue(_tool.Proposal.IsEmpty, "undo on empty is harmless");
+
+            Click(FreeLower);
+            Click(FreeUpper);
+            Key(cancel: true);
+            Assert.IsTrue(_tool.IsActive);
+            Assert.IsTrue(_tool.Proposal.IsEmpty);
+            Key(cancel: true);
+            Assert.IsFalse(_tool.IsActive);
+            Assert.IsNull(_tool.Proposal);
+            Assert.IsTrue(_picking.enabled, "picking comes back");
+        }
+
+        [Test]
+        public void DraggingATerminal_RevisesIt_EscapeRestores()
+        {
+            Start();
+            Click(FreeLower);
+            Click(FreeUpper);
+            var original = _tool.Proposal.Upper;
+            var target = new MapPoint(FreeUpper.East + 60, FreeUpper.North + 20);
+            var press = PointerFrame.At(Screen(original));
+            _tool.Step(press);
+            press.PrimaryPressed = true;
+            _tool.Step(press);
+            Assert.IsTrue(_tool.IsDragging);
+            _tool.Step(PointerFrame.At(Screen(target)));
+            Assert.Less(Distance(_tool.Proposal.Upper, target), 0.5);
+            Key(cancel: true);
+            Assert.AreEqual(original, _tool.Proposal.Upper, "escape puts the terminal back");
+            Assert.IsTrue(_tool.Proposal.IsComplete);
+
+            _tool.Step(press);
+            _tool.Step(PointerFrame.At(Screen(target)));
+            var release = PointerFrame.At(Screen(target));
+            release.PrimaryReleased = true;
+            _tool.Step(release);
+            Assert.IsFalse(_tool.IsDragging);
+            Assert.Less(Distance(_tool.Proposal.Upper, target), 0.5, "release keeps the new place");
+        }
+
+        [Test]
+        public void ClicksOverUi_AndCameraDrags_PlaceNothing()
+        {
+            Start();
+            Click(FreeLower, overUi: true);
+            Assert.IsTrue(_tool.Proposal.IsEmpty, "UI click");
+            Assert.IsNull(_tool.Report, "no terrain under UI, nothing to preview");
+
+            var start = Screen(FreeLower);
+            var press = PointerFrame.At(start);
+            _tool.Step(press);
+            press.PrimaryPressed = true;
+            _tool.Step(press);
+            _tool.Step(PointerFrame.At(start + new Vector2(30, 0)));
+            var release = PointerFrame.At(start + new Vector2(40, 10));
+            release.PrimaryReleased = true;
+            _tool.Step(release);
+            Assert.IsTrue(_tool.Proposal.IsEmpty, "a drag pans the camera, it does not place");
+
+            var alt = PointerFrame.At(start);
+            alt.CameraModifier = true;
+            alt.PrimaryPressed = true;
+            _tool.Step(alt);
+            alt.PrimaryPressed = false;
+            alt.PrimaryReleased = true;
+            _tool.Step(alt);
+            Assert.IsTrue(_tool.Proposal.IsEmpty, "Alt+click is a camera gesture");
+            Assert.IsTrue(_panel.BlocksPointer(new Vector2(100, UnityEngine.Screen.height - 100), UnityEngine.Screen.height), "the panel area counts as UI");
+        }
+
+        [Test]
+        public void SwitchingTools_CleansUpPreviewsAndState()
+        {
+            Start();
+            Click(FreeLower);
+            Hover(FreeUpper);
+            Assert.IsNotNull(_tool.View);
+            Assert.IsFalse(_picking.enabled);
+            StringAssert.Contains("[LIFT]", _panel.ModeLine());
+
+            _trails.Activate(); // T
+            Assert.IsFalse(_tool.IsActive);
+            Assert.IsNull(_tool.Proposal);
+            Assert.IsNull(_tool.View, "the lift preview is destroyed");
+            Assert.IsFalse(_tool.transform.GetComponentsInChildren<Transform>(true).Any(t => t.name == "Lift proposal preview"));
+            Assert.IsFalse(_picking.enabled, "the trail tool now holds the pointer");
+            StringAssert.Contains("[TRAIL]", _panel.ModeLine());
+
+            _tool.Activate(); // L
+            Assert.IsFalse(_trails.IsActive, "one construction mode at a time");
+            Assert.IsNull(_trails.Draft);
+            _tool.Step(default);
+            Assert.IsTrue(_tool.Proposal.IsEmpty, "a fresh proposal");
+            _tool.Deactivate();
+            Assert.IsTrue(_picking.enabled, "inspection is back after both");
+            StringAssert.Contains("[INSPECT]", _panel.ModeLine());
+        }
+
+        [Test]
+        public void RepeatedPlacement_LeaksNoPreviewObjects()
+        {
+            Start();
+            Click(FreeLower);
+            Click(FreeUpper);
+            int objects = CountUnder(_tool.transform);
+            for (int i = 0; i < 20; i++)
+            {
+                Key(cancel: true);
+                Click(new MapPoint(FreeLower.East + i, FreeLower.North));
+                Click(new MapPoint(FreeUpper.East - i, FreeUpper.North));
+            }
+
+            Assert.AreEqual(objects, CountUnder(_tool.transform));
+            for (int i = 0; i < 5; i++)
+            {
+                _tool.Deactivate();
+                Start();
+                Click(FreeLower);
+                Click(FreeUpper);
+            }
+
+            Assert.AreEqual(objects, CountUnder(_tool.transform));
+            _tool.Deactivate();
+            Assert.IsFalse(_tool.transform.GetComponentsInChildren<Transform>(true).Any(t => t.name.StartsWith("Lift") || t.name == "Pick markers"), "nothing of the mode remains");
+        }
+
+        [Test]
+        public void PlacementIsTheSame_FromDifferentCameraAngles()
+        {
+            Start();
+            Click(FreeLower);
+            Click(FreeUpper);
+            var first = _tool.Report.Alignment.Value;
+            Key(cancel: true);
+            Pose(Mid(FreeLower, FreeUpper), 135f, 40f, 900f);
+            Click(FreeLower);
+            Pose(Mid(FreeLower, FreeUpper), 250f, 60f, 500f);
+            Click(FreeUpper);
+            var second = _tool.Report.Alignment.Value;
+            Assert.Less(Distance(first.Lower, second.Lower), 0.5);
+            Assert.Less(Distance(first.Upper, second.Upper), 0.5);
+            Assert.AreEqual(first.RiseMeters, second.RiseMeters, 0.3);
+            Assert.AreEqual(first.HorizontalMeters, second.HorizontalMeters, 0.5);
+            Assert.AreEqual(first.InclinationDegrees, second.InclinationDegrees, 0.1);
+        }
+
+        [Test]
+        public void Preview_ChangesNothingInTheWorld()
+        {
+            ulong trees = _forest.Checksum;
+            int clearings = _forest.Clearings.Count;
+            long cash = _trails.Funds.Balance;
+            int entries = _trails.Funds.Entries.Count;
+            var query = _view.Query;
+            int roots = _terrainObject.scene.rootCount;
+
+            Start();
+            Click(FreeLower);
+            Click(FreeUpper);
+            Key(undo: true);
+            Click(FreeUpper);
+            _tool.Deactivate();
+
+            Assert.AreEqual(trees, _forest.Checksum);
+            Assert.AreEqual(clearings, _forest.Clearings.Count);
+            Assert.AreEqual(0, _trails.BuiltTrails.Count);
+            Assert.AreEqual(cash, _trails.Funds.Balance);
+            Assert.AreEqual(entries, _trails.Funds.Entries.Count);
+            Assert.AreSame(query, _view.Query, "terrain untouched");
+            Assert.AreEqual(roots, _terrainObject.scene.rootCount, "no new scene objects");
+        }
+
+        [Test]
+        public void StarterLift_ProposedOnItsReservations_IsOk()
+        {
+            var starter = _forest.StarterSites;
+            Pose(Mid(starter.LiftBottom, starter.LiftTop), 0f, 80f, 1100f);
+            Start();
+            Click(starter.LiftBottom);
+            Click(starter.LiftTop);
+            var r = _tool.Report;
+            Assert.IsFalse(r.HasErrors, string.Join("; ", r.Issues));
+            Assert.IsTrue(r.UsesStarterLowerSite && r.UsesStarterUpperSite);
+            Assert.AreEqual(600, r.Alignment.Value.HorizontalMeters, 1.0);
+            Assert.IsTrue(_tool.IssueLines().Any(l => l.Contains("base pad")));
+        }
+
+        [Test]
+        public void BuiltTrailEnds_AreCompatible_ButATrailsMiddleIsNot()
+        {
+            // Build a trail that ends exactly where the lower terminal will go.
+            var top = new MapPoint(FreeLower.East + 60, FreeLower.North + 150);
+            var end = FreeLower;
+            _trails.Activate();
+            _trails.Step(default);
+            foreach (var p in new[] { top, new MapPoint(FreeLower.East + 40, FreeLower.North + 70), end })
+            {
+                var at = Screen(p);
+                _trails.Step(PointerFrame.At(at));
+                var pr = PointerFrame.At(at); pr.PrimaryPressed = true; _trails.Step(pr);
+                var rl = PointerFrame.At(at); rl.PrimaryReleased = true; _trails.Step(rl);
+            }
+
+            _trails.DraftName = "Home Run";
+            var trail = _trails.TryConfirm();
+            Assert.IsNotNull(trail, _trails.LastConfirmMessage);
+            int built = _trails.BuiltTrails.Count;
+
+            Start();
+            Click(end);
+            Click(FreeUpper);
+            var r = _tool.Report;
+            Assert.IsFalse(r.Has("trail"), string.Join("; ", r.Issues));
+            Assert.IsTrue(r.TrailLinks.Any(l => l.TrailId == trail.Id && !l.TrailStart && l.Terminal == TerminalEnd.Lower));
+            Assert.IsTrue(_tool.IssueLines().Any(l => l.Contains("Home Run ends at the lower terminal")));
+
+            // Move the lower terminal onto the trail's middle: refused, terminal shown red.
+            var middle = trail.Centerline[trail.Centerline.Count / 2];
+            var press = PointerFrame.At(Screen(_tool.Proposal.Lower));
+            _tool.Step(press);
+            press.PrimaryPressed = true;
+            _tool.Step(press);
+            _tool.Step(PointerFrame.At(Screen(middle)));
+            var release = PointerFrame.At(Screen(middle));
+            release.PrimaryReleased = true;
+            _tool.Step(release);
+            _tool.UpdateVisuals();
+            Assert.IsTrue(_tool.Report.Has("trail"));
+            Assert.AreEqual(LiftProposalView.ErrorColor, _tool.View.LowerOutlineColor);
+            Assert.AreEqual(built, _trails.BuiltTrails.Count, "the trail is untouched");
+        }
+    }
+
+    static class RendererTestExtensions
+    {
+        /// <summary>Alpha of the _Color in a renderer's property block.</summary>
+        public static float GetPropertyBlockColor(this Renderer renderer)
+        {
+            var block = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(block);
+            return block.GetColor("_Color").a;
+        }
+    }
+}

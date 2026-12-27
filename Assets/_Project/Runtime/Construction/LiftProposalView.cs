@@ -1,0 +1,236 @@
+using System.Collections.Generic;
+using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Spatial;
+using ChairliftCo.Core.Terrain;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace ChairliftCo.Runtime.Construction
+{
+    /// <summary>
+    /// Placeholder preview of a lift proposal (Step 4.1): each terminal's footprint outlined on the ground
+    /// (lower blue, upper orange; red while that terminal has an error), a ring at its center and an arrow
+    /// pointing up the line, and a straight line between the terminals at chair height (green: no
+    /// findings, amber: warnings, red: errors). The line is the proposed alignment, not a cable. A terminal
+    /// still following the pointer is drawn fainter than a placed one. Lines only: no colliders, nothing
+    /// that picking could hit.
+    /// </summary>
+    public sealed class LiftProposalView
+    {
+        /// <summary>Height of the outlines above the ground and of the line above the terminals, meters.</summary>
+        public const float OutlineLiftMeters = 0.5f;
+        public const float LineHeightMeters = 8f;
+
+        public static readonly Color LowerColor = new Color(0.15f, 0.45f, 0.95f, 1f);
+        public static readonly Color UpperColor = new Color(1f, 0.55f, 0.10f, 1f);
+        public static readonly Color ErrorColor = new Color(0.95f, 0.22f, 0.18f, 1f);
+        public static readonly Color ValidColor = new Color(0.20f, 0.78f, 0.30f, 1f);
+        public static readonly Color WarningColor = new Color(1f, 0.72f, 0.05f, 1f);
+
+        /// <summary>Alpha of a terminal that only follows the pointer (not placed yet).</summary>
+        public const float PreviewAlpha = 0.55f;
+
+        static readonly int ColorId = Shader.PropertyToID("_Color");
+
+        readonly Material _material;
+        readonly Mesh _ring;
+        readonly MaterialPropertyBlock _properties = new MaterialPropertyBlock();
+        readonly TerminalVisual _lower;
+        readonly TerminalVisual _upper;
+        readonly LineRenderer _line;
+        readonly LineRenderer _lowerPost;
+        readonly LineRenderer _upperPost;
+        readonly List<Vector3> _buffer = new List<Vector3>();
+
+        sealed class TerminalVisual
+        {
+            public GameObject Root;
+            public LineRenderer Outline;
+            public LineRenderer Arrow;
+            public GameObject Ring;
+        }
+
+        public LiftProposalView(Transform parent, Material material)
+        {
+            _material = material;
+            _ring = PickMarkers.CreateRing(0.55f, 1f, 32);
+            Root = new GameObject("Lift proposal preview") { hideFlags = HideFlags.DontSave };
+            Root.transform.SetParent(parent, false);
+            _lower = CreateTerminal("Lower terminal");
+            _upper = CreateTerminal("Upper terminal");
+            _line = CreateLine(Root.transform, "Alignment");
+            _lowerPost = CreateLine(Root.transform, "Lower post");
+            _upperPost = CreateLine(Root.transform, "Upper post");
+        }
+
+        public GameObject Root { get; }
+        public LineRenderer LowerOutline => _lower.Outline;
+        public LineRenderer UpperOutline => _upper.Outline;
+        public LineRenderer Line => _line;
+        public bool LowerShown => _lower.Root.activeSelf && Root.activeSelf;
+        public bool UpperShown => _upper.Root.activeSelf && Root.activeSelf;
+        public bool LineShown => _line.gameObject.activeSelf && Root.activeSelf;
+
+        /// <summary>Colors last applied (for tests and captures).</summary>
+        public Color LowerOutlineColor { get; private set; }
+        public Color UpperOutlineColor { get; private set; }
+        public Color LineColor { get; private set; }
+
+        /// <summary>
+        /// Shows a report: footprints, centers and the line. <paramref name="lowerPlaced"/> and
+        /// <paramref name="upperPlaced"/> say which terminals are placed rather than following the pointer.
+        /// </summary>
+        public void Update(LiftPlacementReport report, bool lowerPlaced, bool upperPlaced, TerrainQuery query, Camera camera, bool visible)
+        {
+            bool show = visible && report != null && query != null && camera != null && _material != null && (report.Lower.HasValue || report.Upper.HasValue);
+            if (Root.activeSelf != show) Root.SetActive(show);
+            if (!show) return;
+
+            var frame = query.Field.Frame;
+            float width = 0.5f;
+            var cam = camera.transform.position;
+            float nearest = float.MaxValue;
+            if (report.Lower.HasValue) nearest = Mathf.Min(nearest, Vector3.Distance(cam, Ground(frame, query, report.Lower.Value.Center)));
+            if (report.Upper.HasValue) nearest = Mathf.Min(nearest, Vector3.Distance(cam, Ground(frame, query, report.Upper.Value.Center)));
+            if (nearest < float.MaxValue) width = Mathf.Clamp(nearest * 0.004f, 0.5f, 16f);
+
+            ShowTerminal(_lower, report.Lower, report.HasErrorAt(TerminalEnd.Lower) ? ErrorColor : LowerColor, lowerPlaced, frame, query, camera, width);
+            ShowTerminal(_upper, report.Upper, report.HasErrorAt(TerminalEnd.Upper) ? ErrorColor : UpperColor, upperPlaced, frame, query, camera, width);
+            LowerOutlineColor = report.HasErrorAt(TerminalEnd.Lower) ? ErrorColor : LowerColor;
+            UpperOutlineColor = report.HasErrorAt(TerminalEnd.Upper) ? ErrorColor : UpperColor;
+
+            bool line = report.Alignment.HasValue && report.Lower.HasValue && report.Upper.HasValue;
+            SetActive(_line, line);
+            SetActive(_lowerPost, line);
+            SetActive(_upperPost, line);
+            if (!line) return;
+
+            var color = report.HasErrors ? ErrorColor : report.HasWarnings ? WarningColor : ValidColor;
+            if (!upperPlaced) color.a = PreviewAlpha + 0.2f;
+            LineColor = color;
+            var a = Ground(frame, query, report.Lower.Value.Center) + Vector3.up * LineHeightMeters;
+            var b = Ground(frame, query, report.Upper.Value.Center) + Vector3.up * LineHeightMeters;
+            SetPositions(_line, a, b, color, width * 1.2f);
+            SetPositions(_lowerPost, a - Vector3.up * LineHeightMeters, a, color, width * 0.8f);
+            SetPositions(_upperPost, b - Vector3.up * LineHeightMeters, b, color, width * 0.8f);
+        }
+
+        void ShowTerminal(TerminalVisual v, TerminalFootprint? foot, Color color, bool placed, MapFrame frame, TerrainQuery query, Camera camera, float width)
+        {
+            bool show = foot.HasValue;
+            if (v.Root.activeSelf != show) v.Root.SetActive(show);
+            if (!show) return;
+            var f = foot.Value;
+            if (!placed) color.a = PreviewAlpha;
+
+            // Outline draped on the ground: each edge sampled every 2 m.
+            _buffer.Clear();
+            for (int e = 0; e < 4; e++)
+            {
+                var p = f.Corner(e);
+                var q = f.Corner((e + 1) % 4);
+                double len = System.Math.Sqrt((q.East - p.East) * (q.East - p.East) + (q.North - p.North) * (q.North - p.North));
+                int steps = Mathf.Max(1, Mathf.CeilToInt((float)(len / 2.0)));
+                for (int k = 0; k < steps; k++)
+                    _buffer.Add(Ground(frame, query, new MapPoint(p.East + (q.East - p.East) * k / steps, p.North + (q.North - p.North) * k / steps)) + Vector3.up * OutlineLiftMeters);
+            }
+
+            v.Outline.loop = true;
+            v.Outline.positionCount = _buffer.Count;
+            v.Outline.SetPositions(_buffer.ToArray());
+            v.Outline.widthMultiplier = width;
+            Tint(v.Outline, color);
+
+            // Arrow: center to beyond the front edge, pointing up the line.
+            var center = Ground(frame, query, f.Center) + Vector3.up * OutlineLiftMeters;
+            var tip = new MapPoint(f.Center.East + f.DirectionEast * f.LengthMeters, f.Center.North + f.DirectionNorth * f.LengthMeters);
+            var tipW = Ground(frame, query, Clamp(frame, tip)) + Vector3.up * OutlineLiftMeters;
+            var dir = (tipW - center);
+            var side = Vector3.Cross(Vector3.up, dir.normalized) * (float)(f.WidthMeters * 0.2);
+            var back = tipW - dir.normalized * (float)(f.LengthMeters * 0.35);
+            v.Arrow.positionCount = 5;
+            v.Arrow.SetPositions(new[] { center, tipW, back + side, tipW, back - side });
+            v.Arrow.widthMultiplier = width;
+            Tint(v.Arrow, color);
+
+            float radius = Mathf.Max(PickMarkers.MinRadiusMeters, Vector3.Distance(camera.transform.position, center) * PickMarkers.RadiusPerMeterOfDistance);
+            v.Ring.transform.SetPositionAndRotation(center, Quaternion.identity);
+            v.Ring.transform.localScale = new Vector3(radius, radius, radius);
+            _properties.SetColor(ColorId, color);
+            v.Ring.GetComponent<MeshRenderer>().SetPropertyBlock(_properties);
+        }
+
+        static MapPoint Clamp(MapFrame frame, MapPoint p) =>
+            new MapPoint(System.Math.Max(0.0, System.Math.Min(frame.SizeMeters, p.East)), System.Math.Max(0.0, System.Math.Min(frame.SizeMeters, p.North)));
+
+        static Vector3 Ground(MapFrame frame, TerrainQuery query, MapPoint p)
+        {
+            var c = Clamp(frame, p);
+            var w = frame.MapToWorld(p, query.HeightAt(c));
+            return new Vector3((float)w.X, (float)w.Y, (float)w.Z);
+        }
+
+        void SetPositions(LineRenderer line, Vector3 a, Vector3 b, Color color, float width)
+        {
+            line.positionCount = 2;
+            line.SetPosition(0, a);
+            line.SetPosition(1, b);
+            line.widthMultiplier = width;
+            Tint(line, color);
+        }
+
+        void Tint(Renderer renderer, Color color)
+        {
+            _properties.SetColor(ColorId, color);
+            renderer.SetPropertyBlock(_properties);
+        }
+
+        static void SetActive(Component c, bool active)
+        {
+            if (c.gameObject.activeSelf != active) c.gameObject.SetActive(active);
+        }
+
+        TerminalVisual CreateTerminal(string name)
+        {
+            var root = new GameObject(name) { hideFlags = HideFlags.DontSave };
+            root.transform.SetParent(Root.transform, false);
+            var ring = new GameObject("Center") { hideFlags = HideFlags.DontSave };
+            ring.transform.SetParent(root.transform, false);
+            ring.AddComponent<MeshFilter>().sharedMesh = _ring;
+            var mr = ring.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = _material;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            return new TerminalVisual { Root = root, Outline = CreateLine(root.transform, "Footprint"), Arrow = CreateLine(root.transform, "Direction"), Ring = ring };
+        }
+
+        LineRenderer CreateLine(Transform parent, string name)
+        {
+            var go = new GameObject(name) { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(parent, false);
+            var line = go.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.sharedMaterial = _material;
+            line.alignment = LineAlignment.View;
+            line.numCornerVertices = 2;
+            line.numCapVertices = 2;
+            line.shadowCastingMode = ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.positionCount = 0;
+            return line;
+        }
+
+        public void Destroy()
+        {
+            Destroy(Root);
+            Destroy(_ring);
+        }
+
+        static void Destroy(Object o)
+        {
+            if (o == null) return;
+            if (Application.isPlaying) Object.Destroy(o);
+            else Object.DestroyImmediate(o);
+        }
+    }
+}

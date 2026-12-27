@@ -143,6 +143,7 @@ namespace ChairliftCo.Editor.Setup
             EnsureForest(scene, result);
             EnsurePickingMode(scene, result);
             EnsureTrailTool(scene, result);
+            EnsureLiftTool(scene, result);
             CheckAudioListeners(scene, result);
 
             if (result.Changed)
@@ -465,6 +466,44 @@ namespace ChairliftCo.Editor.Setup
             if ((linked || panelLinked) && !added && !terrainIsNew)
             {
                 result.Repaired.Add($"{terrainObject.name}: linked trail drawing tool");
+            }
+        }
+
+        /// <summary>
+        /// Adds the lift placement tool (Step 4.1) to the terrain object and links it to the terrain, camera,
+        /// camera controls, inspection panel, picking mode, trail tool and marker material; links the panel back.
+        /// </summary>
+        static void EnsureLiftTool(Scene scene, BootstrapSetupResult result)
+        {
+            var terrainObject = EnsureObject(scene, TerrainId, TerrainName, result, out _);
+            var cameraObject = EnsureObject(scene, CameraId, CameraName, result, out _);
+            bool terrainIsNew = result.Created.Contains(TerrainName);
+            var tool = EnsureComponent<LiftPlacementTool>(terrainObject, terrainIsNew, result, out bool added);
+
+            var serialized = new SerializedObject(tool);
+            bool linked = false;
+            linked |= LinkIfEmpty(serialized, "terrain", terrainObject.GetComponent<TerrainView>());
+            linked |= LinkIfEmpty(serialized, "viewCamera", cameraObject.GetComponent<Camera>());
+            linked |= LinkIfEmpty(serialized, "cameraController", cameraObject.GetComponent<OrbitCameraController>());
+            linked |= LinkIfEmpty(serialized, "panel", terrainObject.GetComponent<TerrainInspectionPanel>());
+            linked |= LinkIfEmpty(serialized, "picking", terrainObject.GetComponent<TerrainPickingMode>());
+            linked |= LinkIfEmpty(serialized, "trailTool", terrainObject.GetComponent<TrailDrawingTool>());
+            if (serialized.FindProperty("markerMaterial").objectReferenceValue == null)
+                linked |= LinkIfEmpty(serialized, "markerMaterial", EnsurePickMarkerMaterial(result));
+            if (linked) serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var panel = terrainObject.GetComponent<TerrainInspectionPanel>();
+            bool panelLinked = false;
+            if (panel != null)
+            {
+                var panelSerialized = new SerializedObject(panel);
+                panelLinked = LinkIfEmpty(panelSerialized, "liftTool", tool);
+                if (panelLinked) panelSerialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            if ((linked || panelLinked) && !added && !terrainIsNew)
+            {
+                result.Repaired.Add($"{terrainObject.name}: linked lift placement tool");
             }
         }
 
