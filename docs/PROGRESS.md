@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M6 Step 6.6 — Evolve hunger, fatigue and spending intent (batch)
+- **Last verified step:** M6 Step 6.7 — Record satisfaction drivers (batch)
 - **Milestone:** M6 · Decisions and routing — In progress (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 6.7 — Record satisfaction drivers (owner, 2026-12-27: finish M6, committing and pushing each verified step)
+- **Next assignment:** Step 6.8 — Manage arrivals, closures and exits (owner, 2026-12-27: finish M6, committing and pushing each verified step)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -87,6 +87,46 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 6.7 · Record satisfaction drivers — Verified (batch) · not yet looked at in the editor
+- D69: every guest's satisfaction starts at 70 and moves only by events, each with a driver, points, time and
+  reason, so the score is always the start plus its events (kept within 0–100).
+  - Runs add: +2 for the first, 0.9× for each further run, halved for disliked difficulties; new trails add
+    +1 × variety × new share.
+  - Waits beyond half the guest's patience: −1 per minute, at most −8. Impatient choice −2. Walks beyond
+    250 m: −1 per 100 m, at most −3. Forced run −6. Every 30 min hungry or tired with nowhere to go −2.
+    Unaffordable want −3. No way down −10.
+- Explanations: "waited 27 s for Lift 2 (comfortable up to 20 s)", "walked 284 m to Lift 4 (fine up to 250 m)",
+  "hungry for 30 min with nowhere to eat", "could not afford a rental ($40; $30 left)". Per guest, `Explain()`
+  gives "72 · start 70 · runs +6.9 · new runs +0.7 · over budget −6.0 (2)" and `MainDeduction` the driver
+  that took the most.
+- Panel: "Mood      mean 79 (start 70) · 0 below 50 · runs +2072.0 · new runs +477.5 · waits −16.9 (58) ·
+  walks −3.4 (10) · hunger −78.0 (39) · over budget −282.0 (94)".
+- Acceptance: `GuestSatisfactionTests`.
+  - Score = start + events, clamped at 0 and 100; a zero change is no event; an event without a reason is
+    refused.
+  - Runs: 2.0, 1.8, then 0.81 for a disliked third run; 200 more runs add less than 20 in all. A new run adds
+    0.4 at variety 0.8 and half new; nothing for variety 0.
+  - Waits: patience 10 min means comfortable up to 5 min, so 8 min costs 3 points; capped at 8; patient
+    guests mind less.
+  - Walks: 450 m costs 2 points, capped at 3. Impatience, forced run and no way down each deduct their points
+    with their reason.
+  - Two hours hungry and tired give four deductions each, with the total time in the reason. An unaffordable
+    meal gives one deduction naming the price and what was left.
+- Acceptance in the game: `SatisfactionDayTests` (demo, 240 guests, 1 h, fast-forwarded hunger, comfort at a
+  tenth of patience so the short lines count).
+  - For every guest: score = start + events, and each driver's total = its events.
+  - Every deduction appears in the guest's explanation.
+  - Wait reasons name a lift and the guest's own comfort, with at most one per boarding.
+  - Deductions match their counts: one per over-budget request and one per impatient choice. No forced runs.
+  - Every run finished adds.
+- Known:
+  - Unaffordable wants are the largest deduction (94 for 240 guests: renters whose budget does not cover ticket
+    and rental). From 6.8 those guests are turned away at arrival.
+  - With 5 lifts, the demo's lines stay short: Lift 2 mean 11 s, longest 67 s in that hour; nobody's real comfort
+    was exceeded.
+  - The points are a starting set; no reputation yet (M8–M9).
+- `tools/verify.sh setup all`: EditMode 631/631, PlayMode 6/6, macOS build, 0 warnings.
 
 ### 6.6 · Evolve hunger, fatigue and spending intent — Verified (batch) · not yet looked at in the editor
 - D68: every guest has hunger (starts 0–30 %) and energy (85–100 %) from a stream of its own, changing per hour

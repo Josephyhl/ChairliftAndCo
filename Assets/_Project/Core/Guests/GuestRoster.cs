@@ -39,12 +39,13 @@ namespace ChairliftCo.Core.Guests
 
     /// <summary>
     /// One guest: a stable id and the attributes drawn for it from the seed and its profile (Step 6.1), and its
-    /// history of the day (6.4), and its hunger, energy and requests, which change during the day (6.6).
+    /// history of the day (6.4), its hunger, energy and requests (6.6) and its satisfaction with what moved it (6.7).
     /// </summary>
     public sealed class Guest
     {
         internal Guest(int id, GuestProfileKind profile, GuestSkill skill, GuestEquipment equipment, GuestAdmission admission,
-            bool ownsGear, long budget, double patienceSeconds, double variety, int jacket, double hunger = 0.0, double energy = 1.0)
+            bool ownsGear, long budget, double patienceSeconds, double variety, int jacket, double hunger = 0.0, double energy = 1.0,
+            double satisfaction = 70.0)
         {
             Id = id;
             Profile = profile;
@@ -57,6 +58,7 @@ namespace ChairliftCo.Core.Guests
             Variety = variety;
             Jacket = jacket;
             Needs = new GuestNeeds(this, hunger, energy);
+            Satisfaction = new GuestSatisfaction(satisfaction);
         }
 
         /// <summary>Unique within the roster, from 1, never reused.</summary>
@@ -94,6 +96,9 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Hunger, energy and the requests they lead to (Step 6.6); start values from the needs stream.</summary>
         public GuestNeeds Needs { get; }
 
+        /// <summary>0–100 and every event that moved it, each with its reason (Step 6.7).</summary>
+        public GuestSatisfaction Satisfaction { get; }
+
         /// <summary>Change it through <see cref="GuestRoster.SetState"/>, which keeps the counts.</summary>
         public GuestState State { get; internal set; } = GuestState.Expected;
 
@@ -111,6 +116,9 @@ namespace ChairliftCo.Core.Guests
 
         /// <summary>How hunger and energy start and change, and the prices guests plan with (Step 6.6).</summary>
         public GuestNeedsSettings Needs { get; set; } = new GuestNeedsSettings();
+
+        /// <summary>Where satisfaction starts and what each experience is worth (Step 6.7).</summary>
+        public SatisfactionSettings Satisfaction { get; set; } = new SatisfactionSettings();
     }
 
     /// <summary>
@@ -207,7 +215,7 @@ namespace ChairliftCo.Core.Guests
             var n = settings.Needs;
             double hunger = n.MinStartHunger + needs.NextDouble() * (n.MaxStartHunger - n.MinStartHunger);
             double energy = n.MinStartEnergy + needs.NextDouble() * (n.MaxStartEnergy - n.MinStartEnergy);
-            return new Guest(id, profile.Kind, skill, equipment, admission, ownsGear, budget, patience, variety, jacket, hunger, energy);
+            return new Guest(id, profile.Kind, skill, equipment, admission, ownsGear, budget, patience, variety, jacket, hunger, energy, settings.Satisfaction.Start);
         }
 
         /// <summary>Rounds to the nearest <see cref="GuestProfile.BudgetStepDollars"/> inside the profile's bounds.</summary>
@@ -241,6 +249,8 @@ namespace ChairliftCo.Core.Guests
             if (s.JacketCount < 1) throw new ArgumentException("At least one jacket color is needed.", nameof(s));
             if (s.Needs == null) throw new ArgumentException("Needs settings are needed.", nameof(s));
             s.Needs.Validate();
+            if (s.Satisfaction == null) throw new ArgumentException("Satisfaction settings are needed.", nameof(s));
+            s.Satisfaction.Validate();
         }
 
         /// <summary>Counts recomputed from the guests themselves; equal to <see cref="CountIn"/> for every state.</summary>

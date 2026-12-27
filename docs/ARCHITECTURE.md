@@ -876,6 +876,35 @@ reference; every model, palette and interface stays original (design doc §1). R
 - Choices do not weigh needs yet: there is nowhere to eat or rest until M7. Satisfaction (6.7) and exits (6.8)
   read them.
 
+### Guest satisfaction (Step 6.7: `Core/Guests/GuestSatisfaction.cs`, `Runtime/Guests/GuestTraffic.cs`)
+- D69: every guest has `Satisfaction` (`GuestSatisfaction`), 0–100, starting at 70. Each experience adds a
+  `SatisfactionEvent` (driver, points, simulation time, reason), so the score is always the start plus the
+  events (clamped to 0–100) and every deduction says what happened. Drivers and rules (`SatisfactionSettings`,
+  a starting set):
+
+  | Driver | When | Points |
+  |---|---|---|
+  | Runs | a descent finished | +2 × 0.9^(runs before) × (0.5 + 0.5 × liking): at most +20 a day |
+  | New runs | the same, by the share of its meters new today | +1 × variety × new share |
+  | Waits | boarding, wait beyond comfort (half the guest's patience) | −1 per minute beyond, at most −8 |
+  | Impatience | queueing although every line was beyond patience | −2 |
+  | Walks | setting off on a walk longer than 250 m | −1 per 100 m beyond, at most −3 |
+  | Forced runs | a way down above the guest's skill (nothing suitable) | −6 |
+  | Hunger, fatigue | every 30 min hungry (or tired) with nowhere to eat (or rest) | −2 |
+  | Over budget | a want the rest of the budget does not cover | −3 |
+  | No way down | unloading at a top station with no way down | −10 |
+
+  Reasons read "waited 9 min for Lift 2 (comfortable up to 3 min)", "walked 420 m to Lift 3 (fine up to 250 m)",
+  "hungry for 1 h 00 min with nowhere to eat", "could not afford a meal ($20; $5 left)", "forced down Headwall to
+  the base: too hard for an intermediate, nothing suitable". `Total(driver)`, `Count(driver)`, `MainDeduction`
+  (the driver that took the most: the departure reason of 6.8) and `Explain()` ("81 · start 70 · runs +14.2 ·
+  waits −2.0 (1) · hunger −4.0 (2)") summarize a guest.
+- `GuestTraffic` records the events where they happen: the wait at boarding (from the time the guest joined that
+  queue), impatience and walks at the lift choice, forced runs and no way down at the top station, runs at the end
+  of a descent (from the run choice's liking and novelty), unaffordable wants and time hungry or tired with the
+  needs each tick. The panel's "Mood" line shows the mean of the guests at the resort, how many are below 50, and
+  each driver's total over every guest who arrived.
+
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
   since the art pass (owner A5, D53): capsule limbs, ellipsoid hips, body, boots and gloves, round helmet,
@@ -967,6 +996,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Guest requests (ticket, rental, meal, rest) stay pending; nothing fulfils or charges them | Ticket window, rental shop and lodge that serve and charge once | M7 |
 | Ticket $75, rental $40 and meal $20 as fixed prices guests plan with | Prices the player sets | M8 (pricing) |
 | Need rates and thresholds (D68) a starting set, timed from the clock's start | Tuned rates over an operating day | 6.8 (operating day), playtests |
+| Satisfaction points (D69) a starting set; every guest starts at 70 | Tuned weights; reputation from departing satisfaction | Playtests, M8–M9 (reputation) |
 | Riders drawn as the lift's placeholder rider meshes | Each guest's own seated figure and jacket | Art polish (D29) |
 | Demo resort map and `DemoResortBuilder` (Step 5.6a) | A saved resort to load for tests and demos | Kept as a demo fixture; the builder can give way to loading a saved game once saving exists (M10) |
 
@@ -1042,6 +1072,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D66 | 2026-12-27 | Connector trails (owner, Step 6.5a): a trail may start at a lift's bottom station and glide one way down to another lift's bottom (or onto a trail); it is a trail in every other respect. Base walks shrink from 400 m to 100 m of the pad; guests reach a lift by the quickest mix of walks and the connectors their skill allows, timed at their pace on each connector's pitch, and travel there leg by leg (walking, then skiing) | The owner asked for links between lifts that guests ski rather than long automatic walks; making them ordinary trails reuses drawing, rating, cost, signs and the graph, so a player links lifts with the tool they already know; one way downhill keeps every trail a descent; walking only beside the base makes the base-area layout a design decision; timing connectors like skiing (not walking) is what makes a far lift worth choosing |
 | D67 | 2026-12-27 | Wait boards and spreading (owner, Step 6.5b): a board at each lift's bottom station shows the wait for a guest joining now in whole minutes; in lift choice, guests raise lifts they have not ridden today by 1 + 1.5 × variety × novelty, and guests above beginner leave green-only lifts to beginners while another lift suits them | With short lines every guest took the summit express (the Starter and Schoolhouse Doubles carried 0 riders in 1.5 h); the owner asked for visible waits and guests who spread over the lifts, except the beginner lifts. A per-guest random liking per lift was tried first and dropped: with two identical lifts 28 % still took one with a 4½-minute line. Novelty from today's history uses the variety trait the design gives experts, leaves a new guest's choice (and wait avoidance) untouched, and explains each move in the inspector |
 | D68 | 2026-12-27 | Needs (Step 6.6): hunger and energy run 0–1, start from a stream of their own and change per hour by state (hunger +0.10, +0.08 more skiing or walking; energy −0.30 × skill effort skiing, −0.25 walking, +0.06 riding); a day guest asks for a ticket and a guest without gear for a rental on arrival, anyone for a meal at hunger 0.65 and a rest at energy 0.30, once until the need falls back; a request counts in the intended spend only if the rest of the budget covers it, and nothing is charged until services fulfil it | The design lists hunger and energy among a guest's attributes and charges once at fulfilment; with no services before M7, requests record what guests want and plan to pay without touching the cash. State-based rates make the needs follow what guests do (beginners on skis tire fastest) and stay reproducible; on the demo first meals come 2½ h after arrival (median 3½ h: lunchtime once the day starts at 9:00 in 6.8) and first rests about 2½ h in. Re-arming stops a request every tick; over-budget wants stay visible for satisfaction and pricing |
+| D69 | 2026-12-27 | Satisfaction (Step 6.7): every guest starts at 70 and each experience adds an event with its driver, points and reason — runs add (decaying, by liking, plus new trails by variety); waits beyond half the patience, impatient choices, long walks, forced runs, no way down, unaffordable wants and each half hour hungry or tired with nowhere to go deduct by fixed rules — and the score is the start plus the events, kept within 0–100 | The step asks to explain each deduction: an event log with a reason per event explains any score exactly and gives the departure reason (the driver that took the most) for 6.8. Decaying run enjoyment keeps a long day from outweighing everything (at most +20); comfort tied to each guest's patience makes the same wait cost a passholder more than a patient first-timer. Rules over a log stay deterministic and cheap; weights are a starting set for playtests |
 
 ## Package dependencies
 

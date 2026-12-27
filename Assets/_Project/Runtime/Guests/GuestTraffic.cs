@@ -41,6 +41,9 @@ namespace ChairliftCo.Runtime.Guests
     /// (Step 5.6, <see cref="GuestSpacing"/>), and ski past where their turns carry them apart. At the end of every tick each
     /// guest at the resort grows hungrier and tires or recovers by what it is doing (Step 6.6, <see cref="GuestNeeds"/>) and
     /// asks for admission, rental, a meal or a rest when due; the requests are logged in order and nothing is charged.
+    /// Every experience moves the guest's satisfaction with a reason (Step 6.7, <see cref="GuestSatisfaction"/>): finished
+    /// runs add; waits beyond comfort (at boarding), impatient choices, long walks, forced descents, no way down, unaffordable
+    /// wants and time hungry or tired deduct.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(50)] // after SimulationClockDriver advanced the clock this frame
@@ -86,6 +89,7 @@ namespace ChairliftCo.Runtime.Guests
         readonly Dictionary<(int node, GuestSkill skill), SortedDictionary<int, LiftApproach>> _approaches = new Dictionary<(int node, GuestSkill skill), SortedDictionary<int, LiftApproach>>();
         double _lastBaseArrival = double.NegativeInfinity;
         readonly Dictionary<int, int> _rides = new Dictionary<int, int>();
+        readonly Dictionary<int, double> _joinedAt = new Dictionary<int, double>();
         readonly Dictionary<int, int> _loops = new Dictionary<int, int>();
         readonly List<int> _scratch = new List<int>();
         readonly List<BuiltLift> _liftScratch = new List<BuiltLift>();
@@ -427,12 +431,22 @@ namespace ChairliftCo.Runtime.Guests
             }
         }
 
-        /// <summary>Every guest at the resort spent the tick in its state: needs move on and due requests are made, by guest id.</summary>
+        /// <summary>
+        /// Every guest at the resort spent the tick in its state: needs move on and due requests are made, by guest id; a want
+        /// the budget does not cover and time hungry or tired deduct satisfaction (Step 6.7).
+        /// </summary>
         void AdvanceNeeds(GuestRoster roster, double now, double tickSeconds)
         {
             if (roster.Present == 0) return;
             var settings = roster.Settings.Needs;
-            foreach (var guest in roster.Guests) guest.Needs.Advance(now, tickSeconds, settings, _requests);
+            var mood = roster.Settings.Satisfaction;
+            foreach (var guest in roster.Guests)
+            {
+                int before = _requests.Count;
+                if (guest.Needs.Advance(now, tickSeconds, settings, _requests) > 0)
+                    for (int i = before; i < _requests.Count; i++) guest.Satisfaction.OverBudget(_requests[i], guest.Needs.BudgetLeft, mood);
+                if (GuestNeeds.Present(guest.State)) guest.Satisfaction.Needs(guest.Needs, now, tickSeconds, mood);
+            }
         }
 
         void Arrive(GuestRoster roster, GuestArrival arrival)
@@ -467,6 +481,9 @@ namespace ChairliftCo.Runtime.Guests
             if (_descents.TryGetValue(arrival.Route, out var descent))
             {
                 _descents.Remove(arrival.Route);
+                var run = guest?.History.LastChoice?.Chosen;
+                if (run != null)
+                    guest.Satisfaction.Run(seconds, run.Option.Describe(trailTool != null ? trailTool.Network : null), run.Preference, run.Novelty, guest.Variety, roster.Settings.Satisfaction);
                 if (guest != null && LiftsCarryGuests)
                 {
                     // Where the descent ended: the bottom station of the lift it leads to, or the base.
@@ -557,9 +574,16 @@ namespace ChairliftCo.Runtime.Guests
             LiftChoices++;
             LastLiftChoice = choice;
             if (choice.LeftTheLiftHere) LeftForAnotherLift++;
-            if (choice.Impatient) ImpatientChoices++;
-
             var candidate = choice.Chosen.Candidate;
+            var mood = roster.Settings.Satisfaction;
+            if (choice.Impatient)
+            {
+                ImpatientChoices++;
+                guest.Satisfaction.Impatient(seconds, candidate.Name, candidate.WaitSeconds, guest.PatienceSeconds, mood);
+            }
+
+            guest.Satisfaction.Walked(seconds, candidate.WalkMeters, candidate.Name, mood);
+
             var lift = liftTool.Lifts.Find(candidate.LiftId);
             var legs = TripLegs(standingAt, candidate.Path, lift);
             if (legs.Count == 0)
@@ -596,6 +620,7 @@ namespace ChairliftCo.Runtime.Guests
         void JoinQueue(GuestRoster roster, int guestId, BuiltLift lift, double seconds, bool loop)
         {
             lift.Operation.Queue.Join(guestId, seconds);
+            _joinedAt[guestId] = seconds;
             roster.SetState(guestId, GuestState.Queueing);
             if (!loop) return;
             CompletedLoops++;
@@ -739,7 +764,11 @@ namespace ChairliftCo.Runtime.Guests
         void Boarded(LiftOperation op, LiftRider rider)
         {
             var roster = guests != null ? guests.Roster : null;
-            if (roster?.Find(rider.GuestId) != null) roster.SetState(rider.GuestId, GuestState.Riding);
+            var guest = roster?.Find(rider.GuestId);
+            if (guest == null) return;
+            roster.SetState(rider.GuestId, GuestState.Riding);
+            if (_joinedAt.Remove(guest.Id, out double joined) && _liftOf.TryGetValue(op, out var lift))
+                guest.Satisfaction.Waited(rider.Seconds, rider.Seconds - joined, guest.PatienceSeconds, lift.Name, roster.Settings.Satisfaction);
         }
 
         void Unloaded(LiftOperation op, LiftRider rider)
@@ -755,6 +784,7 @@ namespace ChairliftCo.Runtime.Guests
             if (descent == null)
             {
                 NoWayDown++;
+                guest.Satisfaction.NoWayDown(rider.Seconds, lift.Name, roster.Settings.Satisfaction);
                 roster.SetState(guest.Id, GuestState.Expected);
                 return;
             }
@@ -762,7 +792,11 @@ namespace ChairliftCo.Runtime.Guests
             guest.History.Record(choice);
             ChosenDescents++;
             LastChoice = choice;
-            if (choice.Forced) ForcedDescents++;
+            if (choice.Forced)
+            {
+                ForcedDescents++;
+                guest.Satisfaction.ForcedRun(rider.Seconds, choice.Chosen.Option.Describe(trails), guest.Skill, roster.Settings.Satisfaction);
+            }
 
             var route = descent.Route;
             var turns = turnsEnabled ? GuestTurns.For(roster.Seed, guest.Id, guest.Skill, route.WidthMeters) : GuestTurns.None;
@@ -990,6 +1024,53 @@ namespace ChairliftCo.Runtime.Guests
             if (over > 0) line += string.Format(CultureInfo.InvariantCulture, " · {0} over budget", over);
             return line + " · nothing charged";
         }
+
+        /// <summary>
+        /// "Mood      mean 81 (start 70) · 3 below 50 · runs +612.4 · new runs +80.2 · waits −84.0 (31) · hunger −40.0 (20)"
+        /// (Step 6.7): the mean satisfaction of the guests at the resort, how many are unhappy, and each driver's total over
+        /// every guest who arrived; null before anyone arrived.
+        /// </summary>
+        public string MoodLine()
+        {
+            var roster = guests != null ? guests.Roster : null;
+            if (roster == null) return null;
+            var totals = new double[GuestSatisfaction.DriverCount];
+            var counts = new int[GuestSatisfaction.DriverCount];
+            double sum = 0.0;
+            int present = 0, unhappy = 0, arrived = 0;
+            foreach (var guest in roster.Guests)
+            {
+                if (!guest.Needs.Arrived) continue;
+                arrived++;
+                var mood = guest.Satisfaction;
+                for (int d = 0; d < totals.Length; d++)
+                {
+                    totals[d] += mood.Total((SatisfactionDriver)d);
+                    counts[d] += mood.Count((SatisfactionDriver)d);
+                }
+
+                if (!GuestNeeds.Present(guest.State)) continue;
+                present++;
+                sum += mood.Score;
+                if (mood.Score < UnhappyBelow) unhappy++;
+            }
+
+            if (arrived == 0) return null;
+            string line = present > 0
+                ? string.Format(CultureInfo.InvariantCulture, "Mood      mean {0:0} (start {1:0}) · {2} below {3:0}", sum / present, roster.Settings.Satisfaction.Start, unhappy, UnhappyBelow)
+                : "Mood      nobody at the resort";
+            for (int d = 0; d < totals.Length; d++)
+            {
+                if (counts[d] == 0) continue;
+                line += " · " + GuestSatisfaction.Label((SatisfactionDriver)d) + " " + GuestSatisfaction.Points(totals[d]);
+                if (totals[d] < 0.0) line += " (" + counts[d].ToString(CultureInfo.InvariantCulture) + ")";
+            }
+
+            return line;
+        }
+
+        /// <summary>Guests below this satisfaction count as unhappy on the panel.</summary>
+        public const double UnhappyBelow = 50.0;
 
         /// <summary>One line for the panel: how many are skiing on how many trails, runs finished, how many give way and their mean speed.</summary>
         public string StatusLine()
