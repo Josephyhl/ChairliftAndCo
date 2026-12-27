@@ -7,6 +7,7 @@ using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Core.Viewing;
+using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Spatial;
 using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Terrain;
@@ -40,6 +41,8 @@ namespace ChairliftCo.Runtime.Inspection
         [SerializeField] TrailDrawingTool trailTool;
         [Tooltip("Lift placement tool whose proposal the panel shows (optional).")]
         [SerializeField] LiftPlacementTool liftTool;
+        [Tooltip("Guest roster whose counts the panel shows (optional).")]
+        [SerializeField] ResortGuests guests;
 
         /// <summary>Panel area in IMGUI coordinates (origin top-left).</summary>
         public static readonly Rect PanelArea = new Rect(12, 12, 560, 660);
@@ -90,6 +93,12 @@ namespace ChairliftCo.Runtime.Inspection
         {
             get => liftTool;
             set => liftTool = value;
+        }
+
+        public ResortGuests Guests
+        {
+            get => guests;
+            set => guests = value;
         }
 
         /// <summary>"Mode      inspect · trail [T] · lift [L]" with the active mode in capitals.</summary>
@@ -298,6 +307,12 @@ namespace ChairliftCo.Runtime.Inspection
             }
 
             if (liftTool != null && liftTool.isActiveAndEnabled) DrawBuiltLifts();
+            if (guests != null)
+            {
+                var roster = guests.Roster;
+                GUILayout.Label(roster.SummaryLine(), _style);
+                if (roster.Count > 0) GUILayout.Label(roster.MixLine(), _style);
+            }
 
             if (camera != null)
             {

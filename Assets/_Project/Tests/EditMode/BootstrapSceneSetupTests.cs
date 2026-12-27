@@ -262,6 +262,12 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(1, panels.Length);
             Assert.AreSame(view, panels[0].Terrain);
             Assert.AreSame(Managed(Active, BootstrapSceneSetup.CameraId).GetComponent<Camera>(), panels[0].ViewCamera);
+
+            // Step 5.1: the guest roster on SimulationRoot takes the terrain's seed and the panel shows it.
+            var guests = All<ChairliftCo.Runtime.Simulation.ResortGuests>(Active).Single();
+            Assert.AreSame(Managed(Active, BootstrapSceneSetup.SimulationRootId), guests.gameObject);
+            Assert.AreSame(view, guests.Terrain);
+            Assert.AreSame(guests, panels[0].Guests);
         }
 
         [Test]

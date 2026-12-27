@@ -556,6 +556,20 @@ reference; every model, palette and interface stays original (design doc §1). R
   4 m/s. Camera far clip raised to 8 km. Overcast, rain and snow clouds come with the weather system.
 - Not yet: land beyond the map (the 2 km square still ends in pale haze); post-processing.
 
+### Guest roster (`Core/Guests/GuestRoster.cs`, `Runtime/Simulation/ResortGuests.cs`)
+- Step 5.1: `GuestRoster(seed, settings)` generates guests with `Generate(count)`: ids from 1, sequential and
+  never reused (departed guests stay listed). Each guest's skill (beginner–expert) and equipment (skis or
+  snowboard) come from its own sequence `DeterministicRandom.ForItem(seed, RandomStreams.Guests, id)`, so a
+  guest is the same however the roster grows (`GuestRoster.Create(seed, id)` gives it directly); the jacket
+  color comes from the cosmetic `RandomStreams.GuestLooks` stream the same way and never shifts simulation
+  attributes. Shares are a development fixture (25/40/25/10 % skill, 30 % snowboard) until profiles (6.1).
+- Every guest is in exactly one `GuestState` (Expected, Walking, Queueing, Riding, Skiing, InService,
+  Departed); only `SetState` changes it and keeps a count per state, so totals cannot drift
+  (`RecountStates` checks them); a departed guest stays departed. `Checksum()` hashes ids and attributes.
+- `ResortGuests` on SimulationRoot creates the roster on first use from the linked terrain's seed with 100
+  expected guests (fixture until arrivals, M6–M7); the panel shows "Guests    100 · 100 expected · 0 at the
+  resort · 0 departed" and the skill/equipment mix. Setup adds it and links terrain and panel.
+
 ### Simulation clock (`Core/Simulation/SimulationClock.cs`)
 - Fixed tick, default 0.1 simulated seconds; speed default 1.0, range (0, 100]; `Pause()` stops time.
 - Bookkeeping in whole simulated nanoseconds (`long`). Each `Advance(realSeconds)` converts
@@ -595,6 +609,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Flat terrain (`HeightField.Flat`) | Generated mountain, in mesh tests only | Kept as a test fixture; no longer shown in the scene since Step 1.3 |
 | Terrain visible only in Play Mode | Edit-mode terrain preview | When an editing tool needs it (inspection works in Play Mode) |
 | Fixed-step clock with no calendar | Dates, weekends, business hours | M9 (calendar and weather) |
+| Guest roster of 100 generated up front, fixed skill and snowboard shares | Arrivals and guest profiles | M6 (profiles, 6.1), M6–M7 (arrivals) |
 | `Funds` with a plain entry list, not saved | Ledger with revenue, expenses and reports | M8 (economy), M10 (saving) |
 | Trail removal keeps the clearing and refunds nothing | Regrowth or replanting, salvage | If playtests ask for it |
 | `Assets/Scenes/SampleScene.unity` (template) | Still the only scene in Build Settings | When the bootstrap scene becomes the build entry point |
@@ -654,6 +669,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D48 | 2026-12-26 | Lifts are priced part by part from the checked line (proposed defaults: terminals $8k/$5k, towers $1k + $60/m, rope $6/m, chairs $100/seat, detachable ×2 terminals and ×1.5 chairs, $40/tree) and built all at once with Enter; one blocking reason is shown, chosen by a fixed rank rather than list order; built lifts block terminals on them or under their line | One reason ranked by what to fix first keeps the message actionable (moving a terminal off protected land is pointless while the line runs downhill); building all-or-nothing like trails keeps cash and trees consistent; with $50,000 the starter double line is just affordable and quads are a goal to save for, all editable |
 | D49 | 2026-12-26 | A built lift runs as an operation advanced by rope passes (not per-chair ticking): closing stops boarding and drains, stop holds rope and riders, removal needs an empty line; riders are a deterministic development fixture (a fixed share of seats) until guests board in M6; removal refunds nothing and keeps the line cleared | Exact passes make draining and throughput independent of frame or tick slicing, matching D46; the fixture exercises stop, resume and removal with people aboard as the step requires, and is replaced by real boarding without changing the operation; no refund keeps building a deliberate decision, like trails |
 | D50 | 2026-12-26 | Trails join lifts by recorded ends: a trail starts at a lift's top station or ends at its bottom station when its end point is within 15 m of that terminal's footprint; a loop is a chain of built trails from a lift's top station back to the same lift's bottom station through recorded merges and forks downhill of the entry, working while the lift is open | Same explicit-connection rule as junctions (D38, owner: only deliberate connections count), so the M6 graph reads loops from data instead of guessing from geometry; 15 m lets the player put the end beside the terminal without hitting its footprint; skiers never climb to a fork above where they came in; a loop is checked, not yet skied — guests and trail opening come in M5–M6 |
+| D51 | 2026-12-26 | Guests are drawn per id (`ForItem(seed, Guests, id)`), looks from a separate cosmetic stream; ids from 1 never reused; one state per guest changed only through the roster, which keeps the per-state counts | A guest stays the same whatever order or batch size the roster grows in, so later arrivals and saves (M10) cannot reshuffle existing guests; changing a jacket palette cannot change skills or results (design: cosmetic randomness never changes receipts); counting by state at the only place states change makes "never in two places" checkable at any tick |
 
 ## Package dependencies
 

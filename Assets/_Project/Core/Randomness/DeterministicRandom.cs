@@ -15,6 +15,9 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>Cosmetic sky: cloud shapes and placement (Step 2.6); never feeds simulation results.</summary>
         public const ulong Sky = 6;
+
+        /// <summary>Cosmetic guest looks: jacket colors (Step 5.1); never feeds simulation results.</summary>
+        public const ulong GuestLooks = 7;
     }
 
     /// <summary>
@@ -31,6 +34,13 @@ namespace ChairliftCo.Core.Randomness
         /// <summary>Independent stream for <paramref name="streamId"/> derived from a game seed.</summary>
         public static DeterministicRandom ForStream(int seed, ulong streamId) =>
             new DeterministicRandom(Mix(unchecked((ulong)(uint)seed) ^ Mix(streamId + 0x9E3779B97F4A7C15UL)));
+
+        /// <summary>
+        /// Independent sequence for one item (a guest id, say) of a stream: the same for that item however many
+        /// other items were drawn before it or in which order.
+        /// </summary>
+        public static DeterministicRandom ForItem(int seed, ulong streamId, ulong item) =>
+            new DeterministicRandom(Mix(unchecked((ulong)(uint)seed) ^ Mix(streamId + 0x9E3779B97F4A7C15UL)) ^ Mix(item + 0xD1B54A32D192ED03UL));
 
         public ulong NextULong()
         {

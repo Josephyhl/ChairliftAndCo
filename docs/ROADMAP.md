@@ -86,11 +86,11 @@ Milestone status: **Verified** (gate checked 2026-12-26, see PROGRESS.md) · est
 
 ## M5 · NPC movement
 
-Milestone status: **Planned** · estimate 10–18 h
+Milestone status: **In progress** · estimate 10–18 h
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
-| 5.1 | Generate a seeded guest roster | Planned |  |
+| 5.1 | Generate a seeded guest roster | Verified | `git log --grep 'Step 5.1'` |
 | 5.2 | Add miniature skiers and snowboarders | Planned |  |
 | 5.3 | Move by path distance | Planned |  |
 | 5.4 | Add varied turns | Planned |  |

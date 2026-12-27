@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M4 gate — working loop from base to summit and back via a marked run (batch)
-- **Milestone:** M4 · Chairlifts — Verified 2026-12-26 (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M5 · NPC movement — Step 5.1 "Generate a seeded guest roster"
+- **Last verified step:** M5 Step 5.1 — Generate a seeded guest roster (batch)
+- **Milestone:** M5 · NPC movement — In progress (M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Next assignment:** Step 5.2 — Add miniature skiers and snowboarders
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -73,6 +73,23 @@ the screen through the lift and trail tools, as a player would; sandbox cash, se
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 5.1 · Generate a seeded guest roster — Verified (batch) · not yet looked at in the editor
+- Acceptance: unique IDs and stable counts. `GuestRosterTests` (6): 500 guests get ids 1–500, new guests
+  continue at 501 after departures (never reused); the same seed gives the same roster (checksum) whether
+  generated at once or in pieces (1 + 99 + 0 + 200), and one guest can be created alone by id; another seed
+  differs; looks never change skills or equipment; over 10,000 guests the mix is within 2 % of the fixture
+  shares; 20,000 random state changes on 500 guests keep every per-state count equal to a recount and the
+  total at 500; a departed guest cannot come back.
+- Default seed, first guests: 1 expert skier, 2 advanced skier, 3 beginner snowboarder, 4 advanced skier,
+  5 intermediate snowboarder …; 300 guests: 75 beginner · 122 intermediate · 78 advanced · 25 expert · 81
+  on snowboards.
+- Scene: setup added `ResortGuests` to SimulationRoot and linked the terrain (seed) and panel
+  ("SimulationRoot: added ResortGuests, linked guest roster"); a second run is up to date;
+  `BootstrapSceneSetupTests` checks the links.
+- `tools/verify.sh setup all`: EditMode 538/538, PlayMode 5/5, build OK, 0 warnings. No renders: this step
+  is data only (the panel is IMGUI, not drawn in batch).
+- D51. Not in this step: guest figures (5.2), movement (5.3+), profiles and budgets (6.1), arrivals.
 
 ### M4 gate · Working loop via a marked run — Verified (batch) · not yet looked at in the editor
 - `M4GateTests` (2) and `LiftLoopTests` (4): see the gate table above. Trails now record lift-station ends

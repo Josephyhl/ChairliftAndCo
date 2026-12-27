@@ -144,6 +144,7 @@ namespace ChairliftCo.Editor.Setup
             EnsurePickingMode(scene, result);
             EnsureTrailTool(scene, result);
             EnsureLiftTool(scene, result);
+            EnsureGuestLinks(scene, result);
             CheckAudioListeners(scene, result);
 
             if (result.Changed)
@@ -273,6 +274,30 @@ namespace ChairliftCo.Editor.Setup
             var go = EnsureObject(scene, SimulationRootId, SimulationRootName, result, out bool createdObject);
             EnsureComponent<SimulationClockDriver>(go, createdObject, result, out _);
             EnsureComponent<ResortFunds>(go, createdObject, result, out _);
+            EnsureComponent<ResortGuests>(go, createdObject, result, out _);
+        }
+
+        /// <summary>Links the guest roster to the terrain (its seed) and the panel to the roster (Step 5.1).</summary>
+        static void EnsureGuestLinks(Scene scene, BootstrapSetupResult result)
+        {
+            var simulationRoot = EnsureObject(scene, SimulationRootId, SimulationRootName, result, out _);
+            var terrainObject = EnsureObject(scene, TerrainId, TerrainName, result, out _);
+            var guests = simulationRoot.GetComponent<ResortGuests>();
+            if (guests == null) return;
+            var serialized = new SerializedObject(guests);
+            bool linked = LinkIfEmpty(serialized, "terrain", terrainObject.GetComponent<TerrainView>());
+            if (linked) serialized.ApplyModifiedPropertiesWithoutUndo();
+            var panel = terrainObject.GetComponent<TerrainInspectionPanel>();
+            bool panelLinked = false;
+            if (panel != null)
+            {
+                var panelSerialized = new SerializedObject(panel);
+                panelLinked = LinkIfEmpty(panelSerialized, "guests", guests);
+                if (panelLinked) panelSerialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            bool fresh = result.Created.Contains(TerrainName) || result.Created.Contains(SimulationRootName);
+            if ((linked || panelLinked) && !fresh) result.Repaired.Add($"{simulationRoot.name}: linked guest roster");
         }
 
         static void EnsureTerrain(Scene scene, BootstrapSetupResult result)
