@@ -2,11 +2,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Routing;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Terrain;
+using ChairliftCo.Runtime.Vegetation;
 using UnityEngine;
 
 namespace ChairliftCo.Runtime.Guests
@@ -76,6 +78,9 @@ namespace ChairliftCo.Runtime.Guests
         readonly Dictionary<int, int> _loops = new Dictionary<int, int>();
         readonly List<int> _scratch = new List<int>();
         readonly List<BuiltLift> _liftScratch = new List<BuiltLift>();
+        readonly ResortGraphCache _graphs = new ResortGraphCache();
+        readonly Dictionary<int, List<RunOption>> _optionsFromTop = new Dictionary<int, List<RunOption>>();
+        int _optionsVersion = -1;
         Riders _riders;
         GuestMovement _movement;
         GuestFiguresView _view;
@@ -125,8 +130,74 @@ namespace ChairliftCo.Runtime.Guests
         /// <summary>Descents that ended away from any lift (the guest went back to the expected pool).</summary>
         public int LeftTheTrails { get; private set; }
 
-        /// <summary>Guests who unloaded at a top station with no run from it (back to the expected pool).</summary>
+        /// <summary>Guests who unloaded at a top station with no way down from it (back to the expected pool).</summary>
         public int NoWayDown { get; private set; }
+
+        /// <summary>Descents taken although none was suitable for the guest's skill (Step 6.4).</summary>
+        public int ForcedDescents { get; private set; }
+
+        /// <summary>Ways down chosen at top stations (Step 6.4).</summary>
+        public int ChosenDescents { get; private set; }
+
+        /// <summary>The latest run choice of any guest, or null.</summary>
+        public RunChoice LastChoice { get; private set; }
+
+        /// <summary>
+        /// "Runs      312 chosen · 0 forced · last: guest 12 (intermediate) Ridgeline → Pine Hollow to Lift 1 bottom
+        /// station (best of 9 suitable; 4 too hard)", or null before lifts carry guests.
+        /// </summary>
+        public string ChoiceLine()
+        {
+            if (!LiftsCarryGuests) return null;
+            string last = "";
+            if (LastChoice != null)
+            {
+                var guest = guests != null ? guests.Roster.Find(LastChoice.GuestId) : null;
+                last = string.Format(CultureInfo.InvariantCulture, " · last: guest {0}{1} {2}", LastChoice.GuestId,
+                    guest != null ? " (" + guest.Skill.ToString().ToLowerInvariant() + ")" : "", LastChoice.Describe(trailTool != null ? trailTool.Network : null));
+            }
+
+            return string.Format(CultureInfo.InvariantCulture, "Runs      {0} chosen · {1} forced{2}", ChosenDescents, ForcedDescents, last);
+        }
+
+        /// <summary>The resort graph of the built trails and lifts (Step 6.2), rebuilt only when they change.</summary>
+        public ResortGraph Graph
+        {
+            get
+            {
+                var forest = terrain != null ? terrain.GetComponent<ForestView>() : null;
+                var pad = forest != null && forest.StarterSites != null ? forest.StarterSites.Base.Pad : (MapRect?)null;
+                return _graphs.Get(trailTool != null ? trailTool.Network : null, liftTool != null ? liftTool.Lifts : null, pad);
+            }
+        }
+
+        /// <summary>The ways down from a lift's top station (Step 6.4), listed once per graph.</summary>
+        public IReadOnlyList<RunOption> OptionsFromTop(int liftId)
+        {
+            var graph = Graph;
+            if (_optionsVersion != _graphs.Version)
+            {
+                _optionsFromTop.Clear();
+                _optionsVersion = _graphs.Version;
+            }
+
+            if (!_optionsFromTop.TryGetValue(liftId, out var options))
+            {
+                options = RunOptions.From(graph, graph.LiftTop(liftId), trailTool != null ? trailTool.Network : null);
+                _optionsFromTop[liftId] = options;
+            }
+
+            return options;
+        }
+
+        /// <summary>The easiest hardest difficulty among the ways down from a lift's top, or null with none.</summary>
+        DifficultyLevel? EasiestFromTop(int liftId)
+        {
+            DifficultyLevel? easiest = null;
+            foreach (var o in OptionsFromTop(liftId))
+                if (easiest == null || o.Hardest < easiest) easiest = o.Hardest;
+            return easiest;
+        }
 
         /// <summary>The descent guest's route belongs to, or null (a trail-loop run).</summary>
         public GuestDescent DescentOf(GuestRoute route) => route != null && _descents.TryGetValue(route, out var d) ? d : null;
@@ -264,17 +335,21 @@ namespace ChairliftCo.Runtime.Guests
             }
         }
 
-        /// <summary>Development arrivals: the next expected guest joins each open lift with a run from its top, one per spacing.</summary>
+        /// <summary>
+        /// Development arrivals: each open lift with a way down from its top takes the next expected guest who can
+        /// ski one of them (Step 6.4: beginners do not go up a lift with only harder runs), one per spacing.
+        /// </summary>
         void ArriveAtLifts(GuestRoster roster, double seconds)
         {
-            var trails = trailTool != null ? trailTool.Network : null;
             foreach (var lift in liftTool.Lifts.Lifts)
             {
                 if (lift.Operation.State != LiftState.Open) continue;
                 if (_lastLiftArrival.TryGetValue(lift, out double last) && seconds - last < departureSpacingSeconds - 1e-9) continue;
-                if (GuestDescents.RunsFrom(lift, trails).Count == 0) continue;
-                var guest = NextExpected(roster);
-                if (guest == null) return;
+                var easiest = EasiestFromTop(lift.Id);
+                if (easiest == null) continue;
+                if (roster.CountIn(GuestState.Expected) == 0) return;
+                var guest = NextExpected(roster, easiest.Value);
+                if (guest == null) continue;
                 lift.Operation.Queue.Join(guest.Id, seconds);
                 roster.SetState(guest.Id, GuestState.Queueing);
                 _lastLiftArrival[lift] = seconds;
@@ -294,13 +369,20 @@ namespace ChairliftCo.Runtime.Guests
             if (guest == null || !_liftOf.TryGetValue(op, out var lift)) return;
             int ride = _rides.TryGetValue(guest.Id, out int n) ? n + 1 : 1;
             _rides[guest.Id] = ride;
-            var descent = GuestDescents.Plan(lift, trailTool != null ? trailTool.Network : null, liftTool.Lifts, terrain != null ? terrain.Query : null, roster.Seed, guest.Id, ride);
+            var trails = trailTool != null ? trailTool.Network : null;
+            var choice = RunChooser.Choose(guest, OptionsFromTop(lift.Id), roster.Seed, ride, Graph.LiftTop(lift.Id));
+            var descent = choice != null ? GuestDescents.FromOption(lift, choice.Chosen.Option, trails, liftTool.Lifts, terrain != null ? terrain.Query : null) : null;
             if (descent == null)
             {
                 NoWayDown++;
                 roster.SetState(guest.Id, GuestState.Expected);
                 return;
             }
+
+            guest.History.Record(choice);
+            ChosenDescents++;
+            LastChoice = choice;
+            if (choice.Forced) ForcedDescents++;
 
             var route = descent.Route;
             var turns = turnsEnabled ? GuestTurns.For(roster.Seed, guest.Id, guest.Skill, route.WidthMeters) : GuestTurns.None;
@@ -471,6 +553,14 @@ namespace ChairliftCo.Runtime.Guests
                 _onRoute[route] = count + 1;
                 _lastDeparture[route] = now;
             }
+        }
+
+        /// <summary>The first expected guest (by id) who skis runs up to <paramref name="hardest"/>, or null.</summary>
+        Guest NextExpected(GuestRoster roster, DifficultyLevel hardest)
+        {
+            foreach (var guest in roster.Guests)
+                if (guest.State == GuestState.Expected && !Movement.IsMoving(guest.Id) && SkillComfort.CanSki(guest.Skill, hardest)) return guest;
+            return null;
         }
 
         Guest NextExpected(GuestRoster roster)

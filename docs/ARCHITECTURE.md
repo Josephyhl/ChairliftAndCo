@@ -686,17 +686,13 @@ reference; every model, palette and interface stays original (design doc §1). R
   guest per seat (`GuestOnSeat`, `TryFindRider`); the listener hears every `Boarded` and `Unloaded`
   (`LiftRider`: guest, exact pass time, chair, seat). Closing stops boarding, the queue waits; riders still
   unload and are heard.
-- Descents (D60, `GuestDescents.Plan`): from the lift's top station, a run chosen evenly among the trails
-  starting there, then along the trail: each fork passed is taken with probability 0.5, a merge continues on
-  the joined trail from the junction; it ends where a trail ends at a lift's bottom station (the guest joins
-  that lift's queue) or anywhere else (the guest goes back to the expected pool). Draws come from
-  `RandomStreams.GuestRoutes` per guest and ride number. A cycle guard refuses coming back onto a trail
-  above where the descent left it (a shortcut rejoining lower down is fine) and caps a descent at 32 trails.
-  The route is one polyline: unload anchor, exit anchor, each trail piece, then the next lift's entry
+- Descents: since Step 6.4 (D64, replacing the 5.9 seeded draw of D60) the guest chooses a way down
+  (`RunChooser`, see "Run choice") and `GuestDescents.FromOption` turns it into legs, one per stretch of a
+  trail, ending at the destination lift's queue (null lift at the base). The route is one polyline: unload anchor, exit anchor, each trail piece, then the next lift's entry
   anchor; ground elevation at every point; turns bounded by the narrowest trail.
 - `GuestTraffic` with a lift tool and at least one lift: each tick, every lift runs to the tick's end (on
-  the clock's time), expected guests join the queue of each open lift with a run from its top (one per
-  `DepartureSpacingSeconds`, development arrivals), guests move, and arrivals at the end of a route are
+  the clock's time), each open lift with a way down from its top takes the next expected guest who can ski
+  one of them (one per `DepartureSpacingSeconds`, development arrivals), guests move, and arrivals at the end of a route are
   taken in order of exact time, then guest id, before joining a queue. Boarding sets Riding, unloading
   starts the descent (Skiing). Lifts advanced by the lift tool each frame to the interpolated time see the
   same queues, so results do not depend on the frame rate (tested at 30 and 144 fps). Queued guests stand
@@ -738,6 +734,32 @@ reference; every model, palette and interface stays original (design doc §1). R
   lifts only), `TrailsUpTo(trails, level)` (trail edges rated that level or easier), `Both(a, b)`.
 - Not yet used by guests: 5.9 descents still walk the trail ends themselves; run choice (6.4) moves onto
   the graph.
+
+### Run choice (Step 6.4: `Core/Routing/RunChoice.cs`, `Core/Guests/GuestHistory.cs`)
+- D64: `SkillComfort.Hardest(skill)`: beginners ski green, intermediates up to blue, advanced up to black,
+  experts anything. `Preference(skill, level)` (green, blue, black, double black): beginner 1/0/0/0,
+  intermediate 0.6/1/0/0, advanced 0.3/0.8/1/0, expert 0.15/0.5/0.9/1.
+- `RunOptions.From(graph, start, trails)`: every way down from a place along trail edges, depth first by
+  edge index, each ending at a lift's bottom station or the base (ways into open terrain or a station site
+  without a lift are not options); at most 256 options of 64 pieces. `RunOption`: pieces, piece levels,
+  destination, `Hardest` (and its first trail), trail ids, meters, `Describe` ("Ridgeline → Cascade → Pine
+  Hollow to Lift 1 bottom station"). The demo has 2, 22, 10, 2 and 2 ways down from Lifts 1–5.
+- `RunChooser.Choose(guest, options, seed, decision, from)`: an option with a run harder than the guest's
+  skill is rejected ("too hard: black on Headwall"); the others score preference (length-weighted liking)
+  + 0.6 × variety × novelty (share of meters on trails not skied today) + 0.3 × a draw from
+  `RandomStreams.GuestRoutes` per guest and decision (drawn for every option in order, so the draws never
+  depend on which are suitable); the highest wins, ties to the earlier option. With nothing suitable the
+  guest takes the easiest way (lowest hardest level, then fewest meters at it, then shortest) and the choice
+  is `Forced`. `RunChoice` keeps every option's score or rejection, the chosen one and `Describe` ("…
+  (best of 9 suitable; 4 too hard)") for the guest inspector (6.9).
+- `Guest.History` (`GuestHistory`): runs per trail (each trail once per descent), descents, forced descents
+  and the last choice. `GuestTraffic` lists the options from each lift top once per graph
+  (`OptionsFromTop`, graph from a `ResortGraphCache` shared with the panel), chooses at unloading
+  (`ChosenDescents`, `ForcedDescents`, `LastChoice`) and shows "Runs      630 chosen · 0 forced · last: guest
+  49 (intermediate) Easy Street to Lift 4 bottom station (best of 2 suitable)" in the panel.
+- Not yet: travel time and expected queues (6.5) and needs (6.6) in the score; at a lift's bottom the guest
+  still queues for that lift, so guests keep drifting to the small lifts whose runs return to themselves
+  until 6.5 lets them walk to another lift.
 
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
@@ -894,6 +916,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D61 | 2026-12-27 | Guests are drawn from four profiles (first-timer, day visitor, passholder, enthusiast), each with its own skill weights, snowboard, pass and own-gear shares, a triangular budget range in whole $5 and even patience and variety ranges; the profile is the first draw of the guest's own sequence | The design asks for beginners who favor gentle runs, experts who value variety and passholders who still buy lunch or rent; profiles keep those links (a first-timer rents and holds no pass) that independent draws would break, while settings stay plain data that tests check over 20,000 guests; a triangular budget puts most guests near the middle without long tails, and drawing the profile first keeps each guest independent of how the roster grew |
 | D62 | 2026-12-27 | The resort graph has the base, lift stations, trail junctions, station sites and open trail ends as nodes and lift rides, trail pieces and walks as directed edges; trails split only where another trail starts or ends on them; walks join the base with lift bottoms within 400 m of the base pad and stations of different lifts within 60 m | The design asks for directed edges with intersections only at intentional junctions; deriving junction nodes from `TrailEnd`s alone means crossing lines can never connect; a junction at a trail's end is that end, so forks at a start never make zero-length pieces; on the demo the Summit Express and West Ridge Quad bottoms lie 211 m and 346 m from the pad, and a shorter base walk would leave arriving guests unable to reach the summit, while real base areas span a few hundred meters; player-built paths can replace the distance rule in M7 |
 | D63 | 2026-12-27 | Reachability is two sweeps over the allowed edges, forward from the start and backward from the goal; a lift or trail is cut off when its start is unreachable or its end does not lead back, and is reported with the place where guests would be stranded; filtered-out lifts and trails are not reported themselves; shortest routes use Dijkstra over meters with ties by node index | Two sweeps answer every "can a guest get there and back" question for one filter in linear time, so skill groups and closures are checked the same way; naming the exit and the reason tells the player what to build; reporting a closed lift or a black run for beginners would flood the list with intended exclusions; meters are a stand-in for travel time until run choice (6.4) and waits (6.5) supply costs |
+| D64 | 2026-12-27 | Run choice: every way down from a lift top to a lift bottom or the base is an option; options with a run above the guest's skill (green, blue, black, any) are rejected; the rest score length-weighted liking of their difficulties + 0.6 × variety × the share not yet skied today + 0.3 × a seeded draw per guest and decision; with nothing suitable the easiest way is taken and marked forced; arrivals send a guest only up a lift with a way down they can ski. Replaces D60 | Judging the whole way down, not the first trail, is what rejects a blue that ends in a black; the liking table makes beginners keep to green, intermediates favour blue and experts black, and variety times novelty makes enthusiasts spread over runs while loyal guests repeat favourites; the draw keeps similar guests from all taking the same run; forcing the easiest way rather than stranding keeps every guest accounted for and gives 6.7 a reason to deduct; filtering at arrival keeps forced descents at 0 on the demo |
 
 ## Package dependencies
 

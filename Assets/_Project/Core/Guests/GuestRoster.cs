@@ -38,8 +38,8 @@ namespace ChairliftCo.Core.Guests
     }
 
     /// <summary>
-    /// One guest: a stable id and the attributes drawn for it from the seed and its profile (Step 6.1). Hunger,
-    /// energy and the visit history change during the day and arrive with Steps 6.4–6.7.
+    /// One guest: a stable id and the attributes drawn for it from the seed and its profile (Step 6.1), and its
+    /// history of the day (6.4). Hunger and energy change during the day and arrive with Step 6.6.
     /// </summary>
     public sealed class Guest
     {
@@ -86,6 +86,9 @@ namespace ChairliftCo.Core.Guests
 
         /// <summary>Jacket color index into <see cref="GuestRosterSettings.JacketCount"/> colors (cosmetic stream).</summary>
         public int Jacket { get; }
+
+        /// <summary>What the guest has done today: trails skied and the last run choice (Step 6.4).</summary>
+        public GuestHistory History { get; } = new GuestHistory();
 
         /// <summary>Change it through <see cref="GuestRoster.SetState"/>, which keeps the counts.</summary>
         public GuestState State { get; internal set; } = GuestState.Expected;

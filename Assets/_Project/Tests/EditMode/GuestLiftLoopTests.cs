@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Routing;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Trails;
 using NUnit.Framework;
@@ -32,18 +33,25 @@ namespace ChairliftCo.Tests.EditMode
             _demo = new DemoResortFixture();
             var trails = _demo.Trails.Network;
             var lifts = _demo.Lifts.Lifts;
+            var traffic = _demo.Traffic;
             var used = new HashSet<int>();
             var ends = new Dictionary<string, int>();
             foreach (var lift in lifts.Lifts)
             {
                 var unload = lift.Report.UpperStation.Value.Find(StationAnchorKind.Unload).Value.Point;
-                for (int guest = 1; guest <= 60; guest++)
+                var options = traffic.OptionsFromTop(lift.Id);
+                for (int guest = 1; guest <= 200; guest++)
                 for (int ride = 1; ride <= 3; ride++)
                 {
-                    var d = GuestDescents.Plan(lift, trails, lifts, _demo.View.Query, 7, guest, ride);
+                    var who = GuestRoster.Create(7, guest);
+                    var choice = RunChooser.Choose(who, options, 7, ride);
+                    Assert.IsNotNull(choice, $"{lift.Name} has ways down from its top");
+                    Assert.AreEqual(choice.Forced, choice.SuitableCount == 0, "forced only when nothing suits");
+                    if (!choice.Forced) Assert.IsTrue(SkillComfort.CanSki(who.Skill, choice.Chosen.Option.Hardest), $"{who}: suitable");
+                    var d = GuestDescents.FromOption(lift, choice.Chosen.Option, trails, lifts, _demo.View.Query);
                     Assert.IsNotNull(d, $"{lift.Name} has runs from its top");
                     Assert.IsNotNull(d.ToLift, $"{lift.Name} guest {guest} ride {ride}: every demo run leads to a lift ({string.Join(" → ", d.Legs.Select(l => l.Trail.Name))})");
-                    var again = GuestDescents.Plan(lift, trails, lifts, _demo.View.Query, 7, guest, ride);
+                    var again = GuestDescents.FromOption(lift, RunChooser.Choose(who, options, 7, ride).Chosen.Option, trails, lifts, _demo.View.Query);
                     CollectionAssert.AreEqual(d.Legs.Select(l => (l.Trail.Id, l.FromMeters, l.ToMeters)), again.Legs.Select(l => (l.Trail.Id, l.FromMeters, l.ToMeters)), "the same draw gives the same descent");
 
                     // Starts at the unload point, ends at the next lift's queue entry, with no jumps on the way.
@@ -131,6 +139,15 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(0, roster.CountIn(GuestState.Expected), "everyone arrived and nobody left the trails");
             Assert.AreEqual(0, traffic.LeftTheTrails, "no descent ended away from a lift");
             Assert.AreEqual(0, traffic.NoWayDown);
+
+            // Step 6.4 in the game: every descent was suitable, and nobody skied a run beyond their skill.
+            Assert.AreEqual(0, traffic.ForcedDescents, "arrivals send guests only up lifts with a way down they can ski");
+            Assert.AreEqual(traffic.ChosenDescents, roster.Guests.Sum(g => g.History.Descents));
+            foreach (var g in roster.Guests)
+            foreach (var trail in _demo.Trails.Network.Trails)
+                if (g.History.RunsOn(trail.Id) > 0)
+                    Assert.IsTrue(SkillComfort.CanSki(g.Skill, trail.Difficulty.Level), $"{g} skied {trail.Name} ({trail.Difficulty.Level})");
+            TestContext.WriteLine(traffic.ChoiceLine());
             Assert.GreaterOrEqual(loops.Min(), 3, "every guest completed at least three loops");
             foreach (var lift in lifts) Assert.Greater(lift.Operation.Queue.TotalBoarded, 0, $"{lift.Name} carried guests");
             StringAssert.StartsWith("Lifts     ", traffic.LiftStatusLine());

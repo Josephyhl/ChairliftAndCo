@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M6 Step 6.3 — Find reachable paths (batch)
+- **Last verified step:** M6 Step 6.4 — Select suitable runs (batch)
 - **Milestone:** M6 · Decisions and routing — In progress (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 6.4 — Select suitable runs (owner, 2026-12-27: guest movement is not the focus; the 5.10 trials moved to M13)
+- **Next assignment:** Step 6.5 — Estimate waits and choose alternatives (owner, 2026-12-27: guest movement is not the focus; the 5.10 trials moved to M13)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -87,6 +87,30 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 6.4 · Select suitable runs — Verified (batch) · not yet looked at in the editor
+- Run choice (D64, replaces the 5.9 draw D60): every way down from a lift top is an option; options with a
+  run above the guest's skill are rejected; the rest are scored by liking of their difficulties, novelty
+  times variety and a small seeded draw; nothing suitable → the easiest way, marked forced. Guests keep a
+  history of trails skied and their last choice; arrivals send guests only up lifts they can ski down.
+- Acceptance (beginners reject expert-only descents): `RunChoiceTests`. On a hand-made hill with a green, a
+  blue, a black shortcut off the blue and a black-only run (and a dead end that is no option): 400 guests
+  of each skill × 3 decisions — beginners took Green Way 1,200 times out of 1,200 and rejected "too hard:
+  blue on Blue Run", "too hard: black on Black Chute" and "too hard: black on Cliffs"; intermediates never
+  black (Blue Run 1,027, Green Way 173); advanced and experts mostly black (1,125 and 1,186 of 1,200).
+  Experts' first choice is mostly Cliffs; after one run on it, 0 of 300 variety seekers and 272 of 300 loyal
+  experts ski it again. With only a black and a blue, a beginner is forced onto the blue. The same guest,
+  decision and seed give the same choice.
+- On the demo resort (2,000 guests): beginners are forced exactly at the lifts with no green way down
+  (Lifts 1–3), never at Lifts 4–5; intermediates never take black; at the summit 241 of 242 experts and 487 of
+  571 advanced take a way with black on it. Descents from every lift for 200 guests × 3 rides all run over
+  recorded merges and forks to a lift queue, cover every trail and repeat exactly.
+- In the game (one hour, 60 guests): 630 descents chosen, 0 forced, nobody skied a run above their skill;
+  607 loops, each guest 6–18, no guest lost, counts conserved every tick; arrivals identical at 30 and
+  144 fps.
+- Known: at a lift bottom the guest still queues for that lift, so guests drift to the small lifts whose
+  runs return to themselves (Summit Express 26 boardings in the hour); 6.5 adds walking to another lift by
+  expected wait. The panel shows the "Runs" line with the last choice.
 
 ### 6.3 · Find reachable paths — Verified (batch) · not yet looked at in the editor
 - `ResortReach` and `ResortPaths` (D63): where guests can get to from a start, which places lead back to a

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ChairliftCo.Core.Lifts;
-using ChairliftCo.Core.Randomness;
+using ChairliftCo.Core.Routing;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
@@ -24,10 +24,10 @@ namespace ChairliftCo.Core.Guests
     }
 
     /// <summary>
-    /// The way down a guest takes after unloading a lift (Step 5.9): from the unload point past the exit to a
-    /// trail starting at the lift's top station, along that trail, onto the trail it merges into and down any
-    /// fork it chooses, until a trail ends at a lift's bottom station (the guest walks on to that lift's queue
-    /// entry) or ends anywhere else (the guest leaves the trails). <see cref="Route"/> is one polyline over all
+    /// The way down a guest takes after unloading a lift (Step 5.9; chosen by skill and preference since 6.4):
+    /// from the unload point past the exit to a trail starting at the lift's top station, along the trails of
+    /// the chosen option through its merges and forks, to the lift's bottom station where it ends (the guest
+    /// walks on to that lift's queue entry), or to the base. <see cref="Route"/> is one polyline over all
     /// of it, with the ground elevation, for <see cref="GuestMovement"/>.
     /// </summary>
     public sealed class GuestDescent
@@ -58,15 +58,9 @@ namespace ChairliftCo.Core.Guests
         }
     }
 
-    /// <summary>Plans descents over the built trails (Step 5.9).</summary>
+    /// <summary>Turns chosen ways down into descents over the built trails (Steps 5.9, 6.4).</summary>
     public static class GuestDescents
     {
-        /// <summary>Share of guests who take a fork they pass (development choice until M6 picks runs by skill and preference).</summary>
-        public const double ForkShare = 0.5;
-
-        /// <summary>At most this many trails in one descent (protects against junction cycles).</summary>
-        public const int MaxLegs = 32;
-
         /// <summary>Trails that start at <paramref name="lift"/>'s top station, by id.</summary>
         public static List<BuiltTrail> RunsFrom(BuiltLift lift, TrailNetwork trails)
         {
@@ -79,78 +73,35 @@ namespace ChairliftCo.Core.Guests
         }
 
         /// <summary>
-        /// The descent guest <paramref name="guestId"/> takes on its <paramref name="rideNumber"/>-th unloading of
-        /// <paramref name="lift"/>, drawn from the seed: a run from the top station chosen evenly, then each fork
-        /// passed taken with <see cref="ForkShare"/>. Null when no trail starts at the top station.
+        /// The descent for a chosen way down (Step 6.4) from <paramref name="lift"/>'s top: the option's trail pieces
+        /// joined into one leg per stretch of a trail, ending at the queue of the lift at its destination (null at
+        /// the base). Null when the option has no pieces or names a trail that is gone.
         /// </summary>
-        public static GuestDescent Plan(BuiltLift lift, TrailNetwork trails, LiftNetwork lifts, TerrainQuery terrain, int seed, int guestId, int rideNumber)
+        public static GuestDescent FromOption(BuiltLift lift, RunOption option, TrailNetwork trails, LiftNetwork lifts, TerrainQuery terrain)
         {
             if (lift == null) throw new ArgumentNullException(nameof(lift));
-            var runs = RunsFrom(lift, trails);
-            if (runs.Count == 0) return null;
-            ulong item = ((ulong)(uint)guestId << 32) | (uint)rideNumber;
-            var random = DeterministicRandom.ForItem(seed, RandomStreams.GuestRoutes, item);
-
+            if (option == null || option.Pieces.Count == 0 || trails == null) return null;
             var legs = new List<DescentLeg>();
-            var trail = runs[Math.Min(runs.Count - 1, (int)(random.NextDouble() * runs.Count))];
-            double from = 0.0;
-            BuiltLift toLift = null;
-            // How far down each trail the descent has been: coming back onto a trail below that (a shortcut that
-            // rejoins it) is fine; coming back above it would ski the same snow again (a junction cycle).
-            var reached = new Dictionary<int, double>();
-            while (trail != null && legs.Count < MaxLegs)
+            int i = 0;
+            while (i < option.Pieces.Count)
             {
-                if (reached.TryGetValue(trail.Id, out double below) && from < below - 1e-6) break;
-                double length = CenterlineLength(trail.Centerline);
-
-                // Forks passed downhill of where the guest came in, nearest first; each taken with ForkShare.
-                BuiltTrail fork = null;
-                double forkAt = 0.0;
-                foreach (var (candidate, at) in ForksOf(trail, trails, from))
+                var first = option.Pieces[i];
+                var trail = trails.Find(first.TrailId);
+                if (trail == null) return null;
+                double to = first.ToMeters;
+                int j = i + 1;
+                while (j < option.Pieces.Count && option.Pieces[j].TrailId == first.TrailId && Math.Abs(option.Pieces[j].FromMeters - to) < 1e-6)
                 {
-                    if (random.NextDouble() >= ForkShare) continue;
-                    fork = candidate;
-                    forkAt = at;
-                    break;
+                    to = option.Pieces[j].ToMeters;
+                    j++;
                 }
 
-                if (fork != null)
-                {
-                    legs.Add(new DescentLeg(trail, from, Math.Min(forkAt, length)));
-                    reached[trail.Id] = Math.Min(forkAt, length);
-                    trail = fork;
-                    from = 0.0;
-                    continue;
-                }
-
-                legs.Add(new DescentLeg(trail, from, length));
-                reached[trail.Id] = length;
-                var end = trail.End;
-                if (end.Kind == TrailEndKind.Trail)
-                {
-                    var next = trails.Find(end.TrailId);
-                    if (next == null) break;
-                    trail = next;
-                    from = end.DistanceMeters;
-                    continue;
-                }
-
-                if (end.Kind == TrailEndKind.Lift && !end.IsUpperStation) toLift = lifts?.Find(end.LiftId);
-                break;
+                legs.Add(new DescentLeg(trail, first.FromMeters, to));
+                i = j;
             }
 
+            var toLift = option.Destination.Kind == ResortNodeKind.LiftBottom ? lifts?.Find(option.Destination.LiftId) : null;
             return new GuestDescent(lift, legs, toLift, BuildRoute(lift, legs, toLift, terrain));
-        }
-
-        /// <summary>Trails forking from <paramref name="trail"/> beyond <paramref name="fromMeters"/>, nearest first (ties by id).</summary>
-        static List<(BuiltTrail trail, double at)> ForksOf(BuiltTrail trail, TrailNetwork trails, double fromMeters)
-        {
-            var forks = new List<(BuiltTrail, double)>();
-            foreach (var t in trails.Trails)
-                if (t.Start.Kind == TrailEndKind.Trail && t.Start.TrailId == trail.Id && t.Start.DistanceMeters > fromMeters + 1e-6)
-                    forks.Add((t, t.Start.DistanceMeters));
-            forks.Sort((a, b) => a.Item2 != b.Item2 ? a.Item2.CompareTo(b.Item2) : a.Item1.Id.CompareTo(b.Item1.Id));
-            return forks;
         }
 
         static GuestRoute BuildRoute(BuiltLift lift, List<DescentLeg> legs, BuiltLift toLift, TerrainQuery terrain)

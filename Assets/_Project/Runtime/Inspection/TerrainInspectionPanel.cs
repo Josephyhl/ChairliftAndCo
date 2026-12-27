@@ -343,6 +343,8 @@ namespace ChairliftCo.Runtime.Inspection
                 GUILayout.Label(traffic.StatusLine(), _style);
                 string lifts = traffic.LiftStatusLine();
                 if (lifts != null) GUILayout.Label(lifts, _style);
+                string runs = traffic.ChoiceLine();
+                if (runs != null) GUILayout.Label(runs, _style);
             }
 
             if (camera != null)
@@ -374,24 +376,14 @@ namespace ChairliftCo.Runtime.Inspection
             UpdateTyping(typingField);
         }
 
-        ResortGraph _graph;
-        (int, int, int, int) _graphKey;
+        readonly ResortGraphCache _graphs = new ResortGraphCache();
 
         /// <summary>The resort graph of the built trails and lifts (Step 6.2), rebuilt only when either network changes.</summary>
         ResortGraph Graph()
         {
-            var trails = trailTool.Network;
-            var lifts = liftTool.Lifts;
-            var key = (trails.Count, trails.NextId, lifts.Count, lifts.PeekId());
-            if (_graph == null || key != _graphKey)
-            {
-                var forest = terrain != null ? terrain.GetComponent<ForestView>() : null;
-                var pad = forest != null && forest.StarterSites != null ? forest.StarterSites.Base.Pad : (MapRect?)null;
-                _graph = ResortGraph.Build(trails, lifts, pad);
-                _graphKey = key;
-            }
-
-            return _graph;
+            var forest = terrain != null ? terrain.GetComponent<ForestView>() : null;
+            var pad = forest != null && forest.StarterSites != null ? forest.StarterSites.Base.Pad : (MapRect?)null;
+            return _graphs.Get(trailTool.Network, liftTool.Lifts, pad);
         }
 
         /// <summary>Keyboard focus: Enter or Escape leaves a name field, a click outside the panel too.</summary>
