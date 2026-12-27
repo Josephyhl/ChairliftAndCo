@@ -403,6 +403,15 @@ reference; every model, palette and interface stays original (design doc §1). R
   pointer); an anchor off the map is an error, an exit steeper than 30° a warning. The view draws each
   station's corner posts, roof outline and bullwheel, and each anchor as a post with a ring and a facing
   arrow (entry cyan, exit magenta, load/unload white); the panel adds a stations line.
+- Chairs (Step 4.6, `Core/Lifts/LiftChairs.cs`, `Runtime/Construction/ChairMeshFactory.cs`): a `LiftPreset`
+  names the model (seats, line speed, dispatch interval, detachable); chair spacing is speed × interval.
+  `ChairLayout.For(seats)` (1–8) lists the boxes of one chair in its own frame (grip at the origin, +z the
+  way riders face): hanger, two frame bars, footrest, and one seat cushion and back per rider, 0.58 m apart.
+  `LiftChairSet.Place(loop, preset)` spreads `floor(loop / spacing)` chairs evenly around the whole loop and
+  gives each a `ChairPose` (distance, grip point and height, heading, cable part). `ChairMeshFactory` turns a
+  layout into one vertex-colored mesh (red seats, grey metal) for the faceted shader; the view keeps one
+  mesh per seat count and a pool of chair renderers. The tool's preset defaults to the fixed quad and C
+  cycles it; the panel adds a chairs line (model, speed, interval, spacing, chair and seat counts).
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -586,6 +595,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D42 | 2026-12-26 | Towers are placed automatically by a greedy rule (farthest clear span, lowest working height, one raise when stuck) under 100 m span and 8–20 m height limits; a line they cannot carry is an error, ridges they carry become info | Keeps the player on terminal choice (the design's "preview towers") with a predictable, testable layout; limits are editable game rules; greedy can miss a layout a search would find on extreme terrain, which shows as an error naming the spot, not a bad line |
 | D43 | 2026-12-26 | One closed haul-rope loop: up strand on the right looking uphill, down strand on the left, 5 m gauge, horizontal half turns of radius 2.5 m at the terminal line height; parabolic sag of 2 % of the span, kept clear by tower placement (standard 10 m towers, 5 m clearance right at the terminals) | One list of points around the loop is what chairs (4.6–4.7) will travel along; continuity is checkable at both turns; sag and both strands are included in the clearance guarantee instead of being checked after the fact; gauge and sag ratio are editable defaults |
 | D44 | 2026-12-26 | Stations face their line; guests use four anchors on the up-strand side — lower entry behind the station and load in front of the bullwheel, upper unload before the bullwheel and exit off the side — placed by fixed offsets from the footprint | Guests (M5) and the network (M6) get explicit points with facings instead of guessing from geometry; one side for loading and unloading matches the up strand (D43); offsets are editable defaults; mirroring the side is left for later |
+| D45 | 2026-12-26 | Lift models are presets of seats, line speed and dispatch interval (double, fixed quad, express quad); chairs are built from one box layout per seat count, one seat and back per rider, and spaced evenly around the whole loop at speed × interval | Capacity follows from data that 4.8 can price and compare, and visible seats always match it because the mesh is generated from the seat count; one mesh per seat count keeps hundreds of chairs cheap; detachable express chairs only space wider for now — detaching at the stations comes with circulation (4.7) |
 
 ## Package dependencies
 

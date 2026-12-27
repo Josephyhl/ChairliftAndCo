@@ -46,6 +46,8 @@ namespace ChairliftCo.Runtime.Construction
         [SerializeField] TrailDrawingTool trailTool;
         [Tooltip("Marker material (ChairliftCo/Pick Marker). Created at runtime from the shader when empty.")]
         [SerializeField] Material markerMaterial;
+        [Tooltip("Chair material (ChairliftCo/Faceted Vertex Color, e.g. the conifer material). Created at runtime from the shader when empty.")]
+        [SerializeField] Material chairMaterial;
         [SerializeField, Min(0f)] float clickSlopPixels = 6f;
         [Tooltip("How close (pixels) the pointer must be to a terminal center to grab it.")]
         [SerializeField, Min(1f)] float grabRadiusPixels = 14f;
@@ -58,6 +60,9 @@ namespace ChairliftCo.Runtime.Construction
         PickMarkers _markers;
         LiftProposalView _view;
         Material _ownMarkerMaterial;
+        Material _ownChairMaterial;
+        LiftPreset _preset = LiftPreset.FixedQuad;
+        LiftChairSet _chairs;
         bool _pickingWasEnabled;
 
         TerminalEnd? _drag;
@@ -82,6 +87,44 @@ namespace ChairliftCo.Runtime.Construction
 
         /// <summary>Terminal sizes and limits (proposed defaults).</summary>
         public LiftPlacementSettings Settings => _settings;
+
+        public Material ChairMaterial { get => chairMaterial; set => chairMaterial = value; }
+
+        /// <summary>The lift model being proposed (Step 4.6); C cycles through the design's presets.</summary>
+        public LiftPreset Preset
+        {
+            get => _preset;
+            set
+            {
+                if (value == null || ReferenceEquals(value, _preset)) return;
+                _preset = value;
+                _chairs = null;
+                PresetChanged?.Invoke(this);
+            }
+        }
+
+        public event Action<LiftPlacementTool> PresetChanged;
+
+        /// <summary>Selects the next preset in table order (Double → Fixed quad → Express quad → Double).</summary>
+        public void CyclePreset()
+        {
+            var all = LiftPreset.All;
+            int i = 0;
+            for (int k = 0; k < all.Count; k++) if (ReferenceEquals(all[k], _preset)) i = k;
+            Preset = all[(i + 1) % all.Count];
+        }
+
+        /// <summary>Chairs of the current preset spread over the proposal's cable loop; null without a loop.</summary>
+        public LiftChairSet Chairs
+        {
+            get
+            {
+                var cable = Report?.Cable;
+                if (cable == null) return _chairs = null;
+                if (_chairs == null || !ReferenceEquals(_chairs.Loop, cable) || !ReferenceEquals(_chairs.Preset, _preset)) _chairs = LiftChairSet.Place(cable, _preset);
+                return _chairs;
+            }
+        }
 
         public bool IsActive { get; private set; }
 
@@ -151,6 +194,7 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             if (!IsActive) return;
+            if (keyboard != null && keyboard.cKey.wasPressedThisFrame && Application.isFocused && !UiFocus.IsTyping) CyclePreset();
             Step(PointerInput.Read(ActiveCamera, panel));
             UpdateVisuals();
         }
@@ -286,6 +330,7 @@ namespace ChairliftCo.Runtime.Construction
             bool ring = IsActive && Proposal != null && Proposal.IsComplete && !HoveredTerminal.HasValue;
             _markers?.Update(camera, ring ? _hover.Pick : TerrainPick.Invalid(PickFailure.Miss), TerrainPick.Invalid(PickFailure.Miss), IsActive);
             _view?.Update(Report, Proposal != null && Proposal.HasLower, Proposal != null && Proposal.HasUpper, _query, camera, IsActive);
+            if (_view != null && _query != null) _view.ShowChairs(IsActive ? Chairs : null, ChairMaterialResolved, _query.Field.Frame);
         }
 
         public void DestroyVisuals()
@@ -307,11 +352,44 @@ namespace ChairliftCo.Runtime.Construction
                 else DestroyImmediate(_ownMarkerMaterial);
                 _ownMarkerMaterial = null;
             }
+
+            if (_ownChairMaterial != null)
+            {
+                if (Application.isPlaying) Destroy(_ownChairMaterial);
+                else DestroyImmediate(_ownChairMaterial);
+                _ownChairMaterial = null;
+            }
         }
 
         // ---- Panel lines ----
 
-        public const string HintLine = "          click place lower, then upper · drag a terminal to move it · Backspace undo · Esc cancel · L exit";
+        public const string HintLine = "          click place lower, then upper · drag a terminal to move it · C chair model · Backspace undo · Esc cancel · L exit";
+
+        Material ChairMaterialResolved
+        {
+            get
+            {
+                if (chairMaterial != null) return chairMaterial;
+                if (_ownChairMaterial == null)
+                {
+                    var shader = Shader.Find(ChairMeshFactory.ShaderName);
+                    if (shader != null) _ownChairMaterial = new Material(shader) { name = "Chair (runtime)", hideFlags = HideFlags.DontSave, enableInstancing = true };
+                }
+
+                return _ownChairMaterial;
+            }
+        }
+
+        /// <summary>"Chairs    Fixed quad · 4 seats · 2.5 m/s · one every 6 s · 15.0 m apart · 87 chairs (348 seats) [C]"; the model alone without a loop.</summary>
+        public string ChairsLine()
+        {
+            if (!IsActive) return "";
+            var c = CultureInfo.InvariantCulture;
+            var p = _preset;
+            string model = string.Format(c, "Chairs    {0} · {1} seats · {2:0.0} m/s · one every {3:0} s · {4:0.0} m apart", p.Name, p.Seats, p.LineSpeedMetersPerSecond, p.DispatchIntervalSeconds, p.ChairSpacingMeters);
+            var set = Chairs;
+            return set == null ? model + "  [C]" : model + string.Format(c, " · {0} chairs ({1} seats)  [C]", set.Chairs.Count, set.SeatCount);
+        }
 
         public string StatusLine()
         {

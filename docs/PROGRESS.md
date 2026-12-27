@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M4 Step 4.5 — Orient stations (batch)
+- **Last verified step:** M4 Step 4.6 — Build seat variants (batch)
 - **Milestone:** M4 · Chairlifts — In progress (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M4 Step 4.6 — Build seat variants
+- **Next assignment:** M4 Step 4.7 — Animate circulation
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -58,6 +58,26 @@ through the trail tool and selected by clicking with the picking mode, as a play
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 4.6 · Build seat variants — Verified (batch) · not yet looked at in the editor
+- Acceptance: match visible seats to configured capacity. `LiftChairTests` (4): the three presets (double
+  2 seats 2.3 m/s, fixed quad 4 seats 2.5 m/s, express quad 4 seats 5.0 m/s detachable, one chair every 6 s);
+  each layout has one seat and one back per rider, evenly spaced and symmetric about the hanger; chairs are
+  spread evenly around the whole loop (spacing = loop / count, close to speed × interval), first chair on
+  the up strand, headings along the strands; each preset's mesh rendered alone from the front shows
+  exactly as many red seats as the preset has riders (counted as runs of image columns holding red).
+- `LiftPlacementToolTests`: the default is the fixed quad; no chairs before both terminals are placed; C cycles
+  express quad → double → fixed quad, every chair uses the mesh for that seat count, sits at its grip point
+  on the cable and faces its heading; the chairs line goes away when the tool is off.
+- Default seed, starter line (loop 1,310 m): fixed quad 87 chairs (348 seats) 15.0 m apart; express quad
+  43 chairs (172 seats) 30.0 m apart; double 94 chairs (188 seats) 13.8 m apart.
+- Setup links the chair material (the shared faceted vertex-color material) into the scene.
+- `tools/verify.sh setup all`: EditMode 504/504, PlayMode 5/5, build OK, 0 warnings.
+- Batch captures (temporary script, not committed; `Logs/Verification/step4.6-chair-captures.png`): each
+  preset's chair from the front and behind, spacing along the line, the lower station and an overview.
+- Known limit: chairs hang from the haul rope at the terminal line height, so at the stations they float
+  about 5 m above the load point; stations lowering the rope (and detaching) come with circulation (4.7).
+- D45. Not in this step: motion, loading, capacity, cost and building (4.7–4.10).
 
 ### 4.5 · Orient stations — Verified (batch) · not yet looked at in the editor
 - Acceptance: show entry and exit anchors. `LiftStationTests` (5): in 7 directions on a cone the lower

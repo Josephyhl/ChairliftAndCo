@@ -597,6 +597,52 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void Chairs_ShowThePresetsSeats_AndCycleWithC()
+        {
+            // Step 4.6 in the tool: chairs of the chosen preset hang on the loop; C changes the model.
+            Start();
+            Assert.AreSame(LiftPreset.FixedQuad, _tool.Preset, "fixed quad by default");
+            StringAssert.Contains("Chairs    Fixed quad · 4 seats · 2.5 m/s · one every 6 s · 15.0 m apart  [C]", _tool.ChairsLine());
+            Click(FreeLower);
+            Assert.AreEqual(0, _tool.View.ChairsShown, "no chairs before there is a loop");
+            Click(FreeUpper);
+            var set = _tool.Chairs;
+            Assert.IsNotNull(set);
+            Assert.AreEqual(set.Chairs.Count, _tool.View.ChairsShown);
+            StringAssert.Contains($"{set.Chairs.Count} chairs ({set.SeatCount} seats)", _tool.ChairsLine());
+
+            foreach (var preset in new[] { LiftPreset.ExpressQuad, LiftPreset.Double, LiftPreset.FixedQuad })
+            {
+                _tool.CyclePreset();
+                _tool.UpdateVisuals();
+                Assert.AreSame(preset, _tool.Preset);
+                set = _tool.Chairs;
+                Assert.AreSame(preset, set.Preset);
+                Assert.AreEqual(set.Chairs.Count, _tool.View.ChairsShown, preset.Name);
+                for (int i = 0; i < set.Chairs.Count; i++)
+                {
+                    var chair = _tool.View.Chair(i);
+                    var mesh = chair.GetComponent<MeshFilter>().sharedMesh;
+                    Assert.AreSame(_tool.View.ChairMesh(preset.Seats), mesh, $"{preset.Name} chair {i}: the {preset.Seats}-seat mesh");
+                    var pose = set.Chairs[i];
+                    var w = MapFrame.Default.MapToWorld(pose.Point, pose.GripElevationMeters);
+                    Assert.AreEqual((float)w.X, chair.transform.position.x, 0.01f);
+                    Assert.AreEqual((float)w.Y, chair.transform.position.y, 0.01f, "the grip is on the cable");
+                    Assert.AreEqual((float)w.Z, chair.transform.position.z, 0.01f);
+                    Assert.AreEqual((float)pose.HeadingEast, chair.transform.forward.x, 1e-3f, "riders face the way of travel");
+                    Assert.AreEqual((float)pose.HeadingNorth, chair.transform.forward.z, 1e-3f);
+                }
+
+                for (int i = set.Chairs.Count; i < set.Chairs.Count + 5 && i < 400; i++)
+                    if (i < _tool.View.ChairsShown) Assert.Fail("extra chairs shown");
+            }
+
+            Assert.AreEqual(LiftPreset.FixedQuad, _tool.Preset);
+            _tool.Deactivate();
+            Assert.AreEqual("", _tool.ChairsLine());
+        }
+
+        [Test]
         public void BuiltTrailEnds_AreCompatible_ButATrailsMiddleIsNot()
         {
             // Build a trail that ends exactly where the lower terminal will go.

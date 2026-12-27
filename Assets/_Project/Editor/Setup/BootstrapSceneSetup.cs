@@ -490,6 +490,8 @@ namespace ChairliftCo.Editor.Setup
             linked |= LinkIfEmpty(serialized, "trailTool", terrainObject.GetComponent<TrailDrawingTool>());
             if (serialized.FindProperty("markerMaterial").objectReferenceValue == null)
                 linked |= LinkIfEmpty(serialized, "markerMaterial", EnsurePickMarkerMaterial(result));
+            if (serialized.FindProperty("chairMaterial").objectReferenceValue == null)
+                linked |= LinkIfEmpty(serialized, "chairMaterial", EnsureConiferMaterial(result));
             if (linked) serialized.ApplyModifiedPropertiesWithoutUndo();
 
             var panel = terrainObject.GetComponent<TerrainInspectionPanel>();

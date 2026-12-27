@@ -21,7 +21,8 @@ namespace ChairliftCo.Runtime.Construction
     /// (both strands with sag, through the cross-arm ends, and the half turns at the terminals). Step 4.5:
     /// each station is drawn turned to the line — corner posts and roof outline, the bullwheel circle — with
     /// its anchors as posts with a ring and a facing arrow on the ground (entry cyan, exit magenta, load and
-    /// unload white). Lines only: no colliders, nothing that picking could hit.
+    /// unload white). Step 4.6: chairs of the chosen preset hang along the loop (pooled mesh renderers, no
+    /// colliders). Nothing here can be hit by picking.
     /// </summary>
     public sealed class LiftProposalView
     {
@@ -69,6 +70,11 @@ namespace ChairliftCo.Runtime.Construction
         readonly List<LineRenderer> _crestPosts = new List<LineRenderer>();
         readonly List<TowerVisual> _towers = new List<TowerVisual>();
         readonly LineRenderer _unsupported;
+        readonly List<MeshRenderer> _chairs = new List<MeshRenderer>();
+        readonly Dictionary<int, Mesh> _chairMeshes = new Dictionary<int, Mesh>();
+        GameObject _chairRoot;
+        LiftChairSet _chairsShown;
+        Material _chairMaterial;
 
         sealed class TowerVisual
         {
@@ -131,6 +137,62 @@ namespace ChairliftCo.Runtime.Construction
         public LineRenderer TowerPole(int i) => _towers[i].Pole;
         public LineRenderer TowerFooting(int i) => _towers[i].Footing;
         public LineRenderer UnsupportedLine => _unsupported;
+
+        /// <summary>Chair renderers currently shown, in loop order.</summary>
+        public int ChairsShown { get; private set; }
+        public MeshRenderer Chair(int i) => _chairs[i];
+
+        /// <summary>The chair mesh used for a seat count (built once).</summary>
+        public Mesh ChairMesh(int seats)
+        {
+            if (!_chairMeshes.TryGetValue(seats, out var mesh) || mesh == null) _chairMeshes[seats] = mesh = ChairMeshFactory.Create(ChairLayout.For(seats));
+            return mesh;
+        }
+
+        /// <summary>
+        /// Shows chairs (or none with null). Chairs move only when the set changes. <paramref name="material"/>
+        /// must use the faceted vertex-color shader.
+        /// </summary>
+        public void ShowChairs(LiftChairSet set, Material material, MapFrame frame)
+        {
+            int n = set == null || material == null || !Root.activeSelf ? 0 : set.Chairs.Count;
+            if (_chairRoot == null)
+            {
+                _chairRoot = new GameObject("Chairs") { hideFlags = HideFlags.DontSave };
+                _chairRoot.transform.SetParent(Root.transform, false);
+            }
+
+            if (ReferenceEquals(set, _chairsShown) && n == ChairsShown && ReferenceEquals(material, _chairMaterial)) return;
+            _chairsShown = set;
+            _chairMaterial = material;
+            while (_chairs.Count < n)
+            {
+                var go = new GameObject("Chair " + _chairs.Count) { hideFlags = HideFlags.DontSave };
+                go.transform.SetParent(_chairRoot.transform, false);
+                go.AddComponent<MeshFilter>();
+                var mr = go.AddComponent<MeshRenderer>();
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.receiveShadows = true;
+                _chairs.Add(mr);
+            }
+
+            var mesh = n > 0 ? ChairMesh(set.Preset.Seats) : null;
+            for (int i = 0; i < _chairs.Count; i++)
+            {
+                var mr = _chairs[i];
+                bool show = i < n;
+                if (mr.gameObject.activeSelf != show) mr.gameObject.SetActive(show);
+                if (!show) continue;
+                var pose = set.Chairs[i];
+                mr.GetComponent<MeshFilter>().sharedMesh = mesh;
+                mr.sharedMaterial = material;
+                var w = frame.MapToWorld(pose.Point, pose.GripElevationMeters);
+                var facing = new Vector3((float)pose.HeadingEast, 0f, (float)pose.HeadingNorth);
+                mr.transform.SetPositionAndRotation(new Vector3((float)w.X, (float)w.Y, (float)w.Z), Quaternion.LookRotation(facing, Vector3.up));
+            }
+
+            ChairsShown = n;
+        }
         public bool UnsupportedShown => _unsupported.gameObject.activeSelf && Root.activeSelf;
 
         /// <summary>Colors last applied (for tests and captures).</summary>
@@ -538,6 +600,8 @@ namespace ChairliftCo.Runtime.Construction
 
         public void Destroy()
         {
+            foreach (var mesh in _chairMeshes.Values) Destroy(mesh);
+            _chairMeshes.Clear();
             Destroy(Root);
             Destroy(_ring);
         }
