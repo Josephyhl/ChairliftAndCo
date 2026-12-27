@@ -49,11 +49,14 @@ Lengths are meters, time is seconds; Core uses doubles.
 
 ## Art direction
 
+Owner's art requests and their status are tracked in [ART_REQUESTS.md](ART_REQUESTS.md).
+
 Owner's target (2026-12-26): a bright, clean, cheerful miniature mountain. The feel matters, not any one
 reference; every model, palette and interface stays original (design doc §1). Rules for each step:
 
 - **Snow** — bright, nearly pure white in sunlight; shadows cool blue-violet and soft, never grey or
-  dirty; gentle faceting that reads as planes, not as hard low-poly. Contrast is moderate: slopes are
+  dirty; smooth snow carrying wind-shaped relief (drifts, ridges, small bumps) so the mountain reads as a
+  ski area from afar (owner A7, D53; the Step 2.1 facets stay available as a mode). Contrast is moderate: slopes are
   readable from shading alone, but the overall image stays light.
 - **Light and sky** — a clear day by default: warm sun, cool skylight, a vertical sky gradient and
   soft shadows. Distance haze tints far terrain towards the sky colour so the mountain reads as large.
@@ -95,6 +98,17 @@ reference; every model, palette and interface stays original (design doc §1). R
   `_Faceting` 0 returns to smooth vertex normals. Passes: forward (main-light shadows, fog),
   ShadowCaster, DepthOnly, DepthNormals. Per-renderer property blocks keep chunks out of the SRP
   Batcher (100 draws; revisit with batching in Step 2.7).
+- Ski-area look (Step 5.2 art pass, owner A6/A7, D53): defaults `_Faceting` 0 and `_SnowDetail` 1. Six
+  octaves of world-space gradient noise (wavelengths 150, 60, 26, 10, 3.5, 1.2 m; amplitudes 26 m down to
+  5 cm; the 60 and 26 m octaves ridged with a soft crest, some stretched along one axis for wind drifts)
+  give a height h and its gradient; each octave fades out where its wavelength is under a few pixels, so
+  distant snow stays calm. The gradient tilts the normal (lighting only, geometry unchanged), `_Cavity`
+  0.18 darkens hollows (h / 18 m), `_Wrap` 0.12 softens the terminator before `_Contrast` (1.5). Rock
+  blends the bilinear rock cover with the facet value by `_Faceting`, adds the relief and a fine fray,
+  sharpens ×3 and is dusted with snow where the relieved normal faces up, so rock edges wander instead
+  of following the threshold as a line. Colours: snow (0.95, 0.96, 0.99), shade (0.50, 0.59, 0.84), rock
+  (0.46, 0.39, 0.38) warmer. `_SnowDetail` 0 with `_Faceting` 1, `_Wrap` 0, `_Contrast` 1.6 is exactly the
+  Step 2.1 look (the facet tests pin it).
 - Exposed rock (Step 2.2, `Core/Terrain/RockCover.cs`): `RockSettings` (threshold 32°, blend 4°) give
   each sample a rock weight from the overlay's slope (8 m window): 0 below threshold − 2°, 1 above
   threshold + 2°, smoothstep between, exactly 0.5 at the threshold. A sample is rock when its slope is
@@ -272,7 +286,13 @@ reference; every model, palette and interface stays original (design doc §1). R
   `SurfaceNormalAt`; U 0–1 across, V meters along; clockwise from above. `TrailRibbonMesh` (Runtime) turns
   it into one Unity mesh; `Shaders/TrailRibbon.shader` draws it (lit like the snow but smooth, groomer
   bands and corduroy faded by pixel footprint, darker edges, `_Tint`, `Offset -1, -1`, queue
-  Geometry+10). `TrailDrawingTool.Ribbon` rebuilds with the path; `TrailDraftView` shows it cool-tinted.
+  Geometry+10). Since the Step 5.2 art pass (owner A6) the corduroy is relief: its across-gradient
+  (ddx/ddy of U) tilts the normal by `_CorduroyRelief` 0.45, so the ridges read as lit and shaded stripes
+  close up; wrap lighting and contrast as the snow; the trail band reads smooth against the off-piste relief.
+  Clear boundary (owner A6, second reference): a groomer berm along both edges (`_BermWidth` 1.4 m, a
+  sin-profile lip lit on one side and shaded on the other, faded by footprint) and an edge line
+  (`_EdgeLine` 0.25 darker, `_EdgeLineWidth` 0.35 m but never under ~1.6 px), so the run's outline reads
+  near and far; the old soft edge darkening is down to 0.06. `TrailDrawingTool.Ribbon` rebuilds with the path; `TrailDraftView` shows it cool-tinted.
 - Building and clearing (Step 3.6, D34): Enter (`PointerFrame.Confirm`) → `TrailDrawingTool.TryConfirm`
   (refused with a reason by `ConfirmBlocker`: < 2 points, self-intersection, edge off the map). It makes
   `ExclusionZone.Path("Trail N", Clearing, centerline, width, feather 0)` and calls
@@ -486,17 +506,21 @@ reference; every model, palette and interface stays original (design doc §1). R
 
 ### Forest layout (`Core/Vegetation/ForestLayout.cs`, `Runtime/Vegetation/ForestView.cs`)
 - `ForestLayout.Generate(query, seed, settings)` → `PlacedTree` list (map position, elevation on the
-  rendered surface, variant, yaw, scale). One candidate per 10 m cell (14 m in v1) at a random point in the
-  middle 70 % of the cell (trees ≥ 3 m apart), kept with probability MaxDensity (0.9; v1 0.85) × slope factor
+  rendered surface, variant, yaw, scale). One candidate per 8 m cell (10 m in v2, 14 m in v1) at a random point in the
+  middle 70 % of the cell (trees ≥ 2.4 m apart), kept with probability MaxDensity (0.92; v2 0.9, v1 0.85) × slope factor
   (full to grade 0.40 ≈ 21.8°, none from 0.60 ≈ 31°, below the 32° rock threshold) × elevation factor
-  (full to 720 m, none from the 860 m treeline) × grove factor (value noise, 240 m, ~65 % of the land in
-  groves), each a smoothstep. Forms by height: mostly broad low down, slender mid-slope, windswept near
+  (full to 720 m, none from the 860 m treeline) × grove factor, each a smoothstep. Grove factor (v3):
+  value noise at 240 m mixed 60/40 with a second layer at 70 m (lobes, bays, islands), ~50 % of the land
+  in groves, edge ±0.08 noise units, so groves are dense with clean meadows between (v2: one layer, 65 %,
+  edge ±0.25). Forms by height: mostly broad low down, slender mid-slope, windswept near
   the treeline (15 % → 52 % windswept on the default seed).
 - Reproducible bit for bit: `RandomStreams.Forest`, grades instead of degrees, terrain height
   interpolation and value noise only (+, −, ×, ÷, sqrt). Every cell draws the same 7 random values kept or
   not, so thinning keeps a subset of the same trees and a local terrain change only moves nearby trees.
-  `ForestLayout.Version` = 2 (denser for the M2 gate, D28); default seed: 17,968 trees, checksum
-  `0x25E0329443FCC9AA` (.NET 10 = Unity). Version 1 (Step 2.4): 7,813 trees, `0x8E576B25103B2FD8`.
+  `ForestLayout.Version` = 3 (clumped groves for the ski-area look, D53); default seed: 19,310 trees,
+  checksum `0x2C439274DE3B5091` (recorded in Unity); with starter sites 19,066 (`0x676388BF28F91A2D`).
+  Version 2 (M2 gate, D28): 17,968 trees, `0x25E0329443FCC9AA` (.NET 10 = Unity). Version 1 (Step 2.4):
+  7,813 trees, `0x8E576B25103B2FD8`.
 - `ForestView` (on the bootstrap `Terrain` object, added by setup with `Materials/Conifer.mat`,
   instancing on) rebuilds on `TerrainView.Built`: one runtime object per tree under a `Forest` child
   (`DontSave`), sharing six variant meshes and one material. Terrain + forest build ≈ 0.35 s.
@@ -538,8 +562,10 @@ reference; every model, palette and interface stays original (design doc §1). R
 - Sky: `ChairliftCo/Sky Gradient` — pale horizon (0.78, 0.86, 0.96) to zenith blue (0.30, 0.52, 0.86),
   power 0.55; sun disc (1.4°) and soft glow around the main light; below the horizon the same pale haze
   colour, so the map's edge fades into the sky instead of a dark ground.
-- Sun: warm white (1, 0.97, 0.92), intensity 1.05, 45° high from the south-east (Euler 45, −35), soft
-  shadows at 0.8 strength. Ambient: trilight in pale blues (our shaders do not use it yet).
+- Sun: warm white (1, 0.97, 0.92), intensity 1.05, 32° high from the east-south-east (Euler 32, −70; was
+  45, −35 until the Step 5.2 art pass, D53), soft shadows at 0.8 strength. The low side sun rakes the snow
+  relief in the home view. Setup moves a sun still at an earlier default (`SceneLook.PreviousSunEulers`)
+  to the current one and leaves a hand-aimed sun alone. Ambient: trilight in pale blues (our shaders do not use it yet).
 - Haze: only a faint linear fog from 2.5 to 9 km in the horizon colour — nothing over the map from the
   home view; it softens the far map edge and the clouds a little. Owner's choice: atmosphere comes from the
   sky and clouds, not fog.
@@ -569,6 +595,24 @@ reference; every model, palette and interface stays original (design doc §1). R
 - `ResortGuests` on SimulationRoot creates the roster on first use from the linked terrain's seed with 100
   expected guests (fixture until arrivals, M6–M7); the panel shows "Guests    100 · 100 expected · 0 at the
   resort · 0 departed" and the skill/equipment mix. Setup adds it and links terrain and panel.
+
+### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
+- Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
+  since the art pass (owner A5, D53): capsule limbs, ellipsoid hips, body, boots and gloves, round helmet,
+  face, goggle lens and strap, darker jacket hem and collar, bindings, upturned ski tips and tails, pole
+  baskets, a board with rounded nose and tail; smooth normals, vertex colors, the conifer shader; ~1,270
+  triangles (the first pass was ~250 in boxes). The poses: a skier with two skis, boots, bent
+  knees, forward-leaning torso, arms and poles planted behind the hands, shoulders square to the direction
+  of travel; a snowboarder on one 1.55 m board in a sideways regular stance (facing its right, head
+  turned 40° to look ahead), knees bent, arms out along the board, no poles. Both about 1.73 m tall
+  crouched, helmet, orange goggles, dark pants, one of eight bright jackets (`Jackets`, indexed by
+  `Guest.Jacket`). Figure space: origin on the snow under the feet, +Z travel, +X right.
+- `GuestPose` (feet position, heading, pitch along the slope, lean) gives the rotation heading → pitch →
+  roll about the line of travel, so the figure leans about its contact with the snow. `GuestLean.Degrees`
+  is the balance angle atan(v² / g r) of a turn, signed by its direction and capped at 40°.
+- `GuestFiguresView` draws guests per frame (`BeginFrame`, `Show(guest, pose)`, `EndFrame` hides the
+  rest): one object per guest id, reused, and one shared mesh per equipment and jacket (at most 16).
+  Nothing in the scene uses it yet; movement (5.3+) will supply poses.
 
 ### Simulation clock (`Core/Simulation/SimulationClock.cs`)
 - Fixed tick, default 0.1 simulated seconds; speed default 1.0, range (0, 100]; `Pause()` stops time.
@@ -670,6 +714,8 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D49 | 2026-12-26 | A built lift runs as an operation advanced by rope passes (not per-chair ticking): closing stops boarding and drains, stop holds rope and riders, removal needs an empty line; riders are a deterministic development fixture (a fixed share of seats) until guests board in M6; removal refunds nothing and keeps the line cleared | Exact passes make draining and throughput independent of frame or tick slicing, matching D46; the fixture exercises stop, resume and removal with people aboard as the step requires, and is replaced by real boarding without changing the operation; no refund keeps building a deliberate decision, like trails |
 | D50 | 2026-12-26 | Trails join lifts by recorded ends: a trail starts at a lift's top station or ends at its bottom station when its end point is within 15 m of that terminal's footprint; a loop is a chain of built trails from a lift's top station back to the same lift's bottom station through recorded merges and forks downhill of the entry, working while the lift is open | Same explicit-connection rule as junctions (D38, owner: only deliberate connections count), so the M6 graph reads loops from data instead of guessing from geometry; 15 m lets the player put the end beside the terminal without hitting its footprint; skiers never climb to a fork above where they came in; a loop is checked, not yet skied — guests and trail opening come in M5–M6 |
 | D51 | 2026-12-26 | Guests are drawn per id (`ForItem(seed, Guests, id)`), looks from a separate cosmetic stream; ids from 1 never reused; one state per guest changed only through the roster, which keeps the per-state counts | A guest stays the same whatever order or batch size the roster grows in, so later arrivals and saves (M10) cannot reshuffle existing guests; changing a jacket palette cannot change skills or results (design: cosmetic randomness never changes receipts); counting by state at the only place states change makes "never in two places" checkable at any tick |
+| D52 | 2026-12-26 | Guests are box-built figures with shared meshes per equipment and jacket (16 at most), posed each frame by one transform: heading, slope pitch and a lean from the turn's balance angle (capped at 40°), pivoting at the feet; no skinning or per-limb animation yet | Skier and snowboarder read apart by their gear and stance (poles and square shoulders vs one board and a sideways body), which is what the step asks to inspect; one transform per guest keeps 500 guests cheap (M5.10) and the lean follows from speed and radius that movement provides; limb animation and distant cheaper visuals wait for art polish (D29) and M13 |
+| D53 | 2026-12-27 | Ski-area art pass inside Step 5.2 (owner A5–A7): smooth snow with layered world-space relief that fades by pixel footprint (facets kept as a mode), forest layout v3 with clumped groves and clean meadows, a lower side sun (32°, from the ESE) upgraded in old scenes, corduroy lit as relief on trails with a berm and an always-visible edge line, rounded guests (~1,270 triangles) | The owner found the faceted mountain did not read as a ski area and asked for rounder guests and groomed vs off-piste contrast now; relief in the shader needs no new geometry, keeps `TerrainQuery` and the simulation unchanged and stays calm far away; one shared mesh per guest kind keeps 1,270 triangles affordable for a hundred-odd guests, with a cheaper distant mesh in M13 |
 
 ## Package dependencies
 

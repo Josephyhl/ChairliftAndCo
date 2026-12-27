@@ -25,16 +25,21 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Contrast: 1.6
-    - _CorduroySpacing: 0.3
+    - _Contrast: 1.5
+    - _CorduroySpacing: 0.35
+    - _BermRelief: 0.9
+    - _BermWidth: 1.4
+    - _CorduroyRelief: 0.45
     - _CorduroyStrength: 0.04
-    - _EdgeDarkening: 0.12
-    - _EdgeWidth: 1.2
-    - _PassStrength: 0.035
+    - _EdgeDarkening: 0.06
+    - _EdgeLine: 0.25
+    - _EdgeLineWidth: 0.35
+    - _EdgeWidth: 1.5
+    - _PassStrength: 0.05
     - _PassWidth: 4.5
     m_Colors:
     - _GroomedColor: {r: 1, g: 1, b: 1, a: 1}
-    - _ShadeColor: {r: 0.56, g: 0.65999997, b: 0.88, a: 1}
+    - _ShadeColor: {r: 0.5, g: 0.59, b: 0.84, a: 1}
     - _Tint: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

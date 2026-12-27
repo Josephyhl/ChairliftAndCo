@@ -91,7 +91,7 @@ Milestone status: **In progress** · estimate 10–18 h
 | Step | Title | Status | Commit |
 |---|---|---|---|
 | 5.1 | Generate a seeded guest roster | Verified | `git log --grep 'Step 5.1'` |
-| 5.2 | Add miniature skiers and snowboarders | Planned |  |
+| 5.2 | Add miniature skiers and snowboarders | Verified | `git log --grep 'Step 5.2'` |
 | 5.3 | Move by path distance | Planned |  |
 | 5.4 | Add varied turns | Planned |  |
 | 5.5 | Adjust speed by pitch and skill | Planned |  |

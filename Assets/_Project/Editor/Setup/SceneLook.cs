@@ -13,8 +13,22 @@ namespace ChairliftCo.Editor.Setup
         public static readonly Color SunColor = new Color(1f, 0.97f, 0.92f);
         public const float SunIntensity = 1.05f;
 
-        /// <summary>45° above the horizon, from the south-east: lights the south-facing slopes seen from the home view with relief from the side.</summary>
-        public static readonly Vector3 SunEuler = new Vector3(45f, -35f, 0f);
+        /// <summary>
+        /// 32° above the horizon, from the east-south-east: side light across the slopes seen from the home view,
+        /// so snow relief and groomed corduroy read (Step 5.2 art pass; was 45° from the south-east).
+        /// </summary>
+        public static readonly Vector3 SunEuler = new Vector3(32f, -70f, 0f);
+
+        /// <summary>Earlier default sun angles: a scene still lit from one of them gets the current one on setup.</summary>
+        public static readonly Vector3[] PreviousSunEulers = { new Vector3(45f, -35f, 0f) };
+
+        /// <summary>Whether the light still points along an earlier default (not edited by hand since).</summary>
+        public static bool HasPreviousDefaultSun(Light light)
+        {
+            foreach (var euler in PreviousSunEulers)
+                if (Quaternion.Angle(light.transform.rotation, Quaternion.Euler(euler)) < 0.01f) return true;
+            return false;
+        }
 
         public const float SunShadowStrength = 0.8f;
 

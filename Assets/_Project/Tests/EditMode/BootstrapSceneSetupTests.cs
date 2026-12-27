@@ -328,6 +328,32 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void Rerun_MovesASunLeftAtAnOldDefault_ButKeepsAHandSetSun()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            var light = Managed(Active, BootstrapSceneSetup.LightId).GetComponent<Light>();
+            Assert.AreEqual(0f, Quaternion.Angle(Quaternion.Euler(SceneLook.SunEuler), light.transform.rotation), 0.01f, "new scenes get the current sun");
+
+            // A scene saved with the earlier default (45°, −35°) gets the low, side-lit sun of the art pass.
+            light.transform.rotation = Quaternion.Euler(SceneLook.PreviousSunEulers[0]);
+            SaveActive();
+            var upgraded = BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            Assert.IsTrue(upgraded.Changed);
+            CollectionAssert.Contains(upgraded.Repaired, "Scene: moved the sun to the current default angle");
+            light = Managed(Active, BootstrapSceneSetup.LightId).GetComponent<Light>();
+            Assert.AreEqual(0f, Quaternion.Angle(Quaternion.Euler(SceneLook.SunEuler), light.transform.rotation), 0.01f);
+            Assert.That(SceneLook.SunEuler.x, Is.LessThan(40f), "low sun: relief on the snow reads in the home view");
+
+            // A sun aimed by hand is left alone.
+            var handSet = Quaternion.Euler(60f, 10f, 0f);
+            light.transform.rotation = handSet;
+            SaveActive();
+            var rerun = BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            Assert.IsFalse(rerun.Changed, string.Join("; ", rerun.Repaired));
+            Assert.AreEqual(0f, Quaternion.Angle(handSet, Managed(Active, BootstrapSceneSetup.LightId).GetComponent<Light>().transform.rotation), 0.01f);
+        }
+
+        [Test]
         public void UnsavedChanges_AreNeverDiscarded()
         {
             var unsaved = new GameObject("Unsaved Work");

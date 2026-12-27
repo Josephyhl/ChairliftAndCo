@@ -17,17 +17,27 @@
 // cool blue shade color (art direction D24: bright snow, soft blue-violet shadows, moderate contrast;
 // retuned in Step 2.6). _Faceting blends back
 // to the smooth vertex normals (0 = smooth).
+// Ski-area look (Step 5.2 art pass, owner A6/A7): by default the snow is smooth (_Faceting 0) and carries
+// cosmetic relief that exists only in the lighting: world-space gradient noise in octaves from 120 m
+// down to 1 m (rounded mounds, ridged wind drifts stretched across the wind, fine texture near the
+// camera), each octave faded out before it is smaller than a few pixels. Hollows of that relief are a
+// little darker. Rock is the bilinear rock weight broken up by the same noise, warm red-brown and dusted
+// with snow where the relief faces up. _SnowDetail 0 and _Faceting 1 give back the Step 2.1 facets.
+// Geometry, shadows and TerrainQuery are unchanged; nothing here feeds the simulation.
 Shader "ChairliftCo/Terrain Snow"
 {
     Properties
     {
-        _SnowColor ("Snow color", Color) = (0.97, 0.98, 1.0, 1)
-        _ShadeColor ("Shade color (blue shadows)", Color) = (0.56, 0.66, 0.88, 1)
-        _RockColor ("Rock color", Color) = (0.37, 0.33, 0.30, 1)
-        _Faceting ("Faceting (0 smooth, 1 flat facets)", Range(0, 1)) = 1
+        _SnowColor ("Snow color", Color) = (0.95, 0.96, 0.99, 1)
+        _ShadeColor ("Shade color (blue shadows)", Color) = (0.50, 0.59, 0.84, 1)
+        _RockColor ("Rock color", Color) = (0.46, 0.39, 0.38, 1)
+        _Faceting ("Faceting (0 smooth, 1 flat facets)", Range(0, 1)) = 0
+        _SnowDetail ("Snow relief detail (0 none)", Range(0, 2)) = 1
+        _Wrap ("Soft light wrap", Range(0, 1)) = 0.12
+        _Cavity ("Darkening in hollows", Range(0, 0.5)) = 0.18
         [IntRange] _FacetSamples ("Facet size (sample cells)", Range(1, 16)) = 8
         _FacetJitter ("Facet irregularity", Range(0, 0.3)) = 0.25
-        _Contrast ("Light contrast", Range(1, 4)) = 1.6
+        _Contrast ("Light contrast", Range(1, 4)) = 1.5
         [HideInInspector] _ChunkGrid ("Chunk grid (first column, first row, spacing, last index)", Vector) = (0, 0, 4, 500)
     }
 
@@ -47,6 +57,9 @@ Shader "ChairliftCo/Terrain Snow"
             float _FacetJitter;
             half _Contrast;
             float4 _ChunkGrid;
+            half _SnowDetail;
+            half _Wrap;
+            half _Cavity;
         CBUFFER_END
         ENDHLSL
 
@@ -187,6 +200,65 @@ Shader "ChairliftCo/Terrain Snow"
                 return none;
             }
 
+            // Gradient noise with its derivatives: (value in about [-0.7, 0.7], d/dx, d/dy). Integer hashing,
+            // so it stays exact far from the origin.
+            float2 Gradient(int2 cell)
+            {
+                uint h = FacetHash((uint)cell.x * 1597334677u ^ FacetHash((uint)cell.y * 3812015801u + 7u));
+                float a = (h & 0xFFFFu) * (6.2831853 / 65536.0);
+                return float2(cos(a), sin(a));
+            }
+
+            float3 Noised(float2 p)
+            {
+                float2 fi = floor(p);
+                int2 i = (int2)fi;
+                float2 f = p - fi;
+                float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+                float2 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+                float2 ga = Gradient(i), gb = Gradient(i + int2(1, 0)), gc = Gradient(i + int2(0, 1)), gd = Gradient(i + int2(1, 1));
+                float va = dot(ga, f), vb = dot(gb, f - float2(1, 0)), vc = dot(gc, f - float2(0, 1)), vd = dot(gd, f - float2(1, 1));
+                float k = va - vb - vc + vd;
+                float v = va + u.x * (vb - va) + u.y * (vc - va) + u.x * u.y * k;
+                float2 d = ga + u.x * (gb - ga) + u.y * (gc - ga) + u.x * u.y * (ga - gb - gc + gd) + du * (u.yx * k + float2(vb, vc) - va);
+                return float3(v, d);
+            }
+
+            // Adds one octave of relief (height and its gradient in meters per meter) at `scale` meters with
+            // amplitude `amp`; `stretch` squeezes it across the wind; `ridged` folds it into sharp crests.
+            // Faded out as a cycle approaches a few pixels.
+            void Octave(float2 xz, float scale, float amp, float stretch, bool ridged, float footprint, inout float h, inout float2 g)
+            {
+                float fade = 1.0 - saturate(footprint / scale * 4.0 - 0.5);
+                if (fade <= 0.0) return;
+                float2 q = float2(xz.x * stretch, xz.y) / scale;
+                float3 n = Noised(q + scale * 0.137);
+                float v = n.x;
+                float2 d = n.yz * float2(stretch, 1.0) / scale;
+                if (ridged)
+                {
+                    // Rounded crest: |v| softened to sqrt(v² + e²), so the light turns over the crest instead of
+                    // flipping along the noise's zero line (which would draw hard closed loops).
+                    const float e = 0.12;
+                    float soft = sqrt(v * v + e * e);
+                    d = -(v / soft) * d;
+                    v = 0.35 - soft;
+                }
+                h += amp * fade * v;
+                g += amp * fade * d;
+            }
+
+            float SampleRockBilinear(float2 positionOS)
+            {
+                float2 p = _ChunkGrid.xy + positionOS / _ChunkGrid.z;
+                int last = (int)_ChunkGrid.w;
+                float2 fl = floor(p);
+                int2 i = clamp((int2)fl, 0, last - 1);
+                float2 f = saturate(p - fl);
+                float a = SampleRock(i), b = SampleRock(i + int2(1, 0)), c = SampleRock(i + int2(0, 1)), d = SampleRock(i + int2(1, 1));
+                return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 half3 smooth = normalize(input.normalWS);
@@ -194,14 +266,46 @@ Shader "ChairliftCo/Terrain Snow"
                 half3 facet = (half3)normalize(TransformObjectToWorldNormal(f.normal));
                 half3 normal = normalize(lerp(smooth, facet, _Faceting));
 
+                // Cosmetic snow relief (lighting only).
+                float2 xz = input.positionWS.xz;
+                float footprint = max(fwidth(xz.x), fwidth(xz.y));
+                float h = 0.0;
+                float2 g = 0.0;
+                if (_SnowDetail > 0.0)
+                {
+                    Octave(xz, 150.0, 26.0, 1.0, false, footprint, h, g);
+                    Octave(xz, 60.0, 12.0, 0.55, true, footprint, h, g);
+                    Octave(xz, 26.0, 4.5, 0.6, true, footprint, h, g);
+                    Octave(xz, 10.0, 1.2, 1.0, false, footprint, h, g);
+                    Octave(xz, 3.5, 0.22, 0.7, false, footprint, h, g);
+                    Octave(xz, 1.2, 0.05, 1.0, false, footprint, h, g);
+                    h *= _SnowDetail;
+                    g *= _SnowDetail;
+                    // Tilt the surface by the relief's slope (the relief is a height added along world up).
+                    float3 tilt = float3(-g.x, 0.0, -g.y);
+                    normal = normalize(normal + (half3)(tilt - dot(tilt, normal) * normal));
+                }
+
                 Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
-                // Contrast > 1 spreads the gentle differences between neighboring facets over more of the
-                // light-to-shade range, so facets read at mountain scale.
-                half lambert = pow(saturate(dot(normal, light.direction)), _Contrast);
+                // Contrast > 1 spreads gentle differences over more of the light-to-shade range; wrap softens the
+                // terminator like light scattered in snow.
+                half ndl = (half)((dot(normal, light.direction) + _Wrap) / (1.0 + _Wrap));
+                half lambert = pow(saturate(ndl), _Contrast);
                 half sun = lambert * light.shadowAttenuation;
 
-                half3 albedo = lerp(_SnowColor.rgb, _RockColor.rgb, (half)saturate(f.rock));
-                half3 color = albedo * lerp(_ShadeColor.rgb, light.color, sun);
+                // Rock: the facet's mean weight (faceted) or the bilinear weight, broken up by the relief and
+                // dusted with snow where the relief faces up.
+                float rockWeight = lerp(SampleRockBilinear(input.positionOS), f.rock, _Faceting);
+                // Broken rock: crests of the relief and faces turned steeply show rock, hollows hold snow;
+                // fine noise frays the edges into streaks.
+                float3 fray = Noised(float2(xz.x * 0.5, xz.y) / 7.0);
+                float rock = rockWeight + _SnowDetail * (0.035 * h + 0.35 * fray.x - 0.05);
+                rock = saturate((rock - 0.5) * lerp(1.0, 3.0, saturate(_SnowDetail)) + 0.5);
+                rock *= 1.0 - _SnowDetail * 0.75 * saturate((normal.y - 0.80) * 6.0);
+
+                half3 albedo = lerp(_SnowColor.rgb, _RockColor.rgb, (half)saturate(rock));
+                half cavity = 1.0h - _Cavity * (half)saturate(-h / 18.0);
+                half3 color = albedo * lerp(_ShadeColor.rgb * cavity, light.color, sun);
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1.0h);
             }

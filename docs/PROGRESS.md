@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M5 Step 5.1 — Generate a seeded guest roster (batch)
+- **Last verified step:** M5 Step 5.2 — Add miniature skiers and snowboarders, with the ski-area art pass (batch)
 - **Milestone:** M5 · NPC movement — In progress (M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 5.2 — Add miniature skiers and snowboarders
+- **Next assignment:** Step 5.3 — Move by path distance
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -73,6 +73,47 @@ the screen through the lift and trail tools, as a player would; sandbox cash, se
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 5.2 · Add miniature skiers and snowboarders — Verified (batch) · not yet looked at in the editor
+- Acceptance: inspect silhouettes in motion. `GuestFigureTests` (6): both figures about 1.73 m tall,
+  standing on the snow, every face outward, under 1,500 triangles (skier 1,276, snowboarder 1,264); round
+  helmet (normals over > 20 directions), boots, bindings, gloves, goggles, face and a darker jacket trim on
+  both, upturned ski tips; the skier
+  has a ski on each side with a gap, poles and shoulders across the line of travel, the snowboarder one
+  board, no poles and shoulders along the board; eight bright, distinct jackets; the lean balances the turn
+  (10 m/s on 20 m → 27.0°, mirrored for left turns, capped at 40°); 40 roster guests carving an S-turn down
+  a 20° slope for 30 frames keep their feet on the path, lean toward the turn's center and share one mesh
+  per equipment and jacket; guests not shown are hidden and objects are reused.
+- Art pass inside this step (owner's request, A5–A7 in `docs/ART_REQUESTS.md`, D53): the box figures
+  became rounded figures (capsule limbs, ellipsoid body, round helmet, goggle lens and strap, boots,
+  bindings, gloves, jacket hem and collar, upturned ski tips, pole baskets, a board with rounded nose and
+  tail; smooth normals). The snow went from facets to smooth snow with world-fixed wind-shaped relief
+  that fades by pixel footprint, softer wrap lighting, rock edges broken up by the relief and a warmer
+  rock; the forest went to layout v3 (8 m cells, two-scale groves, sharp edges, ~50 % cover: 19,310
+  trees on the default seed, 19,066 with starter sites); the default sun went to 32° from the ESE (setup
+  moves a sun left at the old default, keeps a hand-aimed one); trail corduroy is lit as relief, and after
+  the owner's second reference ("雪道还是和山体有明显分割") the run got a clear boundary: a groomer berm
+  along both edges and an edge line at least ~1.6 px wide, stronger corduroy.
+- Tests for the art pass: `TerrainSnowShadingTests` facet checks now pin the Step 2.1 mode explicitly
+  (`_Faceting` 1, `_SnowDetail` 0, no wrap, contrast 1.6) and pass unchanged; new: the default look puts a
+  fixed relief on a plane (brightness spread 17 vs 0 without detail, mean still near white), a ridge is
+  soft with blue shade (24 blended rows), the rock edge wanders (columns 156–198 on the ramp, share 31.6 %
+  vs 39.8 % from the threshold alone); `TrailRibbonRenderTests`: the run's edge pixels are darker than its
+  middle at 60 m (181.5 vs 229.2 in red) and 1,500 m (211.5 vs 238.6); `BootstrapSceneSetupTests`: the sun upgrade; forest and
+  starter-site golden values recorded for v3.
+- Batch captures (temporary scripts, not committed; default seed): `Logs/Verification/step5.2-art-before-after.png`
+  (home view, mid-range resort and near the run, before vs after the art pass),
+  `step5.2-trail-boundary.png` (run edge, run close-up and home view, before vs after the boundary),
+  `step5.2-figures-closeup.png` (skiers and snowboarders from the side and front at moments of a turn),
+  `step5.2-figures-group.png` (70 m and 180 m), `step5.2-figures-motion.gif` (24 frames over 4 s).
+- `tools/verify.sh setup all`: EditMode 550/550, PlayMode 5/5, build OK, 0 warnings; setup up to date.
+- Known limits: rigid figures (no limb or pole-swing animation); at 180 m guests are a few pixels, cheaper
+  distant visuals are M13; the S-turn in tests and captures is a fixture, real paths come in 5.3–5.4;
+  nothing in the play scene shows guests yet. Snow relief looks smeared at a few meters from the camera
+  (below the game's zoom); rock still reads as soft patches more than streaks (A7 stays Partial); from
+  the home view a 24 m run is only a few pixels wide, so its outline barely shows there; no ski tracks in
+  the off-piste snow yet (A6 stays Partial); lift look (A8) recorded, not started.
+- D52, D53.
 
 ### 5.1 · Generate a seeded guest roster — Verified (batch) · not yet looked at in the editor
 - Acceptance: unique IDs and stable counts. `GuestRosterTests` (6): 500 guests get ids 1–500, new guests

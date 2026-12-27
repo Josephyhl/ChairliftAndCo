@@ -15,6 +15,8 @@ namespace ChairliftCo.Tests.EditMode
     /// Step 2.1: faceted snow shading. Acceptance: "inspect adjacent chunks in sunlight" — rendered
     /// with the real shader through URP, looking straight down at the corner where four chunks meet.
     /// Step 2.2: exposed rock on the same renders. Snow-only checks turn rock off (threshold 90°).
+    /// Step 5.2 art pass: the default look is smooth snow with fine relief (owner A6/A7); the facet checks
+    /// pin the Step 2.1 mode (_Faceting 1, _SnowDetail 0, no wrap, contrast 1.6), which stays available.
     /// </summary>
     public class TerrainSnowShadingTests
     {
@@ -65,8 +67,10 @@ namespace ChairliftCo.Tests.EditMode
             {
                 Assert.That(_material.FindPass(pass), Is.GreaterThanOrEqualTo(0), pass);
             }
-            Assert.AreEqual(1f, _material.GetFloat("_Faceting"), "facets are on by default");
-            Assert.AreEqual(8f, _material.GetFloat("_FacetSamples"), "default facet: 8 sample cells (32 m)");
+            Assert.AreEqual(0f, _material.GetFloat("_Faceting"), "smooth snow by default (ski-area look, owner A7)");
+            Assert.That(_material.GetFloat("_SnowDetail"), Is.GreaterThan(0f), "fine snow relief on by default");
+            Assert.That(_material.GetFloat("_Wrap"), Is.GreaterThan(0f), "soft light wrap by default");
+            Assert.AreEqual(8f, _material.GetFloat("_FacetSamples"), "facet mode: 8 sample cells (32 m)");
             Assert.That(_material.GetFloat("_FacetJitter"), Is.GreaterThan(0f), "irregular facets by default");
             var shade = _material.GetColor("_ShadeColor");
             Assert.That(shade.b, Is.GreaterThan(shade.r), "shade color is blue");
@@ -254,6 +258,100 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(threshold, view.Rock.Settings.ThresholdDegrees);
         }
 
+        // Step 5.2 art pass · ski-area look
+
+        [Test]
+        public void SkiAreaLook_PlaneCarriesFixedSnowRelief_ThatDetailZeroRemoves()
+        {
+            BuildTerrain(map => 200.0 + 0.3 * map.North, faceting: 0f, skiAreaLook: true);
+            var relief = RenderTopDown();
+            Object.DestroyImmediate(_camera);
+            var again = RenderTopDown();
+            CollectionAssert.AreEqual(relief.GetPixels32(), again.GetPixels32(), "the relief is fixed in the world, not animated");
+
+            Object.DestroyImmediate(_camera);
+            _material.SetFloat("_SnowDetail", 0f);
+            var plain = RenderTopDown();
+
+            int reliefSpread = Spread(relief), plainSpread = Spread(plain);
+            var mean = Mean(relief);
+            TestContext.WriteLine($"brightness spread: relief {reliefSpread}, plain {plainSpread}; mean {(Color32)mean}");
+            Object.DestroyImmediate(relief);
+            Object.DestroyImmediate(again);
+            Object.DestroyImmediate(plain);
+
+            Assert.That(plainSpread, Is.LessThanOrEqualTo(2), "without detail a plane is one even tone");
+            Assert.That(reliefSpread, Is.GreaterThan(12), "drifts and hollows show on the snow");
+            Assert.That(Math.Min(mean.r, Math.Min(mean.g, mean.b)), Is.GreaterThan(0.5f), "still reads as snow");
+        }
+
+        [Test]
+        public void SkiAreaLook_RidgeIsSoftened_AndShadeStaysBlue()
+        {
+            BuildTerrain(Tent, faceting: 0f, skiAreaLook: true);
+            _material.SetFloat("_SnowDetail", 0f); // isolate the lighting
+            var image = RenderTopDown();
+            var sunny = RowColor(image, CrestNorthMeters - 15.0);
+            var shaded = RowColor(image, CrestNorthMeters + 15.0);
+            int blended = CountBlendedRows(image, sunny, shaded);
+            Object.DestroyImmediate(image);
+
+            TestContext.WriteLine($"sunny {(Color32)sunny} shaded {(Color32)shaded} blended {blended}");
+            Assert.That(MaxChannelDifference(sunny, shaded), Is.GreaterThan(20), "the two faces still read apart");
+            Assert.That(shaded.b, Is.GreaterThan(shaded.r), "shade is blue");
+            Assert.That(blended, Is.GreaterThan(10), "smooth by default: no hard facet line at the crest");
+        }
+
+        [Test]
+        public void SkiAreaLook_RockEdgeIsBrokenUp_NotARuledLine()
+        {
+            var view = BuildTerrain(Ramp, faceting: 0f, rockThreshold: 90.0, skiAreaLook: true);
+            var snow = RenderTopDown();
+            Object.DestroyImmediate(_camera);
+            view.SetRockThreshold(30.0, 0.0);
+            var image = RenderTopDown();
+
+            int min = ImageSize, max = -1;
+            for (int y = 0; y < ImageSize; y += 4)
+            {
+                for (int x = 0; x < ImageSize; x++)
+                {
+                    if (!IsRock(image.GetPixel(x, y), snow.GetPixel(x, y))) continue;
+                    min = Math.Min(min, x);
+                    max = Math.Max(max, x);
+                    break;
+                }
+            }
+
+            int rockPixels = CountRockPixels(image, snow);
+            Object.DestroyImmediate(snow);
+            Object.DestroyImmediate(image);
+            double share = rockPixels / (double)(ImageSize * ImageSize);
+            double predictedShare = (ChunkCornerMeters + HalfViewMeters - RampEastAtDegrees(30.0)) / (2.0 * HalfViewMeters);
+            TestContext.WriteLine($"rock edge columns {min}…{max}, share {share:P1} (threshold predicts {predictedShare:P1})");
+            Assert.That(max, Is.GreaterThanOrEqualTo(0), "rock on the steep side");
+            Assert.That(max - min, Is.GreaterThan(4), "the edge wanders with the relief");
+            Assert.AreEqual(predictedShare, share, 0.2, "but rock still sits where the slope is steep");
+        }
+
+        static int Spread(Texture2D image)
+        {
+            var pixels = image.GetPixels32();
+            var sums = new int[pixels.Length];
+            for (int i = 0; i < pixels.Length; i++) sums[i] = pixels[i].r + pixels[i].g + pixels[i].b;
+            Array.Sort(sums);
+            // 5th to 95th percentile of brightness (sum of channels / 3), ignoring outliers.
+            return (sums[(int)(sums.Length * 0.95)] - sums[(int)(sums.Length * 0.05)]) / 3;
+        }
+
+        static Color Mean(Texture2D image)
+        {
+            var pixels = image.GetPixels();
+            var sum = Color.clear;
+            foreach (var p in pixels) sum += p;
+            return sum / pixels.Length;
+        }
+
         static double Ramp(MapPoint map)
         {
             double d = map.East - (ChunkCornerMeters - HalfViewMeters);
@@ -320,7 +418,7 @@ namespace ChairliftCo.Tests.EditMode
         static double Tent(MapPoint map) => 600.0 - 0.4 * Math.Abs(map.North - CrestNorthMeters);
 
         TerrainView BuildTerrain(Func<MapPoint, double> height, float faceting = 1f, int facetSamples = -1, float jitter = -1f,
-            double rockThreshold = 90.0, double rockBlend = 0.0)
+            double rockThreshold = 90.0, double rockBlend = 0.0, bool skiAreaLook = false)
         {
             var frame = MapFrame.Default;
             var field = HeightField.Flat(frame, 0f);
@@ -333,6 +431,13 @@ namespace ChairliftCo.Tests.EditMode
             _material.SetFloat("_Faceting", faceting);
             if (facetSamples > 0) _material.SetFloat("_FacetSamples", facetSamples);
             if (jitter >= 0f) _material.SetFloat("_FacetJitter", jitter);
+            if (!skiAreaLook)
+            {
+                // The Step 2.1 facet mode these checks were written for.
+                _material.SetFloat("_SnowDetail", 0f);
+                _material.SetFloat("_Wrap", 0f);
+                _material.SetFloat("_Contrast", 1.6f);
+            }
 
             _terrain = new GameObject("SnowTerrain");
             var view = _terrain.AddComponent<TerrainView>();

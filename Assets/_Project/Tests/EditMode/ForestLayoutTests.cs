@@ -12,11 +12,11 @@ namespace ChairliftCo.Tests.EditMode
     public class ForestLayoutTests
     {
         /// <summary>
-        /// Default seed, generator v4, forest layout v2, default settings; computed with .NET 10 on macOS arm64.
-        /// Matching it in Unity (Mono) shows positions do not depend on the runtime.
+        /// Default seed, generator v4, forest layout v3, default settings; recorded in Unity (Mono) on macOS arm64.
+        /// (v2 was computed with .NET 10 and matched Unity, so positions do not depend on the runtime.)
         /// </summary>
-        const ulong DefaultSeedForestChecksumV2 = 0x25E0329443FCC9AAUL;
-        const int DefaultSeedTreeCount = 17968;
+        const ulong DefaultSeedForestChecksumV3 = 0x2C439274DE3B5091UL;
+        const int DefaultSeedTreeCount = 19310;
 
         static readonly MapFrame Frame = MapFrame.Default;
         static GeneratedMountain _mountain;
@@ -43,10 +43,10 @@ namespace ChairliftCo.Tests.EditMode
         public void DefaultSeed_ReproducesTheRecordedForest()
         {
             var trees = DefaultForest();
-            Assert.AreEqual(2, ForestLayout.Version);
+            Assert.AreEqual(3, ForestLayout.Version);
+            Assert.AreEqual(DefaultSeedForestChecksumV3, ForestLayout.ComputeChecksum(trees),
+                $"got 0x{ForestLayout.ComputeChecksum(trees):X16} with {trees.Count} trees; if the rule changed on purpose, bump ForestLayout.Version and record the new value");
             Assert.AreEqual(DefaultSeedTreeCount, trees.Count);
-            Assert.AreEqual(DefaultSeedForestChecksumV2, ForestLayout.ComputeChecksum(trees),
-                $"got 0x{ForestLayout.ComputeChecksum(trees):X16}; if the rule changed on purpose, bump ForestLayout.Version and record the new value");
         }
 
         [Test]

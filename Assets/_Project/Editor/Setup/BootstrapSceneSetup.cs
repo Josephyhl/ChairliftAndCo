@@ -219,6 +219,15 @@ namespace ChairliftCo.Editor.Setup
                 if (light != null) SceneLook.ApplySun(light);
                 if (!result.SceneCreated) result.Repaired.Add("Scene: applied the clear-day sky, sun and haze");
             }
+            else
+            {
+                var light = FindInScene<BootstrapMarker>(scene).FirstOrDefault(m => m.Id == LightId)?.GetComponent<Light>();
+                if (light != null && SceneLook.HasPreviousDefaultSun(light))
+                {
+                    light.transform.rotation = Quaternion.Euler(SceneLook.SunEuler);
+                    result.Repaired.Add("Scene: moved the sun to the current default angle");
+                }
+            }
 
             var camera = FindInScene<BootstrapMarker>(scene).FirstOrDefault(m => m.Id == CameraId)?.GetComponent<Camera>();
             if (camera != null && camera.farClipPlane < SceneLook.CameraFarClipMeters)

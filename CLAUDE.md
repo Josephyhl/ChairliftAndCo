@@ -4,7 +4,7 @@ Unity 6000.4.6f1, URP 17.4.0, C#. macOS (Apple silicon) development. Formerly ti
 
 ## Read first
 - Design baseline: `Chairlift_and_Co.md` (requirements, roadmap §7, execution contract §8). Do not edit it except to record an owner-approved change.
-- Current state and next assignment: `docs/PROGRESS.md`. Step status: `docs/ROADMAP.md`. Decisions: `docs/ARCHITECTURE.md`.
+- Current state and next assignment: `docs/PROGRESS.md`. Step status: `docs/ROADMAP.md`. Decisions: `docs/ARCHITECTURE.md`. Owner's art requests: `docs/ART_REQUESTS.md` (add new art feedback there).
 
 ## How to work
 - Work on one assigned step at a time; stop at its boundary. Quote the step's acceptance check and report what ran, passed, failed and remains unverified.

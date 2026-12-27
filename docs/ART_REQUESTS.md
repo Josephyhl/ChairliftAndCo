@@ -1,0 +1,138 @@
+# Art requests
+
+The owner's art requests in one place, so none is forgotten while gameplay comes first (D29). Each entry
+keeps the owner's own words, what it means in practice, and where it stands. The general rules live in
+[ARCHITECTURE.md › Art direction](ARCHITECTURE.md#art-direction); decisions are in its decision log.
+
+Status: **Open** (not started), **Partial** (a placeholder exists, the request is not met yet), **Done**.
+
+When an art pass is planned, work through the Open and Partial entries here first. Add a new entry
+whenever the owner gives art feedback, and update the status when a step delivers it (with the step or
+commit).
+
+## Overview
+
+| # | Request | Date | Status | Where it stands |
+|---|---|---|---|---|
+| A1 | Overall style: a bright, cheerful miniature mountain | 2026-12-25 | Guiding | Art direction rules in ARCHITECTURE.md; every step follows them |
+| A2 | Gameplay first, art polished slowly afterwards | 2026-12-26 | Guiding | D29: placeholders in the art-direction palette until M3–M8 are playable |
+| A3 | Trail signs as real-resort named panels; the owner names trails | 2026-12-26 | Done (placeholder shapes) | Step 3.9, D39 |
+| A4 | Lift signs: white panel, black pictogram and text | 2026-12-26 | Open | Planned with D39 for M4, not built yet |
+| A5 | Rounder, more detailed guests (keep the motion) | 2026-12-27 | Done (first pass) | Step 5.2 art pass: rounded figures with gear detail; pole plants and arm swing later |
+| A6 | Groomed trails look different from snow off the trails, with a clear boundary | 2026-12-27 | Partial | Step 5.2 art pass: corduroy relief, groomer berm and edge line; ski tracks off-piste and rope lines later |
+| A7 | The mountain must look like a ski area, seen from afar | 2026-12-27 | Partial | Step 5.2 art pass: smooth snow with relief, clumped forest, low side sun, broken-up rock; more to tune |
+| A8 | Lifts shaped like a real fixed-grip chairlift | 2026-12-27 | Open | Reference noted; current lift is the Step 4.x placeholder |
+
+## A1 · Overall style
+
+> 游戏的美术风格，比如那个雪的状态、缆车、人啊这种，我希望是和 Grand Mountain Adventure 2 的那个风格
+
+- The *feel* of a bright, clean, miniature ski mountain: the look of the snow, lifts and people. The
+  game's own models, palette and interface stay original (design doc §1); the reference is a mood,
+  never something to copy.
+- Spelled out in ARCHITECTURE.md › Art direction: near-white snow with soft blue-violet shadows (smooth,
+  wind-shaped relief since the Step 5.2 art pass, A7; the Step 2.1 facets stay available as a mode), clear sky with distance haze, dark saturated conifers, small rounded guests in bright
+  jackets, simple lifts with one or two accent colours, readability first.
+
+## A2 · Gameplay before art
+
+> 我觉得美术上不需要特别快的细加工，我希望先把整体的游戏性完成！然后美术上慢慢去打磨
+
+- D29. New things start as simple, readable placeholders in the art-direction palette. Art ideas go in
+  this file instead of being done on the spot, unless a gate needs the readability or the owner asks.
+
+## A3 · Trail signs as named panels — Done (placeholder shapes)
+
+> 之后得把 label 变成这个形式，然后也可以给 owner 对 trail 命名的功能
+
+- Horizontal panel in the difficulty colour (green, blue, black; later orange for terrain park, red for
+  ski patrol), a white rounded badge with the symbol (circle, square, diamond, double diamond), then the
+  trail name in bold white; optional direction arrows.
+- The player names each trail (any script, Chinese included).
+- Delivered in Step 3.9 (D39). Still to polish in the art pass: panel shape and post, arrows.
+
+## A4 · Lift signs — Open
+
+- Same builder as trail signs: white panel, black lift pictogram, black lift name ("Lift 1", or a name
+  the player gives). Belongs at each lift's bottom station (and top station).
+- Was planned for M4 in D39 but not built. Needs lift naming too (lifts are "Lift N" for now).
+
+## A5 · Rounder, more detailed guests — Done (first pass)
+
+> 其实挺好的，动作挺好的，只是人物最好再圆润一些，然后美术要细节一点
+
+- Keep: the motion — leaning into turns about the feet, skier vs snowboarder stance, bright jackets.
+- Change: rounded shapes instead of boxes (capsule or bevelled limbs and torso, a round helmet, softer
+  boots and gloves); more detail — jacket and trouser split, gloves, boots and bindings, goggle strap,
+  ski tips turned up, board with rounded nose and tail; still no facial detail (A1).
+- Later, with the same art pass: pole plants, arm swing and small body motion (design §: "at close range
+  show subtle ski tracks and pole movement"); cheaper visuals for distant guests (M13).
+- Current state: Step 5.2 art pass (D52, D53) — capsule limbs, ellipsoid body, round helmet with goggle
+  lens and strap, face, boots, bindings, gloves or mittens, darker jacket hem and collar, upturned ski
+  tips, pole baskets, a board with rounded nose and tail; smooth normals, about 1,270 triangles, one
+  shared mesh per equipment and jacket. `Runtime/Guests/GuestFigureFactory.cs` is the one place to change.
+- Still open: pole plants, arm swing, small body motion; a cheaper mesh for distant guests (M13).
+
+## A6 · Groomed trails vs off-piste snow — Partial
+
+> 雪道要是 "groomed" 和不是雪道范围内的地方有纹理上的区别
+
+- Owner's reference screenshot (2026-12-27, kept by the owner, not committed): a groomed run with fine,
+  regular corduroy ridges running down the fall line, clearly lit and shadowed so the stripes read at
+  mid range; the snow beside it smooth and soft with gentle drifts and old curved ski tracks; tracks of
+  riders cut through the corduroy; red rope fences on poles marking the run's edge; snow-laden trees.
+- What it means here:
+  - **Groomed (on the trail ribbon)** — clearly visible corduroy along the trail, groomer-pass bands
+    across its width, slightly smoother and brighter than the snow around it; readable from the default
+    camera, fading gracefully when a stripe is smaller than a pixel.
+  - **Ungroomed (terrain outside trails)** — a different surface: soft, uneven, wind-shaped snow with
+    gentle bumps and drifts, no stripes, so the trail edge is obvious without overlays.
+  - **Later details** — ski tracks carved into the corduroy where guests pass (with M5–M6 guests), rope
+    or fence markers along trail edges and at closures, grooming state changing with snow and groomers
+    (M10, 10.8).
+- Current state (Step 5.2 art pass): `Shaders/TrailRibbon.shader` lights its corduroy as relief (the
+  ridges tilt the normal, so they read as lit and shaded stripes close up) with soft wrap lighting;
+  `TerrainSnow.shader` gives the snow off the trails layered wind-shaped relief (drifts, ridges, small
+  bumps), so the trail band reads smooth against rougher snow at mid range.
+- Still open: ski tracks through the corduroy, rope lines along trail edges, grooming state (M10).
+- Owner, 2026-12-27, with a second reference (top-down close view of a base area):
+  > 你可以看到雪道还是和山体有明显分割的
+  The groomed area and the snow around it are clearly separated: the corduroy stops along a crisp line
+  where the groomer's edge left a small lip and step; outside it the snow is criss-crossed by ski and
+  snowboard tracks, footprints and soft lumps, inside it is regular stripes. The boundary reads at a
+  glance even where both are white. So: a crisp, always-visible trail boundary (berm lip and a thin
+  edge line), stronger corduroy, and later tracks in the off-piste snow.
+
+## A7 · A mountain that looks like a ski area — Partial
+
+> 雪山的样式是不能接受的，完全没有看到滑雪场的感觉
+
+> 这种感觉 远景 (with two reference images of a ski mountain seen from afar, kept by the owner, not committed)
+
+- What the references show: smooth bright snow carrying a lot of mid-size and small relief (wind drifts,
+  gullies, bowls, spurs), so the mountain's form reads from far away; forest in dense dark clumps and
+  bands with clean open snow between them; warm red-brown rock in streaks on the steep bands and below
+  ridges; a low sun from the side that rakes the relief; a cut-out diorama block.
+- What it means here: the faceted look of Step 2.1 is replaced by smooth snow with world-fixed relief
+  that fades out where it would be smaller than a pixel; trees gather into groves with open glades; the
+  sun sits lower and to the side; rock edges break up along the relief instead of following the slope
+  threshold as a ruled line, and get a warmer colour.
+- Current state (Step 5.2 art pass, D53): all of the above in a first pass (`TerrainSnow.shader`,
+  `ForestLayout` v3, `SceneLook.SunEuler` 32°/−70°). The facets stay available (`_Faceting` 1,
+  `_SnowDetail` 0).
+- Still open: rock reads as soft patches more than streaks; open the glades wider where runs will go;
+  stronger diorama edge; tune against the owner's references in a later art pass.
+
+## A8 · Chairlift look — Open
+
+> 缆车可以是类似这种造型
+
+- Owner's reference (2026-12-27, top-down close view, kept by the owner, not committed; the feel only,
+  our models stay original): a fixed-grip chairlift — two thin dark haul cables; small chairs, each a
+  simple bench of a few wooden or orange slats hanging from one thin bent hanger with a grip on the
+  cable; slim single-pole towers with a short crossarm; at the terminal a large flat bullwheel (a disc
+  with round cut-outs) on one angled column, the cables wrapping round it, a small operator hut nearby.
+- Around it in the reference, for later: red-orange safety nets on poles along edges, wooden rail fences,
+  slalom gates, ski racks by the huts, snow-covered roofs.
+- Where it fits: the lift art pass (with A4 lift signs). The lift's geometry and colours live in its
+  runtime view; simulation is unaffected (D29).

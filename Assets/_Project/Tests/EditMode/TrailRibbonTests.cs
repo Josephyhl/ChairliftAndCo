@@ -309,6 +309,56 @@ namespace ChairliftCo.Tests.EditMode
             Assert.GreaterOrEqual(coverage, 0.995, "terrain shows through the ribbon");
         }
 
+        [TestCase(60.0, 30.0, 60.0)]
+        [TestCase(1500.0, 120.0, 50.0)]
+        public void RibbonEdge_IsDarkerThanItsMiddle_SoTheRunHasAClearOutline(double distance, double yaw, double pitch)
+        {
+            // Owner A6: the groomed run must separate clearly from the snow around it, near and far.
+            var frame = _view.Query.Field.Frame;
+            var focusMap = TrailRibbonTests.Zigzag[1];
+            var focusWorld = frame.MapToWorld(focusMap, _view.Query.HeightAt(focusMap));
+            var focus = new Vector3((float)focusWorld.X, (float)focusWorld.Y, (float)focusWorld.Z);
+            var rotation = Quaternion.Euler((float)pitch, (float)yaw, 0f);
+            _camera.transform.SetPositionAndRotation(focus - rotation * Vector3.forward * (float)distance, rotation);
+            _camera.Render();
+
+            var previous = RenderTexture.active;
+            RenderTexture.active = _target;
+            var texture = new Texture2D(Width, Height, TextureFormat.RGBA32, false);
+            texture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+            texture.Apply();
+            RenderTexture.active = previous;
+            var pixels = texture.GetPixels32();
+            Object.DestroyImmediate(texture);
+
+            // Ribbon pixels are red (tinted); edge pixels touch a non-ribbon pixel, core pixels have none within 4 px.
+            bool IsRibbon(int x, int y)
+            {
+                var c = pixels[y * Width + x];
+                return c.r > 20 && c.r > 2.5f * c.g && c.r > 2.5f * c.b;
+            }
+
+            double edgeSum = 0, coreSum = 0;
+            int edge = 0, core = 0;
+            for (int y = 5; y < Height - 5; y++)
+            for (int x = 5; x < Width - 5; x++)
+            {
+                if (!IsRibbon(x, y)) continue;
+                bool touches = !IsRibbon(x - 1, y) || !IsRibbon(x + 1, y) || !IsRibbon(x, y - 1) || !IsRibbon(x, y + 1);
+                if (touches) { edgeSum += pixels[y * Width + x].r; edge++; continue; }
+                bool deep = true;
+                for (int d = -4; d <= 4 && deep; d++)
+                    deep = IsRibbon(x + d, y) && IsRibbon(x, y + d);
+                if (deep) { coreSum += pixels[y * Width + x].r; core++; }
+            }
+
+            double edgeMean = edge > 0 ? edgeSum / edge : 0, coreMean = core > 0 ? coreSum / core : 0;
+            TestContext.WriteLine($"{distance:0} m: edge {edge} px mean {edgeMean:0.0}, core {core} px mean {coreMean:0.0}");
+            Assert.Greater(edge, 100);
+            Assert.Greater(core, 100);
+            Assert.Less(edgeMean, 0.9 * coreMean, "a darker outline along the run");
+        }
+
         static bool Interior(bool[] mask, int x, int y)
         {
             for (int dy = -2; dy <= 2; dy++)
