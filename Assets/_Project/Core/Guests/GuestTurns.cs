@@ -182,6 +182,22 @@ namespace ChairliftCo.Core.Guests
             return new MapPoint(c.East + dn * offset, c.North - de * offset); // right of travel = (dn, −de)
         }
 
+        /// <summary>
+        /// The guest's position with an extra sideways <paramref name="shiftMeters"/> (Step 5.6: stepping aside to
+        /// pass; positive to the right of travel), the total offset kept within <see cref="MaxOffsetMeters"/> of the route's width.
+        /// </summary>
+        public MapPoint PointOn(GuestRoute route, double s, double shiftMeters)
+        {
+            if (shiftMeters == 0.0) return PointOn(route, s);
+            if (route == null) throw new ArgumentNullException(nameof(route));
+            var c = route.PointAt(s);
+            double free = MaxOffsetMeters(route.WidthMeters);
+            double offset = Math.Max(-free, Math.Min(free, OffsetAt(s, route.LengthMeters) + shiftMeters));
+            if (offset == 0.0) return c;
+            route.SmoothDirection(s, out double de, out double dn);
+            return new MapPoint(c.East + dn * offset, c.North - de * offset);
+        }
+
         /// <summary>Heading of the guest's own line (degrees clockwise from north) at <paramref name="s"/>.</summary>
         public double HeadingOn(GuestRoute route, double s, double halfWindowMeters = 1.0)
         {

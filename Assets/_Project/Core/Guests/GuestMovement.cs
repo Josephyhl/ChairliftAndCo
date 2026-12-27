@@ -1,15 +1,20 @@
 using System;
 using System.Collections.Generic;
+using ChairliftCo.Core.Spatial;
 
 namespace ChairliftCo.Core.Guests
 {
     /// <summary>Where a moving guest is: its route, distance now and at the start of the last tick, and speed.</summary>
     public readonly struct GuestProgress
     {
-        public GuestProgress(int guestId, GuestRoute route, double distanceMeters, double previousDistanceMeters, double speedMetersPerSecond, GuestTurns turns = null, GuestPace pace = null)
+        public GuestProgress(int guestId, GuestRoute route, double distanceMeters, double previousDistanceMeters, double speedMetersPerSecond, GuestTurns turns = null, GuestPace pace = null, bool givingWay = false,
+            double shiftMeters = 0.0, double previousShiftMeters = 0.0)
         {
+            ShiftMeters = shiftMeters;
+            PreviousShiftMeters = previousShiftMeters;
             Turns = turns ?? GuestTurns.None;
             Pace = pace;
+            IsGivingWay = givingWay;
             GuestId = guestId;
             Route = route;
             DistanceMeters = distanceMeters;
@@ -28,6 +33,24 @@ namespace ChairliftCo.Core.Guests
 
         /// <summary>The guest's pace (Step 5.5), or null for a fixed speed.</summary>
         public GuestPace Pace { get; }
+
+        /// <summary>Whether spacing (Step 5.6) held the guest back in its last tick.</summary>
+        public bool IsGivingWay { get; }
+
+        /// <summary>Sideways step from its own line to pass someone (Step 5.6; + right of travel), now and at the start of the last tick.</summary>
+        public double ShiftMeters { get; }
+        public double PreviousShiftMeters { get; }
+
+        /// <summary>Sideways step for display between ticks (see <see cref="InterpolatedDistance"/>).</summary>
+        public double InterpolatedShift(double alpha)
+        {
+            if (!(alpha > 0.0)) return PreviousShiftMeters;
+            if (alpha >= 1.0) return ShiftMeters;
+            return PreviousShiftMeters + (ShiftMeters - PreviousShiftMeters) * alpha;
+        }
+
+        /// <summary>Where the guest is drawn between ticks: on its own line, stepped aside, inside the trail.</summary>
+        public MapPoint InterpolatedPoint(double alpha) => Turns.PointOn(Route, InterpolatedDistance(alpha), InterpolatedShift(alpha));
 
         /// <summary>Distance for display between ticks: <paramref name="alpha"/> 0 = start of the last tick, 1 = now.</summary>
         public double InterpolatedDistance(double alpha)
@@ -69,6 +92,11 @@ namespace ChairliftCo.Core.Guests
     /// first updates its speed each tick: toward the target for the pitch of its own line where it stands,
     /// at limited acceleration or braking, always within its pace's [min, max]; it then moves at that speed
     /// for the whole tick. Without a pace the speed stays as set.
+    /// With <see cref="Spacing"/> (Step 5.6) each guest's speed for the tick is further held so it keeps its
+    /// distance to whoever is in its way (see <see cref="GuestSpacing"/>), from everyone's positions and speeds at
+    /// the start of the tick; a paced guest then picks up speed again at its pace's acceleration. A guest held
+    /// behind a slower one steps sideways off its line to pass, and drifts back once clear (the total offset
+    /// always stays inside the trail).
     /// </summary>
     public sealed class GuestMovement
     {
@@ -81,7 +109,14 @@ namespace ChairliftCo.Core.Guests
             public double Speed;
             public GuestTurns Turns;
             public GuestPace Pace;
+            public double Current; // speed actually skied in the last tick
+            public bool GivingWay;
+            public double Shift, PreviousShift;
         }
+
+        readonly List<SpacingAgent> _agents = new List<SpacingAgent>();
+        double[] _limits = new double[0];
+        int[] _sides = new int[0];
 
         // Sorted by guest id, so ticks and arrivals are in a fixed order.
         readonly List<Mover> _movers = new List<Mover>();
@@ -103,6 +138,20 @@ namespace ChairliftCo.Core.Guests
 
         public int MovingCount => _movers.Count;
 
+        /// <summary>Local spacing between guests (Step 5.6), or null for none: guests then ski through each other.</summary>
+        public GuestSpacing Spacing { get; set; }
+
+        /// <summary>Guests that spacing held back in the last tick.</summary>
+        public int GivingWayCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var m in _movers) if (m.GivingWay) n++;
+                return n;
+            }
+        }
+
         /// <summary>
         /// Puts a guest on a route at <paramref name="startDistanceMeters"/>; a guest follows one route at a time.
         /// With a <paramref name="pace"/>, <paramref name="speedMetersPerSecond"/> is the starting speed (held within the pace's limits).
@@ -115,7 +164,8 @@ namespace ChairliftCo.Core.Guests
                 throw new ArgumentOutOfRangeException(nameof(startDistanceMeters), startDistanceMeters, "Must be on the route.");
             int index = IndexOf(guestId);
             if (index >= 0) throw new InvalidOperationException($"Guest {guestId} is already moving.");
-            _movers.Insert(~index, new Mover { Id = guestId, Route = route, Distance = startDistanceMeters, Previous = startDistanceMeters, Speed = pace != null ? pace.Clamp(speedMetersPerSecond) : speedMetersPerSecond, Turns = turns ?? GuestTurns.None, Pace = pace });
+            double speed = pace != null ? pace.Clamp(speedMetersPerSecond) : speedMetersPerSecond;
+            _movers.Insert(~index, new Mover { Id = guestId, Route = route, Distance = startDistanceMeters, Previous = startDistanceMeters, Speed = speed, Current = speed, Turns = turns ?? GuestTurns.None, Pace = pace });
         }
 
         public bool IsMoving(int guestId) => IndexOf(guestId) >= 0;
@@ -150,6 +200,7 @@ namespace ChairliftCo.Core.Guests
             if (index < 0) throw new InvalidOperationException($"Guest {guestId} is not moving.");
             var m = _movers[index];
             m.Speed = m.Pace != null ? m.Pace.Clamp(speedMetersPerSecond) : speedMetersPerSecond;
+            m.Current = m.Speed;
         }
 
         /// <summary>Takes a guest off its route without arriving; false if it was not moving.</summary>
@@ -191,18 +242,32 @@ namespace ChairliftCo.Core.Guests
             if (arrivals == null) throw new ArgumentNullException(nameof(arrivals));
             double tickStart = ElapsedSeconds;
             TickCount++;
+            bool spaced = Spacing != null && _movers.Count > 1;
+            if (spaced) ComputeLimits();
             int write = 0;
             for (int read = 0; read < _movers.Count; read++)
             {
                 var m = _movers[read];
                 m.Previous = m.Distance;
+                m.PreviousShift = m.Shift;
                 double length = m.Route.LengthMeters;
                 if (m.Pace != null)
                     m.Speed = m.Pace.Approach(m.Speed, m.Pace.TargetSpeedOn(m.Route, m.Turns, m.Distance), TickSeconds);
+                double speed = m.Speed;
+                m.GivingWay = false;
+                if (spaced && _limits[read] < speed)
+                {
+                    speed = _limits[read];
+                    m.GivingWay = true;
+                    if (m.Pace != null) m.Speed = speed; // regains speed at its pace's acceleration
+                }
+
+                m.Current = speed;
+                if (spaced || m.Shift != 0.0) StepAside(m, spaced ? _sides[read] : 0);
                 // Centerline rate = ground speed / stretch (1 without turns), taken at the tick's midpoint.
-                double rate = m.Speed / m.Turns.StretchOn(m.Route, m.Distance);
+                double rate = speed / m.Turns.StretchOn(m.Route, m.Distance);
                 if (!ReferenceEquals(m.Turns, GuestTurns.None))
-                    rate = m.Speed / m.Turns.StretchOn(m.Route, Math.Min(length, m.Distance + 0.5 * rate * TickSeconds));
+                    rate = speed / m.Turns.StretchOn(m.Route, Math.Min(length, m.Distance + 0.5 * rate * TickSeconds));
                 double next = m.Distance + rate * TickSeconds;
                 if (next >= length)
                 {
@@ -225,7 +290,45 @@ namespace ChairliftCo.Core.Guests
             for (long i = 0; i < ticks; i++) Tick(arrivals);
         }
 
-        static GuestProgress Progress(Mover m) => new GuestProgress(m.Id, m.Route, m.Distance, m.Previous, m.Speed, m.Turns, m.Pace);
+        static GuestProgress Progress(Mover m) => new GuestProgress(m.Id, m.Route, m.Distance, m.Previous, m.Current, m.Turns, m.Pace, m.GivingWay, m.Shift, m.PreviousShift);
+
+        /// <summary>Steps toward <paramref name="side"/> to pass, or back toward its own line when 0; never more than the free half-width.</summary>
+        void StepAside(Mover m, int side)
+        {
+            var settings = Spacing != null ? Spacing.Settings : null;
+            double step = (settings?.SideStepMetersPerSecond ?? 1.2) * TickSeconds;
+            double back = (settings?.ReturnMetersPerSecond ?? 0.4) * TickSeconds;
+            double free = GuestTurns.MaxOffsetMeters(m.Route.WidthMeters);
+            if (side != 0) m.Shift = Math.Max(-free, Math.Min(free, m.Shift + side * step));
+            else m.Shift = m.Shift > 0.0 ? Math.Max(0.0, m.Shift - back) : Math.Min(0.0, m.Shift + back);
+        }
+
+        /// <summary>Spacing limits for every mover from their positions and speeds at the start of this tick.</summary>
+        void ComputeLimits()
+        {
+            _agents.Clear();
+            foreach (var m in _movers)
+            {
+                var p = m.Turns.PointOn(m.Route, m.Distance, m.Shift);
+                double heading = m.Turns.HeadingOn(m.Route, m.Distance) * Math.PI / 180.0;
+                double desired = m.Pace != null ? m.Pace.TargetSpeedOn(m.Route, m.Turns, m.Distance) : m.Speed;
+                double offset = m.Turns.OffsetAt(m.Distance, m.Route.LengthMeters) + m.Shift;
+                _agents.Add(new SpacingAgent
+                {
+                    Id = m.Id, East = p.East, North = p.North, DirectionEast = Math.Sin(heading), DirectionNorth = Math.Cos(heading),
+                    Speed = m.Current, DesiredSpeed = desired, OffsetMeters = offset,
+                });
+            }
+
+            if (_limits.Length < _agents.Count)
+            {
+                int size = Math.Max(_agents.Count, 2 * _limits.Length);
+                _limits = new double[size];
+                _sides = new int[size];
+            }
+
+            Spacing.Limits(_agents, _limits, _sides);
+        }
 
         static void ValidateSpeed(double speed)
         {

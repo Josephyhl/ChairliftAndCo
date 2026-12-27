@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M5 Step 5.5 — Adjust speed by pitch and skill (batch)
+- **Last verified step:** M5 Step 5.6 — Add local spacing (batch)
 - **Milestone:** M5 · NPC movement — In progress (M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 5.6 — Add local spacing
+- **Next assignment:** Step 5.7 — Form a boarding queue (owner, 2026-12-27: guest movement is not the focus; keep 5.7–5.9 minimal, defer the 5.10 trials to M13)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -73,6 +73,25 @@ the screen through the lift and trail tools, as a player would; sandbox cash, se
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 5.6 · Add local spacing — Verified (batch) · not yet looked at in the editor
+- Acceptance: avoid persistent blockage at a merge. `GuestSpacingTests` (4): on a busy merge (two 16 m
+  branches curving into a shared 300 m trunk at 14°, a guest of mixed skill every 3 s on each branch for
+  240 s, with turns and paces) all 160 guests get down; guests within 1 m of each other drop from 1,022
+  guest-ticks without spacing to 53 with it (closest 0.48 m); spacing costs a median 4.4 s per trip (95th
+  percentile 16.4 s, most 29.1 s); nobody gives way longer than 5.8 s at a stretch; at most 8 guests in the
+  40 m above the merge (7 without spacing), so no queue builds up. Two guests reaching the merge together:
+  never both giving way, both get through, never closer than 1.36 m, the second following. An expert behind
+  a beginner on a narrow straight (no turns) keeps exactly the 3 m gap and follows at the beginner's speed;
+  without spacing it skis through. Runs repeat exactly; limits do not depend on the order guests are given.
+- `GuestTrafficTests`: guests stay inside the trail and within their skill's speeds (down to the 1 m/s floor
+  while giving way); the panel line reads e.g. "· 1 giving way · mean 18 km/h".
+- No capture this step (the owner asked to keep guest movement minimal).
+- `tools/verify.sh setup all`: EditMode 574/574, PlayMode 5/5, build OK, 0 warnings; setup up to date.
+- Known limits: guests still pass within half a meter now and then when turns swing them together sideways;
+  merges only matter once routing chains trails (M6), since guests still finish at the bottom of each
+  trail; not tried by hand in the editor.
+- D57.
 
 ### 5.5 · Adjust speed by pitch and skill — Verified (batch) · not yet looked at in the editor
 - Acceptance: enforce minimum and maximum speeds. `GuestPaceTests` (5): for 400 guests × 4 skills on pitches

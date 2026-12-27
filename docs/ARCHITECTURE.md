@@ -641,6 +641,18 @@ reference; every model, palette and interface stays original (design doc §1). R
   inside the guest's [min, max]), then moves at that speed for the tick. Guests leave the top at their
   minimum. `GuestTraffic.SpeedByTerrain` (default on) switches back to one fixed speed; the panel's skiing
   line ends with the mean speed in km/h.
+- Spacing (Step 5.6, D57, `Core/Guests/GuestSpacing.cs`): on map positions, so guests on different routes
+  that share snow (a merge) keep apart too. Guest B is in A's way when it is ahead along A's direction,
+  within A's lookahead (3 m + speed × 1.2 s, at most 24 m, also the neighbor grid's cell size) and less than
+  2 m to the side; A's speed for the tick is then held to B's speed + (gap − 3 m) / 1.2 s, never below a
+  1 m/s floor (nobody stops, so queues drain). When each is in the other's way (converging at a merge), only
+  the one further behind gives way. A guest held behind one slower than it would like to go (by 0.5 m/s)
+  steps sideways away from it at 1.2 m/s (toward the middle when exactly behind) and drifts back at 0.4 m/s
+  once clear; the shift adds to its turns' offset, clamped inside the trail (`GuestTurns.PointOn(route, s,
+  shift)`, `GuestProgress.InterpolatedPoint`). Limits come from everyone's state at the tick's start, so
+  the result does not depend on processing order. Giving way may go below the skill minimum of 5.5 (down
+  to the floor); free skiing stays within it. `GuestMovement.Spacing` (null = off),
+  `GuestTraffic.SpacingEnabled` (default on); the panel line counts guests giving way.
 
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
@@ -765,6 +777,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D54 | 2026-12-27 | Guests move by distance along a route polyline, advanced only on fixed simulation ticks and drawn by interpolating between the last two ticks; arrivals carry their exact time; until lifts and arrivals exist, guests ski each built trail from the top in spaced departures and return to the expected pool at the bottom | Distance along a path is what the design asks for and what later steps change (speed by pitch and skill, spacing, lift rides); ticking makes positions and arrival order independent of frame rate and clock speed (tested at 24–240 fps, jitter and hitches), interpolation keeps motion smooth at any frame rate; the temporary loop makes the movement visible in play without inventing lift or arrival behaviour early |
 | D55 | 2026-12-27 | Varied turns as a seeded sideways offset from the trail's centerline (lane + main turn + drift, eased at both ends), bounded by half the trail width less a 1.2 m margin and by a 9 m minimum radius; movement advances the centerline by ground speed over the line's stretch | The bounds are guaranteed by construction (the wave never exceeds 1), so every guest stays inside even an 8 m trail without collision checks; lanes spread guests across wide trails; skill changes the rhythm; keeping distance along the centerline as the state keeps arrivals, spacing (5.6) and junctions simple while guests still cover their speed in ground |
 | D56 | 2026-12-27 | Speed from the pitch of each guest's own line and its skill: a square-root rise from the skill's minimum (flat, uphill) to its maximum (at the skill's full-speed pitch and steeper), a seeded per-guest share of the maximum, limited acceleration and braking, read from the route's own elevation profile | Clamping the target and every step to [min, max] enforces the limits by construction; the square root gives gentle runs believable speeds (about 20 km/h on a 5° green) while steep runs separate the skills; measuring pitch along the guest's line makes turning a natural speed control; elevations stored on the route keep movement inside Core and free of terrain queries per tick |
+| D57 | 2026-12-27 | Local spacing on map positions: follow the guest in your way at its speed plus spare gap over a 1.2 s headway, the one further behind yields when two converge, a 1 m/s floor, and a sideways step to pass slower guests; kept deliberately simple | Map positions make merges and shared snow work without knowing routes; the "further behind yields" rule means two guests never hold each other up; the floor guarantees every queue drains; stepping aside removes long follow chains; the owner asked that guest movement stay simple (management is the focus), so no further realism is planned |
 
 ## Package dependencies
 

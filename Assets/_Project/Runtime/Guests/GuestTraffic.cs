@@ -23,7 +23,8 @@ namespace ChairliftCo.Runtime.Guests
     /// the bottom goes back to the expected pool. Speeds follow the pitch of each guest's line and its skill
     /// (Step 5.5, <see cref="GuestPace"/>): routes carry the terrain's elevation, every guest leaves the top
     /// at its slowest speed and stays within its skill's minimum and maximum; with speed by terrain off,
-    /// everyone skis at one fixed speed.
+    /// everyone skis at one fixed speed. Guests keep their distance to whoever is in their way, on any trail
+    /// (Step 5.6, <see cref="GuestSpacing"/>), and ski past where their turns carry them apart.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(50)] // after SimulationClockDriver advanced the clock this frame
@@ -47,6 +48,8 @@ namespace ChairliftCo.Runtime.Guests
         [SerializeField, Min(0.5f)] float speedMetersPerSecond = DefaultSpeedMetersPerSecond;
         [Tooltip("Speed by pitch and skill within each skill's limits (Step 5.5); off = the fixed speed.")]
         [SerializeField] bool speedByTerrain = true;
+        [Tooltip("Guests keep their distance to the guest ahead and give way at merges (Step 5.6); off = they ski through each other.")]
+        [SerializeField] bool spacingEnabled = true;
         [SerializeField, Min(0)] int guestsPerTrail = DefaultGuestsPerTrail;
         [SerializeField, Min(0.1f)] float departureSpacingSeconds = DefaultDepartureSpacingSeconds;
         [Tooltip("S-turns inside the trail (Step 5.4); off = straight down the centerline.")]
@@ -70,8 +73,21 @@ namespace ChairliftCo.Runtime.Guests
         public bool TurnsEnabled { get => turnsEnabled; set => turnsEnabled = value; }
         public bool SpeedByTerrain { get => speedByTerrain; set => speedByTerrain = value; }
 
+        public bool SpacingEnabled
+        {
+            get => spacingEnabled;
+            set
+            {
+                spacingEnabled = value;
+                if (_movement != null) _movement.Spacing = value ? _movement.Spacing ?? new GuestSpacing() : null;
+            }
+        }
+
         /// <summary>The movement state, created with the clock's tick length on first use.</summary>
-        public GuestMovement Movement => _movement ??= new GuestMovement(clock != null ? clock.Clock.TickDurationSeconds : 0.1);
+        public GuestMovement Movement => _movement ??= new GuestMovement(clock != null ? clock.Clock.TickDurationSeconds : 0.1)
+        {
+            Spacing = spacingEnabled ? new GuestSpacing() : null,
+        };
 
         /// <summary>Guests who finished a run so far.</summary>
         public int CompletedRuns { get; private set; }
@@ -128,7 +144,7 @@ namespace ChairliftCo.Runtime.Guests
             {
                 var guest = roster.Find(progress.GuestId);
                 if (guest == null) continue;
-                _view.Show(guest, PoseAt(progress.Route, progress.InterpolatedDistance(alpha), progress.SpeedMetersPerSecond, progress.Turns));
+                _view.Show(guest, PoseAt(progress.Route, progress.InterpolatedDistance(alpha), progress.SpeedMetersPerSecond, progress.Turns, progress.InterpolatedShift(alpha)));
             }
 
             _view.EndFrame();
@@ -136,15 +152,15 @@ namespace ChairliftCo.Runtime.Guests
 
         /// <summary>
         /// The figure pose <paramref name="distanceMeters"/> down <paramref name="route"/> on the guest's own line
-        /// (its <paramref name="turns"/>): on the trail surface, facing along the line, pitched by the descent
-        /// along it and leaning by its radius.
+        /// (its <paramref name="turns"/>, stepped aside by <paramref name="shiftMeters"/> to pass): on the trail
+        /// surface, facing along the line, pitched by the descent along it and leaning by its radius.
         /// </summary>
-        public GuestPose PoseAt(GuestRoute route, double distanceMeters, double speed, GuestTurns turns = null)
+        public GuestPose PoseAt(GuestRoute route, double distanceMeters, double speed, GuestTurns turns = null, double shiftMeters = 0.0)
         {
             turns ??= GuestTurns.None;
             var query = terrain.Query;
             var frame = query.Field.Frame;
-            var point = turns.PointOn(route, distanceMeters);
+            var point = turns.PointOn(route, distanceMeters, shiftMeters);
             var world = frame.MapToWorld(point, query.HeightAt(point) + SurfaceLiftMeters);
 
             // Pitch: the descent along the guest's line over ± 2 m of centerline (positive downhill tips it forward).
@@ -153,8 +169,8 @@ namespace ChairliftCo.Runtime.Guests
             double pitch = 0.0;
             if (to - from > 1e-6)
             {
-                var a = turns.PointOn(route, from);
-                var b = turns.PointOn(route, to);
+                var a = turns.PointOn(route, from, shiftMeters);
+                var b = turns.PointOn(route, to, shiftMeters);
                 double run = System.Math.Sqrt((b.East - a.East) * (b.East - a.East) + (b.North - a.North) * (b.North - a.North));
                 double drop = query.HeightAt(a) - query.HeightAt(b);
                 if (run > 1e-6) pitch = System.Math.Atan2(drop, run) * 180.0 / System.Math.PI;
@@ -164,7 +180,7 @@ namespace ChairliftCo.Runtime.Guests
             return new GuestPose(new Vector3((float)world.X, (float)world.Y, (float)world.Z), (float)turns.HeadingOn(route, distanceMeters), (float)pitch, (float)lean);
         }
 
-        /// <summary>One line for the panel: how many are skiing on how many trails, runs finished and their mean speed.</summary>
+        /// <summary>One line for the panel: how many are skiing on how many trails, runs finished, how many give way and their mean speed.</summary>
         public string StatusLine()
         {
             int moving = _movement != null ? _movement.MovingCount : 0;
@@ -174,6 +190,8 @@ namespace ChairliftCo.Runtime.Guests
             if (moving == 0) return line;
             double sum = 0.0;
             foreach (var progress in _movement.Moving) sum += progress.SpeedMetersPerSecond;
+            int giving = _movement.GivingWayCount;
+            if (giving > 0) line += string.Format(CultureInfo.InvariantCulture, " · {0} giving way", giving);
             return line + string.Format(CultureInfo.InvariantCulture, " · mean {0:0} km/h", 3.6 * sum / moving);
         }
 

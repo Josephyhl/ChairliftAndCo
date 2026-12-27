@@ -157,7 +157,8 @@ namespace ChairliftCo.Tests.EditMode
                 {
                     var skill = limits.For(roster.Find(progress.GuestId).Skill);
                     double v = progress.SpeedMetersPerSecond;
-                    Assert.That(v, Is.InRange(skill.MinMetersPerSecond, skill.MaxMetersPerSecond), $"tick {t}: guest {progress.GuestId} within its skill's speeds");
+                    double least = progress.IsGivingWay ? new GuestSpacingSettings().FloorMetersPerSecond : skill.MinMetersPerSecond;
+                    Assert.That(v, Is.InRange(least, skill.MaxMetersPerSecond), $"tick {t}: guest {progress.GuestId} within its skill's speeds (giving way: down to the floor)");
                     Assert.IsNotNull(progress.Pace);
                     speeds.Add(System.Math.Round(v, 3));
                     slowest = System.Math.Min(slowest, v);
@@ -182,7 +183,7 @@ namespace ChairliftCo.Tests.EditMode
             {
                 var figure = _traffic.View.Figure(progress.GuestId).transform;
                 double s = progress.InterpolatedDistance(0.5);
-                var point = progress.Turns.PointOn(route, s);
+                var point = progress.Turns.PointOn(route, s, progress.InterpolatedShift(0.5));
                 var world = MapFrame.Default.MapToWorld(point, _view.Query.HeightAt(point) + GuestTraffic.SurfaceLiftMeters);
                 Assert.LessOrEqual(GuestTurnsTests.DistanceToLine(route, point), GuestTurns.MaxOffsetMeters(trail.WidthMeters) + 0.05, "inside the trail");
                 var sample = route.Sample(s);
