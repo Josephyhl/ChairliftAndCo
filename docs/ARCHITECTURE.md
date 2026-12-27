@@ -722,8 +722,22 @@ reference; every model, palette and interface stays original (design doc §1). R
   resort gives the same graph. `OutOf`/`Into` per node, `LiftBottom`/`LiftTop(liftId)`, `PiecesOf(trailId)`,
   `SummaryLine()` ("Network   29 places · 5 lifts up · 39 trail pieces · 10 walks · 0 open ends" on the
   demo). The panel shows that line, rebuilding the graph only when trail or lift counts or next ids change.
-- Not yet used by guests: 5.9 descents still walk the trail ends themselves; reachable paths (6.3) and run
-  choice (6.4) move onto the graph.
+- Reach and routes (Step 6.3, D63, `Core/Routing/ResortRoutes.cs`): `ResortReach.Of(graph, start, goal,
+  allowed)` (`FromBase` for a visit) spreads forward from the start and backward from the goal over the edges
+  the filter allows; `Reaches(node)`, `Returns(node)`, `Stranded()` (reachable, no way back). `Issues(trails,
+  lifts)` lists, lifts then trails by id, each one the filter allows that is `Unreachable` from the start or
+  has `NoWayBack` from its end, with the disconnected exit as `Place` and a reason: "ends on open terrain",
+  "ends at the Starter top station, which has no lift", "joins Birch Run, which leads nowhere back", "has no
+  run from its top station", "has no way back to the base from its top". A lift or trail the filter leaves
+  out (closed, too hard) is not reported itself, only what it cuts off. `SummaryLine` gives "Routes    from
+  the base: 5 lifts and 21 trails, all lead back" or "Routes    1 cut off: Lift 5 has no run from its top
+  station" (panel, under the network line, with open lifts only).
+- `ResortPaths.Shortest(graph, from, to, allowed, cost)`: Dijkstra, cost in meters unless given (negative costs
+  refused), ties by node index, null when there is no route; `ResortPath.Describe` reads "walk to Lift 2
+  bottom station → ride Lift 2 → ski Westward → walk to Base". Filters: `OpenLifts(lifts)` (lift edges of open
+  lifts only), `TrailsUpTo(trails, level)` (trail edges rated that level or easier), `Both(a, b)`.
+- Not yet used by guests: 5.9 descents still walk the trail ends themselves; run choice (6.4) moves onto
+  the graph.
 
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
@@ -879,6 +893,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D60 | 2026-12-27 | Until M6, a descent is planned at unloading by a seeded draw: an even choice among runs from the top station, each fork taken with probability 0.5, merges followed, ending at the queue of the lift at the last trail's bottom; one polyline from the unload point to the next queue entry | Uses only the recorded junctions and lift ends (D38, D50), so guests never cross trails that are not joined; every trail in the demo is skied and no guest is lost; kept simple as the owner asked (management is the focus): no skill, preference or wait in the choice yet, so guests gradually gather on lifts whose runs lead back to themselves until M6 chooses lifts and runs |
 | D61 | 2026-12-27 | Guests are drawn from four profiles (first-timer, day visitor, passholder, enthusiast), each with its own skill weights, snowboard, pass and own-gear shares, a triangular budget range in whole $5 and even patience and variety ranges; the profile is the first draw of the guest's own sequence | The design asks for beginners who favor gentle runs, experts who value variety and passholders who still buy lunch or rent; profiles keep those links (a first-timer rents and holds no pass) that independent draws would break, while settings stay plain data that tests check over 20,000 guests; a triangular budget puts most guests near the middle without long tails, and drawing the profile first keeps each guest independent of how the roster grew |
 | D62 | 2026-12-27 | The resort graph has the base, lift stations, trail junctions, station sites and open trail ends as nodes and lift rides, trail pieces and walks as directed edges; trails split only where another trail starts or ends on them; walks join the base with lift bottoms within 400 m of the base pad and stations of different lifts within 60 m | The design asks for directed edges with intersections only at intentional junctions; deriving junction nodes from `TrailEnd`s alone means crossing lines can never connect; a junction at a trail's end is that end, so forks at a start never make zero-length pieces; on the demo the Summit Express and West Ridge Quad bottoms lie 211 m and 346 m from the pad, and a shorter base walk would leave arriving guests unable to reach the summit, while real base areas span a few hundred meters; player-built paths can replace the distance rule in M7 |
+| D63 | 2026-12-27 | Reachability is two sweeps over the allowed edges, forward from the start and backward from the goal; a lift or trail is cut off when its start is unreachable or its end does not lead back, and is reported with the place where guests would be stranded; filtered-out lifts and trails are not reported themselves; shortest routes use Dijkstra over meters with ties by node index | Two sweeps answer every "can a guest get there and back" question for one filter in linear time, so skill groups and closures are checked the same way; naming the exit and the reason tells the player what to build; reporting a closed lift or a black run for beginners would flood the list with intended exclusions; meters are a stand-in for travel time until run choice (6.4) and waits (6.5) supply costs |
 
 ## Package dependencies
 

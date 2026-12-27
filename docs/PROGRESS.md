@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M6 Step 6.2 — Build directed connections (batch)
+- **Last verified step:** M6 Step 6.3 — Find reachable paths (batch)
 - **Milestone:** M6 · Decisions and routing — In progress (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 6.3 — Find reachable paths (owner, 2026-12-27: guest movement is not the focus; the 5.10 trials moved to M13)
+- **Next assignment:** Step 6.4 — Select suitable runs (owner, 2026-12-27: guest movement is not the focus; the 5.10 trials moved to M13)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -87,6 +87,30 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 6.3 · Find reachable paths — Verified (batch) · not yet looked at in the editor
+- `ResortReach` and `ResortPaths` (D63): where guests can get to from a start, which places lead back to a
+  goal, the lifts and trails cut off and the exits where guests would be stranded; shortest routes.
+- Acceptance (flag disconnected exits): `ResortRoutesTests`. On a hand-made network below a top station:
+  "Lost ends on open terrain", "Spur ends on open terrain", "Into Lost joins Lost, which leads nowhere back"
+  (each with its stranded place) and "Stray is not reachable"; stranded places exactly Lost at 150 m, Lost
+  end and Spur end; Main, Long Way and the shortcut are not reported. The shortest way down is Main (600 m,
+  its five pieces); with Main blocked or made ten times as costly it is the Long Way; a blocked Main is not
+  reported but what only it led to is; negative costs are refused.
+- On the demo resort, open lifts: no issues, nobody stranded, "Routes    from the base: 5 lifts and 21
+  trails, all lead back"; every trail has a route from the base to its start and from its end back (e.g.
+  "walk to Lift 2 bottom station → ride Lift 2 | ski Ledges | ski Upper Traverse → ski Gunbarrel → ski Birch
+  Run → walk to Base"); routes repeat exactly.
+- Skill group check (green runs only): Lifts 4 and 5 and their four green runs work; Lifts 1 and 2 "have no
+  run from their top station", Lift 3 "has no way back to the base from its top" because green Upper
+  Traverse ends on blue Birch Run, and Mid Way and West Way are unreachable; runs too hard for the group are
+  not reported.
+- Summit Express closed (filtered out): it is not reported; the 7 runs reached only from the summit
+  (Ridgeline, Westward, Headwall, Chimney, Sidewinder, Ledges, Cascade) become unreachable and nobody is
+  stranded. With Meadow and Meadow Loop removed, the only issue is "Lift 5 has no run from its top station",
+  whose top is the only stranded place.
+- The panel shows the routes line under the network line (open lifts only). Guests do not choose by it yet
+  (6.4).
 
 ### 6.2 · Build directed connections — Verified (batch) · not yet looked at in the editor
 - `ResortGraph` (D62): base, lift stations, trail junctions, station sites and open ends as nodes; lift rides

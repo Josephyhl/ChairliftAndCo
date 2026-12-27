@@ -332,7 +332,11 @@ namespace ChairliftCo.Runtime.Inspection
             }
 
             if (trailTool != null && liftTool != null && (trailTool.Network.Count > 0 || liftTool.Lifts.Count > 0))
-                GUILayout.Label(Graph().SummaryLine(), _style);
+            {
+                var graph = Graph();
+                GUILayout.Label(graph.SummaryLine(), _style);
+                GUILayout.Label(ResortReach.FromBase(graph, ResortPaths.OpenLifts(liftTool.Lifts)).SummaryLine(trailTool.Network, liftTool.Lifts), _style);
+            }
 
             if (traffic != null)
             {
