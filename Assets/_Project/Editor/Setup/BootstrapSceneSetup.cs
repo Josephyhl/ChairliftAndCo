@@ -494,6 +494,7 @@ namespace ChairliftCo.Editor.Setup
                 linked |= LinkIfEmpty(serialized, "chairMaterial", EnsureConiferMaterial(result));
             var simulationRoot = EnsureObject(scene, SimulationRootId, SimulationRootName, result, out _);
             linked |= LinkIfEmpty(serialized, "clock", simulationRoot.GetComponent<SimulationClockDriver>());
+            linked |= LinkIfEmpty(serialized, "funds", simulationRoot.GetComponent<ResortFunds>());
             if (linked) serialized.ApplyModifiedPropertiesWithoutUndo();
 
             var panel = terrainObject.GetComponent<TerrainInspectionPanel>();

@@ -187,7 +187,7 @@ namespace ChairliftCo.Core.Lifts
         /// <param name="lower">Lower terminal point (null: none yet).</param>
         /// <param name="upper">Upper terminal point, locked or previewed (null: none yet).</param>
         public static LiftPlacementReport Check(MapPoint? lower, MapPoint? upper, TerrainQuery query, ExclusionMask mask = null,
-            StarterSites starter = null, TrailNetwork trails = null, LiftPlacementSettings settings = null)
+            StarterSites starter = null, TrailNetwork trails = null, LiftPlacementSettings settings = null, LiftNetwork lifts = null)
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             settings ??= new LiftPlacementSettings();
@@ -207,9 +207,10 @@ namespace ChairliftCo.Core.Lifts
             TerminalFootprint? upperFoot = upper.HasValue ? new TerminalFootprint(upper.Value, de, dn, settings.UpperWidthMeters, settings.UpperLengthMeters) : (TerminalFootprint?)null;
             var report = new LiftPlacementReport(lowerFoot, upperFoot, alignment);
 
-            if (lowerFoot.HasValue) CheckTerminal(report, TerminalEnd.Lower, lowerFoot.Value, query, frame, mask, starter, trails, settings);
-            if (upperFoot.HasValue) CheckTerminal(report, TerminalEnd.Upper, upperFoot.Value, query, frame, mask, starter, trails, settings);
+            if (lowerFoot.HasValue) CheckTerminal(report, TerminalEnd.Lower, lowerFoot.Value, query, frame, mask, starter, trails, settings, lifts);
+            if (upperFoot.HasValue) CheckTerminal(report, TerminalEnd.Upper, upperFoot.Value, query, frame, mask, starter, trails, settings, lifts);
             if (alignment.HasValue) CheckLine(report, alignment.Value, lowerFoot.Value, upperFoot.Value, mask, settings);
+            if (alignment.HasValue && !alignment.Value.IsDegenerate && lifts != null) CheckLiftCrossings(report, alignment.Value, lifts);
             if (lowerFoot.HasValue && frame.Contains(lowerFoot.Value.Center))
                 report.LowerStation = LiftStation.For(TerminalEnd.Lower, lowerFoot.Value, query, settings.Profile, settings.Stations);
             if (upperFoot.HasValue && frame.Contains(upperFoot.Value.Center))
@@ -236,7 +237,7 @@ namespace ChairliftCo.Core.Lifts
         static string Name(TerminalEnd end) => end == TerminalEnd.Lower ? "lower terminal" : "upper terminal";
 
         static void CheckTerminal(LiftPlacementReport report, TerminalEnd end, TerminalFootprint foot, TerrainQuery query, MapFrame frame, ExclusionMask mask,
-            StarterSites starter, TrailNetwork trails, LiftPlacementSettings settings)
+            StarterSites starter, TrailNetwork trails, LiftPlacementSettings settings, LiftNetwork lifts)
         {
             var c = CultureInfo.InvariantCulture;
             string name = Name(end);
@@ -316,6 +317,60 @@ namespace ChairliftCo.Core.Lifts
                 report.Add(LiftIssueSeverity.Warning, end, "uneven", string.Format(c, "the ground under the {0} varies by {1:0.0} m (grading comes later)", name, max - min));
 
             if (trails != null) CheckTrails(report, end, foot, trails);
+            if (lifts != null) CheckLifts(report, end, foot, lifts);
+        }
+
+        /// <summary>
+        /// Step 4.9: a terminal may not overlap a built lift's terminal or stand under its line (within half
+        /// the lift-line clearing of it).
+        /// </summary>
+        static void CheckLifts(LiftPlacementReport report, TerminalEnd end, TerminalFootprint foot, LiftNetwork lifts)
+        {
+            const double lineReach = 8.0;
+            foreach (var lift in lifts.Lifts)
+            {
+                if (foot.Overlaps(lift.Lower) || foot.Overlaps(lift.Upper))
+                {
+                    string which = foot.Overlaps(lift.Lower) ? "lower" : "upper";
+                    report.Add(LiftIssueSeverity.Error, end, "lift", "the " + Name(end) + " overlaps " + lift.Name + "'s " + which + " terminal");
+                    continue;
+                }
+
+                var a = lift.Lower.Center;
+                var b = lift.Upper.Center;
+                double de = b.East - a.East, dn = b.North - a.North;
+                double length = Math.Sqrt(de * de + dn * dn);
+                int steps = Math.Max(2, (int)Math.Ceiling(length / 2.0));
+                for (int k = 0; k <= steps; k++)
+                {
+                    var p = new MapPoint(a.East + de * k / steps, a.North + dn * k / steps);
+                    if (lift.Lower.Contains(p) || lift.Upper.Contains(p)) continue;
+                    if (foot.DistanceTo(p) <= lineReach)
+                    {
+                        report.Add(LiftIssueSeverity.Error, end, "lift-line", "the " + Name(end) + " would stand under " + lift.Name + "'s line");
+                        break;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Lines may cross a built lift's line (one passes above the other) — worth a warning, not an error.</summary>
+        static void CheckLiftCrossings(LiftPlacementReport report, LiftAlignment line, LiftNetwork lifts)
+        {
+            var p = line.Lower;
+            var q = line.Upper;
+            foreach (var lift in lifts.Lifts)
+            {
+                if (Cross(p, q, lift.Lower.Center, lift.Upper.Center))
+                    report.Add(LiftIssueSeverity.Warning, null, "crosses-lift", "the line crosses " + lift.Name + "'s line (one must pass well above the other)");
+            }
+        }
+
+        static bool Cross(MapPoint a, MapPoint b, MapPoint c, MapPoint d)
+        {
+            double Side(MapPoint o, MapPoint e, MapPoint x) => (e.East - o.East) * (x.North - o.North) - (e.North - o.North) * (x.East - o.East);
+            double d1 = Side(a, b, c), d2 = Side(a, b, d), d3 = Side(c, d, a), d4 = Side(c, d, b);
+            return d1 * d2 < 0 && d3 * d4 < 0;
         }
 
         /// <summary>

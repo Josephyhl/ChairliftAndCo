@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M4 Step 4.8 — Derive dispatch and capacity (batch)
+- **Last verified step:** M4 Step 4.9 — Validate placement and quote construction (batch)
 - **Milestone:** M4 · Chairlifts — In progress (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M4 Step 4.9 — Validate placement and quote construction
+- **Next assignment:** M4 Step 4.10 — Add controls and status
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -58,6 +58,38 @@ through the trail tool and selected by clicking with the picking mode, as a play
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 4.9 · Validate placement and quote construction — Verified (batch) · not yet looked at in the editor
+- Acceptance: show the first blocking reason. `LiftBuildTests` (4): the quote prices every part from the
+  checked line (terminals, towers by height, rope over the whole loop, chairs by seat, trees; detachable
+  terminals ×2 and chairs ×1.5) and is null without a cable. The first blocking reason is the highest
+  ranked, not the first listed: a reversed line on protected land shows "reversed" although the land is
+  listed first; a terminal at the map edge beats a reversed line; with no placement error the price
+  decides ("needs $X, have $1,000"), sandbox or exact cash builds; every placement error ranks before the
+  price. Built lifts block a terminal on their terminals ("lift") or under their line ("lift-line"); a line
+  crossing a built lift's line is a warning; a parallel lift 40 m away is fine. Lift ids are never reused.
+- `LiftPlacementToolTests` (2 new): Enter builds a valid, affordable proposal — the quote is spent (one
+  funds entry "Lift: Lift 1 (Fixed quad)"), the previewed trees are cleared and the clearing kept, the lift
+  keeps the checked line and chairs, a fresh proposal starts and the status says what was built; the built
+  lift stays drawn after leaving the tool and its chairs keep running with the clock; the same spot is then
+  refused ("the lower terminal overlaps Lift 1's lower terminal"). A refused build changes nothing (cash,
+  funds record, trees, proposal) and the build line shows the first reason at each stage: place the lower
+  terminal → place the upper terminal → needs $X → the reversed message.
+- The two status assertions from 4.1/4.2 ("OK so far …") now expect "ready — Enter builds it for $…" or
+  no "not valid".
+- Default seed, starter line (1,310 m loop, 6 towers, no trees in the reserved corridor): fixed quad
+  $65,959 and express quad $70,159 (more than the $50,000 cash: "can't afford it"), double $49,759 — built
+  as Lift 1, leaving $241. Placing on the same spot again: "not valid: the lower terminal overlaps Lift 1's
+  lower terminal".
+- Setup links the lift tool to the resort's funds (repair on the existing scene).
+- `tools/verify.sh setup all`: EditMode 520/520, PlayMode 5/5, build OK, 0 warnings.
+- Batch captures (temporary script, not committed; `Logs/Verification/step4.9-build-captures.png`): the
+  fixed-quad proposal, then the built double from the side, at the lower station and from above after the
+  tool was closed.
+- Known limits: built lifts are drawn with the proposal view (placeholder look, D29); trails do not yet
+  treat lift terminals as obstacles or stations (the network step, M6); removal, stop and resume are 4.10;
+  the quote is shown for an invalid line too (as a preview).
+- D48. Not in this step: removal, stop/resume and occupancy (4.10); guests boarding (M5–M6).
 
 ### 4.8 · Derive dispatch and capacity — Verified (batch) · not yet looked at in the editor
 - Acceptance: reproduce the three preset values. `LiftCapacityTests` (6): the presets' ideal throughput is the

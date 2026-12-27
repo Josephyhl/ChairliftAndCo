@@ -255,6 +255,10 @@ namespace ChairliftCo.Runtime.Inspection
                 if (chairs.Length > 0) GUILayout.Label(chairs, _style);
                 string capacity = liftTool.CapacityLine();
                 if (capacity.Length > 0) GUILayout.Label(capacity, _style);
+                string cost = liftTool.QuoteLine();
+                if (cost.Length > 0) GUILayout.Label(cost, _style);
+                string build = liftTool.BuildLine();
+                if (build.Length > 0) GUILayout.Label(build, _style);
                 var chart = liftTool.ProfileChart;
                 if (chart != null)
                 {

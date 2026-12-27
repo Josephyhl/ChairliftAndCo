@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
+using ChairliftCo.Core.Vegetation;
 using ChairliftCo.Core.Viewing;
 using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Simulation;
@@ -51,6 +53,8 @@ namespace ChairliftCo.Runtime.Construction
         [SerializeField] Material chairMaterial;
         [Tooltip("Simulation clock that carries the chairs round the loop; without one they stand still.")]
         [SerializeField] SimulationClockDriver clock;
+        [Tooltip("The resort's cash; building a lift spends it.")]
+        [SerializeField] ResortFunds funds;
         [SerializeField, Min(0f)] float clickSlopPixels = 6f;
         [Tooltip("How close (pixels) the pointer must be to a terminal center to grab it.")]
         [SerializeField, Min(1f)] float grabRadiusPixels = 14f;
@@ -67,6 +71,15 @@ namespace ChairliftCo.Runtime.Construction
         LiftPreset _preset = LiftPreset.FixedQuad;
         LiftChairSet _chairs;
         LiftCapacity _capacity;
+        Funds _ownFunds;
+        Funds _fundsOverride;
+        readonly LiftNetwork _lifts = new LiftNetwork();
+        readonly LiftCostSettings _costs = new LiftCostSettings();
+        readonly List<LiftProposalView> _builtViews = new List<LiftProposalView>();
+        readonly List<int> _clearingPreview = new List<int>();
+        IReadOnlyList<PlacedTree> _previewTrees;
+        LiftPlacementReport _previewReport;
+        int _reportLiftCount = -1;
         bool _pickingWasEnabled;
 
         TerminalEnd? _drag;
@@ -95,6 +108,137 @@ namespace ChairliftCo.Runtime.Construction
         public Material ChairMaterial { get => chairMaterial; set => chairMaterial = value; }
 
         public SimulationClockDriver Clock { get => clock; set => clock = value; }
+        public ResortFunds FundsSource { get => funds; set => funds = value; }
+
+        /// <summary>
+        /// The cash building spends: a value set here (tests), else the linked <see cref="ResortFunds"/>, else
+        /// the tool's own default funds ($50,000).
+        /// </summary>
+        public Funds Funds
+        {
+            get => _fundsOverride ?? (funds != null ? funds.Funds : _ownFunds ??= new Funds());
+            set => _fundsOverride = value;
+        }
+
+        /// <summary>Lifts built so far (Step 4.9).</summary>
+        public LiftNetwork Lifts => _lifts;
+
+        /// <summary>Lift prices (proposed defaults).</summary>
+        public LiftCostSettings CostSettings => _costs;
+
+        /// <summary>What the last build attempt did ("Lift 1 built for …" or "can't build: …"); null before any.</summary>
+        public string LastBuildMessage { get; private set; }
+
+        /// <summary>Raised after a lift is built.</summary>
+        public event Action<LiftPlacementTool, BuiltLift> LiftBuilt;
+
+        /// <summary>The lift-line clearing the current proposal would cut (terminal to terminal, terminal-wide); null without a line.</summary>
+        public ExclusionZone? ClearingZone
+        {
+            get
+            {
+                var report = Report;
+                if (report == null || !report.Alignment.HasValue || report.Alignment.Value.IsDegenerate || !report.Lower.HasValue || !report.Upper.HasValue) return null;
+                return LineClearing(report, _lifts.PeekId());
+            }
+        }
+
+        ExclusionZone LineClearing(LiftPlacementReport report, int id)
+        {
+            var a = report.Alignment.Value;
+            var lo = report.Lower.Value.Center;
+            var up = report.Upper.Value.Center;
+            double back = _settings.LowerLengthMeters / 2, ahead = _settings.UpperLengthMeters / 2;
+            var start = new MapPoint(lo.East - a.DirectionEast * back, lo.North - a.DirectionNorth * back);
+            var end = new MapPoint(up.East + a.DirectionEast * ahead, up.North + a.DirectionNorth * ahead);
+            return ExclusionZone.Corridor(BuiltLift.ClearingName(id), ExclusionKind.Clearing, start, end, _costs.ClearingWidthMeters, 0.0);
+        }
+
+        /// <summary>Trees the lift line would clear (indices into the forest's trees); empty without a complete line or forest.</summary>
+        public IReadOnlyList<int> ClearingPreview
+        {
+            get
+            {
+                var report = Proposal != null && Proposal.IsComplete ? Report : null;
+                var trees = _forest != null ? _forest.Trees : null;
+                if (!ReferenceEquals(report, _previewReport) || !ReferenceEquals(trees, _previewTrees))
+                {
+                    _previewReport = report;
+                    _previewTrees = trees;
+                    _clearingPreview.Clear();
+                    var zone = report != null ? ClearingZone : null;
+                    if (zone.HasValue && trees != null) ForestClearing.FindCleared(trees, zone.Value, _forest.Settings.ExclusionClearanceMeters, _clearingPreview);
+                }
+
+                return _clearingPreview;
+            }
+        }
+
+        /// <summary>Construction quote of the complete proposal (Step 4.9); null until it has a cable loop.</summary>
+        public LiftQuote? Quote
+        {
+            get
+            {
+                if (Proposal == null || !Proposal.IsComplete) return null;
+                return LiftCost.Quote(Report, Chairs, ClearingPreview.Count, _costs);
+            }
+        }
+
+        /// <summary>The first reason the proposal cannot be built (ranked, see <see cref="LiftBuildCheck"/>), or null when it can.</summary>
+        public LiftBlocker? Blocker
+        {
+            get
+            {
+                if (!IsActive) return new LiftBlocker("off", "the lift tool is off");
+                if (Proposal == null) return new LiftBlocker("no-terrain", "no terrain");
+                return LiftBuildCheck.FirstBlocker(Proposal.HasLower, Proposal.HasUpper, Report, Quote, Funds);
+            }
+        }
+
+        /// <summary>
+        /// Builds the proposal if nothing blocks it: spends the quote, clears the lift line, keeps the lift
+        /// (it stays drawn and its chairs keep running with the clock) and starts a fresh proposal. Returns
+        /// the lift, or null leaving everything unchanged (see <see cref="LastBuildMessage"/>).
+        /// </summary>
+        public BuiltLift TryBuild()
+        {
+            var blocker = Blocker;
+            if (blocker.HasValue)
+            {
+                LastBuildMessage = "can't build: " + blocker.Value.Message;
+                return null;
+            }
+
+            var report = Report;
+            var chairs = Chairs;
+            var capacity = Capacity;
+            var quote = Quote.Value;
+            int id = _lifts.PeekId();
+            string name = LiftNetwork.DefaultName(id);
+            if (!Funds.TrySpend(quote.Total, "Lift: " + name + " (" + chairs.Preset.Name + ")"))
+            {
+                LastBuildMessage = "can't build: needs " + Funds.Format(quote.Total) + ", have " + Funds.Format(Funds.Balance);
+                return null;
+            }
+
+            // Paid: from here the lift, its clearing and its record go together.
+            _lifts.TakeId();
+            var zone = LineClearing(report, id);
+            int cleared = _forest != null ? _forest.ClearTrees(zone) : 0;
+            var lift = new BuiltLift(id, name, report, chairs, capacity, quote, zone, cleared);
+            _lifts.Add(lift);
+            LastBuildMessage = string.Format(CultureInfo.InvariantCulture, "{0} built for {1}: {2} · {3} chairs · {4:#,0} riders/h · {5} tree{6} cleared",
+                name, Funds.Format(quote.Total), chairs.Preset.Name, chairs.Count, capacity.IdealRidersPerHour, cleared, cleared == 1 ? "" : "s");
+            EndDrag(restore: false);
+            _click.Cancel();
+            SetProposal(new LiftProposal(_query.Field.Frame));
+            _hover.Invalidate();
+            LiftBuilt?.Invoke(this, lift);
+            return lift;
+        }
+
+        /// <summary>The view drawing a built lift (in build order).</summary>
+        public LiftProposalView BuiltView(int index) => index < _builtViews.Count ? _builtViews[index] : null;
 
         /// <summary>
         /// Simulation time the chairs are drawn at (Step 4.7): the clock's elapsed time plus the fraction of
@@ -189,17 +333,18 @@ namespace ChairliftCo.Runtime.Construction
                 if (Proposal == null || _query == null) return null;
                 var candidate = Candidate;
                 int trails = Network != null ? Network.Count : 0;
-                if (_report == null || !ReferenceEquals(Proposal, _reportProposal) || Proposal.Version != _reportVersion || !Equals(candidate, _reportCandidate) || trails != _reportTrailCount)
+                if (_report == null || !ReferenceEquals(Proposal, _reportProposal) || Proposal.Version != _reportVersion || !Equals(candidate, _reportCandidate) || trails != _reportTrailCount || _lifts.Count != _reportLiftCount)
                 {
                     MapPoint? lower = Proposal.HasLower ? Proposal.Lower : candidate;
                     MapPoint? upper = Proposal.HasUpper ? Proposal.Upper : Proposal.HasLower ? candidate : null;
                     _report = lower.HasValue || upper.HasValue
-                        ? LiftPlacementCheck.Check(lower, upper, _query, _forest != null ? _forest.Exclusions : null, _forest != null ? _forest.StarterSites : null, Network, _settings)
+                        ? LiftPlacementCheck.Check(lower, upper, _query, _forest != null ? _forest.Exclusions : null, _forest != null ? _forest.StarterSites : null, Network, _settings, _lifts)
                         : null;
                     _reportProposal = Proposal;
                     _reportVersion = Proposal.Version;
                     _reportCandidate = candidate;
                     _reportTrailCount = trails;
+                    _reportLiftCount = _lifts.Count;
                 }
 
                 return _report;
@@ -225,7 +370,12 @@ namespace ChairliftCo.Runtime.Construction
                 else Activate();
             }
 
-            if (!IsActive) return;
+            if (!IsActive)
+            {
+                UpdateBuiltVisuals(); // built lifts keep running when the tool is off
+                return;
+            }
+
             if (keyboard != null && keyboard.cKey.wasPressedThisFrame && Application.isFocused && !UiFocus.IsTyping) CyclePreset();
             Step(PointerInput.Read(ActiveCamera, panel));
             UpdateVisuals();
@@ -234,10 +384,15 @@ namespace ChairliftCo.Runtime.Construction
         void OnDisable()
         {
             Deactivate();
+            DestroyBuiltVisuals();
             DestroyVisuals();
         }
 
-        void OnDestroy() => DestroyVisuals();
+        void OnDestroy()
+        {
+            DestroyBuiltVisuals();
+            DestroyVisuals();
+        }
 
         /// <summary>Enters the mode with an empty proposal, leaving the trail tool first.</summary>
         public void Activate()
@@ -302,6 +457,11 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             if (frame.Undo && !IsDragging) Change(() => Proposal.RemoveLast());
+            if (frame.Confirm && !IsDragging && Proposal.IsComplete)
+            {
+                TryBuild();
+                return;
+            }
 
             _hover.Update(frame, terrain, camera, _forest != null ? _forest.Exclusions : null);
             HoveredTerminal = IsDragging ? _drag : FindTerminalUnder(frame, camera);
@@ -363,6 +523,52 @@ namespace ChairliftCo.Runtime.Construction
             _markers?.Update(camera, ring ? _hover.Pick : TerrainPick.Invalid(PickFailure.Miss), TerrainPick.Invalid(PickFailure.Miss), IsActive);
             _view?.Update(Report, Proposal != null && Proposal.HasLower, Proposal != null && Proposal.HasUpper, _query, camera, IsActive);
             if (_view != null && _query != null) _view.ShowChairs(IsActive ? Chairs : null, ChairMaterialResolved, _query.Field.Frame, CirculationSeconds);
+            UpdateBuiltVisuals();
+        }
+
+        /// <summary>Draws every built lift (stations, towers, cable) with its chairs at the clock's time.</summary>
+        public void UpdateBuiltVisuals()
+        {
+            if (!enabled || !gameObject.activeInHierarchy) return;
+            var query = terrain != null ? terrain.Query : null;
+            var camera = ActiveCamera;
+            var material = MarkerMaterialResolved;
+            if (query == null || material == null) return;
+            while (_builtViews.Count < _lifts.Count)
+            {
+                var view = new LiftProposalView(transform, material);
+                view.Root.name = _lifts.Lifts[_builtViews.Count].Name;
+                _builtViews.Add(view);
+            }
+
+            double seconds = CirculationSeconds;
+            for (int i = 0; i < _builtViews.Count; i++)
+            {
+                var lift = _lifts.Lifts[i];
+                _builtViews[i].Update(lift.Report, true, true, query, camera, true);
+                _builtViews[i].ShowChairs(lift.Chairs, ChairMaterialResolved, query.Field.Frame, seconds);
+            }
+        }
+
+        void DestroyBuiltVisuals()
+        {
+            foreach (var v in _builtViews) v.Destroy();
+            _builtViews.Clear();
+        }
+
+        Material MarkerMaterialResolved
+        {
+            get
+            {
+                if (markerMaterial != null) return markerMaterial;
+                if (_ownMarkerMaterial == null)
+                {
+                    var shader = Shader.Find(PickMarkers.ShaderName);
+                    if (shader != null) _ownMarkerMaterial = new Material(shader) { name = "Lift marker (runtime)", hideFlags = HideFlags.DontSave };
+                }
+
+                return _ownMarkerMaterial;
+            }
         }
 
         public void DestroyVisuals()
@@ -378,6 +584,7 @@ namespace ChairliftCo.Runtime.Construction
                 _chart = null;
                 _chartFor = null;
             }
+            if (_builtViews.Count > 0) return; // built lifts still draw with the tool's own materials
             if (_ownMarkerMaterial != null)
             {
                 if (Application.isPlaying) Destroy(_ownMarkerMaterial);
@@ -395,7 +602,7 @@ namespace ChairliftCo.Runtime.Construction
 
         // ---- Panel lines ----
 
-        public const string HintLine = "          click place lower, then upper · drag a terminal to move it · C chair model · Backspace undo · Esc cancel · L exit";
+        public const string HintLine = "          click place lower, then upper · drag a terminal to move it · C chair model · Enter build · Backspace undo · Esc cancel · L exit";
 
         Material ChairMaterialResolved
         {
@@ -441,6 +648,31 @@ namespace ChairliftCo.Runtime.Construction
             return ideal + string.Format(c, " · ride {0}:{1:00} at {2:0.00} m/s · {3:0} riders aboard when full", ride / 60, ride % 60, cap.Chairs.LineSpeedMetersPerSecond, cap.RidersAboardWhenFull);
         }
 
+        /// <summary>
+        /// "Cost      $65,780 (terminals $13,000 · 6 towers $9,612 · rope 1,310 m $7,860 · 88 chairs $35,200 · 12 trees $480) · upkeep $154/day · cash $50,000";
+        /// empty without a quote.
+        /// </summary>
+        public string QuoteLine()
+        {
+            if (!IsActive) return "";
+            var quote = Quote;
+            if (!quote.HasValue) return "";
+            var q = quote.Value;
+            var funds = Funds;
+            return string.Format(CultureInfo.InvariantCulture, "Cost      {0} (terminals {1} · {2} tower{3} {4} · rope {5:#,0} m {6} · {7} chairs {8} · {9} tree{10} {11}) · upkeep {12}/day · cash {13}{14}",
+                Funds.Format(q.Total), Funds.Format(q.Terminals), q.TowerCount, q.TowerCount == 1 ? "" : "s", Funds.Format(q.Towers), q.RopeMeters, Funds.Format(q.Rope),
+                q.ChairCount, Funds.Format(q.Chairs), q.Trees, q.Trees == 1 ? "" : "s", Funds.Format(q.Clearing), Funds.Format(q.DailyUpkeep),
+                funds.Unlimited ? "unlimited (sandbox)" : Funds.Format(funds.Balance), !funds.CanAfford(q.Total) ? "  · not enough cash" : "");
+        }
+
+        /// <summary>"Build     ready — Enter builds Lift 1" or "Build     not yet: …" (the first blocking reason); empty while the tool is off.</summary>
+        public string BuildLine()
+        {
+            if (!IsActive || Proposal == null) return "";
+            var blocker = Blocker;
+            return blocker == null ? "Build     ready — Enter builds " + LiftNetwork.DefaultName(_lifts.PeekId()) : "Build     not yet: " + blocker.Value.Message;
+        }
+
         public string StatusLine()
         {
             if (!IsActive) return "Lift      mode off  [L]";
@@ -450,9 +682,26 @@ namespace ChairliftCo.Runtime.Construction
                 : Proposal.Next == TerminalEnd.Upper ? "click to place the upper terminal"
                 : IsDragging ? "moving the " + (_drag == TerminalEnd.Lower ? "lower" : "upper") + " terminal"
                 : "proposal placed";
-            string verdict = report == null ? ""
-                : report.HasErrors ? " · not valid: " + report.FirstError.Value.Message
-                : Proposal.IsComplete ? " · OK so far (cost comes in a later step)" : "";
+            string verdict = "";
+            if (Proposal.IsEmpty && LastBuildMessage != null)
+            {
+                // Until the next terminal is placed, say what the last build did (not what the cursor hovers).
+                verdict = " · " + LastBuildMessage;
+            }
+            else if (report != null && report.HasErrors)
+            {
+                var first = LiftBuildCheck.FirstBlocker(true, true, report, null, null);
+                verdict = " · not valid: " + first.Value.Message;
+            }
+            else if (Proposal.IsComplete)
+            {
+                var blocker = Blocker;
+                var quote = Quote;
+                verdict = blocker == null ? " · ready — Enter builds it for " + Funds.Format(quote.Value.Total)
+                    : blocker.Value.Code == "funds" ? " · can't afford it: " + blocker.Value.Message
+                    : " · not yet: " + blocker.Value.Message;
+            }
+
             return "Lift      " + next + verdict;
         }
 
@@ -588,7 +837,9 @@ namespace ChairliftCo.Runtime.Construction
         {
             int v = Proposal.Version;
             edit();
-            if (Proposal.Version != v) ProposalChanged?.Invoke(this);
+            if (Proposal.Version == v) return;
+            LastBuildMessage = null; // the player moved on: the last build's message no longer applies
+            ProposalChanged?.Invoke(this);
         }
 
         TerminalEnd? FindTerminalUnder(in PointerFrame frame, Camera camera)

@@ -136,9 +136,9 @@ namespace ChairliftCo.Tests.EditMode
             _tool.UpdateVisuals();
         }
 
-        void Key(bool cancel = false, bool undo = false)
+        void Key(bool cancel = false, bool undo = false, bool confirm = false)
         {
-            _tool.Step(new PointerFrame { Position = Corner, HasPointer = true, Cancel = cancel, Undo = undo });
+            _tool.Step(new PointerFrame { Position = Corner, HasPointer = true, Cancel = cancel, Undo = undo, Confirm = confirm });
             _tool.UpdateVisuals();
         }
 
@@ -187,7 +187,7 @@ namespace ChairliftCo.Tests.EditMode
             var a = report.Alignment.Value;
             Assert.AreEqual(Distance(_tool.Proposal.Lower, _tool.Proposal.Upper), a.HorizontalMeters, 1e-9);
             Assert.AreEqual(_view.Query.HeightAt(_tool.Proposal.Upper) - _view.Query.HeightAt(_tool.Proposal.Lower), a.RiseMeters, 1e-9);
-            StringAssert.Contains("OK so far", _tool.StatusLine());
+            StringAssert.Contains("ready — Enter builds it for $", _tool.StatusLine());
             StringAssert.Contains("(preliminary, not cable)", _tool.MetricsLine());
             var expectedLine = report.HasWarnings ? LiftProposalView.WarningColor : LiftProposalView.ValidColor;
             Assert.AreEqual(expectedLine, _tool.View.LineColor);
@@ -434,7 +434,7 @@ namespace ChairliftCo.Tests.EditMode
             var report = _tool.Report;
             Assert.IsFalse(report.HasErrors);
             Assert.IsTrue(report.Has("ridge"));
-            StringAssert.Contains("OK so far (cost comes in a later step)", _tool.StatusLine());
+            StringAssert.DoesNotContain("not valid", _tool.StatusLine(), "warnings only: still buildable");
             Assert.AreEqual(LiftProposalView.WarningColor, _tool.View.LineColor, "uneven-ground warnings only: amber line");
 
             // Towers carry the line over the spur, so no red stretches remain; the line runs over the tower tops.
@@ -724,6 +724,111 @@ namespace ChairliftCo.Tests.EditMode
 
             _tool.Deactivate();
             Assert.AreEqual("", _tool.CapacityLine());
+        }
+
+        [Test]
+        public void Build_SpendsTheQuote_ClearsTheLine_AndKeepsTheLiftRunning()
+        {
+            // Step 4.9: Enter builds a valid, affordable proposal; the lift stays and its chairs keep running.
+            var clockObject = new GameObject("Test clock");
+            try
+            {
+                var clock = clockObject.AddComponent<ChairliftCo.Runtime.Simulation.SimulationClockDriver>();
+                _tool.Clock = clock;
+                Start();
+                Click(FreeLower);
+                Click(FreeUpper);
+                var quote = _tool.Quote;
+                Assert.IsTrue(quote.HasValue);
+                var preview = _tool.ClearingPreview.Count;
+                Assert.AreEqual(preview, quote.Value.Trees);
+                Assert.AreEqual(Funds.DefaultStartingCash, _tool.Funds.Balance);
+                Assert.IsNull(_tool.Blocker, "valid and affordable");
+                Assert.AreEqual("Build     ready — Enter builds Lift 1", _tool.BuildLine());
+                StringAssert.StartsWith("Cost      " + Funds.Format(quote.Value.Total) + " (terminals $13,000 · ", _tool.QuoteLine());
+                StringAssert.Contains("ready — Enter builds it for " + Funds.Format(quote.Value.Total), _tool.StatusLine());
+                var report = _tool.Report;
+                var chairs = _tool.Chairs;
+                int treesBefore = _forest.Trees.Count;
+
+                Key(confirm: true);
+                Assert.AreEqual(1, _tool.Lifts.Count);
+                var lift = _tool.Lifts.Lifts[0];
+                Assert.AreEqual("Lift 1", lift.Name);
+                Assert.AreSame(report, lift.Report, "built on the line that was checked");
+                Assert.AreSame(chairs, lift.Chairs);
+                Assert.AreEqual(quote.Value.Total, lift.Quote.Total);
+                Assert.AreEqual(Funds.DefaultStartingCash - quote.Value.Total, _tool.Funds.Balance, "the quote is what is spent");
+                Assert.AreEqual("Lift: Lift 1 (Fixed quad)", _tool.Funds.Entries[_tool.Funds.Entries.Count - 1].Description);
+                Assert.AreEqual(preview, lift.TreesCleared, "the preview is what is cleared");
+                Assert.AreEqual(treesBefore - preview, _forest.Trees.Count);
+                Assert.IsTrue(_forest.Clearings.Any(z => z.Name == BuiltLift.ClearingName(1)), "the lift line stays clear on rebuilds");
+                Assert.IsTrue(_tool.Proposal.IsEmpty, "a fresh proposal");
+                StringAssert.Contains("Lift 1 built for " + Funds.Format(quote.Value.Total) + ": Fixed quad · " + chairs.Count + " chairs · 2,400 riders/h", _tool.StatusLine());
+
+                // The built lift is drawn with its chairs, also after leaving the tool, and they run with the clock.
+                var built = _tool.BuiltView(0);
+                Assert.IsNotNull(built);
+                Assert.AreEqual(chairs.Count, built.ChairsShown);
+                _tool.Deactivate();
+                clock.Step(2.0);
+                _tool.UpdateBuiltVisuals();
+                Assert.AreSame(built, _tool.BuiltView(0), "built lifts outlive the tool's preview");
+                Assert.IsTrue(built.Root.activeSelf);
+                var pose = chairs.PoseAt(0, 2.0);
+                var w = MapFrame.Default.MapToWorld(pose.Point, pose.GripElevationMeters);
+                Assert.AreEqual((float)w.Z, built.Chair(0).transform.position.z, 0.01f, "chairs keep circulating");
+
+                // The same spot is taken now: the first blocking reason says so.
+                Start();
+                Click(FreeLower);
+                Click(FreeUpper);
+                Assert.IsTrue(_tool.Report.Has("lift"));
+                Assert.AreEqual("Build     not yet: the lower terminal overlaps Lift 1's lower terminal", _tool.BuildLine());
+                Key(confirm: true);
+                Assert.AreEqual(1, _tool.Lifts.Count, "refused");
+            }
+            finally
+            {
+                _tool.Clock = null;
+                Object.DestroyImmediate(clockObject);
+            }
+        }
+
+        [Test]
+        public void Build_IsRefused_WithTheFirstBlockingReason_AndChangesNothing()
+        {
+            _tool.Funds = new Funds(1_000);
+            Start();
+            Assert.AreEqual("Build     not yet: place the lower terminal", _tool.BuildLine());
+            Click(FreeLower);
+            Assert.AreEqual("Build     not yet: place the upper terminal", _tool.BuildLine());
+            Click(FreeUpper);
+            var quote = _tool.Quote.Value;
+            string needs = "needs " + Funds.Format(quote.Total) + ", have $1,000";
+            Assert.AreEqual("Build     not yet: " + needs, _tool.BuildLine());
+            StringAssert.Contains("can't afford it: " + needs, _tool.StatusLine());
+            StringAssert.EndsWith("cash $1,000  · not enough cash", _tool.QuoteLine());
+            ulong trees = _forest.Checksum;
+            Key(confirm: true);
+            Assert.AreEqual(0, _tool.Lifts.Count);
+            Assert.AreEqual(1_000, _tool.Funds.Balance);
+            Assert.AreEqual(0, _tool.Funds.Entries.Count);
+            Assert.AreEqual(trees, _forest.Checksum, "no tree was cut");
+            Assert.AreEqual("can't build: " + needs, _tool.LastBuildMessage);
+            Assert.IsTrue(_tool.Proposal.IsComplete, "the proposal stays for revising");
+
+            // An invalid line: the placement error comes before the price.
+            Key(cancel: true);
+            Pose(FreeLower, 0f, 70f, 80f);
+            Start();
+            Click(FreeUpper);
+            Click(FreeLower);
+            Assert.IsTrue(_tool.Report.Has("reversed"));
+            StringAssert.StartsWith("Build     not yet: the upper terminal is ", _tool.BuildLine());
+            _tool.Deactivate();
+            Assert.AreEqual("", _tool.BuildLine());
+            Assert.AreEqual("", _tool.QuoteLine());
         }
 
         [Test]
