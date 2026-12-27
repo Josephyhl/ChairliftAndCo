@@ -3,8 +3,8 @@
 ## Current state
 
 - **Last verified step:** M3 Step 3.9 — Complete preview, quote, commit and removal (batch)
-- **Milestone:** M3 · Trail construction — In progress (M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M3 gate — draw three distinct runs and inspect their metrics after changing camera angle
+- **Milestone:** M4 · Chairlifts — Planned (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Next assignment:** M4 Step 4.1 — Select terminals
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -41,9 +41,27 @@ when the forest is removed and are dark (tree shadows on snow do not count).
 | Visual check | Batch renders (temporary capture script, not committed): home view, base close-up, ridges — the lift line reads as a straight cut down to the open base pad; rock bands and shading mark the ridges | Verified (batch) |
 | Not checked | Editor/on-screen look and frame rate; other seeds | — |
 
+### M3 gate (closed): "Draw three distinct runs and inspect their metrics after changing camera angle"
+
+Checked by `M3GateTests` (Unity EditMode, default seed, 1600 × 900, runs drawn by clicking the screen
+through the trail tool and selected by clicking with the picking mode, as a player would).
+
+| Part | Evidence | Status |
+|---|---|---|
+| Three distinct runs | Meadow ● green (steepest 6.4°, drop 15 m, 161 m, $5,518), Fox Run ■ blue (12.6°, 22 m, 162 m, $4,052), Black Bear ◆ black (23.2°, 57 m, 170 m, $4,084); different places and difficulties, each with its own name and sign | Met |
+| Inspected after changing camera angle | 9 poses (headings 0°, 120°, 240° × pitch 80°/55°/35° at 450/900/1,600 m): each click landed within 2 m of the run and the panel showed that run with identical lines every time (27 inspections) | Met |
+| Metrics are the run's own | Recomputing from each run's control points gives the same centerline and profile line | Met |
+| Same run drawn from another angle | Drawn again at heading 135°, pitch 40°, 700 m: control points within 0.5 m; drop, surface length and steepest pitch within 0.07 m, 0.15 m and 0.02°; same difficulty | Met |
+| Visual check | Batch renders (temporary capture script, not committed): the three runs from three poses each with the panel's lines for the selected run | Verified (batch) |
+| Not checked | Doing it by hand in the editor (the IMGUI panel and fields); other seeds | — |
+
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### M3 gate · Three runs inspected from many camera angles — Verified (batch)
+- `M3GateTests` (2 tests): see the gate table above. EditMode 432/432, PlayMode 5/5, build OK, 0 warnings.
+- No code changes were needed for the gate.
 
 ### 3.9 · Complete preview, quote, commit and removal — Verified (batch) · not yet looked at in the editor
 - Acceptance: reject invalid paths without side effects — `TrailBuildTests`: each refusal (not enough

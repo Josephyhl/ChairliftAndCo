@@ -53,7 +53,7 @@ Milestone status: **Verified** (gate checked 2026-12-26 with forest layout v2, s
 
 ## M3 · Trail construction
 
-Milestone status: **In progress** · estimate 8–14 h
+Milestone status: **Verified** (gate checked 2026-12-26, see PROGRESS.md) · estimate 8–14 h
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
