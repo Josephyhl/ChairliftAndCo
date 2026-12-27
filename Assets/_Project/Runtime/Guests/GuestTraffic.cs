@@ -1170,18 +1170,28 @@ namespace ChairliftCo.Runtime.Guests
         /// <summary>
         /// Where the guest <paramref name="place"/> places from the front of <paramref name="lift"/>'s queue
         /// stands: back from the entry anchor in lanes of <see cref="QueueLaneLength"/> that switch back away
-        /// from the station, facing the way the entry faces.
+        /// from the station, facing the way the entry faces. The next cabinful of a gondola is on its way onto the
+        /// deck and into the cabin instead (<see cref="CabinBoarding"/>).
         /// </summary>
         public GuestPose QueuePose(BuiltLift lift, int place)
         {
-            var point = QueuePoint(lift, place, out double heading);
             var query = terrain.Query;
+            if (CabinBoarding.OnDeck(lift, place) && place < lift.Operation.Queue.Count)
+                return CabinBoarding.Pose(lift, place, LanePoint(lift, place, out _), lift.Operation.Queue[place].JoinedSeconds, query);
+            var point = QueuePoint(lift, place, out double heading);
             var world = query.Field.Frame.MapToWorld(point, query.HeightAt(point) + SurfaceLiftMeters);
             return new GuestPose(new Vector3((float)world.X, (float)world.Y, (float)world.Z), (float)heading);
         }
 
         /// <summary>Where on the map the guest <paramref name="place"/> places from the front of the queue stands, and its heading (degrees).</summary>
         public MapPoint QueuePoint(BuiltLift lift, int place, out double heading)
+        {
+            int deck = CabinBoarding.DeckPlaces(lift);
+            var lane = LanePoint(lift, place < deck ? place : place - deck, out heading);
+            return place < deck ? CabinBoarding.DeckSpot(lift, place) : lane;
+        }
+
+        static MapPoint LanePoint(BuiltLift lift, int place, out double heading)
         {
             var station = lift.Report.LowerStation;
             var entry = station?.Find(StationAnchorKind.Entry);
@@ -1279,7 +1289,7 @@ namespace ChairliftCo.Runtime.Guests
                         for (int c = 0; c < op.Chairs.Count; c++)
                         for (int seat = 0; seat < op.SeatsPerChair; seat++)
                             if (op.GuestOnSeat(c, seat) == guest.Id)
-                                return ("riding " + lift.Name + " (chair " + (c + 1).ToString(CultureInfo.InvariantCulture) + ")", graph?.LiftTop(lift.Id)?.Name ?? lift.Name + " top station");
+                                return ("riding " + lift.Name + " (" + lift.Preset.CarrierName + " " + (c + 1).ToString(CultureInfo.InvariantCulture) + ")", graph?.LiftTop(lift.Id)?.Name ?? lift.Name + " top station");
                     }
 
                     break;

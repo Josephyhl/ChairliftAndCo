@@ -30,7 +30,7 @@ own names.
 | Summit | 2,066 ft (629.7 m) | 629.7 m |
 | Base | about 1,050 ft (320 m) | 320.0 m (base pad) |
 | Vertical | about 1,000 ft (305 m) | 310 m |
-| Lifts | 5: detachable quad (The Rocket), fixed-grip quad, triple, double, surface lift | 5: express quad, fixed quad, three doubles |
+| Lifts | 5: detachable quad (The Rocket), fixed-grip quad, triple, double, surface lift | 5: gondola, fixed quad, three doubles |
 | Trails | 25: 28 % beginner, 40 % intermediate, 32 % expert (by count) | 21 runs: 33 % green, 38 % blue, 29 % black by count; plus 3 green connectors; 17 % black by length |
 | Longest run | about 1.2 mi (1.9 km) | 2.2 km (Ridgeline) |
 | Skiable area | 100+ acres, 80 of them glades | no glades (not in the game yet) |
@@ -63,7 +63,7 @@ appear in the builder's report.
 | # | Plan name | Preset | Length | Rise | Stands in for |
 |---|---|---|---|---|---|
 | 1 | Starter Double | Double | 600 m | 122 m | the triple (no triple preset); on the starter lift sites |
-| 2 | Summit Express | Express quad | 1,226 m | 309 m | The Rocket, base to summit |
+| 2 | Summit Express | Gondola | 1,226 m | 309 m | The Rocket, base to summit (a detachable quad there; a gondola here since D73, to show one) |
 | 3 | West Ridge Quad | Fixed quad | 837 m | 139 m | the fixed-grip quad on the west side |
 | 4 | Schoolhouse Double | Double | 230 m | 39 m | the beginner double |
 | 5 | Meadow Double | Double | 247 m | 32 m | the surface lift (no surface lift preset) |
@@ -112,7 +112,7 @@ From the base: walk to Lift 4, ski Express Link to the Summit Express, and on al
 Ridge Quad. Back: Lodge Link to Lift 4, then walk.
 
 Totals: 14,326 m of trails; 8 blue, 10 green (7 runs, 3 connectors), 6 black, no double black. Construction
-worth $637,723 (sandbox money; the starter double alone is $48,879).
+worth $690,577 (sandbox money; the starter double alone is $48,879).
 
 ## Differences from the reference
 

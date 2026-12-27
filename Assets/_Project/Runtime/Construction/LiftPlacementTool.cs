@@ -71,6 +71,9 @@ namespace ChairliftCo.Runtime.Construction
         LiftPreset _preset = LiftPreset.FixedQuad;
         LiftChairSet _chairs;
         LiftCapacity _capacity;
+        readonly Dictionary<LiftPreset, LiftQuote?> _quotes = new Dictionary<LiftPreset, LiftQuote?>();
+        LiftPlacementReport _quotesFor;
+        int _quotesTrees;
         Funds _ownFunds;
         Funds _fundsOverride;
         readonly LiftNetwork _lifts = new LiftNetwork();
@@ -106,6 +109,9 @@ namespace ChairliftCo.Runtime.Construction
         public LiftPlacementSettings Settings => _settings;
 
         public Material ChairMaterial { get => chairMaterial; set => chairMaterial = value; }
+
+        /// <summary>The material lifts are drawn with: the assigned one, or one made for them.</summary>
+        public Material LiftMaterial => ChairMaterialResolved;
 
         public SimulationClockDriver Clock { get => clock; set => clock = value; }
         public ResortFunds FundsSource { get => funds; set => funds = value; }
@@ -184,6 +190,22 @@ namespace ChairliftCo.Runtime.Construction
             }
         }
 
+        /// <summary>What the proposal would cost with another lift model on the same line (for choosing one, D73); null until it has a cable loop.</summary>
+        public LiftQuote? QuoteFor(LiftPreset preset)
+        {
+            if (preset == null || Proposal == null || !Proposal.IsComplete || Report?.Cable == null) return null;
+            if (!ReferenceEquals(_quotesFor, Report) || _quotesTrees != ClearingPreview.Count)
+            {
+                _quotes.Clear();
+                _quotesFor = Report;
+                _quotesTrees = ClearingPreview.Count;
+            }
+
+            if (!_quotes.TryGetValue(preset, out var quote))
+                _quotes[preset] = quote = LiftCost.Quote(Report, LiftChairSet.Place(Report.Cable, preset), _quotesTrees, _costs);
+            return quote;
+        }
+
         /// <summary>The first reason the proposal cannot be built (ranked, see <see cref="LiftBuildCheck"/>), or null when it can.</summary>
         public LiftBlocker? Blocker
         {
@@ -227,8 +249,8 @@ namespace ChairliftCo.Runtime.Construction
             int cleared = _forest != null ? _forest.ClearTrees(zone) : 0;
             var lift = new BuiltLift(id, name, report, chairs, capacity, quote, zone, cleared, CirculationSeconds);
             _lifts.Add(lift);
-            LastBuildMessage = string.Format(CultureInfo.InvariantCulture, "{0} built for {1}: {2} · {3} chairs · {4:#,0} riders/h · {5} tree{6} cleared",
-                name, Funds.Format(quote.Total), chairs.Preset.Name, chairs.Count, capacity.IdealRidersPerHour, cleared, cleared == 1 ? "" : "s");
+            LastBuildMessage = string.Format(CultureInfo.InvariantCulture, "{0} built for {1}: {2} · {3} {7}s · {4:#,0} riders/h · {5} tree{6} cleared",
+                name, Funds.Format(quote.Total), chairs.Preset.Name, chairs.Count, capacity.IdealRidersPerHour, cleared, cleared == 1 ? "" : "s", chairs.Preset.CarrierName);
             EndDrag(restore: false);
             _click.Cancel();
             SetProposal(new LiftProposal(_query.Field.Frame));
@@ -269,7 +291,7 @@ namespace ChairliftCo.Runtime.Construction
 
         public event Action<LiftPlacementTool> PresetChanged;
 
-        /// <summary>Selects the next preset in table order (Double → Fixed quad → Express quad → Double).</summary>
+        /// <summary>Selects the next preset in table order (Double → Fixed quad → Express quad → Express six → Gondola → Double).</summary>
         public void CyclePreset()
         {
             var all = LiftPreset.All;
@@ -693,7 +715,7 @@ namespace ChairliftCo.Runtime.Construction
 
         // ---- Panel lines ----
 
-        public const string HintLine = "          click place lower, then upper · drag a terminal to move it · C chair model · Enter build · Backspace undo · Esc cancel · L exit";
+        public const string HintLine = "          click place lower, then upper · drag a terminal to move it · C lift model · Enter build · Backspace undo · Esc cancel · L exit";
 
         Material ChairMaterialResolved
         {
@@ -716,11 +738,11 @@ namespace ChairliftCo.Runtime.Construction
             if (!IsActive) return "";
             var c = CultureInfo.InvariantCulture;
             var p = _preset;
-            string model = string.Format(c, "Chairs    {0} · {1} seats · {2:0.0} m/s · one every {3:0} s · {4:0.0} m apart", p.Name, p.Seats, p.LineSpeedMetersPerSecond, p.DispatchIntervalSeconds, p.ChairSpacingMeters);
+            string model = string.Format(c, (p.Carrier == LiftCarrier.Cabin ? "Cabins    " : "Chairs    ") + "{0} · {1} seats · {2:0.0} m/s · one every {3:0} s · {4:0.0} m apart", p.Name, p.Seats, p.LineSpeedMetersPerSecond, p.DispatchIntervalSeconds, p.ChairSpacingMeters);
             var set = Chairs;
             if (set == null) return model + "  [C]";
             int lap = (int)Math.Round(set.LapSeconds);
-            return model + string.Format(c, " · {0} chairs ({1} seats) · lap {2}:{3:00}  [C]", set.Count, set.SeatCount, lap / 60, lap % 60);
+            return model + string.Format(c, " · {0} {4}s ({1} seats) · lap {2}:{3:00}  [C]", set.Count, set.SeatCount, lap / 60, lap % 60, p.CarrierName);
         }
 
         /// <summary>
@@ -750,10 +772,10 @@ namespace ChairliftCo.Runtime.Construction
             if (!quote.HasValue) return "";
             var q = quote.Value;
             var funds = Funds;
-            return string.Format(CultureInfo.InvariantCulture, "Cost      {0} (terminals {1} · {2} tower{3} {4} · rope {5:#,0} m {6} · {7} chairs {8} · {9} tree{10} {11}) · upkeep {12}/day · cash {13}{14}",
+            return string.Format(CultureInfo.InvariantCulture, "Cost      {0} (terminals {1} · {2} tower{3} {4} · rope {5:#,0} m {6} · {7} {15}s {8} · {9} tree{10} {11}) · upkeep {12}/day · cash {13}{14}",
                 Funds.Format(q.Total), Funds.Format(q.Terminals), q.TowerCount, q.TowerCount == 1 ? "" : "s", Funds.Format(q.Towers), q.RopeMeters, Funds.Format(q.Rope),
                 q.ChairCount, Funds.Format(q.Chairs), q.Trees, q.Trees == 1 ? "" : "s", Funds.Format(q.Clearing), Funds.Format(q.DailyUpkeep),
-                funds.Unlimited ? "unlimited (sandbox)" : Funds.Format(funds.Balance), !funds.CanAfford(q.Total) ? "  · not enough cash" : "");
+                funds.Unlimited ? "unlimited (sandbox)" : Funds.Format(funds.Balance), !funds.CanAfford(q.Total) ? "  · not enough cash" : "", _preset.CarrierName);
         }
 
         /// <summary>"Build     ready — Enter builds Lift 1" or "Build     not yet: …" (the first blocking reason); empty while the tool is off.</summary>

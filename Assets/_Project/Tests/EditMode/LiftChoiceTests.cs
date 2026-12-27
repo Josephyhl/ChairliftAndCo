@@ -299,9 +299,11 @@ namespace ChairliftCo.Tests.EditMode
             var lift = demo.Lifts.Lifts.Find(busiest);
             var queue = lift.Operation.Queue;
             // A line that is still long after the walk from the base (chairs passing meanwhile take those in front).
-            for (int i = 0; i < 400; i++) queue.Join(100000 + i, 0.0);
+            // Ten minutes of it, whatever the lift: 400 guests at 2,400 an hour, 480 at the gondola's 2,880.
+            int line = (int)System.Math.Round(lift.Capacity.IdealRidersPerHour / 6.0);
+            for (int i = 0; i < line; i++) queue.Join(100000 + i, 0.0);
             var crowded = PicksFrom(graph.Base);
-            TestContext.WriteLine($"from the base, all lines empty: {Show(calm)}; {lift.Name} with 400 in line: {Show(crowded)}");
+            TestContext.WriteLine($"from the base, all lines empty: {Show(calm)}; {lift.Name} with {line} in line: {Show(crowded)}");
             TestContext.WriteLine(traffic.WaitLine());
             Assert.AreEqual(calm.Values.Sum(), crowded.Values.Sum(), "everyone still finds a lift");
             Assert.Less(crowded.TryGetValue(busiest, out int n) ? n : 0, calm[busiest] * 3 / 4, "fewer arrivals take the crowded lift");
@@ -324,7 +326,7 @@ namespace ChairliftCo.Tests.EditMode
             int stayFree = free.Count(c => c.Chosen?.Candidate.LiftId == busiest);
             int stayStuck = stuck.Count(c => c.Chosen?.Candidate.LiftId == busiest);
             var left = stuck.First(c => c.LeftTheLiftHere);
-            TestContext.WriteLine($"at {bottom.Name}: {stayFree} stay with an empty line, {stayStuck} with 400 in line; e.g. guest {left.GuestId}: {left.Describe()}");
+            TestContext.WriteLine($"at {bottom.Name}: {stayFree} stay with an empty line, {stayStuck} with {line} in line; e.g. guest {left.GuestId}: {left.Describe()}");
             Assert.Greater(stayFree, 2 * stayStuck);
             StringAssert.Contains("; here ~", left.Describe(), "the wait it walked away from");
             Assert.IsFalse(free.Concat(stuck).Any(c => c.Chosen != null && !SkillComfort.CanSki(guests.First(g => g.Id == c.GuestId).Skill, c.Chosen.BestWayDown.Hardest)),

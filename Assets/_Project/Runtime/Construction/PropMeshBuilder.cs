@@ -326,7 +326,11 @@ namespace ChairliftCo.Runtime.Construction
             Loft(rings, (_, __) => color, color);
         }
 
-        static Vector3[] RoundedRectangle(Vector3 center, float width, float depth, float corner)
+        /// <summary>
+        /// A ring for <see cref="Loft"/>: a level rectangle with round corners, 16 points from +X over +Z. The strips that
+        /// start at points 3, 7, 11 and 15 are its flat +Z, −X, −Z and +X sides, the others its corners.
+        /// </summary>
+        public static Vector3[] RoundedRectangle(Vector3 center, float width, float depth, float corner)
         {
             corner = Mathf.Min(corner, 0.49f * Mathf.Min(width, depth));
             const int perCorner = 4;

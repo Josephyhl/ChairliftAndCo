@@ -13,9 +13,15 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>Detachable terminals (decelerating rails, spacing) cost this many times as much.</summary>
         public double DetachableTerminalFactor { get; set; } = 2.0;
 
+        /// <summary>A gondola's stations — halls with platforms and doors to work — cost this many times as much (D73).</summary>
+        public double CabinTerminalFactor { get; set; } = 3.0;
+
         /// <summary>Each tower: a fixed part plus its height.</summary>
         public double TowerDollars { get; set; } = 1_000.0;
         public double TowerPerMeterDollars { get; set; } = 60.0;
+
+        /// <summary>Towers that carry cabins are heavier and cost this many times as much (D73).</summary>
+        public double CabinTowerFactor { get; set; } = 1.25;
 
         /// <summary>Haul rope per meter of the whole loop.</summary>
         public double RopePerMeterDollars { get; set; } = 6.0;
@@ -23,6 +29,9 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>Chairs per seat; detachable chairs (with their grips) cost this many times as much.</summary>
         public double ChairPerSeatDollars { get; set; } = 100.0;
         public double DetachableChairFactor { get; set; } = 1.5;
+
+        /// <summary>Closed cabins per seat, grip included (D73).</summary>
+        public double CabinPerSeatDollars { get; set; } = 250.0;
 
         /// <summary>Felling one tree in the lift line (same as for trails).</summary>
         public double ClearingPerTree { get; set; } = 40.0;
@@ -33,6 +42,7 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>Daily upkeep once built: rope inspection per meter of loop and service per chair.</summary>
         public double UpkeepPerRopeMeterPerDay { get; set; } = 0.05;
         public double UpkeepPerChairPerDay { get; set; } = 1.0;
+        public double UpkeepPerCabinPerDay { get; set; } = 2.0;
     }
 
     /// <summary>What a lift costs to build and to keep, in whole dollars, with the counts it was priced on.</summary>
@@ -77,13 +87,16 @@ namespace ChairliftCo.Core.Lifts
             if (report == null || chairs == null || report.Cable == null || report.Towers == null || !report.Towers.IsComplete) return null;
             if (trees < 0) throw new ArgumentOutOfRangeException(nameof(trees), trees, "Cannot be negative.");
             settings ??= new LiftCostSettings();
-            bool detachable = chairs.Preset.Detachable;
-            double terminals = (settings.LowerTerminalDollars + settings.UpperTerminalDollars) * (detachable ? settings.DetachableTerminalFactor : 1.0);
+            bool detachable = chairs.Preset.Detachable, cabins = chairs.Preset.Carrier == LiftCarrier.Cabin;
+            double terminals = (settings.LowerTerminalDollars + settings.UpperTerminalDollars)
+                * (cabins ? settings.CabinTerminalFactor : detachable ? settings.DetachableTerminalFactor : 1.0);
             double towers = 0.0;
             foreach (var t in report.Towers.Towers) towers += settings.TowerDollars + settings.TowerPerMeterDollars * t.HeightMeters;
+            if (cabins) towers *= settings.CabinTowerFactor;
             double ropeMeters = report.Cable.LengthMeters;
-            double chairCost = chairs.Count * chairs.Preset.Seats * settings.ChairPerSeatDollars * (detachable ? settings.DetachableChairFactor : 1.0);
-            double upkeep = ropeMeters * settings.UpkeepPerRopeMeterPerDay + chairs.Count * settings.UpkeepPerChairPerDay;
+            double perSeat = cabins ? settings.CabinPerSeatDollars : settings.ChairPerSeatDollars * (detachable ? settings.DetachableChairFactor : 1.0);
+            double chairCost = chairs.Count * chairs.Preset.Seats * perSeat;
+            double upkeep = ropeMeters * settings.UpkeepPerRopeMeterPerDay + chairs.Count * (cabins ? settings.UpkeepPerCabinPerDay : settings.UpkeepPerChairPerDay);
             return new LiftQuote(Dollars(terminals), Dollars(towers), Dollars(ropeMeters * settings.RopePerMeterDollars), Dollars(chairCost),
                 Dollars(trees * settings.ClearingPerTree), Dollars(upkeep), report.Towers.Towers.Count, ropeMeters, chairs.Count, trees);
         }

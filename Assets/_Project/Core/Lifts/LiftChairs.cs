@@ -4,13 +4,35 @@ using ChairliftCo.Core.Spatial;
 
 namespace ChairliftCo.Core.Lifts
 {
+    /// <summary>What hangs on the rope: open chairs or closed cabins (D73).</summary>
+    public enum LiftCarrier
+    {
+        Chair,
+        Cabin,
+    }
+
+    /// <summary>Where on the mountain a lift model belongs (owner A11). Advice shown when choosing one; nothing is forbidden.</summary>
+    public enum LiftRole
+    {
+        /// <summary>Green runs and short lifts low on the mountain.</summary>
+        LowerMountain,
+
+        /// <summary>Lifts that start or end halfway up.</summary>
+        MidMountain,
+
+        /// <summary>The long way from the base to the summit.</summary>
+        BaseToSummit,
+    }
+
     /// <summary>
     /// A lift model from the design's preset table (Step 4.6): seats per chair, rated line speed and dispatch
-    /// interval. Ideal throughput follows from seats and interval alone (Step 4.8).
+    /// interval. Ideal throughput follows from seats and interval alone (Step 4.8). "Chair" stands for a cabin
+    /// too wherever seats, spacing and dispatch are meant (D73).
     /// </summary>
     public sealed class LiftPreset
     {
-        public LiftPreset(string id, string name, int seats, double lineSpeedMetersPerSecond, double dispatchIntervalSeconds, bool detachable)
+        public LiftPreset(string id, string name, int seats, double lineSpeedMetersPerSecond, double dispatchIntervalSeconds, bool detachable,
+            LiftCarrier carrier = LiftCarrier.Chair, LiftRole role = LiftRole.LowerMountain)
         {
             if (seats < 1) throw new ArgumentOutOfRangeException(nameof(seats));
             if (!(lineSpeedMetersPerSecond > 0.0)) throw new ArgumentOutOfRangeException(nameof(lineSpeedMetersPerSecond));
@@ -21,6 +43,8 @@ namespace ChairliftCo.Core.Lifts
             LineSpeedMetersPerSecond = lineSpeedMetersPerSecond;
             DispatchIntervalSeconds = dispatchIntervalSeconds;
             Detachable = detachable;
+            Carrier = carrier;
+            Role = role;
         }
 
         public string Id { get; }
@@ -31,6 +55,15 @@ namespace ChairliftCo.Core.Lifts
 
         /// <summary>Chairs detach from the fast line in the stations (express); fixed-grip chairs never leave it.</summary>
         public bool Detachable { get; }
+
+        public LiftCarrier Carrier { get; }
+        public LiftRole Role { get; }
+
+        /// <summary>"chair" or "cabin", for text about one of them.</summary>
+        public string CarrierName => Carrier == LiftCarrier.Cabin ? "cabin" : "chair";
+
+        /// <summary>Where the model belongs, in a few words for the player.</summary>
+        public string RoleLabel => Role == LiftRole.BaseToSummit ? "base to summit" : Role == LiftRole.MidMountain ? "mid-mountain" : "green runs, lower mountain";
 
         /// <summary>Distance between chairs on the line: one chair leaves every dispatch interval at line speed.</summary>
         public double ChairSpacingMeters => LineSpeedMetersPerSecond * DispatchIntervalSeconds;
@@ -43,10 +76,12 @@ namespace ChairliftCo.Core.Lifts
 
         public static readonly LiftPreset Double = new LiftPreset("double", "Double", 2, 2.3, 6.0, false);
         public static readonly LiftPreset FixedQuad = new LiftPreset("fixed-quad", "Fixed quad", 4, 2.5, 6.0, false);
-        public static readonly LiftPreset ExpressQuad = new LiftPreset("express-quad", "Express quad", 4, 5.0, 6.0, true);
+        public static readonly LiftPreset ExpressQuad = new LiftPreset("express-quad", "Express quad", 4, 5.0, 6.0, true, role: LiftRole.MidMountain);
+        public static readonly LiftPreset ExpressSix = new LiftPreset("express-six", "Express six", 6, 5.0, 6.0, true, role: LiftRole.BaseToSummit);
+        public static readonly LiftPreset Gondola = new LiftPreset("gondola", "Gondola", 8, 6.0, 10.0, true, LiftCarrier.Cabin, LiftRole.BaseToSummit);
 
         /// <summary>The design's presets in table order.</summary>
-        public static IReadOnlyList<LiftPreset> All { get; } = new[] { Double, FixedQuad, ExpressQuad };
+        public static IReadOnlyList<LiftPreset> All { get; } = new[] { Double, FixedQuad, ExpressQuad, ExpressSix, Gondola };
 
         public override string ToString() => Name;
     }
@@ -269,9 +304,12 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>Where chair <paramref name="index"/> hangs at a simulation time.</summary>
         public ChairPose PoseAt(int index, double seconds) => PoseAtTravel(index, LineSpeedMetersPerSecond * seconds);
 
-        public ChairPose PoseAtTravel(int index, double travelMeters)
+        public ChairPose PoseAtTravel(int index, double travelMeters) => PoseAtDistance(index, DistanceAtTravel(index, travelMeters));
+
+        /// <summary>Chair <paramref name="index"/> hanging at a distance along the loop.</summary>
+        public ChairPose PoseAtDistance(int index, double distanceMeters)
         {
-            var c = Loop.Sample(DistanceAtTravel(index, travelMeters));
+            var c = Loop.Sample(distanceMeters);
             return new ChairPose(index, c.DistanceMeters, c.Point, c.ElevationMeters, c.HeadingEast, c.HeadingNorth, c.Part);
         }
 

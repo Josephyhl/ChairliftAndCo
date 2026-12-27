@@ -33,16 +33,40 @@ namespace ChairliftCo.Tests.EditMode
         [Test]
         public void Presets_MatchTheDesignTable()
         {
-            Assert.AreEqual(3, LiftPreset.All.Count);
+            Assert.AreEqual(5, LiftPreset.All.Count);
             Assert.AreSame(LiftPreset.Double, LiftPreset.All[0]);
             Assert.AreSame(LiftPreset.FixedQuad, LiftPreset.All[1]);
             Assert.AreSame(LiftPreset.ExpressQuad, LiftPreset.All[2]);
+            Assert.AreSame(LiftPreset.ExpressSix, LiftPreset.All[3]);
+            Assert.AreSame(LiftPreset.Gondola, LiftPreset.All[4]);
             Assert.AreEqual((2, 2.3, 6.0, false), (LiftPreset.Double.Seats, LiftPreset.Double.LineSpeedMetersPerSecond, LiftPreset.Double.DispatchIntervalSeconds, LiftPreset.Double.Detachable));
             Assert.AreEqual((4, 2.5, 6.0, false), (LiftPreset.FixedQuad.Seats, LiftPreset.FixedQuad.LineSpeedMetersPerSecond, LiftPreset.FixedQuad.DispatchIntervalSeconds, LiftPreset.FixedQuad.Detachable));
             Assert.AreEqual((4, 5.0, 6.0, true), (LiftPreset.ExpressQuad.Seats, LiftPreset.ExpressQuad.LineSpeedMetersPerSecond, LiftPreset.ExpressQuad.DispatchIntervalSeconds, LiftPreset.ExpressQuad.Detachable));
+            Assert.AreEqual((6, 5.0, 6.0, true), (LiftPreset.ExpressSix.Seats, LiftPreset.ExpressSix.LineSpeedMetersPerSecond, LiftPreset.ExpressSix.DispatchIntervalSeconds, LiftPreset.ExpressSix.Detachable));
+            Assert.AreEqual((8, 6.0, 10.0, true), (LiftPreset.Gondola.Seats, LiftPreset.Gondola.LineSpeedMetersPerSecond, LiftPreset.Gondola.DispatchIntervalSeconds, LiftPreset.Gondola.Detachable));
             Assert.AreEqual(13.8, LiftPreset.Double.ChairSpacingMeters, 1e-9);
             Assert.AreEqual(15.0, LiftPreset.FixedQuad.ChairSpacingMeters, 1e-9);
             Assert.AreEqual(30.0, LiftPreset.ExpressQuad.ChairSpacingMeters, 1e-9);
+        }
+
+        [Test]
+        public void Presets_SayWhereTheyBelong_AndOnlyTheGondolaHasCabins()
+        {
+            // Owner A11: double and fixed quad for green runs and the lower mountain, the express quad halfway up,
+            // the gondola or the six-seat express from the base to the summit.
+            Assert.AreEqual(LiftRole.LowerMountain, LiftPreset.Double.Role);
+            Assert.AreEqual(LiftRole.LowerMountain, LiftPreset.FixedQuad.Role);
+            Assert.AreEqual(LiftRole.MidMountain, LiftPreset.ExpressQuad.Role);
+            Assert.AreEqual(LiftRole.BaseToSummit, LiftPreset.ExpressSix.Role);
+            Assert.AreEqual(LiftRole.BaseToSummit, LiftPreset.Gondola.Role);
+            var ids = new HashSet<string>();
+            foreach (var preset in LiftPreset.All)
+            {
+                Assert.AreEqual(preset == LiftPreset.Gondola ? LiftCarrier.Cabin : LiftCarrier.Chair, preset.Carrier, preset.Name);
+                Assert.AreEqual(preset == LiftPreset.Gondola ? "cabin" : "chair", preset.CarrierName);
+                Assert.IsNotEmpty(preset.RoleLabel);
+                Assert.IsTrue(ids.Add(preset.Id), "ids are unique");
+            }
         }
 
         [Test]
@@ -249,6 +273,7 @@ namespace ChairliftCo.Tests.EditMode
             {
                 foreach (var preset in LiftPreset.All)
                 {
+                    if (preset.Carrier == LiftCarrier.Cabin) continue; // see CabinTests
                     var mesh = ChairMeshFactory.Create(ChairLayout.For(preset.Seats));
                     chair.GetComponent<MeshFilter>().sharedMesh = mesh;
                     // In front of the riders, a little above, looking back at the chair: seats and backs face the camera.

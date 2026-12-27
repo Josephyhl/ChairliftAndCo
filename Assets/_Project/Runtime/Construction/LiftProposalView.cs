@@ -23,7 +23,8 @@ namespace ChairliftCo.Runtime.Construction
     /// its anchors as posts with a ring and a facing arrow on the ground (entry cyan, exit magenta, load and
     /// unload white). Step 4.6: chairs of the chosen preset hang along the loop (pooled mesh renderers, no
     /// colliders). Nothing here can be hit by picking. Art pass 2: a built lift stands as a <see cref="LiftModel"/>
-    /// instead of these lines; its view carries the chairs only, hung from the model's drawn rope.
+    /// instead of these lines; its view carries the chairs only, hung from the model's drawn rope. D73: gondolas carry
+    /// cabins, and the chairs of detachable lifts creep through their stations (<see cref="LiftDisplayPace"/>).
     /// </summary>
     public sealed class LiftProposalView
     {
@@ -74,6 +75,9 @@ namespace ChairliftCo.Runtime.Construction
         readonly List<MeshRenderer> _chairs = new List<MeshRenderer>();
         readonly List<ChairPose> _poses = new List<ChairPose>();
         readonly Dictionary<int, Mesh> _chairMeshes = new Dictionary<int, Mesh>();
+        readonly Dictionary<(string id, bool open), Mesh> _cabinMeshes = new Dictionary<(string id, bool open), Mesh>();
+        readonly List<bool> _doorsOpen = new List<bool>();
+        readonly LiftDisplayPace _pace;
         readonly Dictionary<int, Mesh> _riderMeshes = new Dictionary<int, Mesh>();
         readonly List<int> _riderCounts = new List<int>();
         GameObject _chairRoot;
@@ -116,6 +120,7 @@ namespace ChairliftCo.Runtime.Construction
             Root = new GameObject(built.Name) { hideFlags = HideFlags.DontSave };
             Root.transform.SetParent(parent, false);
             Model = new LiftModel(Root.transform, material, built, query);
+            _pace = LiftDisplayPace.For(built.Capacity, Model.StationMeters);
         }
 
         /// <summary>The proposal preview: lines over the ground.</summary>
@@ -167,6 +172,18 @@ namespace ChairliftCo.Runtime.Construction
             return mesh;
         }
 
+        /// <summary>The mesh a preset's chairs or cabins are drawn with (built once); cabins open their doors at the platforms.</summary>
+        public Mesh CarrierMesh(LiftPreset preset, bool doorsOpen = false)
+        {
+            if (preset.Carrier == LiftCarrier.Chair) return ChairMesh(preset.Seats);
+            var key = (preset.Id, doorsOpen);
+            if (!_cabinMeshes.TryGetValue(key, out var mesh) || mesh == null) _cabinMeshes[key] = mesh = CabinMeshFactory.Create(LiftModel.AccentOf(preset), doorsOpen);
+            return mesh;
+        }
+
+        /// <summary>Whether cabin <paramref name="chair"/> is drawn with open doors: in a station of a built gondola.</summary>
+        public bool DoorsOpen(int chair) => chair < _doorsOpen.Count && _doorsOpen[chair];
+
         /// <summary>Simulation time the chairs were last placed for (time-driven preview).</summary>
         public double ChairSeconds { get; private set; }
 
@@ -217,7 +234,8 @@ namespace ChairliftCo.Runtime.Construction
                     _chairs.Add(mr);
                 }
 
-                var mesh = n > 0 ? ChairMesh(set.Preset.Seats) : null;
+                var mesh = n > 0 ? CarrierMesh(set.Preset) : null;
+                _doorsOpen.Clear();
                 for (int i = 0; i < _chairs.Count; i++)
                 {
                     var mr = _chairs[i];
@@ -237,14 +255,24 @@ namespace ChairliftCo.Runtime.Construction
             ChairTravel = travelMeters;
             Model?.Turn(travelMeters);
             if (n == 0) return;
-            set.PosesAtTravel(travelMeters, _poses);
+            bool doors = _pace != null && set.Preset.Carrier == LiftCarrier.Cabin;
+            if (_pace == null) set.PosesAtTravel(travelMeters, _poses);
             for (int i = 0; i < n; i++)
             {
-                var pose = _poses[i];
+                var pose = _pace == null ? _poses[i] : set.PoseAtDistance(i, _pace.Drawn(set.DistanceAtTravel(i, travelMeters)));
+                if (doors) ShowDoors(i, set.Preset, _pace.SlowAt(pose.DistanceMeters) > 0.95);
                 var w = frame.MapToWorld(pose.Point, pose.GripElevationMeters - (Model != null ? Model.Line.DropAt(pose.Point) : 0.0));
                 var facing = new Vector3((float)pose.HeadingEast, 0f, (float)pose.HeadingNorth);
                 _chairs[i].transform.SetPositionAndRotation(new Vector3((float)w.X, (float)w.Y, (float)w.Z), Quaternion.LookRotation(facing, Vector3.up));
             }
+        }
+
+        void ShowDoors(int cabin, LiftPreset preset, bool open)
+        {
+            while (_doorsOpen.Count <= cabin) _doorsOpen.Add(false);
+            if (_doorsOpen[cabin] == open) return;
+            _doorsOpen[cabin] = open;
+            _chairs[cabin].GetComponent<MeshFilter>().sharedMesh = CarrierMesh(preset, open);
         }
 
         void ShowRiders(LiftChairSet set, Material material, int n, IReadOnlyList<int> riders)
@@ -269,19 +297,22 @@ namespace ChairliftCo.Runtime.Construction
                 }
 
                 holder.GetComponent<MeshRenderer>().sharedMaterial = material;
-                holder.GetComponent<MeshFilter>().sharedMesh = RiderMesh(set.Preset.Seats, count);
+                holder.GetComponent<MeshFilter>().sharedMesh = RiderMesh(set.Preset, count);
                 holder.gameObject.SetActive(count > 0);
             }
         }
 
-        /// <summary>The rider mesh for a seat count and riders aboard (built once; null for none).</summary>
-        public Mesh RiderMesh(int seats, int riders)
+        /// <summary>The rider mesh for a preset and riders aboard (built once; null for none).</summary>
+        public Mesh RiderMesh(LiftPreset preset, int riders)
         {
             if (riders <= 0) return null;
-            int key = seats * 64 + riders;
-            if (!_riderMeshes.TryGetValue(key, out var mesh) || mesh == null) _riderMeshes[key] = mesh = ChairMeshFactory.CreateRiders(ChairLayout.For(seats), riders);
+            bool cabin = preset.Carrier == LiftCarrier.Cabin;
+            int key = (preset.Seats * 64 + riders) * 2 + (cabin ? 1 : 0);
+            if (!_riderMeshes.TryGetValue(key, out var mesh) || mesh == null)
+                _riderMeshes[key] = mesh = cabin ? CabinMeshFactory.CreateRiders(preset.Seats, riders) : ChairMeshFactory.CreateRiders(ChairLayout.For(preset.Seats), riders);
             return mesh;
         }
+
         public bool UnsupportedShown => _unsupported.gameObject.activeSelf && Root.activeSelf;
 
         /// <summary>Colors last applied (for tests and captures).</summary>
@@ -692,6 +723,8 @@ namespace ChairliftCo.Runtime.Construction
         {
             foreach (var mesh in _chairMeshes.Values) Destroy(mesh);
             _chairMeshes.Clear();
+            foreach (var mesh in _cabinMeshes.Values) Destroy(mesh);
+            _cabinMeshes.Clear();
             foreach (var mesh in _riderMeshes.Values) Destroy(mesh);
             _riderMeshes.Clear();
             Model?.Destroy();

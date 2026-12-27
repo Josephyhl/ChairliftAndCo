@@ -159,7 +159,7 @@ namespace ChairliftCo.Tests.EditMode
             var starter = report.Lifts["Starter Double"];
             Assert.IsTrue(starter.Report.UsesStarterLowerSite && starter.Report.UsesStarterUpperSite);
             Assert.AreEqual(5, _lifts.Lifts.Count);
-            Assert.AreEqual(1, _lifts.Lifts.Lifts.Count(l => l.Preset == LiftPreset.ExpressQuad));
+            Assert.AreEqual(1, _lifts.Lifts.Lifts.Count(l => l.Preset == LiftPreset.Gondola), "base to summit by gondola (D73)");
 
             // Ratings and ends as planned.
             var byId = report.Lifts.ToDictionary(p => p.Value.Id, p => p.Key);

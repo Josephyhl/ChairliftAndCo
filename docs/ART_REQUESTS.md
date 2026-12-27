@@ -24,6 +24,7 @@ commit).
 | A8 | Lifts shaped like a real fixed-grip chairlift | 2026-12-27 | Partial | Art pass 2: full models of towers, rope, chairs and stations; safety nets and lift signs (A4) later |
 | A9 | Fine polish of mountain, runs and lifts, and a natural join between run and mountain | 2026-12-27 | Done | Art pass 2 (D71), approved by the owner from pictures; what is left of A6–A8 stays there |
 | A10 | The edges of the runs: not the outlined, ragged edge of art pass 2 | 2026-12-27 | Done | Soft blend without an outline, approved by the owner from pictures |
+| A11 | A gondola and a six-seat express, and a profile picture of every lift to choose from | 2026-12-27 | Done | Built (D73), approved by the owner from pictures |
 
 ## A1 · Overall style
 
@@ -148,7 +149,7 @@ commit).
   orange slats on one bent hanger; single-pole towers with a short crossarm, wheel trains and a padded foot; at
   each terminal of a fixed-grip lift a turning disc with round openings on one leaning column; a log hut with a
   snowy roof; wooden rails along the line-up. The express gets an enclosed station of its own. One accent colour
-  per model: Double yellow, Fixed quad blue, Express red.
+  per model: Double yellow, Fixed quad blue, Express red (six-seat express purple and gondola teal since A11).
 - Still open: safety nets, slalom gates, ski racks, lift signs (A4).
 
 ## A9 · Fine polish of mountain, runs and lifts — Done
@@ -178,3 +179,19 @@ commit).
 - Owner, 2026-12-27, on the pictures of the new edge: "可以，就这样".
 - This softens A6's "crisp, always-visible trail boundary": the boundary still reads at every distance, from the brighter
   packed snow and its stripes, not from a line. Rope lines and safety nets (later) can mark it where that matters.
+
+## A11 · Lift models to choose from — Done
+
+> 高速缆车是那种箱式缆车吗 就是那种 6-8人的
+
+> 嗯嗯 我觉得可以 双人小缆车/和四人蓝色缆车 一般适用于 绿道 或者 小半山， 然后 山上的半山腰缆车 是高速四人， 从山底到山顶 可以选座 gondola或者 6人高速座椅缆车， 每种缆车记得给那种 profile图片， 就是 之后用户可以选择！
+
+- What it means here: Double (yellow) and Fixed quad (blue) for green runs and the lower mountain; Express quad (red) for
+  mid-mountain; from base to summit the player picks the gondola or the six-seat express. The places are advice on the
+  card; any model can be built anywhere.
+- Delivered (D73): the Express six (purple, wide enclosed stations) and the Gondola (teal cabins of eight, a long hall
+  on timber legs with a boarding deck). Guests walk onto the deck, step in one after another and show behind the glass.
+  Chairs and cabins of the detachable lifts creep through their stations.
+- Profile pictures: one per model, all from the same angle, rendered from the real models. They stand on cards along the
+  bottom of the screen while the lift tool is on, with the place, figures and price; a click chooses.
+- Owner, 2026-12-27, on the pictures: "可以没问题！". The final look of the cards comes with the interface (M11).

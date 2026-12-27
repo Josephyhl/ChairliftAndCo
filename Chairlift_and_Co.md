@@ -77,11 +77,15 @@ Begin with green circle, blue square, black diamond and double diamond. Use a ro
 
 Select lower and upper stations. Sample the entire line and preview towers, clearance, cost and capacity. Reject unsuitable stations, terrain intersections and excessive spans using configurable game rules. Two moving strands and turnaround arcs carry chairs around a closed loop. Board at the lower station in queue order. Unload at the top before assigning a trail.
 
-| Lift preset | Seats | Line speed | Dispatch interval | Ideal riders/hour |
-|---|---:|---:|---:|---:|
-| Double | 2 | 2.3 m/s | 6 s | 1,200 |
-| Fixed quad | 4 | 2.5 m/s | 6 s | 2,400 |
-| Express quad | 4 | 5.0 m/s | 6 s | 2,400 |
+| Lift preset | Best for | Seats | Line speed | Dispatch interval | Ideal riders/hour |
+|---|---|---:|---:|---:|---:|
+| Double | green runs, lower mountain | 2 | 2.3 m/s | 6 s | 1,200 |
+| Fixed quad | green runs, lower mountain | 4 | 2.5 m/s | 6 s | 2,400 |
+| Express quad | mid-mountain | 4 | 5.0 m/s | 6 s | 2,400 |
+| Express six | base to summit | 6 | 5.0 m/s | 6 s | 3,600 |
+| Gondola | base to summit | 8 | 6.0 m/s | 10 s | 2,880 |
+
+The player chooses the model when building (owner, 2026-12-27). Every model has a profile picture, shown with its price and figures. "Best for" is advice, not a rule. From base to summit the player picks between the gondola and the six-seat express. Gondola guests walk into a closed cabin through its doors and out again at the top.
 
 Ideal throughput equals seats × 3,600 / dispatch seconds. Faster travel reduces ride time. Throughput increases only if dispatch or occupancy changes. Measure actual throughput from boarding events. Closing a lift stops boarding, drains occupied chairs and reroutes the queue. Block demolition while anyone is aboard.
 

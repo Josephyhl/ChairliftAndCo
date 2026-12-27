@@ -8,6 +8,7 @@
 - **Owner change 2026-12-27:** grooming is the owner's choice per trail (corduroy only when groomed, guests react by skill, nightly charge by area), planned in Step 10.8 (`Chairlift_and_Co.md` §5)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Outside the numbered steps:** Art pass 2 on mountain, runs and lifts (owner A9, D71) — Verified (batch), look approved by the owner from pictures, not yet looked at in the editor
+- **Outside the numbered steps:** Lift models to choose from (owner A11, D73) — Verified (batch), look approved by the owner from pictures, not yet looked at in the editor
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -103,6 +104,35 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### Lift models to choose from (owner A11) — Verified (batch) · look approved by the owner from pictures
+- Owner, 2026-12-27: Double and Fixed quad for green runs and the lower mountain, Express quad for mid-mountain, from
+  base to summit a gondola or a six-seat express, and a profile picture of every lift so the player can choose. Outside
+  the numbered steps, like art pass 2; Step 7.2 stays the next assignment. Design: D73; words and meaning: A11.
+- Two new models: Express six (6 seats, 5.0 m/s, every 6 s, 3,600/h) and Gondola (cabins of 8, 6.0 m/s, every 10 s,
+  2,880/h). On the same 1,060 m line: Double $81,666, Fixed quad $108,066, Express quad $106,666, Express six $128,266,
+  Gondola $152,720. On a line this long the Fixed quad costs a little more than the Express quad, because it needs twice
+  as many chairs; those prices are from Step 4.9 and were not changed (M8 balances costs).
+- Models: a wider purple station and six-seat bench; a teal cabin with glass and doors, a long hall on timber legs with
+  a boarding deck and a control room. Chairs and cabins of detachable lifts creep through their stations.
+- Guests at a gondola walk from the line onto the deck, step in one after another while the doors are open, and show
+  behind the glass on the ride. The guest inspector says "cabin" instead of "chair".
+- Choosing: while the lift tool is on, cards along the bottom show each model's picture, name, place, seats, speed,
+  riders per hour and price on the line drawn. A click or [C] chooses; a click on a card places no station.
+- Demo resort: the Summit Express is now a gondola (same line and name), so the owner can see one running.
+- Found by the tests: `DemoResort_ACrowdedLiftIsShunned…` failed (176 riders, wants fewer than 171) because the gondola
+  clears the test's 400 waiting guests in about eight minutes, not ten. The test now queues ten minutes' worth of guests
+  for whichever lift it is; the limit is unchanged.
+- New tests: `LiftDisplayPaceTests` (2), `CabinTests` (4), `LiftPickerTests` (4); the lift, demo and wait-board tests cover the
+  new models.
+- Checks: EditMode 678/678 as two halves at once in two copies of the project (`20261227T231437Z-editmode-parallel`; every test ran once),
+  PlayMode 6/6, `tools/verify.sh setup` (both scenes already up to date, byte-identical), macOS build, 0 warnings. A demo
+  player built with a temporary screenshot script ran in a window: cards, cabins and boarding looked at in its pictures.
+- Frame time, measured as for art pass 2 (batch editor, 1,920 × 1,080, MSAA 4×), median before → after: 17.7 → 18.5 ms
+  (home), 29.4 → 29.1 (resort), 20.0 → 20.1 (summit), 22.0 → 22.0 (run), 27.6 → 27.8 (lift base); gondola station 27.0.
+- Pictures: `Logs/Verification/lift-types/` (cards in the game, the five profile pictures, boarding a cabin).
+- Owner, 2026-12-27, on the pictures of the cards, the five lifts and the boarding: "可以没问题！".
+- Not checked: playing it by hand in the editor; frame rate of the built game.
 
 ### 7.1 · Place footprints — Verified (batch) · not yet looked at in the editor
 - A facility tool beside the trail and lift tools: [B] on and off, [C] the next facility, [ and ] turn it 15°, click

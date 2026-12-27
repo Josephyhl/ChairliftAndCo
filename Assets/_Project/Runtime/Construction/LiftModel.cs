@@ -10,7 +10,8 @@ namespace ChairliftCo.Runtime.Construction
     /// <summary>
     /// A built lift as it stands on the mountain (art pass 2, owner A4/A8): steel towers with sheave trains, the haul
     /// rope, stations with a turning bullwheel, an operator's hut and a loading area. Fixed-grip lifts get an open
-    /// station, its bullwheel lying on one leaning column, the express an enclosed shell; each preset has its own accent color. Everything
+    /// station, its bullwheel lying on one leaning column, the expresses an enclosed shell and gondolas a longer hall over
+    /// timber legs with boarding decks beside the cabins (D73); each preset has its own accent color. Everything
     /// is generated from the checked placement — original shapes, no imported models — and only for show: nothing here
     /// has a collider or feeds the simulation. The rope follows <see cref="LiftDisplayLine"/>.
     /// </summary>
@@ -38,6 +39,7 @@ namespace ChairliftCo.Runtime.Construction
         /// <summary>How far the rope runs level in front of a terminal: to the mouth of its station.</summary>
         const float OpenStationMeters = 4.6f;
         const float EnclosedStationMeters = 7.4f;
+        const float HallMeters = 10.0f;
 
         readonly Material _material;
         readonly TerrainQuery _query;
@@ -47,6 +49,8 @@ namespace ChairliftCo.Runtime.Construction
         readonly float _gauge;
         readonly float _wheelRadius;
         readonly bool _enclosed;
+        readonly bool _cabins;
+        readonly float _carrierHalf;
         readonly Color _accent;
 
         public LiftModel(Transform parent, Material material, BuiltLift lift, TerrainQuery query)
@@ -55,11 +59,14 @@ namespace ChairliftCo.Runtime.Construction
             _query = query;
             _frame = query.Field.Frame;
             _enclosed = lift.Preset.Detachable;
+            _cabins = lift.Preset.Carrier == LiftCarrier.Cabin;
+            _carrierHalf = _cabins ? CabinMeshFactory.HalfWidth : (float)ChairLayout.For(lift.Preset.Seats).WidthMeters / 2f + 0.1f;
             _accent = AccentOf(lift.Preset);
             var report = lift.Report;
             _gauge = (float)report.Towers.Profile.Settings.GaugeMeters;
             _wheelRadius = (float)report.Cable.BullwheelRadiusMeters;
-            Line = LiftDisplayLine.For(report, query, _enclosed ? EnclosedStationMeters : OpenStationMeters);
+            StationMeters = _cabins ? HallMeters : _enclosed ? EnclosedStationMeters : OpenStationMeters;
+            Line = LiftDisplayLine.For(report, query, StationMeters, _cabins ? CabinMeshFactory.RopeRaiseMeters : 0.0);
 
             Root = new GameObject("Model") { hideFlags = HideFlags.DontSave };
             Root.transform.SetParent(parent, false);
@@ -74,6 +81,9 @@ namespace ChairliftCo.Runtime.Construction
         /// <summary>The line the rope and chairs are drawn on.</summary>
         public LiftDisplayLine Line { get; }
 
+        /// <summary>How far the rope runs level in front of each terminal: to the mouth of its station.</summary>
+        public float StationMeters { get; }
+
         /// <summary>Towers standing.</summary>
         public int TowerCount { get; private set; }
 
@@ -82,7 +92,9 @@ namespace ChairliftCo.Runtime.Construction
 
         /// <summary>The color a preset's lifts are recognized by (linear).</summary>
         public static Color AccentOf(LiftPreset preset) =>
-            preset.Detachable ? new Color(0.62f, 0.045f, 0.035f)
+            preset.Carrier == LiftCarrier.Cabin ? new Color(0.010f, 0.300f, 0.330f)
+            : preset.Detachable && preset.Seats > 4 ? new Color(0.205f, 0.050f, 0.350f)
+            : preset.Detachable ? new Color(0.62f, 0.045f, 0.035f)
             : preset.Seats <= 2 ? new Color(0.86f, 0.41f, 0.025f)
             : new Color(0.025f, 0.19f, 0.50f);
 
@@ -160,12 +172,13 @@ namespace ChairliftCo.Runtime.Construction
             // Pole in two tapered sections, padded where skiers pass.
             const float armY = -0.98f;
             float mid = Mathf.Lerp(ground, armY, 0.55f);
+            float stout = _cabins ? 0.09f : 0f; // cabins are heavy: thicker poles
             m.MinPixels = 1.1f;
-            m.Tube(new Vector3(0f, ground + 0.5f, 0f), new Vector3(0f, mid, 0f), 0.40f, 0.33f, 12, Steel, caps: false);
-            m.Tube(new Vector3(0f, mid, 0f), new Vector3(0f, armY + 0.1f, 0f), 0.32f, 0.26f, 12, Steel, caps: false);
+            m.Tube(new Vector3(0f, ground + 0.5f, 0f), new Vector3(0f, mid, 0f), 0.40f + stout, 0.33f + stout, 12, Steel, caps: false);
+            m.Tube(new Vector3(0f, mid, 0f), new Vector3(0f, armY + 0.1f, 0f), 0.32f + stout, 0.26f + stout, 12, Steel, caps: false);
             m.MinPixels = 0f;
-            m.Turned(Vector3.zero, new[] { new Vector2(0.30f, mid - 0.09f), new Vector2(0.44f, mid - 0.09f), new Vector2(0.44f, mid + 0.09f), new Vector2(0.30f, mid + 0.09f) }, 12, SteelDark);
-            m.Turned(Vector3.zero, new[] { new Vector2(0.44f, ground + 0.8f), new Vector2(0.56f, ground + 0.9f), new Vector2(0.55f, ground + 2.5f), new Vector2(0.36f, ground + 2.6f) }, 12, _accent);
+            m.Turned(Vector3.zero, new[] { new Vector2(0.30f, mid - 0.09f), new Vector2(0.44f + stout, mid - 0.09f), new Vector2(0.44f + stout, mid + 0.09f), new Vector2(0.30f, mid + 0.09f) }, 12, SteelDark);
+            m.Turned(Vector3.zero, new[] { new Vector2(0.44f, ground + 0.8f), new Vector2(0.56f, ground + 0.9f), new Vector2(0.55f, ground + 2.5f), new Vector2(0.36f + stout, ground + 2.6f) }, 12, _accent);
             m.Turned(Vector3.zero, new[] { new Vector2(0.565f, ground + 1.55f), new Vector2(0.56f, ground + 1.85f) }, 12, Snow);
 
             // Cross-arm: a box beam, deeper at the pole, with accent ends.
@@ -184,7 +197,7 @@ namespace ChairliftCo.Runtime.Construction
             m.Box(new Vector3(0f, 1.10f, 0f), new Vector3(_gauge + 0.5f, 0.15f, 0.17f), Steel, 0.02f);
             m.Pillow(new Vector3(0f, 1.17f, 0f), _gauge + 0.4f, 0.17f, 0.09f, Snow);
 
-            int wheels = _enclosed ? 8 : 6;
+            int wheels = _cabins ? 10 : _enclosed ? 8 : 6;
             foreach (float side in new[] { -1f, 1f }) SheaveTrain(m, frame * Matrix4x4.TRS(new Vector3(side * half, 0f, 0f), Quaternion.Euler(-pitch, 0f, 0f), Vector3.one), wheels, side, under: true);
             foreach (float side in new[] { -1f, 1f }) Catwalk(m, frame * Matrix4x4.TRS(new Vector3(side * (half - 0.62f), -0.80f, 0f), Quaternion.Euler(-pitch, 0f, 0f), Vector3.one), side);
             m.Transform = frame;
@@ -260,7 +273,8 @@ namespace ChairliftCo.Runtime.Construction
             root.transform.SetPositionAndRotation(place.GetColumn(3), place.rotation);
 
             var m = new PropMeshBuilder();
-            if (_enclosed) EnclosedStation(m, Ground);
+            if (_cabins) HallStation(m, lower ? 1f : -1f, Ground);
+            else if (_enclosed) EnclosedStation(m, Ground);
             else
             {
                 OpenStation(m, Ground);
@@ -269,7 +283,7 @@ namespace ChairliftCo.Runtime.Construction
 
             // Up strand: right of uphill. The hut stands across from it, where nobody lines up or skis off.
             float up = lower ? 1f : -1f;
-            Hut(m, new Vector3(-up * 6.2f, 0f, lower ? 1.6f : -1.0f), up, Ground);
+            if (!_cabins) Hut(m, new Vector3(-up * Mathf.Max(6.2f, _gauge / 2f + _carrierHalf + 1.7f), 0f, lower ? 1.6f : -1.0f), up, Ground);
             if (lower) LoadingArea(m, up * _gauge / 2f, Ground);
             Add(root.transform, "Station", m);
         }
@@ -329,7 +343,7 @@ namespace ChairliftCo.Runtime.Construction
             Column(m, 0f, mouth - 1.6f, 0.46f, 0.1f, ground);
 
             const float y0 = -0.10f, y1 = 2.75f;
-            float w = _gauge / 2f + 1.35f;
+            float w = _gauge / 2f + Mathf.Max(1.35f, _carrierHalf + 0.15f);
             var shell = new[]
             {
                 new Vector2(w - 0.45f, y0), new Vector2(w - 0.08f, y0 + 0.16f), new Vector2(w, y0 + 0.50f), // belly
@@ -339,7 +353,7 @@ namespace ChairliftCo.Runtime.Construction
                 new Vector2(w - 0.62f, y1 - 0.42f), new Vector2(w - 1.35f, y1 - 0.12f), new Vector2(w - 2.4f, y1),
             };
             Shell(m, shell, -_wheelRadius - 2.1f, mouth + 0.3f, 1.5f,
-                i => i == 0 ? SteelDark : i == 2 ? Snow * 0.92f : i == 4 ? Glass : _accent, SteelDark);
+                i => i == 0 ? SteelDark : i == 2 ? Snow * 0.92f : i == 4 ? Glass : _accent, Glass);
 
             // Window posts.
             for (float z = -2.6f; z < mouth - 0.6f; z += 1.55f)
@@ -348,6 +362,73 @@ namespace ChairliftCo.Runtime.Construction
 
             float length = mouth + _wheelRadius + 2.4f;
             m.Pillow(new Vector3(0f, y1 - 0.22f, (mouth - _wheelRadius - 1.8f) / 2f), 2f * w - 1.75f, length - 1.5f, 0.58f, Snow);
+            Ends(m, w, y0, y1, -_wheelRadius - 2.1f, mouth + 0.3f);
+        }
+
+        /// <summary>
+        /// Gondola station: a long hall roof over the cabins and the platforms beside them, on slanted timber legs, with
+        /// a band of glass all round; under it a boarding deck on the up side (<paramref name="up"/> along X), and across from it
+        /// the glazed control room, where nobody walks.
+        /// </summary>
+        void HallStation(PropMeshBuilder m, float up, System.Func<float, float, float> ground)
+        {
+            const float mouth = HallMeters;
+            float back = -_wheelRadius - 2.3f;
+            Column(m, 0f, 0.2f, 0.56f, 0.1f, ground);
+            Column(m, 0f, mouth - 2.0f, 0.48f, 0.1f, ground);
+
+            const float y0 = -0.10f, y1 = 3.15f;
+            float w = _gauge / 2f + 2.15f;
+            var shell = new[]
+            {
+                new Vector2(w - 0.55f, y0), new Vector2(w - 0.10f, y0 + 0.14f), new Vector2(w, y0 + 0.42f), // belly
+                new Vector2(w + 0.02f, y0 + 0.62f),                                                         // white line
+                new Vector2(w - 0.02f, y0 + 0.92f),                                                         // color
+                new Vector2(w - 0.34f, y0 + 1.95f),                                                         // glass
+                new Vector2(w - 0.70f, y1 - 0.52f), new Vector2(w - 1.60f, y1 - 0.16f), new Vector2(w - 2.9f, y1),
+            };
+            Shell(m, shell, back, mouth + 0.4f, 1.9f,
+                i => i == 0 ? SteelDark : i == 2 ? Snow * 0.92f : i == 4 ? Glass : _accent, Glass);
+            for (float z = back + 2.0f; z < mouth - 0.9f; z += 1.7f)
+            foreach (float side in new[] { -1f, 1f })
+                m.Box(new Vector3(side * (w - 0.17f), y0 + 1.435f, z), new Vector3(0.11f, 1.10f, 0.14f), _accent, 0f, Quaternion.Euler(0f, 0f, side * 17.3f));
+            m.Pillow(new Vector3(0f, y1 - 0.26f, (mouth + 0.4f + back) / 2f), 2f * w - 2.0f, mouth - back - 1.4f, 0.70f, Snow);
+            Ends(m, w, y0, y1, back, mouth + 0.4f);
+
+            // Timber legs in pairs leaning together under the eaves; the way off the lift at 3 m stays free between them.
+            foreach (float z in new[] { -2.6f, 0.4f, 6.6f })
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float x = side * (w + 0.45f), g = ground(x, z);
+                Block(m, new Vector3(x, g - 0.12f, z), 0.75f, 0.75f);
+                foreach (float lean in new[] { -0.75f, 0.75f })
+                    m.Tube(new Vector3(x, g + 0.1f, z), new Vector3(side * (w - 0.32f), y0 + 0.14f, z + lean), 0.13f, 0.11f, 8, Wood);
+            }
+
+            // Boarding deck: planks laid on the snow along the cabins' doors.
+            float inner = _gauge / 2f + _carrierHalf + 0.10f;
+            const float plank = 0.36f;
+            int k = 0;
+            for (float z = -1.6f; z < 6.0f; z += plank, k++)
+            {
+                float x = up * (inner + 0.72f);
+                m.Box(new Vector3(x, ground(x, z) + 0.02f, z), new Vector3(1.44f, 0.16f, plank - 0.03f), k % 2 == 0 ? Wood : Color.Lerp(Wood, WoodDark, 0.35f), 0.015f);
+            }
+
+            // Edge line by the doors in the lift's color.
+            for (float z = -1.4f; z < 5.8f; z += 1.2f)
+            {
+                float x = up * inner;
+                m.Box(new Vector3(x, ground(x, z + 0.6f) + 0.03f, z + 0.6f), new Vector3(0.12f, 0.18f, 1.2f), _accent, 0.01f);
+            }
+
+            // Control room across from the deck: timber below, glass above, tucked under the roof.
+            float cx = -up * (inner + 0.95f), low = Mathf.Min(ground(cx, 0f), ground(cx, 4f)), floor = Mathf.Max(ground(cx, 0f), ground(cx, 4f));
+            m.Box(new Vector3(cx, (low - 0.4f + floor + 1.1f) / 2f, 2.3f), new Vector3(1.5f, floor - low + 1.5f, 3.4f), Wood, 0.05f);
+            m.Box(new Vector3(cx, floor + 1.70f, 2.3f), new Vector3(1.42f, 1.25f, 3.3f), Glass, 0.03f);
+            foreach (float z in new[] { 0.66f, 1.75f, 2.85f, 3.94f })
+                m.Box(new Vector3(cx, floor + 1.70f, z), new Vector3(1.52f, 1.25f, 0.10f), WoodDark);
+            m.Box(new Vector3(cx, floor + 2.40f, 2.3f), new Vector3(1.7f, 0.16f, 3.6f), _accent, 0.03f);
         }
 
         /// <summary>
@@ -376,6 +457,26 @@ namespace ChairliftCo.Runtime.Construction
             foreach (var (along, scale) in steps) Ring(z0 + nose * along, scale);
             for (int k = steps.Length - 1; k >= 0; k--) Ring(z1 - nose * steps[k].Item1, steps[k].Item2);
             m.Loft(rings, (_, i) => i < n - 1 ? color(i) : i == n - 1 ? color(n - 2) : i < 2 * n - 1 ? color(2 * n - 2 - i) : ends, ends);
+        }
+
+        /// <summary>
+        /// The ends of a shell from <see cref="Shell"/>: a glazed gable with the white line carried round at the back, and at the
+        /// mouth a panel between the two dark openings the chairs come and go through.
+        /// </summary>
+        void Ends(PropMeshBuilder m, float w, float y0, float y1, float back, float mouth)
+        {
+            float half = 0.8f * w, top = y0 + (y1 - y0) * 0.86f;
+            m.Box(new Vector3(0f, y0 + 0.20f, back), new Vector3(2f * half - 0.5f, 0.36f, 0.10f), _accent, 0.02f);
+            m.Box(new Vector3(0f, y0 + 0.47f, back), new Vector3(2f * half - 0.06f, 0.17f, 0.12f), Snow * 0.92f, 0.02f);
+            for (int k = -2; k <= 2; k++)
+            {
+                float x = k * half * 0.36f, high = Mathf.Abs(k) == 2 ? Mathf.Lerp(y0, top, 0.80f) : top;
+                m.Box(new Vector3(x, (y0 + 0.5f + high) / 2f, back), new Vector3(0.10f, high - y0 - 0.5f, 0.10f), _accent);
+            }
+
+            m.Box(new Vector3(0f, (y0 + 0.02f + top) / 2f, mouth), new Vector3(1.7f, top - y0 - 0.04f, 0.14f), _accent, 0.04f);
+            m.Box(new Vector3(0f, y0 + 0.47f, mouth + 0.02f), new Vector3(1.72f, 0.17f, 0.14f), Snow * 0.92f, 0.02f);
+            m.Box(new Vector3(0f, y0 + 1.40f, mouth + 0.03f), new Vector3(1.2f, 0.85f, 0.14f), Glass, 0.02f);
         }
 
         static void Column(PropMeshBuilder m, float x, float z, float radius, float top, System.Func<float, float, float> ground)
@@ -461,13 +562,16 @@ namespace ChairliftCo.Runtime.Construction
         /// <summary>Where riders line up and board: two boards in the snow and a wooden rail fence on either side of the line.</summary>
         void LoadingArea(PropMeshBuilder m, float strand, System.Func<float, float, float> ground)
         {
-            foreach (float z in new[] { -4.2f, 2.0f })
-            {
-                float y = ground(strand, z) + 0.05f;
-                m.Box(new Vector3(strand, y, z), new Vector3(2.7f, 0.14f, 0.30f), _accent, 0.03f);
-            }
+            // Cabins are boarded from their deck: no boards across their way.
+            float lane = Mathf.Max(1.35f, _cabins ? 0f : _carrierHalf + 0.1f);
+            if (!_cabins)
+                foreach (float z in new[] { -4.2f, 2.0f })
+                {
+                    float y = ground(strand, z) + 0.05f;
+                    m.Box(new Vector3(strand, y, z), new Vector3(2f * lane, 0.14f, 0.30f), _accent, 0.03f);
+                }
 
-            foreach (float x in new[] { strand - 1.75f, strand + 1.75f })
+            foreach (float x in new[] { strand - lane - 0.4f, strand + lane + 0.4f })
             {
                 Vector3? previous = null;
                 for (int k = 0; k < 4; k++)

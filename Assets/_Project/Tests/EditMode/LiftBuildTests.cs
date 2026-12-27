@@ -42,22 +42,27 @@ namespace ChairliftCo.Tests.EditMode
             {
                 var chairs = LiftChairSet.Place(report.Cable, preset);
                 var q = LiftCost.Quote(report, chairs, 25, costs).Value;
-                double factor = preset.Detachable ? 2.0 : 1.0;
+                bool cabins = preset.Carrier == LiftCarrier.Cabin;
+                double factor = cabins ? 3.0 : preset.Detachable ? 2.0 : 1.0;
                 Assert.AreEqual((long)(13_000 * factor), q.Terminals, preset.Name + ": terminals");
                 double towers = 0;
-                foreach (var t in report.Towers.Towers) towers += 1_000 + 60 * t.HeightMeters;
+                foreach (var t in report.Towers.Towers) towers += (1_000 + 60 * t.HeightMeters) * (cabins ? 1.25 : 1.0);
                 Assert.AreEqual(Math.Round(towers, MidpointRounding.AwayFromZero), q.Towers, 1.0, "towers");
                 Assert.AreEqual(report.Towers.Towers.Count, q.TowerCount);
                 Assert.AreEqual(Math.Round(report.Cable.LengthMeters * 6, MidpointRounding.AwayFromZero), q.Rope, 1.0, "rope over the whole loop");
-                Assert.AreEqual(chairs.Count * preset.Seats * 100 * (preset.Detachable ? 1.5 : 1.0), q.Chairs, 1.0, "chairs by seat");
+                Assert.AreEqual(chairs.Count * preset.Seats * (cabins ? 250 : preset.Detachable ? 150 : 100), q.Chairs, 1.0, "chairs by seat");
                 Assert.AreEqual(25 * 40, q.Clearing);
                 Assert.AreEqual(q.Terminals + q.Towers + q.Rope + q.Chairs + q.Clearing, q.Total);
-                Assert.AreEqual(Math.Round(report.Cable.LengthMeters * 0.05 + chairs.Count, MidpointRounding.AwayFromZero), q.DailyUpkeep, 1.0);
+                Assert.AreEqual(Math.Round(report.Cable.LengthMeters * 0.05 + chairs.Count * (cabins ? 2 : 1), MidpointRounding.AwayFromZero), q.DailyUpkeep, 1.0);
             }
 
             var express = LiftCost.Quote(report, LiftChairSet.Place(report.Cable, LiftPreset.ExpressQuad), 0).Value;
             var fixedQuad = LiftCost.Quote(report, LiftChairSet.Place(report.Cable, LiftPreset.FixedQuad), 0).Value;
             Assert.Greater(express.Total, fixedQuad.Total, "the express costs more for the same capacity");
+            var six = LiftCost.Quote(report, LiftChairSet.Place(report.Cable, LiftPreset.ExpressSix), 0).Value;
+            var gondola = LiftCost.Quote(report, LiftChairSet.Place(report.Cable, LiftPreset.Gondola), 0).Value;
+            Assert.Greater(six.Total, express.Total, "six seats cost more than four");
+            Assert.Greater(gondola.Total, six.Total, "the gondola is the dearest");
 
             // Nothing to price without a cable loop.
             Assert.IsNull(LiftCost.Quote(LiftPlacementCheck.Check(Lower, null, Ramp()), null, 0));

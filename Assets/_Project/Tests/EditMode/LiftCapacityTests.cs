@@ -45,6 +45,9 @@ namespace ChairliftCo.Tests.EditMode
                 Assert.AreEqual(600.0, Table[i].DispatchesPerHour, 1e-9, Table[i].Name);
                 Assert.AreEqual(TableRidersPerHour[i], Table[i].IdealRidersPerHour, 1e-9, Table[i].Name);
             }
+
+            Assert.AreEqual(3600.0, LiftPreset.ExpressSix.IdealRidersPerHour, 1e-9, "six seats every 6 s");
+            Assert.AreEqual(2880.0, LiftPreset.Gondola.IdealRidersPerHour, 1e-9, "eight seats every 10 s");
         }
 
         [Test]

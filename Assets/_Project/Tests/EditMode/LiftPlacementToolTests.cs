@@ -611,7 +611,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(set.Chairs.Count, _tool.View.ChairsShown);
             StringAssert.Contains($"{set.Chairs.Count} chairs ({set.SeatCount} seats)", _tool.ChairsLine());
 
-            foreach (var preset in new[] { LiftPreset.ExpressQuad, LiftPreset.Double, LiftPreset.FixedQuad })
+            foreach (var preset in new[] { LiftPreset.ExpressQuad, LiftPreset.ExpressSix, LiftPreset.Gondola, LiftPreset.Double, LiftPreset.FixedQuad })
             {
                 _tool.CyclePreset();
                 _tool.UpdateVisuals();
@@ -623,7 +623,7 @@ namespace ChairliftCo.Tests.EditMode
                 {
                     var chair = _tool.View.Chair(i);
                     var mesh = chair.GetComponent<MeshFilter>().sharedMesh;
-                    Assert.AreSame(_tool.View.ChairMesh(preset.Seats), mesh, $"{preset.Name} chair {i}: the {preset.Seats}-seat mesh");
+                    Assert.AreSame(_tool.View.CarrierMesh(preset), mesh, $"{preset.Name} chair {i}: the {preset.Seats}-seat mesh");
                     var pose = set.Chairs[i];
                     var w = MapFrame.Default.MapToWorld(pose.Point, pose.GripElevationMeters);
                     Assert.AreEqual((float)w.X, chair.transform.position.x, 0.01f);
@@ -719,6 +719,12 @@ namespace ChairliftCo.Tests.EditMode
             var express = _tool.Capacity;
             Assert.AreEqual(2400.0, express.IdealRidersPerHour, 1e-9, "express: the same capacity");
             Assert.Less(express.RideSeconds, cap.RideSeconds * 0.55, "and about half the ride");
+            _tool.CyclePreset();
+            StringAssert.StartsWith("Capacity  3,600 riders/h ideal (6 seats × 3,600 / 6 s)", _tool.CapacityLine());
+            _tool.CyclePreset();
+            StringAssert.StartsWith("Capacity  2,880 riders/h ideal (8 seats × 3,600 / 10 s)", _tool.CapacityLine());
+            StringAssert.StartsWith("Cabins    Gondola · 8 seats · 6.0 m/s · one every 10 s · 60.0 m apart · ", _tool.ChairsLine());
+            StringAssert.Contains(" cabins $", _tool.QuoteLine());
             _tool.CyclePreset();
             StringAssert.StartsWith("Capacity  1,200 riders/h ideal (2 seats × 3,600 / 6 s)", _tool.CapacityLine());
 

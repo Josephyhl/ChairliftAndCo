@@ -146,8 +146,12 @@ namespace ChairliftCo.Runtime.Inspection
         {
             if (!showPanel || !isActiveAndEnabled) return false;
             var p = new Vector2(screenPosition.x, screenHeight - screenPosition.y);
-            return PanelArea.Contains(p) || _guestId != 0 && GuestArea.Contains(p);
+            return PanelArea.Contains(p) || _guestId != 0 && GuestArea.Contains(p) || LiftPicker.IsShown(liftTool) && LiftPicker.Area(Screen.width, screenHeight).Contains(p);
         }
+
+        /// <summary>The cards for choosing a lift model (D73), shown with the panel while the lift tool is on.</summary>
+        public LiftPicker LiftCards => _liftCards ??= new LiftPicker();
+        LiftPicker _liftCards;
 
         /// <summary>The guest the inspector shows (Step 6.9), or 0 for none.</summary>
         public int SelectedGuestId
@@ -194,6 +198,7 @@ namespace ChairliftCo.Runtime.Inspection
 
         void Update()
         {
+            UpdateLiftCards();
             var keyboard = UiFocus.IsTyping ? null : Keyboard.current;
             if (keyboard != null)
             {
@@ -273,7 +278,24 @@ namespace ChairliftCo.Runtime.Inspection
             return CompassPoints[index < 0 ? index + 8 : index];
         }
 
-        void OnDisable() => UiFocus.IsTyping = false;
+        void OnDisable()
+        {
+            UiFocus.IsTyping = false;
+            _liftCards?.Refresh(liftTool, false, transform, Screen.width, Screen.height, Vector2.zero);
+        }
+
+        void OnDestroy() => _liftCards?.Dispose();
+
+        void UpdateLiftCards()
+        {
+            if (_liftCards == null && !LiftPicker.IsShown(liftTool)) return;
+            var mouse = Mouse.current;
+            var at = mouse != null ? mouse.position.ReadValue() : new Vector2(-1f, -1f);
+            var pointer = new Vector2(at.x, Screen.height - at.y);
+            if (showPanel && LiftPicker.IsShown(liftTool) && mouse != null && mouse.leftButton.wasPressedThisFrame
+                && LiftPicker.CardAt(pointer, Screen.width, Screen.height) is LiftPreset chosen) liftTool.Preset = chosen;
+            LiftCards.Refresh(liftTool, showPanel, transform, Screen.width, Screen.height, pointer);
+        }
 
         void OnGUI()
         {

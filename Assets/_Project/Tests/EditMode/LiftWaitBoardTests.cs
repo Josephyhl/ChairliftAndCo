@@ -47,7 +47,7 @@ namespace ChairliftCo.Tests.EditMode
             var express = network.Find(2);
             for (int i = 0; i < 400; i++) express.Operation.Queue.Join(100000 + i, 0.0);
             traffic.DrawFrame(0.0);
-            Assert.AreEqual("Lift 2 · Wait ~10 min", boards.TextOf(express), "400 ahead, four to a chair every 6 s");
+            Assert.AreEqual("Lift 2 · Wait ~8 min", boards.TextOf(express), "400 ahead, eight to a cabin every 10 s");
             var lettering = boards.LetteringOf(express);
             if (boards.Font != null) Assert.Greater(lettering.vertexCount, 0);
             express.Operation.Queue.Clear();

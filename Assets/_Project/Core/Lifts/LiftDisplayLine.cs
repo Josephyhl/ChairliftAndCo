@@ -84,9 +84,10 @@ namespace ChairliftCo.Core.Lifts
 
         /// <summary>
         /// The drawn line of a complete placement, level for <paramref name="levelMeters"/> in front of each terminal;
-        /// null if the placement has no cable. A line without towers is drawn as checked.
+        /// null if the placement has no cable. A line without towers is drawn as checked. <paramref name="raiseMeters"/>
+        /// lifts it at the terminals for carriers that hang deeper than a chair (D73: cabins).
         /// </summary>
-        public static LiftDisplayLine For(LiftPlacementReport report, TerrainQuery query, double levelMeters)
+        public static LiftDisplayLine For(LiftPlacementReport report, TerrainQuery query, double levelMeters, double raiseMeters = 0.0)
         {
             if (report == null) throw new ArgumentNullException(nameof(report));
             if (query == null) throw new ArgumentNullException(nameof(query));
@@ -98,24 +99,24 @@ namespace ChairliftCo.Core.Lifts
             double length = plan.Profile.LengthMeters, radius = report.Cable.BullwheelRadiusMeters;
             var a = towers[0];
             var b = towers[towers.Count - 1];
-            var first = End(plan, query, report.Lower.Value.Center, radius, levelMeters, a.DistanceMeters, a.TopMeters, plan.Spans[0].SagMeters, fromLower: true);
-            var last = End(plan, query, report.Upper.Value.Center, radius, levelMeters, length - b.DistanceMeters, b.TopMeters, plan.Spans[plan.Spans.Count - 1].SagMeters, fromLower: false);
+            var first = End(plan, query, report.Lower.Value.Center, radius, levelMeters, a.DistanceMeters, a.TopMeters, plan.Spans[0].SagMeters, raiseMeters, fromLower: true);
+            var last = End(plan, query, report.Upper.Value.Center, radius, levelMeters, length - b.DistanceMeters, b.TopMeters, plan.Spans[plan.Spans.Count - 1].SagMeters, raiseMeters, fromLower: false);
             return new LiftDisplayLine(plan, report.Lower.Value, first, last);
         }
 
-        static EndSpan End(LiftTowerPlan plan, TerrainQuery query, MapPoint terminal, double radius, double level, double length, double towerTop, double sag, bool fromLower)
+        static EndSpan End(LiftTowerPlan plan, TerrainQuery query, MapPoint terminal, double radius, double level, double length, double towerTop, double sag, double raise, bool fromLower)
         {
             level = Math.Max(0.0, Math.Min(level, length * 0.6));
             sag *= (length - level) / length;
             double line = plan.Profile.LengthMeters;
-            double rope = query.TryGetHeight(terminal, out double center) ? center + BoardingRopeMeters : double.MinValue;
+            double rope = query.TryGetHeight(terminal, out double center) ? center + BoardingRopeMeters + raise : double.MinValue;
 
             // The turn: chairs swing round the bullwheel a little wider than its radius.
             for (int k = 0; k < 16; k++)
             {
                 double angle = k * Math.PI / 8.0;
                 var p = new MapPoint(terminal.East + (radius + 0.8) * Math.Cos(angle), terminal.North + (radius + 0.8) * Math.Sin(angle));
-                if (query.TryGetHeight(p, out double ground)) rope = Math.Max(rope, ground + LowestRopeMeters);
+                if (query.TryGetHeight(p, out double ground)) rope = Math.Max(rope, ground + LowestRopeMeters + raise);
             }
 
             // The way to the tower: the lower the terminal end, the lower the rope over each point in between.
@@ -125,7 +126,7 @@ namespace ChairliftCo.Core.Lifts
                 double x = fromLower ? sample.DistanceMeters : line - sample.DistanceMeters;
                 double t = probe.Share(x);
                 if (t > 0.95) continue;
-                rope = Math.Max(rope, (sample.GroundMeters + LowestRopeMeters - probe.ElevationAt(x)) / (1.0 - t));
+                rope = Math.Max(rope, (sample.GroundMeters + LowestRopeMeters + raise - probe.ElevationAt(x)) / (1.0 - t));
             }
 
             // Never above the checked line.

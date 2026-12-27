@@ -15,6 +15,10 @@ lifts and the join between run and mountain — **Verified** (batch; look approv
 pictures, not yet looked at in the editor; see PROGRESS.md). It covers part of 14.2 and 14.5; both stay
 Planned for what is left (safety nets, lift signs, tracks that build up with traffic).
 
+**Lift models to choose from (owner, 2026-12-27, A11, D73), outside the numbered steps:** a six-seat express and a
+gondola, each model's place on the mountain, and a picker with a picture of every model — **Verified** (batch; look approved
+by the owner from pictures, not yet looked at in the editor; see PROGRESS.md).
+
 ## M0 · Project foundation
 
 Milestone status: **Verified** (gate checked 2026-12-25, see PROGRESS.md) · estimate 2–4 h

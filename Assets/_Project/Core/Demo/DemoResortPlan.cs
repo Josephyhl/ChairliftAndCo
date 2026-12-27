@@ -91,10 +91,11 @@ namespace ChairliftCo.Core.Demo
     /// (Crotched Mountain, NH) with original names, for testing and demos.
     /// </summary>
     /// <remarks>
-    /// Lifts, west to east: West Ridge Quad (fixed quad to the west shoulder), Summit Express (detachable quad to
-    /// the summit), Schoolhouse Double (short beginner lift), Starter Double (the inherited starter double on its
-    /// reservations, to the upper bench on the east side) and Meadow Double (beginner lift east of the base; it
-    /// stands in for the real area's surface lift, which the game does not have). The summit has two blue ridge
+    /// Lifts, west to east: West Ridge Quad (fixed quad to the west shoulder), Summit Express (gondola to the
+    /// summit, D73; the real area has a detachable quad there), Schoolhouse Double (short beginner lift), Starter
+    /// Double (the inherited starter double on its reservations, to the upper bench on the east side) and Meadow
+    /// Double (beginner lift east of the base; it stands in for the real area's surface lift, which the game does not
+    /// have). The summit has two blue ridge
     /// runs (the easiest ways down, round the east and west perimeters) and short black headwall runs that end on
     /// the green Upper Traverse; the blacks lower down are short shortcuts from one run to another. Trails are
     /// listed in build order: a junction's trail is always built first. The connectors (Step 6.5a) are short green
@@ -128,7 +129,7 @@ namespace ChairliftCo.Core.Demo
         static readonly DemoLift[] LiftTable =
         {
             new DemoLift("Starter Double", LiftPreset.Double, new MapPoint(1240, 406), new MapPoint(1240, 1006)),
-            new DemoLift("Summit Express", LiftPreset.ExpressQuad, new MapPoint(905, 405), new MapPoint(778, 1624)),
+            new DemoLift("Summit Express", LiftPreset.Gondola, new MapPoint(905, 405), new MapPoint(778, 1624)),
             new DemoLift("West Ridge Quad", LiftPreset.FixedQuad, new MapPoint(770, 405), new MapPoint(615, 1228)),
             new DemoLift("Schoolhouse Double", LiftPreset.Double, new MapPoint(1030, 420), new MapPoint(1045, 650)),
             new DemoLift("Meadow Double", LiftPreset.Double, new MapPoint(1310, 410), new MapPoint(1400, 640)),
