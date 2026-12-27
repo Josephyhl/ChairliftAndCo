@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Routing;
@@ -37,7 +38,9 @@ namespace ChairliftCo.Runtime.Guests
     /// (Step 5.5, <see cref="GuestPace"/>): routes carry the terrain's elevation, every guest leaves the top
     /// at its slowest speed and stays within its skill's minimum and maximum; with speed by terrain off,
     /// everyone skis at one fixed speed. Guests keep their distance to whoever is in their way, on any trail
-    /// (Step 5.6, <see cref="GuestSpacing"/>), and ski past where their turns carry them apart.
+    /// (Step 5.6, <see cref="GuestSpacing"/>), and ski past where their turns carry them apart. At the end of every tick each
+    /// guest at the resort grows hungrier and tires or recovers by what it is doing (Step 6.6, <see cref="GuestNeeds"/>) and
+    /// asks for admission, rental, a meal or a rest when due; the requests are logged in order and nothing is charged.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(50)] // after SimulationClockDriver advanced the clock this frame
@@ -76,6 +79,7 @@ namespace ChairliftCo.Runtime.Guests
         readonly Dictionary<GuestRoute, double> _lastDeparture = new Dictionary<GuestRoute, double>();
         readonly Dictionary<GuestRoute, int> _onRoute = new Dictionary<GuestRoute, int>();
         readonly List<GuestArrival> _arrivals = new List<GuestArrival>();
+        readonly List<GuestRequest> _requests = new List<GuestRequest>();
         readonly Dictionary<LiftOperation, BuiltLift> _liftOf = new Dictionary<LiftOperation, BuiltLift>();
         readonly Dictionary<GuestRoute, GuestDescent> _descents = new Dictionary<GuestRoute, GuestDescent>();
         readonly Dictionary<GuestRoute, GuestTrip> _trips = new Dictionary<GuestRoute, GuestTrip>();
@@ -332,6 +336,27 @@ namespace ChairliftCo.Runtime.Guests
         /// <summary>Simulation time the lifts are advanced to at the end of the last tick.</summary>
         public double LiftSeconds => _liftTimeOffset + (_movement != null ? _movement.ElapsedSeconds : 0.0);
 
+        /// <summary>Every request guests made (Step 6.6), in the order made: within a tick by guest id.</summary>
+        public IReadOnlyList<GuestRequest> Requests => _requests;
+
+        /// <summary>Requests of <paramref name="kind"/> made so far, with <paramref name="status"/> when given.</summary>
+        public int RequestCount(GuestRequestKind kind, GuestRequestStatus? status = null)
+        {
+            int n = 0;
+            foreach (var r in _requests)
+                if (r.Kind == kind && (status == null || r.Status == status)) n++;
+            return n;
+        }
+
+        /// <summary>Dollars guests intend to spend on pending requests of <paramref name="kind"/> (none of it charged yet).</summary>
+        public long IntendedDollars(GuestRequestKind kind)
+        {
+            long total = 0;
+            foreach (var r in _requests)
+                if (r.Kind == kind && r.Intended) total += r.Dollars;
+            return total;
+        }
+
         /// <summary>Arrivals of the last <see cref="AdvanceTicks"/>, in order.</summary>
         public IReadOnlyList<GuestArrival> LastArrivals => _arrivals;
 
@@ -398,7 +423,16 @@ namespace ChairliftCo.Runtime.Guests
                 if (_arrivals.Count - before > 1)
                     _arrivals.Sort(before, _arrivals.Count - before, ArrivalOrder.Instance);
                 for (int i = before; i < _arrivals.Count; i++) Arrive(roster, _arrivals[i]);
+                if (roster != null) AdvanceNeeds(roster, _liftTimeOffset + movement.ElapsedSeconds, movement.TickSeconds);
             }
+        }
+
+        /// <summary>Every guest at the resort spent the tick in its state: needs move on and due requests are made, by guest id.</summary>
+        void AdvanceNeeds(GuestRoster roster, double now, double tickSeconds)
+        {
+            if (roster.Present == 0) return;
+            var settings = roster.Settings.Needs;
+            foreach (var guest in roster.Guests) guest.Needs.Advance(now, tickSeconds, settings, _requests);
         }
 
         void Arrive(GuestRoster roster, GuestArrival arrival)
@@ -919,6 +953,42 @@ namespace ChairliftCo.Runtime.Guests
 
             return string.Format(CultureInfo.InvariantCulture, "Lift picks {0} · {1} for another lift · {2} over patience · {3} walking · {4} by connector{5}",
                 LiftChoices, LeftForAnotherLift, ImpatientChoices, WalkingCount, ConnectorTrips, last);
+        }
+
+        /// <summary>
+        /// "Needs     hunger 38 % · energy 71 % · 12 hungry · 3 tired · asked 41 tickets $3,075 · 30 rentals $1,200 · 9 meals $180 ·
+        /// 2 rests · 4 over budget · nothing charged" (Step 6.6): the mean needs of the guests at the resort and the requests so far;
+        /// null before anyone arrived.
+        /// </summary>
+        public string NeedsLine()
+        {
+            var roster = guests != null ? guests.Roster : null;
+            if (roster == null || (roster.Present == 0 && _requests.Count == 0)) return null;
+            double hunger = 0.0, energy = 0.0;
+            int present = 0, hungry = 0, tired = 0;
+            foreach (var guest in roster.Guests)
+            {
+                if (!GuestNeeds.Present(guest.State)) continue;
+                present++;
+                hunger += guest.Needs.Hunger;
+                energy += guest.Needs.Energy;
+                if (guest.Needs.Hungry) hungry++;
+                if (guest.Needs.Tired) tired++;
+            }
+
+            string line = present > 0
+                ? string.Format(CultureInfo.InvariantCulture, "Needs     hunger {0:0} % · energy {1:0} % · {2} hungry · {3} tired", 100.0 * hunger / present, 100.0 * energy / present, hungry, tired)
+                : "Needs     nobody at the resort";
+            line += string.Format(CultureInfo.InvariantCulture, " · asked {0} ticket{1} {2} · {3} rental{4} {5} · {6} meal{7} {8} · {9} rest{10}",
+                RequestCount(GuestRequestKind.Ticket, GuestRequestStatus.Pending), RequestCount(GuestRequestKind.Ticket, GuestRequestStatus.Pending) == 1 ? "" : "s", Funds.Format(IntendedDollars(GuestRequestKind.Ticket)),
+                RequestCount(GuestRequestKind.Rental, GuestRequestStatus.Pending), RequestCount(GuestRequestKind.Rental, GuestRequestStatus.Pending) == 1 ? "" : "s", Funds.Format(IntendedDollars(GuestRequestKind.Rental)),
+                RequestCount(GuestRequestKind.Meal, GuestRequestStatus.Pending), RequestCount(GuestRequestKind.Meal, GuestRequestStatus.Pending) == 1 ? "" : "s", Funds.Format(IntendedDollars(GuestRequestKind.Meal)),
+                RequestCount(GuestRequestKind.Rest), RequestCount(GuestRequestKind.Rest) == 1 ? "" : "s");
+            int over = 0;
+            foreach (var r in _requests)
+                if (r.Status == GuestRequestStatus.OverBudget) over++;
+            if (over > 0) line += string.Format(CultureInfo.InvariantCulture, " · {0} over budget", over);
+            return line + " · nothing charged";
         }
 
         /// <summary>One line for the panel: how many are skiing on how many trails, runs finished, how many give way and their mean speed.</summary>

@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M6 Step 6.5b — Show lift waits and spread guests over the lifts (batch)
+- **Last verified step:** M6 Step 6.6 — Evolve hunger, fatigue and spending intent (batch)
 - **Milestone:** M6 · Decisions and routing — In progress (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 6.6 — Evolve hunger, fatigue and spending intent (owner, 2026-12-27: guest movement is not the focus; the 5.10 trials moved to M13)
+- **Next assignment:** Step 6.7 — Record satisfaction drivers (owner, 2026-12-27: finish M6, committing and pushing each verified step)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -87,6 +87,38 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 6.6 · Evolve hunger, fatigue and spending intent — Verified (batch) · not yet looked at in the editor
+- D68: every guest has hunger (starts 0–30 %) and energy (85–100 %) from a stream of its own, changing per hour
+  by what it does: hunger +0.10, +0.08 more skiing or walking; energy −0.30 × skill effort skiing (beginners
+  1.3), −0.25 walking, +0.06 on the chair. On arrival a day guest asks for a ticket ($75) and a guest without
+  gear for a rental ($40); later a meal ($20) at hunger 65 % and a rest at energy 30 %, each once until the need
+  falls back. A request counts only if the rest of the budget covers it ("over budget" otherwise), so no guest
+  plans more than its budget. Nothing is charged: requests stay pending until the M7 services.
+- Panel: "Needs     hunger 80 % · energy 28 % · 58 hungry · 29 tired · asked 33 tickets $2,475 · 14 rentals $560 ·
+  43 meals $860 · 29 rests · 23 over budget · nothing charged".
+- Acceptance: `GuestNeedsTests`.
+  - Start values are seeded per guest, inside their ranges, the same however the roster grew; other start
+    ranges leave every other attribute and the roster checksum unchanged.
+  - One hour in each state changes the needs by exactly the table's rates; nothing changes before arrival; a
+    12-hour day clamps at 100 % hunger and 0 % energy.
+  - A day guest without gear asks for ticket and rental once, at arrival; a passholder with gear asks for
+    nothing; re-arriving asks nothing.
+  - Skiing from 60 % hunger and 40 % energy: one meal and one rest in three hours, at the predicted times.
+  - 2000 guests skiing 8 hours: everyone wants one meal; intended spend ≤ budget for all; some first-timers
+    cannot cover ticket and rental, some passholders cannot cover a meal (marked over budget, not counted).
+- Acceptance in the game: `GuestNeedsDayTests` (demo, 60 guests, 4½ h).
+  - One ticket per arrived day guest and one rental per guest without gear, at its arrival time.
+  - Meals from 2.46 h (median 3.46 h), 58 by 4½ h; rests from 2.39 h, 29 by 4½ h; none before 1½ h.
+  - Mean energy 85 % → 28 %, hunger 22 % → 80 %.
+  - Requests in time order, intended spend ≤ budget, and the resort's cash and spending unchanged.
+  - Two runs from the same seed (fast-forwarded needs) give the same 79 requests.
+- Known:
+  - 15 of 58 meals were over budget, mostly day guests left with little after ticket and rental: the 6.1
+    budgets are tight against the reference prices; revisit with pricing (M8).
+  - Times count from the clock's start: no time of day before the operating day (6.8).
+  - Choices ignore needs until there is somewhere to eat or rest (M7).
+- `tools/verify.sh setup all`: EditMode 624/624, PlayMode 6/6, macOS build, 0 warnings.
 
 ### 6.5b · Show lift waits and spread guests over the lifts — Verified (batch) · not yet looked at in the editor
 - Owner, 2026-12-27: show each lift's wait, and guests should spread over the lifts by themselves, except the

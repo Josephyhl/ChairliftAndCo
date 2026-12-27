@@ -30,6 +30,9 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>Each guest's choice of which lift to queue for next (Step 6.5): affects queues and so waits.</summary>
         public const ulong GuestLiftChoices = 11;
+
+        /// <summary>Each guest's starting hunger and energy (Step 6.6): affects when it asks for a meal or a rest.</summary>
+        public const ulong GuestNeeds = 12;
     }
 
     /// <summary>

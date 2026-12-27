@@ -349,6 +349,8 @@ namespace ChairliftCo.Runtime.Inspection
                 if (runs != null) GUILayout.Label(runs, _style);
                 string picks = traffic.LiftChoiceLine();
                 if (picks != null) GUILayout.Label(picks, _style);
+                string needs = traffic.NeedsLine();
+                if (needs != null) GUILayout.Label(needs, _style);
             }
 
             if (camera != null)

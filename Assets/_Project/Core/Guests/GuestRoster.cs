@@ -39,12 +39,12 @@ namespace ChairliftCo.Core.Guests
 
     /// <summary>
     /// One guest: a stable id and the attributes drawn for it from the seed and its profile (Step 6.1), and its
-    /// history of the day (6.4). Hunger and energy change during the day and arrive with Step 6.6.
+    /// history of the day (6.4), and its hunger, energy and requests, which change during the day (6.6).
     /// </summary>
     public sealed class Guest
     {
         internal Guest(int id, GuestProfileKind profile, GuestSkill skill, GuestEquipment equipment, GuestAdmission admission,
-            bool ownsGear, long budget, double patienceSeconds, double variety, int jacket)
+            bool ownsGear, long budget, double patienceSeconds, double variety, int jacket, double hunger = 0.0, double energy = 1.0)
         {
             Id = id;
             Profile = profile;
@@ -56,6 +56,7 @@ namespace ChairliftCo.Core.Guests
             PatienceSeconds = patienceSeconds;
             Variety = variety;
             Jacket = jacket;
+            Needs = new GuestNeeds(this, hunger, energy);
         }
 
         /// <summary>Unique within the roster, from 1, never reused.</summary>
@@ -90,6 +91,9 @@ namespace ChairliftCo.Core.Guests
         /// <summary>What the guest has done today: trails skied and the last run choice (Step 6.4).</summary>
         public GuestHistory History { get; } = new GuestHistory();
 
+        /// <summary>Hunger, energy and the requests they lead to (Step 6.6); start values from the needs stream.</summary>
+        public GuestNeeds Needs { get; }
+
         /// <summary>Change it through <see cref="GuestRoster.SetState"/>, which keeps the counts.</summary>
         public GuestState State { get; internal set; } = GuestState.Expected;
 
@@ -104,14 +108,17 @@ namespace ChairliftCo.Core.Guests
 
         /// <summary>Number of jacket colors to pick from.</summary>
         public int JacketCount { get; set; } = 8;
+
+        /// <summary>How hunger and energy start and change, and the prices guests plan with (Step 6.6).</summary>
+        public GuestNeedsSettings Needs { get; set; } = new GuestNeedsSettings();
     }
 
     /// <summary>
     /// The guests of a game (Step 5.1), generated from the game seed on the guest stream. Each guest's
     /// attributes come from its own sequence keyed by its id (<see cref="DeterministicRandom.ForItem"/>), so a
     /// guest is the same however the roster was grown: first its profile, then skill, equipment, admission,
-    /// gear, budget, patience and variety from that profile (Step 6.1). Looks come from a separate cosmetic
-    /// stream so they can never shift simulation results. Ids start at 1 and are never reused. The roster keeps a count per
+    /// gear, budget, patience and variety from that profile (Step 6.1). Starting hunger and energy come from the needs stream
+    /// (6.6) and looks from a separate cosmetic stream, so neither can shift the other attributes. Ids start at 1 and are never reused. The roster keeps a count per
     /// state, and every guest is in exactly one state.
     /// </summary>
     public sealed class GuestRoster
@@ -196,7 +203,11 @@ namespace ChairliftCo.Core.Guests
             double patience = Math.Round(profile.MinPatienceSeconds + random.NextDouble() * (profile.MaxPatienceSeconds - profile.MinPatienceSeconds));
             double variety = profile.MinVariety + random.NextDouble() * (profile.MaxVariety - profile.MinVariety);
             int jacket = DeterministicRandom.ForItem(seed, RandomStreams.GuestLooks, (ulong)id).Range(0, settings.JacketCount);
-            return new Guest(id, profile.Kind, skill, equipment, admission, ownsGear, budget, patience, variety, jacket);
+            var needs = DeterministicRandom.ForItem(seed, RandomStreams.GuestNeeds, (ulong)id);
+            var n = settings.Needs;
+            double hunger = n.MinStartHunger + needs.NextDouble() * (n.MaxStartHunger - n.MinStartHunger);
+            double energy = n.MinStartEnergy + needs.NextDouble() * (n.MaxStartEnergy - n.MinStartEnergy);
+            return new Guest(id, profile.Kind, skill, equipment, admission, ownsGear, budget, patience, variety, jacket, hunger, energy);
         }
 
         /// <summary>Rounds to the nearest <see cref="GuestProfile.BudgetStepDollars"/> inside the profile's bounds.</summary>
@@ -228,6 +239,8 @@ namespace ChairliftCo.Core.Guests
         {
             GuestProfile.ValidateSet(s.Profiles);
             if (s.JacketCount < 1) throw new ArgumentException("At least one jacket color is needed.", nameof(s));
+            if (s.Needs == null) throw new ArgumentException("Needs settings are needed.", nameof(s));
+            s.Needs.Validate();
         }
 
         /// <summary>Counts recomputed from the guests themselves; equal to <see cref="CountIn"/> for every state.</summary>
