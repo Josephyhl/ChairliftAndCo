@@ -6,6 +6,7 @@
 - **Milestone:** M7 · Facilities — In progress (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Next assignment:** Step 7.3 — Create the base lodge (awaiting the owner's go-ahead)
 - **Owner change 2026-12-27:** grooming is the owner's choice per trail (corduroy only when groomed, guests react by skill, nightly charge by area), planned in Step 10.8 (`Chairlift_and_Co.md` §5)
+- **Owner change 2026-12-27:** restaurants are kept simple: build cost, fixed daily cost, seats by size, the day's food set by the owner (leftovers wasted); a full dining room sends guests to another restaurant; capacity only by building more; meal price fixed at $20 for now. The base lodge holds the ticket window, rental desk and a restaurant (`Chairlift_and_Co.md` §4; Steps 7.3, 7.4, 8.5)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Outside the numbered steps:** Art pass 2 on mountain, runs and lifts (owner A9, D71) — Verified (batch), look approved by the owner from pictures, not yet looked at in the editor
 - **Outside the numbered steps:** Lift models to choose from (owner A11, D73) — Verified (batch), look approved by the owner from pictures, not yet looked at in the editor
