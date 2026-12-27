@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M4 Step 4.2 — Sample line clearance (batch)
+- **Last verified step:** M4 Step 4.3 — Place towers (batch)
 - **Milestone:** M4 · Chairlifts — In progress (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M4 Step 4.3 — Place towers
+- **Next assignment:** M4 Step 4.4 — Generate cable loops
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -58,6 +58,26 @@ through the trail tool and selected by clicking with the picking mode, as a play
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 4.3 · Place towers — Verified (batch) · not yet looked at in the editor
+- Acceptance: verify span limits and terrain contact. `LiftTowerTests` (9) check every finished plan
+  independently: spans within 100 m and at least 20 m apart, joined end to end up to the upper terminal;
+  each tower's base equals the terrain height at its center and its foundation reaches exactly the lowest
+  footing corner; heights 8–20 m; clearance over the supported line every 0.5 m. Cases: even ramp (towers
+  at the minimum, spans used nearly to the limit), a tighter span limit adds towers, a short line needs
+  none, a 40 m bump gets a taller tower near the crest, a valley, a 100 m wall cannot be carried
+  ("towers-fail" error), deterministic placement, the starter and spur lines, and 40 random lines.
+- Default seed: starter lift 6 towers 8.0–9.4 m, longest span 99.7 m; spur line 5 towers (8.0, 16.8, 8.0,
+  15.0, 20.0 m). `LiftPlacementToolTests`: the view's poles run from the footing's lowest corner to the
+  tower top, footings lie on the ground, the line passes over every tower top; with towers ≤ 9 m and
+  ≥ 90 m apart the spur fails: error, red unsupported part, red stretch and chart column.
+- Step 4.2 tests updated: a ridge the towers carry is now info, and the status reads "OK so far (cost comes
+  in a later step)".
+- `tools/verify.sh setup all`: EditMode 485/485, PlayMode 5/5, build OK, 0 warnings.
+- Batch captures (temporary script, not committed): spur from above, two side views and a close-up of the
+  tallest tower, the failing limited case, the starter lift, and the three profile charts. Towers are thin
+  placeholder lines that are hard to see from far away.
+- D42. Not in this step: cable loops and sag, stations, chairs, cost and building (4.4–4.10).
 
 ### 4.2 · Sample line clearance — Verified (batch) · not yet looked at in the editor
 - Acceptance: detect a ridge between valid endpoints. `LiftProfileTests` (10): a 40 m bump on a 20°

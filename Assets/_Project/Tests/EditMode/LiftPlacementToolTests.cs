@@ -421,7 +421,7 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
-        public void Ridge_IsDrawnRed_WithACrestPost_AProfileLineAndChart()
+        public void Ridge_IsCarriedByTowers_OrDrawnRedWhenTheyCannot()
         {
             // Step 4.2 acceptance in the tool: a spur between two valid terminals on the default seed.
             var lower = LiftProfileTests.RidgeLower;
@@ -434,33 +434,72 @@ namespace ChairliftCo.Tests.EditMode
             var report = _tool.Report;
             Assert.IsFalse(report.HasErrors);
             Assert.IsTrue(report.Has("ridge"));
-            StringAssert.Contains("OK so far (towers and cost come in later steps)", _tool.StatusLine());
-            Assert.AreEqual(LiftProposalView.WarningColor, _tool.View.LineColor, "warnings only: amber line");
+            StringAssert.Contains("OK so far (cost comes in a later step)", _tool.StatusLine());
+            Assert.AreEqual(LiftProposalView.WarningColor, _tool.View.LineColor, "uneven-ground warnings only: amber line");
 
-            Assert.AreEqual(1, _tool.View.ProblemsShown);
-            var stretch = _tool.View.ProblemLines[0];
-            Assert.IsTrue(stretch.gameObject.activeInHierarchy);
-            var block = new MaterialPropertyBlock();
-            stretch.GetPropertyBlock(block);
-            var red = block.GetColor("_Color");
-            Assert.AreEqual(LiftProposalView.ErrorColor.r, red.r, 1e-3f, "the stretch is red");
-            Assert.AreEqual(LiftProposalView.ErrorColor.g, red.g, 1e-3f);
-            Assert.AreEqual(LiftProposalView.ErrorColor.b, red.b, 1e-3f);
-            var post = _tool.View.CrestPosts[0];
-            Assert.IsTrue(post.gameObject.activeInHierarchy);
+            // Towers carry the line over the spur, so no red stretches remain; the line runs over the tower tops.
+            var plan = report.Towers;
+            Assert.IsTrue(plan.IsComplete);
+            Assert.AreEqual(0, _tool.View.ProblemsShown);
+            Assert.IsFalse(_tool.View.UnsupportedShown);
+            Assert.AreEqual(plan.Towers.Count, _tool.View.TowersShown);
+            Assert.AreEqual(plan.Towers.Count + 2, _tool.View.Line.positionCount, "lower, every tower top, upper");
             var ridge = report.Profile.Problems[0];
-            Assert.AreEqual(-ridge.LowestClearanceMeters, post.GetPosition(0).y - post.GetPosition(1).y, 0.05, "the post spans the crest down to the line");
-
             StringAssert.Contains("1 stretch short", _tool.ProfileLine());
             StringAssert.Contains("above the line", _tool.ProfileLine());
-            StringAssert.Contains("ridge: the ground rises", string.Join("\n", _tool.IssueLines()));
+            StringAssert.Contains("Towers    " + plan.Towers.Count, _tool.TowersLine());
+            StringAssert.Contains("the towers carry the line over it", string.Join("\n", _tool.IssueLines()));
+
+            // Terrain contact in the view: each pole runs from the lowest footing corner to the tower top, the footing lies on the ground.
+            for (int i = 0; i < plan.Towers.Count; i++)
+            {
+                var t = plan.Towers[i];
+                var pole = _tool.View.TowerPole(i);
+                Assert.IsTrue(pole.gameObject.activeInHierarchy);
+                Assert.AreEqual(t.FootingLowMeters, pole.GetPosition(0).y, 0.01, $"tower {t.Number} pole foot");
+                Assert.AreEqual(t.TopMeters, pole.GetPosition(1).y, 0.01, $"tower {t.Number} pole top");
+                Assert.AreEqual(t.TopMeters, _tool.View.Line.GetPosition(i + 1).y, 0.01, "the line passes over the tower");
+                var footing = _tool.View.TowerFooting(i);
+                var corners = plan.FootingCorners(t);
+                for (int k = 0; k < 4; k++)
+                    Assert.AreEqual(_view.Query.HeightAt(corners[k]) + 0.3, footing.GetPosition(k).y, 0.01, "footing draped on the ground");
+            }
+
             var chart = _tool.ProfileChart;
             Assert.IsNotNull(chart);
             Assert.AreEqual(LiftPlacementTool.ChartWidth, chart.width);
             int x = (int)(ridge.CrestMeters / report.Profile.LengthMeters * (chart.width - 1));
             var top = chart.GetPixel(x, chart.height - 1);
+            Assert.Less(top.r, 0.4f, "carried by towers: no red column over the crest");
+
+            // With towers at most 9 m tall and at least 90 m apart the spur cannot be carried: an error, red stretches and a red unsupported part.
+            _tool.Settings.Towers.MaxTowerHeightMeters = 9;
+            _tool.Settings.Towers.MinSpanMeters = 90;
+            Key(undo: true);
+            Click(upper);
+            report = _tool.Report;
+            Assert.IsTrue(report.Has("towers-fail"));
+            Assert.IsTrue(report.HasErrors);
+            StringAssert.Contains("not valid: towers cannot carry the line", _tool.StatusLine());
+            Assert.IsTrue(_tool.View.UnsupportedShown);
+            Assert.AreEqual(LiftProposalView.ErrorColor, _tool.View.LineColor);
+            Assert.AreEqual(1, _tool.View.ProblemsShown, "the straight-line ridge is shown again");
+            var stretch = _tool.View.ProblemLines[0];
+            var block = new MaterialPropertyBlock();
+            stretch.GetPropertyBlock(block);
+            var red = block.GetColor("_Color");
+            Assert.AreEqual(LiftProposalView.ErrorColor.r, red.r, 1e-3f, "the stretch is red");
+            Assert.AreEqual(LiftProposalView.ErrorColor.g, red.g, 1e-3f);
+            var post = _tool.View.CrestPosts[0];
+            Assert.IsTrue(post.gameObject.activeInHierarchy);
+            Assert.AreEqual(-ridge.LowestClearanceMeters, post.GetPosition(0).y - post.GetPosition(1).y, 0.05, "the post spans the crest down to the line");
+            StringAssert.Contains("cannot carry the line", _tool.TowersLine());
+            chart = _tool.ProfileChart;
+            top = chart.GetPixel(x, chart.height - 1);
             Assert.Greater(top.r, 0.4f, "a red column over the crest");
             Assert.Less(top.g, 0.3f);
+            _tool.Settings.Towers.MaxTowerHeightMeters = 20;
+            _tool.Settings.Towers.MinSpanMeters = 20;
 
             // Moving the upper terminal onto a clear line removes the red parts; leaving the mode removes everything.
             Key(undo: true);
@@ -470,7 +509,7 @@ namespace ChairliftCo.Tests.EditMode
             Click(FreeUpper);
             Assert.IsTrue(_tool.Report.Profile.IsClear);
             Assert.AreEqual(0, _tool.View.ProblemsShown);
-            Assert.IsFalse(stretch.gameObject.activeSelf);
+            Assert.IsFalse(_tool.View.ProblemLines[0].gameObject.activeSelf);
             StringAssert.Contains("Clearance clear", _tool.ProfileLine());
             _tool.Deactivate();
             Assert.IsNull(_tool.View);

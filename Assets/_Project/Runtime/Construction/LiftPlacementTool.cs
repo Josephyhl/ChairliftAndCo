@@ -324,7 +324,7 @@ namespace ChairliftCo.Runtime.Construction
                 : "proposal placed";
             string verdict = report == null ? ""
                 : report.HasErrors ? " · not valid: " + report.FirstError.Value.Message
-                : Proposal.IsComplete ? " · OK so far (towers and cost come in later steps)" : "";
+                : Proposal.IsComplete ? " · OK so far (cost comes in a later step)" : "";
             return "Lift      " + next + verdict;
         }
 
@@ -362,7 +362,7 @@ namespace ChairliftCo.Runtime.Construction
                 if (!ReferenceEquals(_chartFor, report))
                 {
                     var color = report.HasErrors ? LiftProposalView.ErrorColor : report.HasWarnings ? LiftProposalView.WarningColor : LiftProposalView.ValidColor;
-                    LiftProfileChart.Draw(_chart, report.Profile, color);
+                    LiftProfileChart.Draw(_chart, report.Profile, color, report.Towers);
                     _chartFor = report;
                 }
 
@@ -381,7 +381,23 @@ namespace ChairliftCo.Runtime.Construction
                 ? string.Format(c, "ground {0:0.0} m above the line", -worst.LowestClearanceMeters)
                 : string.Format(c, "{0:0.0} m of {1:0.0} m", worst.LowestClearanceMeters, worst.RequiredAtCrestMeters);
             int n = profile.Problems.Count;
-            return string.Format(c, "Clearance {0} stretch{1} short · worst: {2} at {3:0} m (towers come in the next step)", n, n == 1 ? "" : "es", what, worst.CrestMeters);
+            return string.Format(c, "Clearance straight line: {0} stretch{1} short · worst: {2} at {3:0} m", n, n == 1 ? "" : "es", what, worst.CrestMeters);
+        }
+
+        /// <summary>"Towers    5 · longest span 99 m (max 100) · tallest 20.0 m (8–20 m)" or why towers cannot carry the line; empty without a plan.</summary>
+        public string TowersLine()
+        {
+            var plan = Report?.Towers;
+            return plan == null ? "" : DescribeTowers(plan);
+        }
+
+        public static string DescribeTowers(LiftTowerPlan plan)
+        {
+            var c = CultureInfo.InvariantCulture;
+            var s = plan.Settings;
+            if (!plan.IsComplete) return "Towers    cannot carry the line: " + plan.FailureReason;
+            return string.Format(c, "Towers    {0} · longest span {1:0.0} m (max {2:0}) · tallest {3:0.0} m ({4:0}–{5:0} m) · line kept {6:0} m above ground",
+                plan.Towers.Count, plan.LongestSpanMeters, s.MaxSpanMeters, plan.TallestTowerMeters, s.MinTowerHeightMeters, s.MaxTowerHeightMeters, plan.Profile.Settings.MinimumClearanceMeters);
         }
 
         /// <summary>Errors and warnings (most important first), one per line; info lines after them.</summary>

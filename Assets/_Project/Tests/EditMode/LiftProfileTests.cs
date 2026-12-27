@@ -87,7 +87,7 @@ namespace ChairliftCo.Tests.EditMode
 
             Assert.IsTrue(report.Has("ridge"));
             var issue = FindIssue(report, "ridge");
-            Assert.AreEqual(LiftIssueSeverity.Warning, issue.Severity, "towers resolve ridges, so not an error yet");
+            Assert.AreEqual(LiftIssueSeverity.Info, issue.Severity, "the towers (Step 4.3) carry the line over it, so it is context");
             StringAssert.Contains("32.", issue.Message);
             StringAssert.Contains("crest at 200 m", issue.Message);
         }

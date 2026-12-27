@@ -30,6 +30,9 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>Ground sampling under the line and the clearance it needs (Step 4.2).</summary>
         public LiftProfileSettings Profile { get; set; } = new LiftProfileSettings();
 
+        /// <summary>Tower heights and span limits (Step 4.3).</summary>
+        public LiftTowerSettings Towers { get; set; } = new LiftTowerSettings();
+
         /// <summary>Clearance problems listed one per issue; any beyond this are summed up in one more issue.</summary>
         public int MaxClearanceIssues { get; set; } = 3;
 
@@ -109,6 +112,9 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>Ground under the line and its clearance problems; null until both terminals are on the map and apart.</summary>
         public LiftProfile Profile { get; internal set; }
 
+        /// <summary>Towers under the line (Step 4.3); null whenever <see cref="Profile"/> is.</summary>
+        public LiftTowerPlan Towers { get; internal set; }
+
         public IReadOnlyList<LiftIssue> Issues => _issues;
         public IReadOnlyList<TerminalTrailLink> TrailLinks => _links;
 
@@ -159,8 +165,9 @@ namespace ChairliftCo.Core.Lifts
     /// trails except where a trail starts or ends at the terminal. Starter reservations may be used for
     /// their purpose: lower terminals on the base pad, an upper terminal on the starter top station site;
     /// a terminal may then also cover the starter lift line. Step 4.2 adds the ground profile under the
-    /// line and warns about stretches without clearance. Towers and cost are later steps, so a proposal
-    /// with no errors is "OK so far", not buildable.
+    /// straight line; Step 4.3 places towers so every span keeps its clearance within the span and height
+    /// limits, and refuses a line they cannot carry. Cost is a later step, so a proposal with no errors is
+    /// "OK so far", not buildable.
     /// </summary>
     public static class LiftPlacementCheck
     {
@@ -193,7 +200,9 @@ namespace ChairliftCo.Core.Lifts
             if (alignment.HasValue && !alignment.Value.IsDegenerate && frame.Contains(lower.Value) && frame.Contains(upper.Value))
             {
                 report.Profile = LiftProfile.Sample(lower.Value, upper.Value, query, settings.Profile);
-                CheckClearance(report, report.Profile, settings);
+                report.Towers = LiftTowerPlan.Place(report.Profile, query, settings.Towers);
+                CheckTowers(report, report.Towers);
+                CheckClearance(report, report.Profile, report.Towers, settings);
             }
 
             return report;
@@ -370,12 +379,30 @@ namespace ChairliftCo.Core.Lifts
         }
 
         /// <summary>
-        /// Each stretch where the straight line lacks clearance becomes a warning: towers (Step 4.3) carry the
-        /// line over ridges, so it is a finding to resolve, not a refusal yet.
+        /// Towers that carry the whole line are an info line; a line no tower layout within the limits can
+        /// carry is an error naming where placement got stuck.
         /// </summary>
-        static void CheckClearance(LiftPlacementReport report, LiftProfile profile, LiftPlacementSettings s)
+        static void CheckTowers(LiftPlacementReport report, LiftTowerPlan plan)
         {
             var c = CultureInfo.InvariantCulture;
+            var t = plan.Settings;
+            if (plan.IsComplete)
+                report.Add(LiftIssueSeverity.Info, null, "towers", string.Format(c, "{0} tower{1} · longest span {2:0} m (max {3:0}) · tallest {4:0.0} m ({5:0}–{6:0} m)",
+                    plan.Towers.Count, plan.Towers.Count == 1 ? "" : "s", plan.LongestSpanMeters, t.MaxSpanMeters, plan.TallestTowerMeters, t.MinTowerHeightMeters, t.MaxTowerHeightMeters));
+            else
+                report.Add(LiftIssueSeverity.Error, null, "towers-fail", "towers cannot carry the line: " + plan.FailureReason);
+        }
+
+        /// <summary>
+        /// Each stretch where the straight line between the terminals lacks clearance is listed. When the
+        /// towers carry the line over all of them it is context (info); otherwise a warning beside the
+        /// tower error.
+        /// </summary>
+        static void CheckClearance(LiftPlacementReport report, LiftProfile profile, LiftTowerPlan towers, LiftPlacementSettings s)
+        {
+            var c = CultureInfo.InvariantCulture;
+            bool carried = towers != null && towers.IsComplete;
+            var severity = carried ? LiftIssueSeverity.Info : LiftIssueSeverity.Warning;
             int shown = 0;
             foreach (var p in profile.Problems)
             {
@@ -384,14 +411,15 @@ namespace ChairliftCo.Core.Lifts
                 string where = p.LengthMeters < 1.0
                     ? string.Format(c, "at {0:0} m", p.CrestMeters)
                     : string.Format(c, "{0:0}–{1:0} m along the line (crest at {2:0} m)", p.StartMeters, p.EndMeters, p.CrestMeters);
+                string fix = carried ? " — the towers carry the line over it" : " — towers must carry the line over it";
                 if (p.GroundAboveLine)
-                    report.Add(LiftIssueSeverity.Warning, null, "ridge", string.Format(c, "ridge: the ground rises {0:0.0} m above the straight line {1} — towers must carry the line over it", -p.LowestClearanceMeters, where));
+                    report.Add(severity, null, "ridge", string.Format(c, "ridge: the ground rises {0:0.0} m above the straight line {1}{2}", -p.LowestClearanceMeters, where, fix));
                 else
-                    report.Add(LiftIssueSeverity.Warning, null, "low-clearance", string.Format(c, "low clearance: {0:0.0} m above the ground {1} (needs {2:0.0} m)", p.LowestClearanceMeters, where, p.RequiredAtCrestMeters));
+                    report.Add(severity, null, "low-clearance", string.Format(c, "low clearance: {0:0.0} m above the ground {1} (needs {2:0.0} m){3}", p.LowestClearanceMeters, where, p.RequiredAtCrestMeters, fix));
             }
 
             int more = profile.Problems.Count - shown;
-            if (more > 0) report.Add(LiftIssueSeverity.Warning, null, "clearance-more", string.Format(c, "{0} more stretch{1} without clearance", more, more == 1 ? "" : "es"));
+            if (more > 0) report.Add(severity, null, "clearance-more", string.Format(c, "{0} more stretch{1} without clearance", more, more == 1 ? "" : "es"));
         }
 
         static bool FootprintTouchesCorridor(TerminalFootprint foot, ExclusionZone corridor)

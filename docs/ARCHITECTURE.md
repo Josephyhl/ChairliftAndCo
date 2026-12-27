@@ -367,6 +367,20 @@ reference; every model, palette and interface stays original (design doc §1). R
   most 3, then "clearance-more"). The view draws each stretch red on the line with a red post from the
   crest to the line; the panel adds a clearance line and a 420 × 90 profile chart (`LiftProfileChart`:
   ground silhouette, line in the status color, red columns where short).
+- Towers (Step 4.3, `Core/Lifts/LiftTowers.cs`): `LiftTowerPlan.Place(profile, query, settings)` puts towers
+  between the terminals so the line, straight from support top to support top (sag in 4.4), keeps the
+  profile's required clearance everywhere. Limits (`LiftTowerSettings`): spans at most 100 m between support
+  tops, supports at least 20 m apart (keeps towers off the terminal footprints), towers 8–20 m. Greedy and
+  deterministic: from each support, the farthest sample a tower can reach with a clear span, at the lowest
+  height that works; when stuck, the last tower is raised to its maximum once; otherwise the plan is
+  incomplete with the distance and reason. Each `LiftTower` stands on the ground at its center
+  (`BaseMeters` = terrain height there) and its foundation reaches the lowest corner of a 3 m footing turned
+  to the line (`FootingLowMeters`, `FootingCorners`). The report carries `Towers`; a complete plan adds an
+  info line (count, longest span, tallest tower) and turns the straight-line ridge findings into info; an
+  incomplete plan is the error "towers-fail". The view draws the line over the tower tops, each tower as a
+  pole from the lowest footing corner to the line with a cross-arm and the footing outlined on the ground,
+  and the part beyond the last tower red; the chart draws the towers and the supported line; the panel adds
+  a towers line.
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -547,6 +561,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D39 | 2026-12-26 | Trail signs as named panels like real resort signs (owner): difficulty-colored panel, white badge with the symbol, the player's trail name; letters from an OS font with a small depth-tested text shader instead of TextMesh Pro | Readable, recognisable signs now (still placeholder shapes per D29); OS fonts draw names in any script the player types, Chinese included; no TMP import; lift signs (white panel, black pictogram and text) follow the same builder in M4 |
 | D40 | 2026-12-26 | Lift terminals are proposed as plain data (`LiftProposal`) and checked in Core into errors, warnings and info; footprints default to the starter reservations (16 × 12 m); each starter reservation accepts only its own terminal; the preview never claims a lift is buildable | Same draft/check/view split as trails, testable without Unity; one footprint size keeps the starter lift valid on its own sites; warnings let the player choose steep or long lines while errors stop impossible ones; clearance, towers and cost (4.2–4.9) add to the same report |
 | D41 | 2026-12-26 | Line clearance is checked on the straight line 8 m above both terminals against an 8 m minimum; stretches short of it are warnings ("ridge" when the ground rises through the line), not errors | Even and concave slopes pass and only bulges toward the line are flagged; towers (4.3) are what clear ridges, so 4.2 reports where and by how much the line must rise, and 4.3/4.9 turn whatever towers cannot fix into errors |
+| D42 | 2026-12-26 | Towers are placed automatically by a greedy rule (farthest clear span, lowest working height, one raise when stuck) under 100 m span and 8–20 m height limits; a line they cannot carry is an error, ridges they carry become info | Keeps the player on terminal choice (the design's "preview towers") with a predictable, testable layout; limits are editable game rules; greedy can miss a layout a search would find on extreme terrain, which shows as an error naming the spot, not a bad line |
 
 ## Package dependencies
 

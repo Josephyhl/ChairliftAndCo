@@ -14,7 +14,10 @@ namespace ChairliftCo.Runtime.Construction
     /// findings, amber: warnings, red: errors). The line is the proposed alignment, not a cable. A terminal
     /// still following the pointer is drawn fainter than a placed one. Step 4.2: stretches where the ground
     /// comes too close to the line are drawn red on the line, each with a red post from the crest up to
-    /// the line. Lines only: no colliders, nothing that picking could hit.
+    /// the line. Step 4.3: when towers are placed the line runs from support to support over placeholder
+    /// towers (a pole from the lowest footing corner to the line, a cross-arm, the footing outlined on the
+    /// ground); the red stretches then only show while the towers cannot carry the line, and the part
+    /// beyond the last tower is drawn red. Lines only: no colliders, nothing that picking could hit.
     /// </summary>
     public sealed class LiftProposalView
     {
@@ -30,6 +33,10 @@ namespace ChairliftCo.Runtime.Construction
         public static readonly Color ErrorColor = new Color(0.95f, 0.22f, 0.18f, 1f);
         public static readonly Color ValidColor = new Color(0.20f, 0.78f, 0.30f, 1f);
         public static readonly Color WarningColor = new Color(1f, 0.72f, 0.05f, 1f);
+        public static readonly Color TowerColor = new Color(0.30f, 0.32f, 0.36f, 1f);
+
+        /// <summary>Cross-arm width of a placeholder tower, meters.</summary>
+        public const float CrossArmMeters = 5f;
 
         /// <summary>Alpha of a terminal that only follows the pointer (not placed yet).</summary>
         public const float PreviewAlpha = 0.55f;
@@ -47,6 +54,16 @@ namespace ChairliftCo.Runtime.Construction
         readonly List<Vector3> _buffer = new List<Vector3>();
         readonly List<LineRenderer> _problemLines = new List<LineRenderer>();
         readonly List<LineRenderer> _crestPosts = new List<LineRenderer>();
+        readonly List<TowerVisual> _towers = new List<TowerVisual>();
+        readonly LineRenderer _unsupported;
+
+        sealed class TowerVisual
+        {
+            public GameObject Root;
+            public LineRenderer Pole;
+            public LineRenderer Arm;
+            public LineRenderer Footing;
+        }
 
         sealed class TerminalVisual
         {
@@ -67,6 +84,7 @@ namespace ChairliftCo.Runtime.Construction
             _line = CreateLine(Root.transform, "Alignment");
             _lowerPost = CreateLine(Root.transform, "Lower post");
             _upperPost = CreateLine(Root.transform, "Upper post");
+            _unsupported = CreateLine(Root.transform, "Unsupported line");
         }
 
         public GameObject Root { get; }
@@ -81,6 +99,13 @@ namespace ChairliftCo.Runtime.Construction
         public int ProblemsShown { get; private set; }
         public IReadOnlyList<LineRenderer> ProblemLines => _problemLines;
         public IReadOnlyList<LineRenderer> CrestPosts => _crestPosts;
+
+        /// <summary>Towers currently drawn, and their poles (bottom = lowest footing corner, top = line).</summary>
+        public int TowersShown { get; private set; }
+        public LineRenderer TowerPole(int i) => _towers[i].Pole;
+        public LineRenderer TowerFooting(int i) => _towers[i].Footing;
+        public LineRenderer UnsupportedLine => _unsupported;
+        public bool UnsupportedShown => _unsupported.gameObject.activeSelf && Root.activeSelf;
 
         /// <summary>Colors last applied (for tests and captures).</summary>
         public Color LowerOutlineColor { get; private set; }
@@ -114,8 +139,14 @@ namespace ChairliftCo.Runtime.Construction
             SetActive(_line, line);
             SetActive(_lowerPost, line);
             SetActive(_upperPost, line);
-            ShowProblems(line ? report.Profile : null, frame, query, width, upperPlaced);
-            if (!line) return;
+            var plan = line ? report.Towers : null;
+            ShowProblems(plan == null || !plan.IsComplete ? (line ? report.Profile : null) : null, frame, query, width, upperPlaced);
+            ShowTowers(plan, frame, query, width, upperPlaced);
+            if (!line)
+            {
+                SetActive(_unsupported, false);
+                return;
+            }
 
             var color = report.HasErrors ? ErrorColor : report.HasWarnings ? WarningColor : ValidColor;
             if (!upperPlaced) color.a = PreviewAlpha + 0.2f;
@@ -123,9 +154,80 @@ namespace ChairliftCo.Runtime.Construction
             float height = report.Profile != null ? (float)report.Profile.Settings.TerminalLineHeightMeters : LineHeightMeters;
             var a = Ground(frame, query, report.Lower.Value.Center) + Vector3.up * height;
             var b = Ground(frame, query, report.Upper.Value.Center) + Vector3.up * height;
-            SetPositions(_line, a, b, color, width * 1.2f);
             SetPositions(_lowerPost, a - Vector3.up * height, a, color, width * 0.8f);
             SetPositions(_upperPost, b - Vector3.up * height, b, color, width * 0.8f);
+            if (plan == null)
+            {
+                SetPositions(_line, a, b, color, width * 1.2f);
+                SetActive(_unsupported, false);
+                return;
+            }
+
+            // The line over the towers; beyond the last support of an incomplete plan, red and straight to the upper terminal.
+            _buffer.Clear();
+            _buffer.Add(a);
+            foreach (var t in plan.Towers) _buffer.Add(World(frame, t.Point, t.TopMeters));
+            if (plan.IsComplete) _buffer.Add(b);
+            _line.positionCount = _buffer.Count;
+            _line.SetPositions(_buffer.ToArray());
+            _line.widthMultiplier = width * 1.2f;
+            Tint(_line, color);
+            SetActive(_unsupported, !plan.IsComplete);
+            if (!plan.IsComplete)
+            {
+                var red = ErrorColor;
+                if (!upperPlaced) red.a = PreviewAlpha + 0.2f;
+                SetPositions(_unsupported, _buffer[_buffer.Count - 1], b, red, width * 1.2f);
+            }
+        }
+
+        void ShowTowers(LiftTowerPlan plan, MapFrame frame, TerrainQuery query, float width, bool placed)
+        {
+            int n = plan == null ? 0 : plan.Towers.Count;
+            while (_towers.Count < n) _towers.Add(CreateTower(_towers.Count + 1));
+            var color = TowerColor;
+            if (!placed) color.a = PreviewAlpha + 0.2f;
+            for (int i = 0; i < _towers.Count; i++)
+            {
+                var v = _towers[i];
+                bool show = i < n;
+                if (v.Root.activeSelf != show) v.Root.SetActive(show);
+                if (!show) continue;
+                var t = plan.Towers[i];
+                var prof = plan.Profile.Samples;
+                var first = prof[0].Point;
+                var last = prof[prof.Count - 1].Point;
+                double len = plan.Profile.LengthMeters;
+                float de = (float)((last.East - first.East) / len), dn = (float)((last.North - first.North) / len);
+                var across = new Vector3(dn, 0f, -de); // world x = east, z = north
+                var top = World(frame, t.Point, t.TopMeters);
+                SetPositions(v.Pole, World(frame, t.Point, t.FootingLowMeters), top, color, width * 0.9f);
+                SetPositions(v.Arm, top - across * (CrossArmMeters / 2), top + across * (CrossArmMeters / 2), color, width * 0.7f);
+
+                _buffer.Clear();
+                foreach (var corner in plan.FootingCorners(t)) _buffer.Add(Ground(frame, query, corner) + Vector3.up * 0.3f);
+
+                v.Footing.loop = true;
+                v.Footing.positionCount = 4;
+                v.Footing.SetPositions(_buffer.ToArray());
+                v.Footing.widthMultiplier = width * 0.5f;
+                Tint(v.Footing, color);
+            }
+
+            TowersShown = n;
+        }
+
+        static Vector3 World(MapFrame frame, MapPoint p, double elevation)
+        {
+            var w = frame.MapToWorld(p, elevation);
+            return new Vector3((float)w.X, (float)w.Y, (float)w.Z);
+        }
+
+        TowerVisual CreateTower(int number)
+        {
+            var root = new GameObject("Tower " + number) { hideFlags = HideFlags.DontSave };
+            root.transform.SetParent(Root.transform, false);
+            return new TowerVisual { Root = root, Pole = CreateLine(root.transform, "Pole"), Arm = CreateLine(root.transform, "Cross-arm"), Footing = CreateLine(root.transform, "Footing") };
         }
 
         /// <summary>Red segments on the line over each stretch lacking clearance, and a red post from its crest up to the line.</summary>
