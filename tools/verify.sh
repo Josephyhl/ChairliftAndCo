@@ -8,7 +8,7 @@
 #   editmode   Run EditMode tests
 #   playmode   Run PlayMode tests
 #   test       editmode + playmode
-#   setup      Run the bootstrap scene setup (may update Assets/_Project/Scenes/Bootstrap.unity)
+#   setup      Run the scene setup (may update Assets/_Project/Scenes/Bootstrap.unity and DemoResort.unity)
 #   build      Build a macOS development player into Builds/macOS/
 #   all        editmode + playmode + build
 #
@@ -154,7 +154,8 @@ summarize() {
     fi
 
     case "$name" in
-        setup) extra=$(grep -m1 '\[Bootstrap setup\]' "$log" 2>/dev/null || echo "no setup result in log") ;;
+        setup) extra=$(grep '\[Bootstrap setup\]' "$log" 2>/dev/null | sed 's/^\[Bootstrap setup\] //' | paste -sd ' ' -)
+               if [[ -n "$extra" ]]; then extra="[Bootstrap setup] $extra"; else extra="no setup result in log"; fi ;;
         build) extra=$(grep -m1 'Build Finished' "$log" 2>/dev/null || echo "no build result in log") ;;
     esac
 
@@ -198,7 +199,7 @@ cmd_tests() {
 
 cmd_setup() {
     begin_run setup
-    invoke_unity -quit -executeMethod ChairliftCo.Editor.Setup.BootstrapSceneSetup.CreateOrUpdateDefaultScene
+    invoke_unity -quit -executeMethod ChairliftCo.Editor.Setup.BootstrapSceneSetup.CreateOrUpdateProjectScenes
     summarize setup
 }
 

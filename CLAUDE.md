@@ -17,7 +17,7 @@ Unity 6000.4.6f1, URP 17.4.0, C#. macOS (Apple silicon) development. Formerly ti
 Close the Unity editor for this project first; batch mode cannot share it.
 - `tools/verify.sh test` — EditMode + PlayMode tests
 - `tools/verify.sh compile` — compiler check only
-- `tools/verify.sh setup` — create/update `Assets/_Project/Scenes/Bootstrap.unity`
+- `tools/verify.sh setup` — create/update `Assets/_Project/Scenes/Bootstrap.unity` and `DemoResort.unity` (demo map: `docs/DEMO_RESORT.md`)
 - `tools/verify.sh build` — macOS development player in `Builds/macOS/`
 - `tools/verify.sh all` — tests + build
 Logs: `Logs/Verification/latest/` (`unity.log`, `summary.txt`, `results.xml`). Unity exit 198 = Unity Hub not running or signed out; the script starts Hub.

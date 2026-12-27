@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Last verified step:** M5 Step 5.6 — Add local spacing (batch)
+- **Last verified step:** M5 Step 5.6a — Add the demo resort map (batch)
 - **Milestone:** M5 · NPC movement — In progress (M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Next assignment:** Step 5.7 — Form a boarding queue (owner, 2026-12-27: guest movement is not the focus; keep 5.7–5.9 minimal, defer the 5.10 trials to M13)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
@@ -73,6 +73,30 @@ the screen through the lift and trail tools, as a player would; sandbox cash, se
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 5.6a · Add the demo resort map — Verified (batch) · not yet looked at in the editor
+- Owner request (2026-12-27), outside the original roadmap: a resort modeled relatively 1:1 on a real
+  small ski area (Crotched Mountain, NH) for testing and demos, with few blacks, blacks as shortcuts
+  between blues, and some beginner trails made blue. Details, sources and tables: `docs/DEMO_RESORT.md`.
+- `DemoResortTests` (3): the demo map has base pad 320.0 m and summit 629.7 m, repeats exactly and leaves
+  the seeded map unchanged (seeded checksums still match); land above the base 37 % gentle, 51 % moderate,
+  12 % steep, 0.3 % extreme. The builder, driving the real tools, builds all 5 lifts (one express quad;
+  the starter double on the starter sites) and all 21 trails with the planned ratings, names and ends:
+  8 blue, 7 green, 6 black, no double black; 13,978 m of trails, 17 % of it black. Every trail leads to a
+  lift bottom and is reached from a lift top; every lift has a run from its top. $632,031 of construction
+  on sandbox money; the resort's balance untouched.
+- `BootstrapSceneSetupTests`: the demo setup gives the demo preset with the builder linked, a second run
+  changes nothing, and the plain bootstrap scene keeps the seeded map with no builder.
+- `DemoResortPlayModeTests`: in Play Mode the resort builds itself on the first frames after the demo map
+  appears (all 5 lifts and 21 trails), and only once.
+- Batch capture (temporary capture script, not committed) of the built resort from six views: trail-map
+  view, south-west, top-down with and without slope colors, summit, base area.
+- `tools/verify.sh setup all`: EditMode 578/578, PlayMode 6/6, build OK, 0 warnings; setup up to date
+  (setup now creates or updates `DemoResort.unity` too, and its summary lists both scenes).
+- Known limits: lifts show as Lift 1–5 (no renaming yet); doubles stand in for the real triple and surface
+  lift; no glades or terrain park; trail positions approximate the published map by eye; guests still ski
+  each trail on its own until routing (M6); not tried by hand in the editor.
+- D58.
 
 ### 5.6 · Add local spacing — Verified (batch) · not yet looked at in the editor
 - Acceptance: avoid persistent blockage at a merge. `GuestSpacingTests` (4): on a busy merge (two 16 m

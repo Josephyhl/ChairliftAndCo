@@ -158,7 +158,11 @@ reference; every model, palette and interface stays original (design doc §1). R
   seed's version 4 checksums (full `0x86E07B20962CA2A3`, base off `0x7B3F6BD74BC7A3AF`, detail and base
   off `0x395DB8E5248426A3`) were computed with .NET 10 and are reproduced in Unity (Mono). Earlier
   versions' terrain is not reproducible from the current code (the layout changed).
-- `TerrainView` holds a serialized `seed` (default 20261225) and calls `Generate()` on `Start`.
+- `TerrainView` holds a serialized `seed` (default 20261225) and calls `Generate()` on `Start`; its
+  `preset` (`TerrainPreset.Seeded` by default, or `DemoResort`) picks the seeded generator or the demo map.
+- `GeneratedMountain` also stores the `GeneratorVersion` that made it and `IsDemo`. The base-pad leveling
+  is shared as `MountainGenerator.LevelPad(frame, settings, field, stationEast, northEdge)` (moved out of
+  `ReserveBase` unchanged, so the seeded checksums stay the same).
 
 ### Downhill corridors (`Core/Terrain/DownhillCorridor.cs`)
 - `DownhillCorridor.FindShortest(field, slopes, start, goal, capDegrees, maxClimbMeters = 0.5)`: Dijkstra
@@ -672,6 +676,23 @@ reference; every model, palette and interface stays original (design doc §1). R
   rest): one object per guest id, reused, and one shared mesh per equipment and jacket (at most 16).
   Nothing in the scene uses it yet; movement (5.3+) will supply poses.
 
+### Demo resort (Step 5.6a: `Core/Terrain/DemoMountain.cs`, `Core/Demo`, `Runtime/Demo`; see `docs/DEMO_RESORT.md`)
+- `DemoMountain.Generate()`: a fixed, hand-modeled map (version 1, `IsDemo`) with a real small ski area's
+  elevations (base pad 320.0 m, summit 629.7 m). Three passes: distance to a crest polyline and an
+  inverse-distance crest height (both box-blurred, so oblique crest segments leave no creases); landforms
+  from a piecewise pitch profile along the face (headwalls, bench, runout), back slope, apron, west valley
+  and backdrop hill blended by soft minimum/maximum, plus gullies and detail from value noise; then scaled
+  to the two elevations and leveled with `LevelPad` (starter station at map east 1,240 m). IEEE-exact
+  like the seeded generator.
+- `DemoResortPlan`: the lift and trail tables (5 lifts by preset and terminal points; 21 trails by name,
+  expected rating, width, centerline points and expected ends: lift station or another trail).
+- `DemoResortBuilder` (MonoBehaviour, linked to the terrain and both construction tools): on the first
+  frame the terrain shows the demo map, builds every lift, then every trail, through the tools' own
+  proposal/draft and confirm paths (trail ends on other trails go through `SnapToJunction`), with sandbox
+  `Funds` swapped in and the scene's funds restored afterwards. `DemoBuildReport` lists what was built and
+  every refusal with the tool's message.
+- `Assets/_Project/Scenes/DemoResort.unity`: the bootstrap scene with the demo preset and the builder.
+
 ### Simulation clock (`Core/Simulation/SimulationClock.cs`)
 - Fixed tick, default 0.1 simulated seconds; speed default 1.0, range (0, 100]; `Pause()` stops time.
 - Bookkeeping in whole simulated nanoseconds (`long`). Each `Advance(realSeconds)` converts
@@ -692,6 +713,10 @@ reference; every model, palette and interface stays original (design doc §1). R
 ### Bootstrap scene setup (`Editor/Setup/BootstrapSceneSetup.cs`)
 - Menu **Chairlift & Co. → Setup → Create or Update Bootstrap Scene**, API
   `BootstrapSceneSetup.CreateOrUpdate(path)`, batch entry `CreateOrUpdateDefaultScene`.
+- Menu **Chairlift & Co. → Setup → Create or Update Demo Resort Scene** (`CreateOrUpdateDemoScene`) makes
+  `Assets/_Project/Scenes/DemoResort.unity` the same way, then sets the terrain preset to Demo resort and
+  adds and links a `DemoResortBuilder`. `CreateOrUpdateProjectScenes` (used by `tools/verify.sh setup`)
+  runs both.
 - Ensures `Main Camera` (perspective, AudioListener, URP camera data, `OrbitCameraController` pointed at
   the terrain — reconnected if the reference is lost), `Directional Light`
   (soft shadows, URP light data), `SimulationRoot` (clock driver, resort funds) and `Terrain` (terrain view with the
@@ -716,6 +741,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Trail removal keeps the clearing and refunds nothing | Regrowth or replanting, salvage | If playtests ask for it |
 | `Assets/Scenes/SampleScene.unity` (template) | Still the only scene in Build Settings | When the bootstrap scene becomes the build entry point |
 | `MapFrame.Default` and `MountainSettings` defaults in code; seed on `TerrainView` | An authored map configuration asset | When the map size or seed must be chosen outside code (new-game setup) |
+| Demo resort map and `DemoResortBuilder` (Step 5.6a) | A saved resort to load for tests and demos | Kept as a demo fixture; the builder can give way to loading a saved game once saving exists (M10) |
 
 ## Decision log
 
@@ -778,6 +804,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D55 | 2026-12-27 | Varied turns as a seeded sideways offset from the trail's centerline (lane + main turn + drift, eased at both ends), bounded by half the trail width less a 1.2 m margin and by a 9 m minimum radius; movement advances the centerline by ground speed over the line's stretch | The bounds are guaranteed by construction (the wave never exceeds 1), so every guest stays inside even an 8 m trail without collision checks; lanes spread guests across wide trails; skill changes the rhythm; keeping distance along the centerline as the state keeps arrivals, spacing (5.6) and junctions simple while guests still cover their speed in ground |
 | D56 | 2026-12-27 | Speed from the pitch of each guest's own line and its skill: a square-root rise from the skill's minimum (flat, uphill) to its maximum (at the skill's full-speed pitch and steeper), a seeded per-guest share of the maximum, limited acceleration and braking, read from the route's own elevation profile | Clamping the target and every step to [min, max] enforces the limits by construction; the square root gives gentle runs believable speeds (about 20 km/h on a 5° green) while steep runs separate the skills; measuring pitch along the guest's line makes turning a natural speed control; elevations stored on the route keep movement inside Core and free of terrain queries per tick |
 | D57 | 2026-12-27 | Local spacing on map positions: follow the guest in your way at its speed plus spare gap over a 1.2 s headway, the one further behind yields when two converge, a 1 m/s floor, and a sideways step to pass slower guests; kept deliberately simple | Map positions make merges and shared snow work without knowing routes; the "further behind yields" rule means two guests never hold each other up; the floor guarantees every queue drains; stepping aside removes long follow chains; the owner asked that guest movement stay simple (management is the focus), so no further realism is planned |
+| D58 | 2026-12-27 | A fixed demo map modeled on a real small ski area (owner: Crotched Mountain, relatively 1:1), selected by a `TerrainView` preset and built by a component that drives the real lift and trail tools with sandbox money; real names only in docs, original names in game | Tests and demos get a realistic resort (real elevations, lift types, a blue-heavy layout with black shortcuts between blues, as the owner asked) without touching the seeded map or the scenario; building through the tools means every lift and trail passes the player's checks, and a test fails with the tool's reason if a later rule change breaks one; hand-modeled terrain instead of a DEM avoids external data and keeps the map reproducible |
 
 ## Package dependencies
 

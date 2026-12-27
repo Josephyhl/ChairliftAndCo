@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using ChairliftCo.Editor.Setup;
 using ChairliftCo.Runtime.Construction;
+using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Setup;
 using ChairliftCo.Runtime.Sky;
@@ -64,6 +65,35 @@ namespace ChairliftCo.Tests.EditMode
             CollectionAssert.AreEquivalent(
                 new[] { BootstrapSceneSetup.CameraName, BootstrapSceneSetup.LightName, BootstrapSceneSetup.SimulationRootName, BootstrapSceneSetup.TerrainName, BootstrapSceneSetup.SkyName },
                 Active.GetRootGameObjects().Select(g => g.name));
+        }
+
+        [Test]
+        public void DemoScene_ShowsTheDemoMap_WithTheBuilderLinked_AndASecondRunChangesNothing()
+        {
+            var result = BootstrapSceneSetup.CreateOrUpdate(_scenePath, demo: true);
+            Assert.IsTrue(result.SceneCreated);
+            CollectionAssert.IsEmpty(result.Warnings);
+            var terrain = Managed(Active, BootstrapSceneSetup.TerrainId);
+            var view = terrain.GetComponent<TerrainView>();
+            Assert.AreEqual(TerrainPreset.DemoResort, view.Preset);
+            var builder = terrain.GetComponent<DemoResortBuilder>();
+            Assert.IsNotNull(builder);
+            Assert.AreSame(view, builder.Terrain);
+            Assert.AreSame(terrain.GetComponent<LiftPlacementTool>(), builder.LiftTool);
+            Assert.AreSame(terrain.GetComponent<TrailDrawingTool>(), builder.TrailTool);
+            Assert.IsTrue(builder.BuildOnStart);
+
+            byte[] before = File.ReadAllBytes(_scenePath);
+            var second = BootstrapSceneSetup.CreateOrUpdate(_scenePath, demo: true);
+            Assert.IsFalse(second.Changed);
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(_scenePath), "Scene file was rewritten.");
+
+            // The plain setup leaves the bootstrap scene on the seeded map without a builder.
+            var plainPath = _scenePath.Replace("Bootstrap.unity", "Plain.unity");
+            BootstrapSceneSetup.CreateOrUpdate(plainPath);
+            var plainTerrain = Managed(Active, BootstrapSceneSetup.TerrainId);
+            Assert.AreEqual(TerrainPreset.Seeded, plainTerrain.GetComponent<TerrainView>().Preset);
+            Assert.IsNull(plainTerrain.GetComponent<DemoResortBuilder>());
         }
 
         [Test]

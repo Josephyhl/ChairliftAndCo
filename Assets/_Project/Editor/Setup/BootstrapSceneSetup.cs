@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using ChairliftCo.Runtime.Construction;
+using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Guests;
 using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Setup;
@@ -53,6 +54,10 @@ namespace ChairliftCo.Editor.Setup
     {
         public const string MenuPath = "Chairlift & Co./Setup/Create or Update Bootstrap Scene";
         public const string DefaultScenePath = "Assets/_Project/Scenes/Bootstrap.unity";
+
+        /// <summary>The demo scene: the bootstrap scene on the demo map, with the demo resort built on Play.</summary>
+        public const string DemoMenuPath = "Chairlift & Co./Setup/Create or Update Demo Resort Scene";
+        public const string DemoScenePath = "Assets/_Project/Scenes/DemoResort.unity";
 
         public const string CameraId = "bootstrap.main-camera";
         public const string LightId = "bootstrap.directional-light";
@@ -107,15 +112,43 @@ namespace ChairliftCo.Editor.Setup
             LogResult(CreateOrUpdate(DefaultScenePath));
         }
 
+        [MenuItem(DemoMenuPath, priority = 1)]
+        static void CreateOrUpdateDemoFromMenu()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                Debug.Log("[Bootstrap setup] Cancelled. Open scenes were left unchanged.");
+                return;
+            }
+
+            LogResult(CreateOrUpdate(DemoScenePath, demo: true));
+        }
+
         /// <summary>Entry point for <c>-executeMethod ChairliftCo.Editor.Setup.BootstrapSceneSetup.CreateOrUpdateDefaultScene</c>.</summary>
         public static void CreateOrUpdateDefaultScene() => LogResult(CreateOrUpdate(DefaultScenePath));
+
+        /// <summary>Entry point for <c>-executeMethod ChairliftCo.Editor.Setup.BootstrapSceneSetup.CreateOrUpdateDemoScene</c>.</summary>
+        public static void CreateOrUpdateDemoScene() => LogResult(CreateOrUpdate(DemoScenePath, demo: true));
+
+        /// <summary>The bootstrap scene, then the demo scene (tools/verify.sh setup).</summary>
+        public static void CreateOrUpdateProjectScenes()
+        {
+            CreateOrUpdateDefaultScene();
+            CreateOrUpdateDemoScene();
+        }
 
         /// <summary>
         /// Opens (or creates) the scene at <paramref name="scenePath"/>, ensures the setup-owned
         /// objects exist and saves it if anything changed. The scene stays open afterwards.
         /// </summary>
         /// <exception cref="InvalidOperationException">An open scene has unsaved changes.</exception>
-        public static BootstrapSetupResult CreateOrUpdate(string scenePath)
+        public static BootstrapSetupResult CreateOrUpdate(string scenePath) => CreateOrUpdate(scenePath, demo: false);
+
+        /// <summary>
+        /// As <see cref="CreateOrUpdate(string)"/>; with <paramref name="demo"/> the terrain shows the demo map and a
+        /// <see cref="DemoResortBuilder"/> builds the demo resort when Play starts.
+        /// </summary>
+        public static BootstrapSetupResult CreateOrUpdate(string scenePath, bool demo)
         {
             ValidateScenePath(scenePath);
             ThrowIfAnyOpenSceneIsDirty();
@@ -146,6 +179,7 @@ namespace ChairliftCo.Editor.Setup
             EnsureTrailTool(scene, result);
             EnsureLiftTool(scene, result);
             EnsureGuestLinks(scene, result);
+            if (demo) EnsureDemoResort(scene, result);
             CheckAudioListeners(scene, result);
 
             if (result.Changed)
@@ -571,6 +605,30 @@ namespace ChairliftCo.Editor.Setup
             {
                 result.Repaired.Add($"{terrainObject.name}: linked lift placement tool");
             }
+        }
+
+        /// <summary>Sets the terrain to the demo map and adds the demo resort builder, linked to the terrain and both tools.</summary>
+        static void EnsureDemoResort(Scene scene, BootstrapSetupResult result)
+        {
+            var terrainObject = EnsureObject(scene, TerrainId, TerrainName, result, out _);
+            bool terrainIsNew = result.Created.Contains(TerrainName);
+            var view = terrainObject.GetComponent<TerrainView>();
+            if (view.Preset != TerrainPreset.DemoResort)
+            {
+                var serializedView = new SerializedObject(view);
+                serializedView.FindProperty("preset").enumValueIndex = (int)TerrainPreset.DemoResort;
+                serializedView.ApplyModifiedPropertiesWithoutUndo();
+                if (!terrainIsNew) result.Repaired.Add($"{terrainObject.name}: shows the demo map");
+            }
+
+            var builder = EnsureComponent<DemoResortBuilder>(terrainObject, terrainIsNew, result, out bool added);
+            var serialized = new SerializedObject(builder);
+            bool linked = false;
+            linked |= LinkIfEmpty(serialized, "terrain", view);
+            linked |= LinkIfEmpty(serialized, "lifts", terrainObject.GetComponent<LiftPlacementTool>());
+            linked |= LinkIfEmpty(serialized, "trails", terrainObject.GetComponent<TrailDrawingTool>());
+            if (linked) serialized.ApplyModifiedPropertiesWithoutUndo();
+            if (linked && !added && !terrainIsNew) result.Repaired.Add($"{terrainObject.name}: linked demo resort builder");
         }
 
         static bool LinkIfEmpty(SerializedObject serialized, string property, UnityEngine.Object value)

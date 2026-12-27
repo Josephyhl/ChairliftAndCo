@@ -7,6 +7,16 @@ using UnityEngine;
 
 namespace ChairliftCo.Runtime.Terrain
 {
+    /// <summary>Which mountain a <see cref="TerrainView"/> shows.</summary>
+    public enum TerrainPreset
+    {
+        /// <summary>The procedural mountain for the view's seed.</summary>
+        Seeded = 0,
+
+        /// <summary>The hand-modeled demo mountain (<see cref="DemoMountain"/>).</summary>
+        DemoResort = 1,
+    }
+
     /// <summary>
     /// Displays a <see cref="HeightField"/> as chunked meshes under this object. Chunks are built at
     /// runtime and never saved into the scene.
@@ -23,6 +33,10 @@ namespace ChairliftCo.Runtime.Terrain
 
         [Tooltip("Terrain seed. The same seed and generator version always produce the same mountain.")]
         [SerializeField] int seed = MountainSettings.DefaultSeed;
+
+        [Tooltip("Seeded: the procedural mountain for the seed above. Demo resort: the hand-modeled demo mountain " +
+                 "(a small New England ski hill, see DemoMountain); the seed is then ignored.")]
+        [SerializeField] TerrainPreset preset = TerrainPreset.Seeded;
 
         [Header("Slope overlay")]
         [Tooltip("Vertex-color material shown while the slope overlay is on.")]
@@ -72,7 +86,15 @@ namespace ChairliftCo.Runtime.Terrain
             new Color32(45, 45, 52, 255),    // steep: black
             new Color32(230, 81, 40, 255),   // extreme: orange-red, set apart from black
         };
-        public int Seed => seed;
+        /// <summary>Seed of the shown mountain: the inspector seed, or <see cref="DemoMountain.Seed"/> for the demo map.</summary>
+        public int Seed => preset == TerrainPreset.DemoResort ? DemoMountain.Seed : seed;
+
+        /// <summary>Which mountain <see cref="Generate"/> builds. Change it before the first build (or call Generate again).</summary>
+        public TerrainPreset Preset
+        {
+            get => preset;
+            set => preset = value;
+        }
         public HeightField HeightField { get; private set; }
 
         /// <summary>Height, slope and aspect queries on the displayed terrain; null before the first build.</summary>
@@ -106,10 +128,12 @@ namespace ChairliftCo.Runtime.Terrain
             }
         }
 
-        /// <summary>Generates the mountain for <see cref="Seed"/> on the default map and displays it.</summary>
+        /// <summary>Generates the mountain for <see cref="Preset"/> (the seeded one for <see cref="Seed"/> on the default map, or the demo map) and displays it.</summary>
         public GeneratedMountain Generate()
         {
-            var mountain = MountainGenerator.Generate(MapFrame.Default, new MountainSettings { Seed = seed });
+            var mountain = preset == TerrainPreset.DemoResort
+                ? DemoMountain.Generate()
+                : MountainGenerator.Generate(MapFrame.Default, new MountainSettings { Seed = seed });
             BuildChunks(mountain.Field);
             Mountain = mountain;
             Built?.Invoke(this);

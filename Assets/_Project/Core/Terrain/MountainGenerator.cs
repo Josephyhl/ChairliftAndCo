@@ -48,8 +48,11 @@ namespace ChairliftCo.Core.Terrain
     public sealed class GeneratedMountain
     {
         internal GeneratedMountain(HeightField field, int seed, MapPoint summit, double peakElevation,
-            IReadOnlyList<MapPoint> ridgeEnds, IReadOnlyList<MapPoint> valleyEnds, BaseSite baseSite)
+            IReadOnlyList<MapPoint> ridgeEnds, IReadOnlyList<MapPoint> valleyEnds, BaseSite baseSite,
+            int generatorVersion = MountainGenerator.Version, bool isDemo = false)
         {
+            GeneratorVersion = generatorVersion;
+            IsDemo = isDemo;
             BaseSite = baseSite;
             Field = field;
             Seed = seed;
@@ -61,7 +64,12 @@ namespace ChairliftCo.Core.Terrain
 
         public HeightField Field { get; }
         public int Seed { get; }
-        public int GeneratorVersion => MountainGenerator.Version;
+
+        /// <summary>Version of the generator that made the field: <see cref="MountainGenerator.Version"/>, or <see cref="DemoMountain.Version"/> for the demo map.</summary>
+        public int GeneratorVersion { get; }
+
+        /// <summary>True for the hand-modeled demo mountain (<see cref="DemoMountain"/>), false for a seeded mountain.</summary>
+        public bool IsDemo { get; }
 
         /// <summary>Planned summit position (the highest sample lies on or next to it).</summary>
         public MapPoint Summit { get; }
@@ -283,11 +291,9 @@ namespace ChairliftCo.Core.Terrain
         }
 
         /// <summary>
-        /// Levels the base pad with the lower station at the foot of the valley closest to the summit's east
-        /// position, where runs come back down. The pad's north edge sits where the mountain begins to rise out of the apron.
-        /// Inside the pad every sample is set to the pad elevation; across the blend ring the terrain eases
-        /// back to its natural height with a smoothstep, wide enough to add at most MaxBlendGrade.
-        /// Heights stay between the pad elevation and the natural height, so elevation limits hold.
+        /// Levels the base pad (see <see cref="LevelPad"/>) with the lower station at the foot of the valley closest
+        /// to the summit's east position, where runs come back down. The pad's north edge sits where the mountain
+        /// begins to rise out of the apron.
         /// </summary>
         static BaseSite ReserveBase(MapFrame frame, BaseSiteSettings s, HeightField field, double summitEast, double northEdge,
             IReadOnlyList<MapPoint> valleyEnds)
@@ -303,6 +309,20 @@ namespace ChairliftCo.Core.Terrain
                     centerEast = end.East;
                 }
             }
+
+            return LevelPad(frame, s, field, centerEast, northEdge);
+        }
+
+        /// <summary>
+        /// Levels the base pad with the lower station centered on <paramref name="stationEast"/> and the pad's north
+        /// edge at <paramref name="northEdge"/>, shifting the whole row east or west if it would not fit in the map.
+        /// Inside the pad every sample is set to the pad elevation (the height at the pad's center sample); across
+        /// the blend ring the terrain eases back to its natural height with a smoothstep, wide enough to add at most
+        /// MaxBlendGrade. Heights stay between the pad elevation and the natural height, so elevation limits hold.
+        /// </summary>
+        internal static BaseSite LevelPad(MapFrame frame, BaseSiteSettings s, HeightField field, double stationEast, double northEdge)
+        {
+            double centerEast = stationEast;
 
             // Keep the pad and its narrowest blend ring inside the map: shift the whole row if needed.
             var plan = BaseSite.Plan(s, centerEast, northEdge);
@@ -352,7 +372,7 @@ namespace ChairliftCo.Core.Terrain
         }
 
         /// <summary>Smooth bump: 1 at t = 0, falling to 0 at |t| ≥ 1 with zero slope at both ends.</summary>
-        static double Bump(double t)
+        internal static double Bump(double t)
         {
             if (t >= 1.0) return 0.0;
             double s = 1.0 - t * t;
@@ -366,7 +386,7 @@ namespace ChairliftCo.Core.Terrain
             return exponent < 0 ? 1.0 / value : value;
         }
 
-        static double SmoothStep(double edge0, double edge1, double x)
+        internal static double SmoothStep(double edge0, double edge1, double x)
         {
             double t = (x - edge0) / (edge1 - edge0);
             if (t <= 0.0) return 0.0;

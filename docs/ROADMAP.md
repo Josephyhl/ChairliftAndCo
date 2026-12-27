@@ -96,6 +96,7 @@ Milestone status: **In progress** · estimate 10–18 h
 | 5.4 | Add varied turns | Verified | `git log --grep 'Step 5.4'` |
 | 5.5 | Adjust speed by pitch and skill | Verified | `git log --grep 'Step 5.5'` |
 | 5.6 | Add local spacing | Verified | `git log --grep 'Step 5.6:'` |
+| 5.6a | Add the demo resort map (owner request, outside the original plan) | Verified | `git log --grep 'Step 5.6a'` |
 | 5.7 | Form a boarding queue | Planned |  |
 | 5.8 | Board and ride | Planned |  |
 | 5.9 | Unload and descend | Planned |  |
