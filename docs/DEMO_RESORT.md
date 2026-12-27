@@ -8,14 +8,14 @@ and the inherited scenario are unchanged.
 - Open `Assets/_Project/Scenes/DemoResort.unity` and press Play. On the first frame after the terrain
   appears, the **Demo Resort Builder** builds every lift and trail with the normal lift and trail tools,
   so each one passes the same checks a player's would. Building uses sandbox money: the resort's balance
-  is not touched. The Console gets a report ("5/5 lifts, 21/21 trails, …").
+  is not touched. The Console gets a report ("5/5 lifts, 24/24 trails, …").
 - The scene is created or repaired by **Chairlift & Co. › Setup › Create or Update Demo Resort Scene**,
   and by `tools/verify.sh setup` (which also updates `Bootstrap.unity`). It is the bootstrap scene with
   the terrain set to **Demo resort** (`TerrainView` preset) and the builder added.
 - Turning off **Build On Start** on the builder shows the bare demo map for drawing your own runs.
-- Guests (100 by default) then arrive at the lift queues, ride, unload and ski runs from each top station
-  back to a lift (Steps 5.7–5.9). Until M6 lets guests choose lifts, they gradually gather on the smaller
-  lifts whose runs lead back to themselves; the Summit Express is busiest in the first minutes.
+- Guests (100 by default) then arrive at the base, choose a lift (Step 6.5), walk — and ski a connector
+  for the lifts too far to walk to (Step 6.5a) — queue, ride, unload and choose runs back to a lift. With
+  short lines most take the Summit Express or the Meadow Double.
 
 ## Reference
 
@@ -30,7 +30,7 @@ own names.
 | Base | about 1,050 ft (320 m) | 320.0 m (base pad) |
 | Vertical | about 1,000 ft (305 m) | 310 m |
 | Lifts | 5: detachable quad (The Rocket), fixed-grip quad, triple, double, surface lift | 5: express quad, fixed quad, three doubles |
-| Trails | 25: 28 % beginner, 40 % intermediate, 32 % expert (by count) | 21: 33 % green, 38 % blue, 29 % black by count; 17 % black by length |
+| Trails | 25: 28 % beginner, 40 % intermediate, 32 % expert (by count) | 21 runs: 33 % green, 38 % blue, 29 % black by count; plus 3 green connectors; 17 % black by length |
 | Longest run | about 1.2 mi (1.9 km) | 2.2 km (Ridgeline) |
 | Skiable area | 100+ acres, 80 of them glades | no glades (not in the game yet) |
 
@@ -97,12 +97,26 @@ lift bottom and can be reached from a lift top; every lift has a run from its to
 | 20 | Meadow | ● green | 30 m | 296 m | 33 m | Lift 5 top → Lift 5 bottom |
 | 21 | Meadow Loop | ● green | 20 m | 540 m | 35 m | Lift 5 top → Lift 5 bottom |
 
-Totals: 13,978 m of trails; 8 blue, 7 green, 6 black, no double black. Construction worth $632,031
-(sandbox money; the starter double alone is $48,879).
+Connectors (Step 6.5a): short green trails across the gently sloping base area. The Summit Express and
+West Ridge Quad stand 211 m and 346 m from the base pad, beyond the 100 m base walk. Each connector starts
+on the uphill side of one bottom station and glides down to the next.
+
+| # | Connector | Rating | Width | Length | Drop | From → to |
+|---|---|---|---|---|---|---|
+| 22 | Express Link | ● green | 10 m | 112 m | 2 m | Lift 4 bottom → Lift 2 bottom |
+| 23 | Lodge Link | ● green | 10 m | 114 m | 1 m | Lift 2 bottom → Lift 4 bottom |
+| 24 | Ridge Link | ● green | 10 m | 122 m | 1 m | Lift 2 bottom → Lift 3 bottom (one way) |
+
+From the base: walk to Lift 4, ski Express Link to the Summit Express, and on along Ridge Link to the West
+Ridge Quad. Back: Lodge Link to Lift 4, then walk.
+
+Totals: 14,326 m of trails; 8 blue, 10 green (7 runs, 3 connectors), 6 black, no double black. Construction
+worth $637,723 (sandbox money; the starter double alone is $48,879).
 
 ## Differences from the reference
 
-- 21 trails instead of 25, and no glades or terrain park (the game has neither yet).
+- 21 runs instead of 25, and no glades or terrain park (the game has neither yet). The base-area
+  connectors stand in for the real area's short links between lift bases.
 - More blue and fewer black than the real map (owner's request): several beginner trails became blues
   and the blacks are shortcuts between blues.
 - Doubles stand in for the triple and the surface lift.

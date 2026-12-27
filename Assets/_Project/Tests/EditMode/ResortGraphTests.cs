@@ -200,18 +200,20 @@ namespace ChairliftCo.Tests.EditMode
                     Assert.Less(rise, 3.0, p.ToString());
                 }
 
-                Assert.Greater(query.HeightAt(t.Centerline[0]) - query.HeightAt(t.Centerline[t.Centerline.Count - 1]), 10.0, t.Name + " goes down");
+                // Runs come down the mountain; connectors only glide across the base area.
+                Assert.Greater(query.HeightAt(t.Centerline[0]) - query.HeightAt(t.Centerline[t.Centerline.Count - 1]), t.IsConnector ? 0.5 : 10.0, t.Name + " goes down");
             }
 
             TestContext.WriteLine($"largest rise over one trail piece: {maxRise:0.00} m");
 
-            // Direction at the stations: nothing skis into a top station or out of a bottom station.
+            // Direction at the stations: nothing skis into a top station; only connectors ski out of a bottom station.
+            var byId = trails.Trails.ToDictionary(t => t.Id);
             foreach (var n in g.Nodes)
             {
                 if (n.Kind == ResortNodeKind.LiftTop)
                     Assert.IsTrue(g.Into(n).All(e => e.Kind != ResortEdgeKind.Trail), n.Name);
                 if (n.Kind == ResortNodeKind.LiftBottom)
-                    Assert.IsTrue(g.OutOf(n).All(e => e.Kind != ResortEdgeKind.Trail), n.Name);
+                    Assert.IsTrue(g.OutOf(n).All(e => e.Kind != ResortEdgeKind.Trail || byId[e.TrailId].IsConnector), n.Name);
                 if (n.Kind != ResortNodeKind.LiftBottom)
                     Assert.IsTrue(g.OutOf(n).All(e => e.Kind != ResortEdgeKind.Lift), n.Name);
             }
@@ -224,12 +226,30 @@ namespace ChairliftCo.Tests.EditMode
             Assert.Greater(junctionEnds, 10);
             Assert.AreEqual(0, g.CountOf(ResortNodeKind.Open), "every demo trail end joins something");
 
-            // Walks come in pairs, and the base reaches the lift bottoms beside it.
+            // Connectors: three, each from one lift's bottom station to another's.
+            var connectors = trails.Trails.Where(t => t.IsConnector).ToArray();
+            Assert.AreEqual(3, connectors.Length);
+            foreach (var c in connectors)
+            {
+                Assert.AreSame(g.LiftBottom(c.Start.LiftId), g.PiecesOf(c.Id)[0].From, c.Name);
+                Assert.AreSame(g.LiftBottom(c.End.LiftId), g.PiecesOf(c.Id).Last().To, c.Name);
+                Assert.AreNotEqual(c.Start.LiftId, c.End.LiftId, c.Name);
+            }
+
+            // Walks come in pairs, and the base reaches only the lift bottoms right beside it (Step 6.5a): the lifts
+            // farther west are reached by connectors.
             var walks = g.Edges.Where(e => e.Kind == ResortEdgeKind.Walk).ToArray();
             foreach (var w in walks) Assert.IsTrue(walks.Any(b => b.From == w.To && b.To == w.From), w.ToString());
+            int near = 0;
             foreach (var lift in lifts.Lifts)
-                Assert.IsTrue(g.OutOf(g.Base).Any(e => e.Kind == ResortEdgeKind.Walk && e.To == g.LiftBottom(lift.Id)), lift.Name + " is a walk from the base");
-            Assert.AreEqual(2 * lifts.Count, walks.Length, "no other walks: the tops are far apart");
+            {
+                bool beside = pad.DistanceTo(lift.Lower.Center) <= new ResortGraphSettings().BaseWalkMeters;
+                if (beside) near++;
+                Assert.AreEqual(beside, g.OutOf(g.Base).Any(e => e.Kind == ResortEdgeKind.Walk && e.To == g.LiftBottom(lift.Id)), lift.Name + (beside ? " is a walk from the base" : " is too far to walk to"));
+            }
+
+            Assert.AreEqual(3, near, "Starter, Schoolhouse and Meadow Doubles stand beside the base");
+            Assert.AreEqual(2 * near, walks.Length, "no other walks: the stations are far apart");
 
             // Crossings: trails whose centerlines cross with no junction between them share no place.
             int crossings = 0;

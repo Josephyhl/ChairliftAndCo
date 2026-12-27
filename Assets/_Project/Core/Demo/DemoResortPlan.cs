@@ -25,13 +25,17 @@ namespace ChairliftCo.Core.Demo
         public MapPoint Upper { get; }
     }
 
-    /// <summary>Where a demo trail starts or ends: a lift's station (its top at a start, its bottom at an end) or a junction on another trail.</summary>
+    /// <summary>
+    /// Where a demo trail starts or ends: a lift's station (its top at a start, its bottom at an end; a connector
+    /// starts at a bottom station) or a junction on another trail.
+    /// </summary>
     public readonly struct DemoEnd
     {
-        DemoEnd(string name, bool isTrail)
+        DemoEnd(string name, bool isTrail, bool atBottom = false)
         {
             Name = name;
             IsTrail = isTrail;
+            AtBottom = atBottom;
         }
 
         /// <summary>The lift's or trail's plan name.</summary>
@@ -40,10 +44,16 @@ namespace ChairliftCo.Core.Demo
         /// <summary>True for a junction on the trail <see cref="Name"/>; false for the lift <see cref="Name"/>.</summary>
         public bool IsTrail { get; }
 
+        /// <summary>True for a start at the lift's bottom station: the trail is a connector to another lift (Step 6.5a).</summary>
+        public bool AtBottom { get; }
+
         public static DemoEnd Lift(string name) => new DemoEnd(name, false);
         public static DemoEnd Trail(string name) => new DemoEnd(name, true);
 
-        public override string ToString() => (IsTrail ? "trail " : "lift ") + Name;
+        /// <summary>A connector's start: the bottom station of the lift <paramref name="name"/>.</summary>
+        public static DemoEnd LiftBottom(string name) => new DemoEnd(name, false, true);
+
+        public override string ToString() => (IsTrail ? "trail " : AtBottom ? "lift bottom " : "lift ") + Name;
     }
 
     /// <summary>A trail of the demo resort: the points a player would click, its width and the rating it is meant to get.</summary>
@@ -68,13 +78,17 @@ namespace ChairliftCo.Core.Demo
         public DemoEnd Start { get; }
         public DemoEnd End { get; }
 
+        /// <summary>A connector from one lift's bottom station to another's rather than a run down from a top (Step 6.5a).</summary>
+        public bool IsConnector => !Start.IsTrail && Start.AtBottom;
+
         /// <summary>Clicked points, first to last. An end on a trail is snapped to that trail's centerline when built.</summary>
         public IReadOnlyList<MapPoint> Points { get; }
     }
 
     /// <summary>
-    /// The demo resort on <see cref="ChairliftCo.Core.Terrain.DemoMountain"/>: five lifts and 21 trails laid out after
-    /// a small New England ski area's trail map (Crotched Mountain, NH) with original names, for testing and demos.
+    /// The demo resort on <see cref="ChairliftCo.Core.Terrain.DemoMountain"/>: five lifts, 21 runs and three short
+    /// connectors between the western lifts' bottom stations, laid out after a small New England ski area's trail map
+    /// (Crotched Mountain, NH) with original names, for testing and demos.
     /// </summary>
     /// <remarks>
     /// Lifts, west to east: West Ridge Quad (fixed quad to the west shoulder), Summit Express (detachable quad to
@@ -83,7 +97,11 @@ namespace ChairliftCo.Core.Demo
     /// stands in for the real area's surface lift, which the game does not have). The summit has two blue ridge
     /// runs (the easiest ways down, round the east and west perimeters) and short black headwall runs that end on
     /// the green Upper Traverse; the blacks lower down are short shortcuts from one run to another. Trails are
-    /// listed in build order: a junction's trail is always built first. The points were planned on the terrain
+    /// listed in build order: a junction's trail is always built first. The connectors (Step 6.5a) are short green
+    /// trails across the gently sloping base area that link Schoolhouse Double, Summit Express and West Ridge Quad,
+    /// which stand too far from the base pad to walk to; each starts on the uphill side of one station and ends
+    /// below the next. The link to West Ridge Quad runs one way: skiers who finish there ride it again (or ski
+    /// Upper Traverse out) rather than all gliding back to the summit express. The points were planned on the terrain
     /// (a pitch-aware path search) and checked by building them with the real tools (DemoResortTests).
     /// </remarks>
     public static class DemoResortPlan
@@ -203,6 +221,12 @@ namespace ChairliftCo.Core.Demo
                 1386, 656, 1403, 656, 1420, 656, 1436, 664, 1460, 664, 1480, 648, 1492, 636, 1512, 626, 1532, 616, 1552, 596,
                 1564, 572, 1564, 556, 1556, 544, 1537.3, 534.7, 1518.7, 525.3, 1500, 516, 1478, 516, 1456, 516, 1433, 504,
                 1416, 488, 1404, 464, 1385.3, 445.3, 1366.7, 426.7, 1348, 408, 1323, 404.9)),
+            new DemoTrail("Express Link", DifficultyLevel.Green, 10, DemoEnd.LiftBottom("Schoolhouse Double"), DemoEnd.Lift("Summit Express"), Points(
+                1015, 430, 990, 418, 960, 405, 930, 396, 910, 391)),
+            new DemoTrail("Lodge Link", DifficultyLevel.Green, 10, DemoEnd.LiftBottom("Summit Express"), DemoEnd.Lift("Schoolhouse Double"), Points(
+                915, 417, 945, 413, 975, 408, 1003, 404, 1028, 401)),
+            new DemoTrail("Ridge Link", DifficultyLevel.Green, 10, DemoEnd.LiftBottom("Summit Express"), DemoEnd.Lift("West Ridge Quad"), Points(
+                893, 420, 860, 410, 830, 400, 800, 393, 775, 390)),
         };
 
     }

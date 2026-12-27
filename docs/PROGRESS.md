@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Last verified step:** M6 Step 6.5 — Estimate waits and choose alternatives (batch)
+- **Last verified step:** M6 Step 6.5a — Link lifts with connector trails (batch)
 - **Milestone:** M6 · Decisions and routing — In progress (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Next assignment:** Step 6.6 — Evolve hunger, fatigue and spending intent (owner, 2026-12-27: guest movement is not the focus; the 5.10 trials moved to M13)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
@@ -87,6 +87,54 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 6.5a · Link lifts with connector trails — Verified (batch) · not yet looked at in the editor
+- Owner, 2026-12-27: lifts can be linked by trails guests ski ("可滑的连接雪道"); automatic walks only when
+  very close; done now as 6.5a. Connectors (D66) are ordinary trails that start at a lift's bottom station
+  (the trail tool resolves a first point within 15 m of a bottom-station footprint) and glide one way down to
+  another lift's bottom; drawing one back to the same lift is refused ("a connector leads to another lift —
+  end it at a different lift's bottom station"). Base walks now reach lift bottoms within 100 m of the base
+  pad (was 400 m); station walks stay at 60 m.
+- Guests reach a lift by the quickest mix of walks and the connectors their skill allows
+  (`LiftApproaches`): walking 1.3 m/s, connectors at the guest's speed for their pitch. The time counts in the
+  wait estimate and the round, and the choice reads "Lift 2: walk 158 m, ski Express Link 112 m · ~3 s wait ·
+  2263 m run". The trip is walked and skied leg by leg (Walking, then Skiing with turns), then the guest
+  queues; removing a connector stops those trips.
+- Demo resort: three green connectors, 10 m wide, $1,725–2,053 each — Express Link (Schoolhouse Double →
+  Summit Express, 112 m), Lodge Link (Summit Express → Schoolhouse Double, 114 m) and Ridge Link (Summit
+  Express → West Ridge Quad, 122 m). From the base every skill now reaches Lift 2 by walking 158 m to Lift 4
+  and skiing Express Link (beginners 197 s, experts 159 s), and Lift 3 by Express Link → Ridge Link
+  (278 s / 200 s). The route to the summit is "walk to Lift 4 bottom station → ski Express Link → ride
+  Lift 2"; routes still reach and leave every lift and trail.
+- First a fourth link, West Ridge Quad → Summit Express, was planned. With it, every guest finishing at
+  West Ridge skied straight back to the summit express and Lift 3 carried nobody in 1.5 h. So the West Ridge
+  link runs one way, and skiers who finish there ride it again or ski Upper Traverse out.
+- Acceptance: `ConnectorTrailTests`.
+  - A connector is a trail edge out of a bottom station.
+  - On a three-lift test, beginners reach lift 2 along a green connector but not lift 3 behind a blue one,
+    and intermediates reach all three ("walk 56 m, ski Green Link → Blue Link 200 m").
+  - Ski time is subtracted from the wait (40 in line: 123 s → 63 s after 60 s of skiing).
+  - On the demo, the tool shows "starts at the Lift 3 bottom station · ends at the Lift 3 bottom station"
+    and refuses that draft.
+  - Removing Express Link cuts Lifts 2 and 3 off from the base.
+- Demo tests updated:
+  - The demo builds 24/24 trails with ratings and ends as planned (connectors start at a bottom station).
+  - The graph has 43 trail pieces and 6 walks (base to Lifts 1, 4 and 5).
+  - "Routes    from the base: 5 lifts and 24 trails, all lead back".
+- In the game (1.5 h, 60 guests):
+  - 560 loops, each guest 6–17; counts conserved every tick; 0 forced descents.
+  - 626 lift choices, 188 trips by connector.
+  - Boardings: Lift 2 258, Lift 3 159 (was 113), Lift 5 203; Lifts 1 and 4 none (6.5 had 1 and 8).
+  - At Lift 2 with 400 in line, guests leave by Ridge Link ("Lift 3: ski Ridge Link 122 m · ~3 s wait ·
+    1147 m run (best of 4 lifts; here ~10 min)").
+- Known:
+  - With lines this short the summit express and the Meadow Double take nearly everyone, and the Starter
+    and Schoolhouse Doubles sit idle. The loop test now checks Lifts 2, 3 and 5 only; lift choice may need
+    variety or a novelty pull.
+  - Connectors look like any run on the map.
+  - Walks remain straight lines.
+  - The panel's "by connector" count has not been looked at in the editor.
+- `tools/verify.sh setup all`: EditMode 612/612, PlayMode 6/6, macOS build, 0 warnings.
 
 ### 6.5 · Estimate waits and choose alternatives — Verified (batch) · not yet looked at in the editor
 - Lift choice (D65): at the base and wherever a descent ends, a guest chooses the lift to queue for next among

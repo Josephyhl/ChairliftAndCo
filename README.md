@@ -34,7 +34,7 @@ Windows Build Support is not required until M14.
 4. Select `SimulationRoot` and press Play. The **Diagnostics** section of the Simulation Clock Driver
    inspector shows simulation time and tick count increasing (10 ticks per second at speed 1).
 5. For a ready-built ski area, open `Assets/_Project/Scenes/DemoResort.unity` and press Play: five lifts
-   and 21 trails build themselves on a demo map (see [docs/DEMO_RESORT.md](docs/DEMO_RESORT.md)).
+   and 24 trails (21 runs and 3 connectors between lifts) build themselves on a demo map (see [docs/DEMO_RESORT.md](docs/DEMO_RESORT.md)).
 
 ## Camera controls (Play Mode)
 

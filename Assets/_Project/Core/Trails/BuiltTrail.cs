@@ -121,6 +121,12 @@ namespace ChairliftCo.Core.Trails
         public TrailEnd Start { get; }
         public TrailEnd End { get; }
 
+        /// <summary>
+        /// A connector (Step 6.5a): it starts at a lift's bottom station and glides over to another lift (or joins a
+        /// trail) instead of coming down from a top station. Guests ski it to reach another lift, not as a run.
+        /// </summary>
+        public bool IsConnector => Start.Kind == TrailEndKind.Lift && !Start.IsUpperStation;
+
         /// <summary>Whether the trail is open to skiers: always false until lifts serve trails (M4–M6).</summary>
         public bool IsOpen => false;
 

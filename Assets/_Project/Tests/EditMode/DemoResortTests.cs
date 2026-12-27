@@ -168,12 +168,15 @@ namespace ChairliftCo.Tests.EditMode
             {
                 var trail = report.Trails[plan.Name];
                 Assert.AreEqual(plan.Level, trail.Difficulty.Level, plan.Name + " rating: " + trail.Difficulty);
-                AssertEnd(plan.Name + " start", plan.Start, trail.Start, byId, trailNames);
-                AssertEnd(plan.Name + " end", plan.End, trail.End, byId, trailNames);
+                AssertEnd(plan.Name + " start", plan.Start, trail.Start, byId, trailNames, start: true);
+                AssertEnd(plan.Name + " end", plan.End, trail.End, byId, trailNames, start: false);
+                Assert.AreEqual(plan.IsConnector, trail.IsConnector, plan.Name + " is a connector");
             }
 
-            // A small New England area: blue the most common, blacks short.
-            var levels = DemoResortPlan.Trails.GroupBy(t => t.Level).ToDictionary(g => g.Key, g => g.Count());
+            // A small New England area: blue the most common runs, blacks short; the connectors are green.
+            Assert.AreEqual(3, DemoResortPlan.Trails.Count(t => t.IsConnector));
+            Assert.IsTrue(DemoResortPlan.Trails.Where(t => t.IsConnector).All(t => t.Level == DifficultyLevel.Green), "connectors are easy");
+            var levels = DemoResortPlan.Trails.Where(t => !t.IsConnector).GroupBy(t => t.Level).ToDictionary(g => g.Key, g => g.Count());
             Assert.Greater(levels[DifficultyLevel.Blue], levels[DifficultyLevel.Green]);
             Assert.Greater(levels[DifficultyLevel.Green], levels[DifficultyLevel.Black]);
             Assert.IsFalse(levels.ContainsKey(DifficultyLevel.DoubleBlack));
@@ -192,10 +195,10 @@ namespace ChairliftCo.Tests.EditMode
             }
 
             foreach (var lift in _lifts.Lifts.Lifts)
-                Assert.IsTrue(all.Any(t => t.Start.Kind == TrailEndKind.Lift && t.Start.LiftId == lift.Id), byId[lift.Id] + " has a run from its top");
+                Assert.IsTrue(all.Any(t => t.Start.Kind == TrailEndKind.Lift && t.Start.IsUpperStation && t.Start.LiftId == lift.Id), byId[lift.Id] + " has a run from its top");
         }
 
-        static void AssertEnd(string what, DemoEnd planned, TrailEnd built, Dictionary<int, string> lifts, Dictionary<int, string> trails)
+        static void AssertEnd(string what, DemoEnd planned, TrailEnd built, Dictionary<int, string> lifts, Dictionary<int, string> trails, bool start)
         {
             if (planned.IsTrail)
             {
@@ -206,6 +209,7 @@ namespace ChairliftCo.Tests.EditMode
             {
                 Assert.AreEqual(TrailEndKind.Lift, built.Kind, what + " is at a lift");
                 Assert.AreEqual(planned.Name, lifts[built.LiftId], what);
+                Assert.AreEqual(start && !planned.AtBottom, built.IsUpperStation, what + (start && !planned.AtBottom ? " is at the top station" : " is at the bottom station"));
             }
         }
 

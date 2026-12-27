@@ -13,7 +13,7 @@ namespace ChairliftCo.Tests.EditMode
     {
         static readonly MapFrame Frame = MapFrame.Default;
 
-        static TerrainQuery Ramp()
+        internal static TerrainQuery Ramp()
         {
             double tan = Math.Tan(20 * Math.PI / 180);
             var field = new HeightField(Frame, 0f);
@@ -24,7 +24,7 @@ namespace ChairliftCo.Tests.EditMode
             return new TerrainQuery(field);
         }
 
-        static BuiltLift BuildLift(LiftNetwork lifts, MapPoint lower, MapPoint upper)
+        internal static BuiltLift BuildLift(LiftNetwork lifts, MapPoint lower, MapPoint upper)
         {
             var report = LiftPlacementCheck.Check(lower, upper, Ramp());
             Assert.IsFalse(report.HasErrors, string.Join("; ", report.Issues));

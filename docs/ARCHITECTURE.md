@@ -712,15 +712,16 @@ reference; every model, palette and interface stays original (design doc §1). R
   for each trail end on open terrain. Edges (`ResortEdge`): one `Lift` edge per lift, bottom to top; `Trail`
   pieces along each trail, top to bottom, from its start's node through its junctions (by distance) to its
   end's node, with `FromMeters`/`ToMeters` along the centerline; `Walk` edges both ways between the base and
-  every lift bottom within `BaseWalkMeters` (400 m) of the base pad or on it, and between stations of
-  different lifts within `StationWalkMeters` (60 m) not already joined through the base.
+  every lift bottom within `BaseWalkMeters` (100 m since Step 6.5a, D66; 400 m before) of the base pad or on
+  it, and between stations of different lifts within `StationWalkMeters` (60 m) not already joined through
+  the base. A connector trail (Step 6.5a) starts at a lift's bottom-station node instead of a top.
 - A junction at a trail's very start or end is that end's own node, so chains of forks at a start resolve to
   one place and no piece has zero length. Trails meet only through `TrailEnd` junctions: two trails that
   merely cross share no node, so no route turns from one to the other.
 - Built in a stable order (base, lifts by id, junctions by trail id and distance, then end nodes), so the same
   resort gives the same graph. `OutOf`/`Into` per node, `LiftBottom`/`LiftTop(liftId)`, `PiecesOf(trailId)`,
-  `SummaryLine()` ("Network   29 places · 5 lifts up · 39 trail pieces · 10 walks · 0 open ends" on the
-  demo). The panel shows that line, rebuilding the graph only when trail or lift counts or next ids change.
+  `SummaryLine()` ("Network   29 places · 5 lifts up · 43 trail pieces · 6 walks · 0 open ends" on the
+  demo since its connectors, Step 6.5a). The panel shows that line, rebuilding the graph only when trail or lift counts or next ids change.
 - Reach and routes (Step 6.3, D63, `Core/Routing/ResortRoutes.cs`): `ResortReach.Of(graph, start, goal,
   allowed)` (`FromBase` for a visit) spreads forward from the start and backward from the goal over the edges
   the filter allows; `Reaches(node)`, `Returns(node)`, `Stranded()` (reachable, no way back). `Issues(trails,
@@ -729,7 +730,7 @@ reference; every model, palette and interface stays original (design doc §1). R
   "ends at the Starter top station, which has no lift", "joins Birch Run, which leads nowhere back", "has no
   run from its top station", "has no way back to the base from its top". A lift or trail the filter leaves
   out (closed, too hard) is not reported itself, only what it cuts off. `SummaryLine` gives "Routes    from
-  the base: 5 lifts and 21 trails, all lead back" or "Routes    1 cut off: Lift 5 has no run from its top
+  the base: 5 lifts and 24 trails, all lead back" or "Routes    1 cut off: Lift 5 has no run from its top
   station" (panel, under the network line, with open lifts only).
 - `ResortPaths.Shortest(graph, from, to, allowed, cost)`: Dijkstra, cost in meters unless given (negative costs
   refused), ties by node index, null when there is no route; `ResortPath.Describe` reads "walk to Lift 2
@@ -784,20 +785,48 @@ reference; every model, palette and interface stays original (design doc §1). R
   of those and the choice is `Impatient` (a deduction for 6.7). `LiftChoice` keeps every option (rate, round
   seconds, best way down or rejection), `Here` (the lift at the decision point) and `Describe()`: "Lift 2:
   walk 337 m · ~3 s wait · 2263 m run (best of 5 lifts; here ~10 min)" or "nowhere to go: Lift 1 closed; …".
-- `LiftWalks.From(graph, from)`: the shortest walk over `Walk` edges to every lift bottom reachable on foot,
-  by lift id. Walking speed 1.3 m/s.
-- `GuestTraffic.ChooseLift(guest, from, dropOff)` builds the candidates — every lift whose bottom the guest can
-  walk to (walks cached per graph), with `HeadingTo(lift, walkSeconds)`: guests skiing a descent that ends
-  there or walking there who arrive within the walk at their current speed — and chooses without changing
-  anything; `GuestHistory.Record(LiftChoice)` counts lift choices, choices that left the lift here, impatient
-  choices and meters walked. A chosen lift elsewhere is reached on a straight-line walk through the walk's
-  places (the base pad's center, other stations) to its entry anchor, moved like a descent at walking speed
-  without turns. Without walks from the base (no starter pad), arrivals are dropped off at the lift they
-  choose. Panel: "Waits     Lift 1 ~45 s (12 in line) · Lift 2 ~3 s · …" (a guest joining now) and "Lift picks
-  595 · 154 for another lift · 0 over patience · 12 walking · last: guest 44 (advanced, patience 5 min) Lift 2:
-  walk 337 m · ~3 s wait · 2263 m run (best of 5 lifts; here ~3 s)".
+- How a guest gets to a lift's queue is a `LiftApproach` (Step 6.5a replaced the 6.5 walks): see "Connector
+  trails" below. Walking speed 1.3 m/s.
+- `GuestTraffic.ChooseLift(guest, from, dropOff)` builds the candidates — every lift the guest can get to on
+  foot or along connectors it can ski (`ApproachesFrom`, cached per graph and skill), with
+  `HeadingTo(lift, approachSeconds)`: guests skiing a descent that ends there or on their way there who arrive
+  first at their current speed — and chooses without changing anything; `GuestHistory.Record(LiftChoice)`
+  counts lift choices, choices that left the lift here, impatient choices and meters walked. A chosen lift
+  elsewhere is reached by a trip of walk and ski legs (below). Without walks from the base (no starter pad),
+  arrivals are dropped off at the lift they choose. Panel: "Waits     Lift 1 ~45 s (12 in line) · Lift 2 ~3 s · …" (a guest joining now) and "Lift picks
+  626 · 140 for another lift · 0 over patience · 3 walking · 188 by connector · last: guest 44 (advanced,
+  patience 5 min) Lift 2: walk 158 m, ski Express Link 112 m · ~3 s wait · 2263 m run (best of 5 lifts)".
 - Not yet: closures that empty a queue (6.8), needs (6.6), and waits measured from the queue history next to
   the estimates (11.5).
+
+### Connector trails (Step 6.5a, owner 2026-12-27: `Core/Trails/BuiltTrail.cs`, `Core/Routing/LiftChoice.cs`, `Runtime/Guests/GuestTraffic.cs`)
+- D66: a trail may start at a lift's bottom station: the trail tool resolves a draft's first point within
+  15 m of a bottom-station footprint (and of no top station) to that station, and `BuiltTrail.IsConnector` is
+  true for such a trail. It is built, rated, priced and named like any trail, runs one way downhill, and must
+  end at a different lift's bottom station or on another trail ("a connector leads to another lift — end it
+  at a different lift's bottom station" otherwise). In the graph it is a trail edge out of the bottom-station
+  node. Automatic base walks now reach only lift bottoms within 100 m of the base pad (station walks stay at
+  60 m), so lifts farther out need a connector, as at a real base area.
+- `LiftApproaches.From(graph, from, trails, skill)`: for every lift bottom, the quickest way from `from` without
+  riding, over walk edges (1.3 m/s) and trail pieces the skill may ski (`SkillComfort.CanSki`) at
+  `LiftChooser.SkiSpeed(skill, trail)`: by the trail's average pitch, the skill's slowest (skating) speed on a
+  flat connector, rising like `GuestPace.TargetSpeed` toward 0.9 of its top speed; the planning speed without
+  a profile. `LiftApproach`: the path, meters walked and skied,
+  ski seconds, `Seconds`, trail ids and a note ("walk 158 m, ski Express Link 112 m"; null when the guest is
+  at the lift). A lift whose bottom is `from` has a way with no edges.
+- `LiftCandidate` takes the approach's path, ski seconds and note: `ApproachSeconds` = walk + ski seconds is
+  the time to the queue in the wait estimate and the round time; `Describe` uses the note ("Lift 3: ski
+  Ridge Link 122 m · ~3 s wait · 1147 m run (…)").
+- Trips (`GuestTraffic`): the chosen approach becomes legs, each run of walk edges one straight-line walk
+  (state Walking, 1.3 m/s, no turns) and each run of trail edges one route along those trails built like a
+  descent (`GuestDescents.LegsOf`/`RouteThrough`, state Skiing, the guest's own turns and pace); the last leg
+  ends at the lift's entry anchor, legs under 1 m are skipped. The guest joins the queue after the last leg
+  (or chooses again from that bottom station if the lift stopped boarding or was removed); a connector leg
+  is not a run (`CompletedRuns`, `RunsOn` unchanged). Removing a connector stops the trips that ski it and
+  returns those guests to the expected pool. `TripCount`, `WalkingCount`, `TripTo(route)`, `IsWalk(route)`,
+  `ConnectorTrips`.
+- Not yet: connectors drawn differently from runs on the map or the signs, walking paths (7.3), and choosing
+  a connector by preference rather than time.
 
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
@@ -825,8 +854,9 @@ reference; every model, palette and interface stays original (design doc §1). R
   and backdrop hill blended by soft minimum/maximum, plus gullies and detail from value noise; then scaled
   to the two elevations and leveled with `LevelPad` (starter station at map east 1,240 m). IEEE-exact
   like the seeded generator.
-- `DemoResortPlan`: the lift and trail tables (5 lifts by preset and terminal points; 21 trails by name,
-  expected rating, width, centerline points and expected ends: lift station or another trail).
+- `DemoResortPlan`: the lift and trail tables (5 lifts by preset and terminal points; 21 runs and 3
+  connectors by name, expected rating, width, centerline points and expected ends: lift station — top,
+  bottom, or a connector's starting bottom station (`DemoEnd.LiftBottom`) — or another trail).
 - `DemoResortBuilder` (MonoBehaviour, linked to the terrain and both construction tools): on the first
   frame the terrain shows the demo map, builds every lift, then every trail, through the tools' own
   proposal/draft and confirm paths (trail ends on other trails go through `SnapToJunction`), with sandbox
@@ -883,7 +913,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | `Assets/Scenes/SampleScene.unity` (template) | Still the only scene in Build Settings | When the bootstrap scene becomes the build entry point |
 | `MapFrame.Default` and `MountainSettings` defaults in code; seed on `TerrainView` | An authored map configuration asset | When the map size or seed must be chosen outside code (new-game setup) |
 | Expected guests appear at the base one at a time (spacing ÷ open lifts), choose a lift and never leave | Arrivals in time bands, parking and tickets, departures | M6 (6.8) and M7 |
-| Walks between lifts as straight lines through the base pad's center and station centers, drawn as the skiing figure at 1.3 m/s | Walking paths and a walking pose | M7 (7.3 walking paths), art polish (D29) |
+| Walks between lifts as straight lines through the base pad's center and station centers, drawn as the skiing figure at 1.3 m/s; base walks reach lift bottoms within 100 m of the pad | Walking paths and a walking pose | M7 (7.3 walking paths), art polish (D29) |
 | Run and lift choices weigh difficulty, novelty, length, walks and waits, not needs | Choices by hunger, fatigue and spending intent | M6 (6.6), M7 |
 | Riders drawn as the lift's placeholder rider meshes | Each guest's own seated figure and jacket | Art polish (D29) |
 | Demo resort map and `DemoResortBuilder` (Step 5.6a) | A saved resort to load for tests and demos | Kept as a demo fixture; the builder can give way to loading a saved game once saving exists (M10) |
@@ -957,6 +987,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D63 | 2026-12-27 | Reachability is two sweeps over the allowed edges, forward from the start and backward from the goal; a lift or trail is cut off when its start is unreachable or its end does not lead back, and is reported with the place where guests would be stranded; filtered-out lifts and trails are not reported themselves; shortest routes use Dijkstra over meters with ties by node index | Two sweeps answer every "can a guest get there and back" question for one filter in linear time, so skill groups and closures are checked the same way; naming the exit and the reason tells the player what to build; reporting a closed lift or a black run for beginners would flood the list with intended exclusions; meters are a stand-in for travel time until run choice (6.4) and waits (6.5) supply costs |
 | D64 | 2026-12-27 | Run choice: every way down from a lift top to a lift bottom or the base is an option; options with a run above the guest's skill (green, blue, black, any) are rejected; the rest score length-weighted liking of their difficulties + 0.6 × variety × the share not yet skied today + 0.3 × a seeded draw per guest and decision; with nothing suitable the easiest way is taken and marked forced; arrivals send a guest only up a lift with a way down they can ski. Replaces D60 | Judging the whole way down, not the first trail, is what rejects a blue that ends in a black; the liking table makes beginners keep to green, intermediates favour blue and experts black, and variety times novelty makes enthusiasts spread over runs while loyal guests repeat favourites; the draw keeps similar guests from all taking the same run; forcing the easiest way rather than stranding keeps every guest accounted for and gives 6.7 a reason to deduct; filtering at arrival keeps forced descents at 0 on the demo |
 | D65 | 2026-12-27 | Lift choice: at the base and wherever a descent ends, the guest chooses among every lift whose bottom it can walk to; waits are estimated from the line and those heading there first, less the chairs passing during the walk; lifts closed, without a way down the guest can ski, or with a wait beyond its patience are rejected (unless every line is too long); the rest are compared by the best way down's appeal × meters over walk + wait + ride + descent time, times 1 + 0.1 × a seeded draw; arrivals appear at the base and walk to their lift | A rate per round puts walks, waits, ride speed and run length on one scale, so the same rule moves guests from a crowded lift to an empty one, to a fast lift worth a walk and to new runs, without hand-tuned weights between minutes and liking; patience (6.1) becomes a hard limit with a reason the inspector can show; counting only guests who get there first keeps the estimate honest for a guest who must walk; choosing at each bottom replaced "queue for the lift you skied to", which let guests drift onto small lifts whose runs return to themselves |
+| D66 | 2026-12-27 | Connector trails (owner, Step 6.5a): a trail may start at a lift's bottom station and glide one way down to another lift's bottom (or onto a trail); it is a trail in every other respect. Base walks shrink from 400 m to 100 m of the pad; guests reach a lift by the quickest mix of walks and the connectors their skill allows, timed at their pace on each connector's pitch, and travel there leg by leg (walking, then skiing) | The owner asked for links between lifts that guests ski rather than long automatic walks; making them ordinary trails reuses drawing, rating, cost, signs and the graph, so a player links lifts with the tool they already know; one way downhill keeps every trail a descent; walking only beside the base makes the base-area layout a design decision; timing connectors like skiing (not walking) is what makes a far lift worth choosing |
 
 ## Package dependencies
 

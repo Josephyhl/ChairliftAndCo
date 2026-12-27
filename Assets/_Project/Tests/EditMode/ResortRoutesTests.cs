@@ -99,7 +99,7 @@ namespace ChairliftCo.Tests.EditMode
             var all = ResortReach.FromBase(g, open);
             CollectionAssert.IsEmpty(all.Issues(trails, lifts));
             CollectionAssert.IsEmpty(all.Stranded());
-            Assert.AreEqual("Routes    from the base: 5 lifts and 21 trails, all lead back", all.SummaryLine(trails, lifts));
+            Assert.AreEqual("Routes    from the base: 5 lifts and 24 trails, all lead back", all.SummaryLine(trails, lifts));
             foreach (var t in trails.Trails)
             {
                 var pieces = g.PiecesOf(t.Id);
@@ -111,7 +111,9 @@ namespace ChairliftCo.Tests.EditMode
             }
 
             var up = ResortPaths.Shortest(g, g.Base, g.LiftTop(2), open);
-            Assert.AreEqual("walk to Lift 2 bottom station → ride Lift 2", up.Describe(trails));
+            // The Summit Express stands too far from the base to walk to: guests walk to the Schoolhouse Double and
+            // glide down the Express Link connector (Step 6.5a).
+            Assert.AreEqual("walk to Lift 4 bottom station → ski Express Link → ride Lift 2", up.Describe(trails));
             var down = ResortPaths.Shortest(g, g.LiftTop(2), g.Base, open);
             StringAssert.EndsWith("walk to Base", down.Describe(trails));
             Assert.AreEqual(down.Edges.Select(e => e.Index), ResortPaths.Shortest(g, g.LiftTop(2), g.Base, open).Edges.Select(e => e.Index), "the same route every time");
@@ -134,7 +136,7 @@ namespace ChairliftCo.Tests.EditMode
             var closed = ResortReach.FromBase(g, noSummit).Issues(trails, lifts);
             foreach (var i in closed) TestContext.WriteLine("summit closed: " + i.Kind + ": " + i);
             Assert.IsFalse(closed.Any(i => i.LiftId == 2));
-            foreach (var t in trails.Trails.Where(t => t.Start.Kind == TrailEndKind.Lift && t.Start.LiftId == 2))
+            foreach (var t in trails.Trails.Where(t => t.Start.Kind == TrailEndKind.Lift && t.Start.IsUpperStation && t.Start.LiftId == 2))
                 Assert.AreEqual(RouteIssueKind.Unreachable, closed.Single(i => i.TrailId == t.Id).Kind, t.Name);
             Assert.IsTrue(closed.All(i => i.Kind == RouteIssueKind.Unreachable), "closing a lift strands nobody already below it");
 

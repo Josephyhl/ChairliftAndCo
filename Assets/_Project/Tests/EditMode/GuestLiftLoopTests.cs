@@ -85,8 +85,9 @@ namespace ChairliftCo.Tests.EditMode
             }
 
             TestContext.WriteLine(string.Join("; ", ends.OrderBy(e => e.Key).Select(e => $"{e.Key} ×{e.Value}")));
-            var missing = trails.Trails.Where(t => !used.Contains(t.Id)).Select(t => t.Name).ToList();
-            Assert.IsEmpty(missing, "every trail is skied by some descent");
+            var missing = trails.Trails.Where(t => !t.IsConnector && !used.Contains(t.Id)).Select(t => t.Name).ToList();
+            Assert.IsEmpty(missing, "every run is skied by some descent");
+            Assert.IsFalse(trails.Trails.Any(t => t.IsConnector && used.Contains(t.Id)), "descents ski runs from a top; connectors are skied on the way to a lift");
             Assert.Greater(ends.Count, lifts.Count, "descents from a lift end at different lifts");
         }
 
@@ -123,7 +124,7 @@ namespace ChairliftCo.Tests.EditMode
                 Assert.AreEqual(roster.CountIn(GuestState.Queueing), queued, $"tick {t}: queueing = in the lift queues");
                 Assert.AreEqual(roster.CountIn(GuestState.Riding), riding, $"tick {t}: riding = on chairs");
                 Assert.AreEqual(roster.CountIn(GuestState.Walking), traffic.WalkingCount, $"tick {t}: walking = on a walk to a lift");
-                Assert.AreEqual(roster.CountIn(GuestState.Skiing) + traffic.WalkingCount, traffic.Movement.MovingCount, $"tick {t}: skiing + walking = moving");
+                Assert.AreEqual(roster.CountIn(GuestState.Skiing) + traffic.WalkingCount, traffic.Movement.MovingCount, $"tick {t}: skiing (runs and connectors) + walking = moving");
                 maxWalking = Mathf.Max(maxWalking, traffic.WalkingCount);
                 Assert.AreEqual(roster.Count, roster.CountIn(GuestState.Expected) + queued + riding + traffic.Movement.MovingCount, $"tick {t}: every guest in one place");
                 maxQueue = Mathf.Max(maxQueue, queued);
@@ -154,14 +155,19 @@ namespace ChairliftCo.Tests.EditMode
             // Step 6.5 in the game: every queue join followed a lift choice, and some guests left a lift for another.
             Assert.AreEqual(traffic.LiftChoices, roster.Guests.Sum(g => g.History.LiftChoices));
             Assert.AreEqual(traffic.LeftForAnotherLift, roster.Guests.Sum(g => g.History.LeftForAnotherLift));
-            Assert.AreEqual(roster.Count + traffic.CompletedLoops + traffic.WalkingCount, traffic.LiftChoices, "one choice per arrival and per descent (those walking chose but have not joined yet)");
+            Assert.AreEqual(roster.Count + traffic.CompletedLoops + traffic.TripCount, traffic.LiftChoices, "one choice per arrival and per descent (those on their way chose but have not joined yet)");
+            Assert.Greater(traffic.ConnectorTrips, 0, "guests ski the connectors to the lifts too far to walk to (Step 6.5a)");
             Assert.Greater(traffic.LeftForAnotherLift, 0, "guests walk on from where a descent ends to another lift");
             TestContext.WriteLine(traffic.WaitLine());
             TestContext.WriteLine(traffic.LiftChoiceLine());
             StringAssert.StartsWith("Waits     ", traffic.WaitLine());
             StringAssert.StartsWith("Lift picks ", traffic.LiftChoiceLine());
             Assert.GreaterOrEqual(loops.Min(), 3, "every guest completed at least three loops");
-            foreach (var lift in lifts) Assert.Greater(lift.Operation.Queue.TotalBoarded, 0, $"{lift.Name} carried guests");
+            // With short lines the summit express draws the intermediates and the Meadow Double the beginners; the
+            // West Ridge Quad, out of walking reach of the base, is fed by the Ridge Link connector and the runs that
+            // end there (Step 6.5a). The Starter and Schoolhouse Doubles may sit idle at this crowd.
+            foreach (string name in new[] { "Lift 2", "Lift 3", "Lift 5" })
+                Assert.Greater(lifts.Single(l => l.Name == name).Operation.Queue.TotalBoarded, 0, $"{name} carried guests");
             StringAssert.StartsWith("Lifts     ", traffic.LiftStatusLine());
 
             // Drawn: skiing and queueing guests as figures (riders sit on the chairs as the lift's rider meshes).
@@ -200,7 +206,7 @@ namespace ChairliftCo.Tests.EditMode
                         if (op.GuestOnSeat(c, s) > 0) Put(op.GuestOnSeat(c, s), $"{lift.Name} chair {c} seat {s}");
                 }
 
-                foreach (var p in traffic.Movement.Moving) Put(p.GuestId, traffic.WalkingTo(p.Route) != null ? "walking" : "skiing");
+                foreach (var p in traffic.Movement.Moving) Put(p.GuestId, traffic.TripTo(p.Route) != null ? "on the way to a lift" : "skiing");
             }
         }
 

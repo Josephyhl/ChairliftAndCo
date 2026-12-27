@@ -81,18 +81,41 @@ namespace ChairliftCo.Core.Guests
         {
             if (lift == null) throw new ArgumentNullException(nameof(lift));
             if (option == null || option.Pieces.Count == 0 || trails == null) return null;
+            var legs = LegsOf(option.Pieces, trails);
+            if (legs == null) return null;
+            var toLift = option.Destination.Kind == ResortNodeKind.LiftBottom ? lifts?.Find(option.Destination.LiftId) : null;
+            var head = new List<MapPoint>();
+            var upper = lift.Report.UpperStation;
+            if (upper.HasValue)
+            {
+                var unload = upper.Value.Find(StationAnchorKind.Unload);
+                var exit = upper.Value.Find(StationAnchorKind.Exit);
+                if (unload.HasValue) head.Add(unload.Value.Point);
+                if (exit.HasValue) head.Add(exit.Value.Point);
+            }
+
+            return new GuestDescent(lift, legs, toLift, RouteThrough(head, legs, EntryOf(toLift), terrain));
+        }
+
+        /// <summary>
+        /// Trail pieces joined into legs, one per stretch of a trail skied without a break (Steps 6.4, 6.5a); null when
+        /// there are no pieces or a piece's trail is gone.
+        /// </summary>
+        public static List<DescentLeg> LegsOf(IReadOnlyList<ResortEdge> pieces, TrailNetwork trails)
+        {
+            if (pieces == null || pieces.Count == 0 || trails == null) return null;
             var legs = new List<DescentLeg>();
             int i = 0;
-            while (i < option.Pieces.Count)
+            while (i < pieces.Count)
             {
-                var first = option.Pieces[i];
+                var first = pieces[i];
                 var trail = trails.Find(first.TrailId);
                 if (trail == null) return null;
                 double to = first.ToMeters;
                 int j = i + 1;
-                while (j < option.Pieces.Count && option.Pieces[j].TrailId == first.TrailId && Math.Abs(option.Pieces[j].FromMeters - to) < 1e-6)
+                while (j < pieces.Count && pieces[j].TrailId == first.TrailId && Math.Abs(pieces[j].FromMeters - to) < 1e-6)
                 {
-                    to = option.Pieces[j].ToMeters;
+                    to = pieces[j].ToMeters;
                     j++;
                 }
 
@@ -100,36 +123,41 @@ namespace ChairliftCo.Core.Guests
                 i = j;
             }
 
-            var toLift = option.Destination.Kind == ResortNodeKind.LiftBottom ? lifts?.Find(option.Destination.LiftId) : null;
-            return new GuestDescent(lift, legs, toLift, BuildRoute(lift, legs, toLift, terrain));
+            return legs;
         }
 
-        static GuestRoute BuildRoute(BuiltLift lift, List<DescentLeg> legs, BuiltLift toLift, TerrainQuery terrain)
+        /// <summary>A lift's queue entry anchor (its lower station's center without one), or null without a lift.</summary>
+        public static MapPoint? EntryOf(BuiltLift lift)
+        {
+            if (lift == null) return null;
+            var entry = lift.Report.LowerStation?.Find(StationAnchorKind.Entry);
+            return entry.HasValue ? entry.Value.Point : lift.Lower.Center;
+        }
+
+        /// <summary>
+        /// One polyline from <paramref name="head"/> through each leg's stretch of centerline to <paramref name="tail"/>,
+        /// with the ground elevation at every point (with <paramref name="terrain"/>); turns are bounded by the narrowest
+        /// trail. Null when it has fewer than two distinct points.
+        /// </summary>
+        public static GuestRoute RouteThrough(IReadOnlyList<MapPoint> head, IReadOnlyList<DescentLeg> legs, MapPoint? tail, TerrainQuery terrain)
         {
             var points = new List<MapPoint>();
-            var upper = lift.Report.UpperStation;
-            if (upper.HasValue)
-            {
-                var unload = upper.Value.Find(StationAnchorKind.Unload);
-                var exit = upper.Value.Find(StationAnchorKind.Exit);
-                if (unload.HasValue) points.Add(unload.Value.Point);
-                if (exit.HasValue) points.Add(exit.Value.Point);
-            }
-
+            if (head != null) points.AddRange(head);
             double width = double.PositiveInfinity;
-            foreach (var leg in legs)
+            if (legs != null)
             {
-                AppendPiece(leg.Trail.Centerline, leg.FromMeters, leg.ToMeters, points);
-                width = Math.Min(width, leg.Trail.WidthMeters);
+                foreach (var leg in legs)
+                {
+                    AppendPiece(leg.Trail.Centerline, leg.FromMeters, leg.ToMeters, points);
+                    width = Math.Min(width, leg.Trail.WidthMeters);
+                }
             }
 
-            var lower = toLift?.Report.LowerStation;
-            if (lower.HasValue)
-            {
-                var entry = lower.Value.Find(StationAnchorKind.Entry);
-                if (entry.HasValue) points.Add(entry.Value.Point);
-            }
-
+            if (tail.HasValue) points.Add(tail.Value);
+            int distinct = 0;
+            for (int i = 0; i < points.Count && distinct < 2; i++)
+                if (i == 0 || Math.Abs(points[i].East - points[0].East) + Math.Abs(points[i].North - points[0].North) > 1e-9) distinct++;
+            if (distinct < 2) return null;
             double[] heights = null;
             if (terrain != null)
             {
@@ -137,7 +165,7 @@ namespace ChairliftCo.Core.Guests
                 for (int i = 0; i < heights.Length; i++) heights[i] = terrain.HeightAt(points[i]);
             }
 
-            return new GuestRoute(points, legs.Count > 0 ? legs[0].Trail.Id : 0, double.IsInfinity(width) ? 0.0 : width, heights);
+            return new GuestRoute(points, legs != null && legs.Count > 0 ? legs[0].Trail.Id : 0, double.IsInfinity(width) ? 0.0 : width, heights);
         }
 
         /// <summary>The part of <paramref name="line"/> between two distances along it, with interpolated ends.</summary>

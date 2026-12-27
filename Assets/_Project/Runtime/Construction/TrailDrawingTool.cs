@@ -496,6 +496,11 @@ namespace ChairliftCo.Runtime.Construction
             if (metrics.VerticalDropMeters <= 0.0) return "it ends higher than it starts — draw it downhill";
             var site = TrailSiteCheck.Check(path.Points, _forest != null ? _forest.Exclusions : null);
             if (site.Blocker != null) return "it " + site.Blocker;
+            var from = DraftEnd(true);
+            var to = DraftEnd(false);
+            if (from.HasValue && to.HasValue && from.Value.Kind == TrailEndKind.Lift && !from.Value.IsUpperStation
+                && to.Value.Kind == TrailEndKind.Lift && to.Value.LiftId == from.Value.LiftId)
+                return "a connector leads to another lift — end it at a different lift's bottom station";
             string name = _network.NameProblem(EffectiveDraftName);
             if (name != null) return name;
             var quote = Quote;
@@ -512,9 +517,12 @@ namespace ChairliftCo.Runtime.Construction
             var point = start ? Draft.Points[0] : Draft.Points[Draft.Count - 1];
             if (_network.TryFindJunction(point, out var junction) && Distance(junction.Point, point) <= JunctionToleranceMeters) return junction;
             var end = start ? path.Points[0] : path.Points[path.Points.Count - 1];
-            // A run starts at a lift's top station (riders unload there) and ends at a lift's bottom station.
+            // A run starts at a lift's top station (riders unload there) and ends at a lift's bottom station; a
+            // connector (Step 6.5a) starts at a lift's bottom station and glides down to another lift's bottom.
             var lift = LiftStationReach.Find(Lifts, point, upper: start);
             if (lift != null) return TrailEnd.AtLift(lift.Id, start, LiftStationReach.StationName(lift, start), end);
+            var bottom = start ? LiftStationReach.Find(Lifts, point, upper: false) : null;
+            if (bottom != null) return TrailEnd.AtLift(bottom.Id, false, LiftStationReach.StationName(bottom, false), end);
             var site = TrailSiteCheck.Check(path.Points, _forest != null ? _forest.Exclusions : null);
             string station = start ? site.StartsAt : site.EndsAt;
             return station != null ? TrailEnd.AtStation(station, end) : TrailEnd.Open(end);

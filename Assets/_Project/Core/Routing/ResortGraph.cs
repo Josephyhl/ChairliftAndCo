@@ -121,9 +121,10 @@ namespace ChairliftCo.Core.Routing
     {
         /// <summary>
         /// A lift bottom station whose center lies within this distance of the base pad is reached on foot from the
-        /// base (and back): a base area spans a few hundred meters of lodge, lot and lift mazes (D62).
+        /// base (and back): only lifts right beside it (owner, Step 6.5a, D66; 400 m in D62). Lifts further away are
+        /// linked by connector trails the player builds.
         /// </summary>
-        public double BaseWalkMeters { get; set; } = 400.0;
+        public double BaseWalkMeters { get; set; } = 100.0;
 
         /// <summary>Two lift stations (not via the base) whose centers lie within this distance are joined on foot both ways.</summary>
         public double StationWalkMeters { get; set; } = 60.0;
@@ -137,7 +138,8 @@ namespace ChairliftCo.Core.Routing
 
     /// <summary>
     /// The resort as directed edges (Step 6.2, D62): lifts go up from their bottom to their top station,
-    /// trails go down in pieces between the places where other trails fork off or merge in, and walks join
+    /// trails go down in pieces between the places where other trails fork off or merge in (connectors, from a
+    /// lift's bottom station, included: Step 6.5a), and walks join
     /// the base with the lift bottoms beside it and nearby stations with each other. Trails meet only where
     /// one starts or ends on another (a junction the player made); two trails that merely cross share no node,
     /// so no route turns from one to the other. Built in a stable order (base, lifts by id, trails by id and
