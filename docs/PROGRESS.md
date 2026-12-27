@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M5 Steps 5.7–5.9 and the M5 gate (batch)
-- **Milestone:** M6 · Decisions and routing — Not started (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 6.1 — Define guest profiles (owner, 2026-12-27: guest movement is not the focus; 5.7–5.9 kept minimal, the 5.10 trials moved to M13)
+- **Last verified step:** M6 Step 6.1 — Define guest profiles (batch)
+- **Milestone:** M6 · Decisions and routing — In progress (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Next assignment:** Step 6.2 — Build directed connections (owner, 2026-12-27: guest movement is not the focus; the 5.10 trials moved to M13)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -87,6 +87,39 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 6.1 · Define guest profiles — Verified (batch) · not yet looked at in the editor
+- Four profiles replace the 5.1 fixture shares (D61): first-timers, day visitors, passholders and
+  enthusiasts, each with skill weights, snowboard, season pass and own-gear shares, a budget range, patience
+  and variety (table in ARCHITECTURE, "Guest roster"). The profile is drawn first from each guest's own
+  sequence, so guests still do not depend on how the roster grew.
+- Acceptance (inspect skill and budget distributions): `GuestProfileTests` over 20,000 guests on the default
+  seed — each profile's share within 1.5 points of its weight; within each profile the skill shares within
+  3 points of its weights (no expert first-timers, no beginner enthusiasts), snowboard, pass and own-gear
+  shares within 3 points; budgets whole $5 inside the bounds with the mean at the middle and 70–90 % within
+  a quarter of the range of it (triangular; even would give 50 %); patience and variety inside their
+  ranges. The resort mix: 24/36/28/12 % beginner to expert (±2); over 65 % of beginners are first-timers,
+  over 90 % of first-timers rent and none hold a pass; experts' variety exceeds beginners' by over 0.4;
+  every passholder has money to spend and some rent; day-ticket guests have over $40 more to spend.
+- Distribution on the default seed, 20,000 guests (`GuestMix.Table()`):
+
+  | Profile | Guests | Beginner | Intermediate | Advanced | Expert |
+  |---|---|---|---|---|---|
+  | First-timers | 4,014 | 3,429 | 585 | 0 | 0 |
+  | Day visitors | 7,088 | 1,096 | 3,885 | 1,762 | 345 |
+  | Passholders | 5,876 | 310 | 2,331 | 2,340 | 895 |
+  | Enthusiasts | 3,022 | 0 | 322 | 1,469 | 1,231 |
+  | All | 20,000 | 4,835 | 7,123 | 5,571 | 2,471 |
+
+  Budgets: median $105, middle half $40–$125, $10–$180; 5,824 under $50, 2,794 $50–99, 10,000 $100–149,
+  1,382 $150+; 7,403 season passes, 7,445 renting; mean patience 465 s, mean variety 0.41.
+- The panel's 100-guest roster shows "Profiles  25 first-timers · 39 day visitors · 25 passholders · 11
+  enthusiasts", the skill mix, "Budget    median $105 · middle half $50–$130 · $20–$170 · 35 passes · 42
+  renting" and "Budgets   24 under $50 · 19 $50–99 · 47 $100–149 · 10 $150+"; exact lines are checked on a
+  fixed one-profile set. Invalid settings are refused (no profiles, a kind twice, negative or zero weights,
+  shares outside 0–1, min above max).
+- Guests differ from 5.1–5.9 on the same seed (profiles change the draws); the movement and lift loop tests
+  still pass. Not yet used by any decision: runs (6.4), waits (6.5) and spending (6.6, M7) read them later.
 
 ### 5.7–5.9 · Queue, board and ride, unload and descend — Verified (batch) · not yet looked at in the editor
 - Kept minimal as the owner asked. 5.7 acceptance (first-in order): `LiftQueueTests` — the queue is first in,

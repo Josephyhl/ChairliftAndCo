@@ -104,11 +104,11 @@ Milestone status: **Verified** (gate checked 2026-12-27 in batch, see PROGRESS.m
 
 ## M6 · Decisions and routing
 
-Milestone status: **Planned** · estimate 8–15 h
+Milestone status: **In progress** · estimate 8–15 h
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
-| 6.1 | Define guest profiles | Planned |  |
+| 6.1 | Define guest profiles | Verified | `git log --grep 'Step 6.1'` |
 | 6.2 | Build directed connections | Planned |  |
 | 6.3 | Find reachable paths | Planned |  |
 | 6.4 | Select suitable runs | Planned |  |

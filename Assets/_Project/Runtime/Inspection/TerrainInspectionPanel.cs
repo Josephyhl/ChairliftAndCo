@@ -320,7 +320,14 @@ namespace ChairliftCo.Runtime.Inspection
             {
                 var roster = guests.Roster;
                 GUILayout.Label(roster.SummaryLine(), _style);
-                if (roster.Count > 0) GUILayout.Label(roster.MixLine(), _style);
+                if (roster.Count > 0)
+                {
+                    var mix = roster.Mix();
+                    GUILayout.Label(mix.ProfileLine(), _style);
+                    GUILayout.Label(roster.MixLine(), _style);
+                    GUILayout.Label(mix.BudgetLine(), _style);
+                    GUILayout.Label(mix.BudgetBandsLine(), _style);
+                }
             }
 
             if (traffic != null)

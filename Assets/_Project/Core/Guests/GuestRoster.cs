@@ -5,7 +5,7 @@ using ChairliftCo.Core.Randomness;
 
 namespace ChairliftCo.Core.Guests
 {
-    /// <summary>How well a guest skis or rides; maps to the run difficulties they are comfortable on (M6).</summary>
+    /// <summary>How well a guest skis or rides; maps to the run difficulties they are comfortable on (Step 6.4).</summary>
     public enum GuestSkill
     {
         Beginner,
@@ -37,22 +37,52 @@ namespace ChairliftCo.Core.Guests
         Departed,
     }
 
-    /// <summary>One guest: a stable id and the attributes drawn for it from the seed.</summary>
+    /// <summary>
+    /// One guest: a stable id and the attributes drawn for it from the seed and its profile (Step 6.1). Hunger,
+    /// energy and the visit history change during the day and arrive with Steps 6.4–6.7.
+    /// </summary>
     public sealed class Guest
     {
-        internal Guest(int id, GuestSkill skill, GuestEquipment equipment, int jacket)
+        internal Guest(int id, GuestProfileKind profile, GuestSkill skill, GuestEquipment equipment, GuestAdmission admission,
+            bool ownsGear, long budget, double patienceSeconds, double variety, int jacket)
         {
             Id = id;
+            Profile = profile;
             Skill = skill;
             Equipment = equipment;
+            Admission = admission;
+            OwnsGear = ownsGear;
+            Budget = budget;
+            PatienceSeconds = patienceSeconds;
+            Variety = variety;
             Jacket = jacket;
         }
 
         /// <summary>Unique within the roster, from 1, never reused.</summary>
         public int Id { get; }
 
+        /// <summary>The kind of visitor (<see cref="GuestProfile"/>) the other attributes were drawn for.</summary>
+        public GuestProfileKind Profile { get; }
+
         public GuestSkill Skill { get; }
         public GuestEquipment Equipment { get; }
+
+        /// <summary>Day ticket or season pass.</summary>
+        public GuestAdmission Admission { get; }
+
+        /// <summary>Brought their own skis or board; otherwise they need to rent (Step 7.6).</summary>
+        public bool OwnsGear { get; }
+
+        public bool NeedsRental => !OwnsGear;
+
+        /// <summary>Spending money for the day in whole dollars (see <see cref="GuestProfile.MinBudget"/>).</summary>
+        public long Budget { get; }
+
+        /// <summary>Longest queue wait in seconds they accept before looking for another lift (Step 6.5).</summary>
+        public double PatienceSeconds { get; }
+
+        /// <summary>0–1: how much they value runs not yet done today over favourites (Step 6.4).</summary>
+        public double Variety { get; }
 
         /// <summary>Jacket color index into <see cref="GuestRosterSettings.JacketCount"/> colors (cosmetic stream).</summary>
         public int Jacket { get; }
@@ -60,20 +90,14 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Change it through <see cref="GuestRoster.SetState"/>, which keeps the counts.</summary>
         public GuestState State { get; internal set; } = GuestState.Expected;
 
-        public override string ToString() => string.Format(CultureInfo.InvariantCulture, "Guest {0} ({1}, {2})", Id, Skill, Equipment);
+        public override string ToString() => string.Format(CultureInfo.InvariantCulture, "Guest {0} ({1}, {2}, {3})", Id, Profile, Skill, Equipment);
     }
 
-    /// <summary>
-    /// Shares the roster draws from. Development fixture until guest profiles (Step 6.1) replace it: a
-    /// plausible mix to give later steps varied guests, not tuned figures.
-    /// </summary>
+    /// <summary>What the roster draws guests from: the guest profiles (Step 6.1) and the jacket colors.</summary>
     public sealed class GuestRosterSettings
     {
-        /// <summary>Relative weights of beginner, intermediate, advanced and expert guests.</summary>
-        public double[] SkillWeights { get; set; } = { 0.25, 0.40, 0.25, 0.10 };
-
-        /// <summary>Share of guests on snowboards.</summary>
-        public double SnowboardShare { get; set; } = 0.30;
+        /// <summary>The kinds of visitor and their shares; <see cref="GuestProfile.Defaults"/> unless set.</summary>
+        public GuestProfile[] Profiles { get; set; } = GuestProfile.Defaults();
 
         /// <summary>Number of jacket colors to pick from.</summary>
         public int JacketCount { get; set; } = 8;
@@ -82,8 +106,9 @@ namespace ChairliftCo.Core.Guests
     /// <summary>
     /// The guests of a game (Step 5.1), generated from the game seed on the guest stream. Each guest's
     /// attributes come from its own sequence keyed by its id (<see cref="DeterministicRandom.ForItem"/>), so a
-    /// guest is the same however the roster was grown; looks come from a separate cosmetic stream so they can
-    /// never shift simulation results. Ids start at 1 and are never reused. The roster keeps a count per
+    /// guest is the same however the roster was grown: first its profile, then skill, equipment, admission,
+    /// gear, budget, patience and variety from that profile (Step 6.1). Looks come from a separate cosmetic
+    /// stream so they can never shift simulation results. Ids start at 1 and are never reused. The roster keeps a count per
     /// state, and every guest is in exactly one state.
     /// </summary>
     public sealed class GuestRoster
@@ -155,10 +180,28 @@ namespace ChairliftCo.Core.Guests
             if (id < 1) throw new ArgumentOutOfRangeException(nameof(id), "Guest ids start at 1.");
             settings ??= new GuestRosterSettings();
             var random = DeterministicRandom.ForItem(seed, RandomStreams.Guests, (ulong)id);
-            var skill = (GuestSkill)Pick(settings.SkillWeights, random.NextDouble());
-            var equipment = random.NextDouble() < settings.SnowboardShare ? GuestEquipment.Snowboard : GuestEquipment.Skis;
+            var profiles = settings.Profiles;
+            var weights = new double[profiles.Length];
+            for (int i = 0; i < weights.Length; i++) weights[i] = profiles[i].Weight;
+            var profile = profiles[Pick(weights, random.NextDouble())];
+            var skill = (GuestSkill)Pick(profile.SkillWeights, random.NextDouble());
+            var equipment = random.NextDouble() < profile.SnowboardShare ? GuestEquipment.Snowboard : GuestEquipment.Skis;
+            var admission = random.NextDouble() < profile.SeasonPassShare ? GuestAdmission.SeasonPass : GuestAdmission.DayTicket;
+            bool ownsGear = random.NextDouble() < profile.OwnGearShare;
+            double triangle = 0.5 * (random.NextDouble() + random.NextDouble());
+            long budget = RoundBudget(profile.MinBudget + triangle * (profile.MaxBudget - profile.MinBudget), profile);
+            double patience = Math.Round(profile.MinPatienceSeconds + random.NextDouble() * (profile.MaxPatienceSeconds - profile.MinPatienceSeconds));
+            double variety = profile.MinVariety + random.NextDouble() * (profile.MaxVariety - profile.MinVariety);
             int jacket = DeterministicRandom.ForItem(seed, RandomStreams.GuestLooks, (ulong)id).Range(0, settings.JacketCount);
-            return new Guest(id, skill, equipment, jacket);
+            return new Guest(id, profile.Kind, skill, equipment, admission, ownsGear, budget, patience, variety, jacket);
+        }
+
+        /// <summary>Rounds to the nearest <see cref="GuestProfile.BudgetStepDollars"/> inside the profile's bounds.</summary>
+        static long RoundBudget(double dollars, GuestProfile profile)
+        {
+            long step = GuestProfile.BudgetStepDollars;
+            long rounded = (long)Math.Round(dollars / step, MidpointRounding.AwayFromZero) * step;
+            return Math.Clamp(rounded, profile.MinBudget, profile.MaxBudget);
         }
 
         static int Pick(double[] weights, double u)
@@ -172,21 +215,15 @@ namespace ChairliftCo.Core.Guests
                 if (at < 0.0) return i;
             }
 
-            return weights.Length - 1;
+            // Rounding left u × total unspent: the last option that can be picked at all.
+            for (int i = weights.Length - 1; i > 0; i--)
+                if (weights[i] > 0.0) return i;
+            return 0;
         }
 
         static void Validate(GuestRosterSettings s)
         {
-            if (s.SkillWeights == null || s.SkillWeights.Length != 4) throw new ArgumentException("Four skill weights are needed.", nameof(s));
-            double total = 0.0;
-            foreach (double w in s.SkillWeights)
-            {
-                if (w < 0.0 || double.IsNaN(w)) throw new ArgumentException("Skill weights must not be negative.", nameof(s));
-                total += w;
-            }
-
-            if (total <= 0.0) throw new ArgumentException("At least one skill weight must be positive.", nameof(s));
-            if (!(s.SnowboardShare >= 0.0 && s.SnowboardShare <= 1.0)) throw new ArgumentException("The snowboard share is between 0 and 1.", nameof(s));
+            GuestProfile.ValidateSet(s.Profiles);
             if (s.JacketCount < 1) throw new ArgumentException("At least one jacket color is needed.", nameof(s));
         }
 
@@ -207,7 +244,9 @@ namespace ChairliftCo.Core.Guests
                 foreach (var g in _guests)
                 {
                     h = DeterministicRandom.Mix(h ^ (ulong)g.Id);
-                    h = DeterministicRandom.Mix(h ^ ((ulong)g.Skill << 8 | (ulong)g.Equipment << 4 | (ulong)g.Jacket << 16));
+                    h = DeterministicRandom.Mix(h ^ ((ulong)g.Skill << 8 | (ulong)g.Equipment << 4 | (ulong)g.Jacket << 16
+                        | (ulong)g.Profile << 24 | (ulong)g.Admission << 28 | (g.OwnsGear ? 1UL << 30 : 0UL)));
+                    h = DeterministicRandom.Mix(h ^ (ulong)g.Budget ^ (ulong)g.PatienceSeconds << 20 ^ (ulong)BitConverter.DoubleToInt64Bits(g.Variety));
                 }
             }
 
@@ -217,6 +256,9 @@ namespace ChairliftCo.Core.Guests
         /// <summary>"Guests    100 · 100 expected · 0 at the resort · 0 departed".</summary>
         public string SummaryLine() => string.Format(CultureInfo.InvariantCulture, "Guests    {0} · {1} expected · {2} at the resort · {3} departed",
             Count, CountIn(GuestState.Expected), Present, CountIn(GuestState.Departed));
+
+        /// <summary>The profile, skill and budget distributions of every guest generated so far (Step 6.1).</summary>
+        public GuestMix Mix() => GuestMix.Of(_guests);
 
         /// <summary>"Mix       25 beginner · 40 intermediate · 25 advanced · 10 expert · 30 on snowboards".</summary>
         public string MixLine()

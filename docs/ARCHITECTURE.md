@@ -589,11 +589,30 @@ reference; every model, palette and interface stays original (design doc §1). R
 
 ### Guest roster (`Core/Guests/GuestRoster.cs`, `Runtime/Simulation/ResortGuests.cs`)
 - Step 5.1: `GuestRoster(seed, settings)` generates guests with `Generate(count)`: ids from 1, sequential and
-  never reused (departed guests stay listed). Each guest's skill (beginner–expert) and equipment (skis or
-  snowboard) come from its own sequence `DeterministicRandom.ForItem(seed, RandomStreams.Guests, id)`, so a
-  guest is the same however the roster grows (`GuestRoster.Create(seed, id)` gives it directly); the jacket
-  color comes from the cosmetic `RandomStreams.GuestLooks` stream the same way and never shifts simulation
-  attributes. Shares are a development fixture (25/40/25/10 % skill, 30 % snowboard) until profiles (6.1).
+  never reused (departed guests stay listed). Each guest's attributes come from its own sequence
+  `DeterministicRandom.ForItem(seed, RandomStreams.Guests, id)`, so a guest is the same however the roster
+  grows (`GuestRoster.Create(seed, id)` gives it directly); the jacket color comes from the cosmetic
+  `RandomStreams.GuestLooks` stream the same way and never shifts simulation attributes.
+- Step 6.1 (D61, `Core/Guests/GuestProfile.cs`, `GuestMix.cs`): `GuestRosterSettings.Profiles` lists the
+  kinds of visitor (`GuestProfileKind`: first-timer, day visitor, passholder, enthusiast) with a weight
+  and their distributions. A guest's sequence picks its profile first, then from that profile: skill
+  (weights), equipment (snowboard share), `Admission` (day ticket or season pass, share), `OwnsGear`
+  (share; `NeedsRental` otherwise), `Budget` (whole dollars for the day: triangular between the profile's
+  bounds, rounded to $5), `PatienceSeconds` (longest acceptable queue wait, even, whole seconds, for 6.5)
+  and `Variety` (0–1, value of runs not yet done today, even, for 6.4). Defaults (`GuestProfile.Defaults`):
+
+  | Profile | Weight | Skill B/I/A/E | Snowboard | Pass | Own gear | Budget | Patience | Variety |
+  |---|---|---|---|---|---|---|---|---|
+  | First-timer | 0.20 | 85/15/0/0 % | 35 % | 0 % | 5 % | $90–180 | 6–15 min | 0.0–0.2 |
+  | Day visitor | 0.35 | 15/55/25/5 % | 30 % | 5 % | 55 % | $70–160 | 5–12 min | 0.2–0.5 |
+  | Passholder | 0.30 | 5/40/40/15 % | 30 % | 95 % | 95 % | $10–50 | 3–8 min | 0.3–0.7 |
+  | Enthusiast | 0.15 | 0/10/50/40 % | 25 % | 50 % | 95 % | $60–140 | 4–10 min | 0.6–1.0 |
+
+  Overall about 24/36/28/12 % beginner to expert. Settings are validated (`GuestProfile.ValidateSet`: at
+  least one profile, each kind once, shares in 0–1, min ≤ max). `GuestMix.Of(guests)` (`roster.Mix()`)
+  counts profiles × skills, passes, renters and $50 budget bands and gives budget quantiles; the panel
+  shows its profile, budget and budget-band lines under the skill mix, and `Table()` prints the whole
+  breakdown for logs. Hunger, energy and the visit history change during the day and come in 6.4–6.7.
 - Every guest is in exactly one `GuestState` (Expected, Walking, Queueing, Riding, Skiing, InService,
   Departed); only `SetState` changes it and keeps a count per state, so totals cannot drift
   (`RecountStates` checks them); a departed guest stays departed. `Checksum()` hashes ids and attributes.
@@ -764,7 +783,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Flat terrain (`HeightField.Flat`) | Generated mountain, in mesh tests only | Kept as a test fixture; no longer shown in the scene since Step 1.3 |
 | Terrain visible only in Play Mode | Edit-mode terrain preview | When an editing tool needs it (inspection works in Play Mode) |
 | Fixed-step clock with no calendar | Dates, weekends, business hours | M9 (calendar and weather) |
-| Guest roster of 100 generated up front, fixed skill and snowboard shares | Arrivals and guest profiles | M6 (profiles, 6.1), M6–M7 (arrivals) |
+| Guest roster of 100 generated up front | Arrivals | M6–M7 (arrivals, 6.8) |
 | `Funds` with a plain entry list, not saved | Ledger with revenue, expenses and reports | M8 (economy), M10 (saving) |
 | Trail removal keeps the clearing and refunds nothing | Regrowth or replanting, salvage | If playtests ask for it |
 | `Assets/Scenes/SampleScene.unity` (template) | Still the only scene in Build Settings | When the bootstrap scene becomes the build entry point |
@@ -838,6 +857,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D58 | 2026-12-27 | A fixed demo map modeled on a real small ski area (owner: Crotched Mountain, relatively 1:1), selected by a `TerrainView` preset and built by a component that drives the real lift and trail tools with sandbox money; real names only in docs, original names in game | Tests and demos get a realistic resort (real elevations, lift types, a blue-heavy layout with black shortcuts between blues, as the owner asked) without touching the seeded map or the scenario; building through the tools means every lift and trail passes the player's checks, and a test fails with the tool's reason if a later rule change breaks one; hand-modeled terrain instead of a DEM avoids external data and keeps the map reproducible |
 | D59 | 2026-12-27 | Boarding queues live on the lift's operation and are strictly first in, first out; chairs passing the load point take guests from the front, one per seat, and a listener hears each boarding and unloading; lifts carrying guests are advanced on the simulation ticks and arrivals of one tick join queues in time order | First-in order and "never two guests on a seat" hold by construction and are tested over hours; the 4.10 operation and its exact rope passes stay the one place that moves chairs, simulated riders remain for lifts without guests; queue state only changes between ticks, so the lift tool advancing chairs every frame cannot change who boards (identical at 30 and 144 fps) |
 | D60 | 2026-12-27 | Until M6, a descent is planned at unloading by a seeded draw: an even choice among runs from the top station, each fork taken with probability 0.5, merges followed, ending at the queue of the lift at the last trail's bottom; one polyline from the unload point to the next queue entry | Uses only the recorded junctions and lift ends (D38, D50), so guests never cross trails that are not joined; every trail in the demo is skied and no guest is lost; kept simple as the owner asked (management is the focus): no skill, preference or wait in the choice yet, so guests gradually gather on lifts whose runs lead back to themselves until M6 chooses lifts and runs |
+| D61 | 2026-12-27 | Guests are drawn from four profiles (first-timer, day visitor, passholder, enthusiast), each with its own skill weights, snowboard, pass and own-gear shares, a triangular budget range in whole $5 and even patience and variety ranges; the profile is the first draw of the guest's own sequence | The design asks for beginners who favor gentle runs, experts who value variety and passholders who still buy lunch or rent; profiles keep those links (a first-timer rents and holds no pass) that independent draws would break, while settings stay plain data that tests check over 20,000 guests; a triangular budget puts most guests near the middle without long tails, and drawing the profile first keeps each guest independent of how the roster grew |
 
 ## Package dependencies
 

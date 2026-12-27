@@ -60,11 +60,11 @@ namespace ChairliftCo.Tests.EditMode
             {
                 var a = once.Guests[i];
                 var b = pieces.Guests[i];
-                Assert.AreEqual((a.Skill, a.Equipment, a.Jacket), (b.Skill, b.Equipment, b.Jacket), a.ToString());
+                Assert.AreEqual(Attributes(a), Attributes(b), a.ToString());
             }
 
             var single = GuestRoster.Create(Seed, 157);
-            Assert.AreEqual((once.Guests[156].Skill, once.Guests[156].Equipment, once.Guests[156].Jacket), (single.Skill, single.Equipment, single.Jacket));
+            Assert.AreEqual(Attributes(once.Guests[156]), Attributes(single));
 
             // Another seed, other guests.
             var other = new GuestRoster(Seed + 1);
@@ -90,37 +90,19 @@ namespace ChairliftCo.Tests.EditMode
             manyColors.Generate(400);
             for (int i = 0; i < 400; i++)
             {
-                Assert.AreEqual(plain.Guests[i].Skill, manyColors.Guests[i].Skill);
-                Assert.AreEqual(plain.Guests[i].Equipment, manyColors.Guests[i].Equipment);
+                var a = Attributes(plain.Guests[i]);
+                var b = Attributes(manyColors.Guests[i]);
+                Assert.AreEqual(a.Item1, b.Item1);
+                Assert.AreEqual(a.Item2, b.Item2);
                 Assert.Less(manyColors.Guests[i].Jacket, 3);
             }
 
             Assert.AreEqual(8, plain.Guests.Select(g => g.Jacket).Distinct().Count(), "all eight jackets in use");
         }
 
-        [Test]
-        public void Mix_FollowsTheFixtureShares()
-        {
-            var roster = new GuestRoster(Seed);
-            roster.Generate(10_000);
-            double[] expected = { 0.25, 0.40, 0.25, 0.10 };
-            for (int s = 0; s < 4; s++)
-            {
-                double share = roster.Guests.Count(g => (int)g.Skill == s) / 10_000.0;
-                Assert.AreEqual(expected[s], share, 0.02, ((GuestSkill)s).ToString());
-            }
-
-            Assert.AreEqual(0.30, roster.Guests.Count(g => g.Equipment == GuestEquipment.Snowboard) / 10_000.0, 0.02, "snowboarders");
-
-            // A setting changes the mix: no experts, no snowboarders.
-            var gentle = new GuestRoster(Seed, new GuestRosterSettings { SkillWeights = new[] { 1.0, 1.0, 0.0, 0.0 }, SnowboardShare = 0.0 });
-            gentle.Generate(1_000);
-            Assert.IsTrue(gentle.Guests.All(g => g.Skill <= GuestSkill.Intermediate && g.Equipment == GuestEquipment.Skis));
-            Assert.Throws<ArgumentException>(() => new GuestRoster(Seed, new GuestRosterSettings { SkillWeights = new[] { 1.0, 2.0 } }));
-            Assert.Throws<ArgumentException>(() => new GuestRoster(Seed, new GuestRosterSettings { SkillWeights = new[] { 0.0, 0.0, 0.0, 0.0 } }));
-            Assert.Throws<ArgumentException>(() => new GuestRoster(Seed, new GuestRosterSettings { SnowboardShare = 1.5 }));
-            Assert.Throws<ArgumentException>(() => new GuestRoster(Seed, new GuestRosterSettings { JacketCount = 0 }));
-        }
+        /// <summary>Simulation attributes (profile, skill, equipment, admission, gear, budget, patience, variety) and the jacket.</summary>
+        internal static ((GuestProfileKind, GuestSkill, GuestEquipment, GuestAdmission), (bool, long, double, double), int) Attributes(Guest g) =>
+            ((g.Profile, g.Skill, g.Equipment, g.Admission), (g.OwnsGear, g.Budget, g.PatienceSeconds, g.Variety), g.Jacket);
 
         [Test]
         public void Counts_StayStable_EveryGuestInExactlyOneState()
