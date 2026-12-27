@@ -112,7 +112,7 @@ Milestone status: **In progress** · estimate 8–15 h
 | 6.2 | Build directed connections | Verified | `git log --grep 'Step 6.2'` |
 | 6.3 | Find reachable paths | Verified | `git log --grep 'Step 6.3'` |
 | 6.4 | Select suitable runs | Verified | `git log --grep 'Step 6.4'` |
-| 6.5 | Estimate waits and choose alternatives | Planned |  |
+| 6.5 | Estimate waits and choose alternatives | Verified | `git log --grep 'Step 6.5'` |
 | 6.6 | Evolve hunger, fatigue and spending intent | Planned |  |
 | 6.7 | Record satisfaction drivers | Planned |  |
 | 6.8 | Manage arrivals, closures and exits | Planned |  |

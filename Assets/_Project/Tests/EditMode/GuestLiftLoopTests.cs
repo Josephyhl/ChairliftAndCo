@@ -12,9 +12,9 @@ namespace ChairliftCo.Tests.EditMode
 {
     /// <summary>
     /// Steps 5.7–5.9 in the game, on the demo resort: guests queue at the lifts in arrival order, board one
-    /// per seat, ride, unload and ski runs from the top station back to a lift's queue — at least three loops
-    /// each with no guest lost, counts conserved at every tick (the M5 gate, checked in batch), and the same
-    /// arrivals whatever the frame rate.
+    /// per seat, ride, unload and ski runs from the top station back to a lift's queue (or walk on to another
+    /// lift they choose, Step 6.5) — at least three loops each with no guest lost, counts conserved at every
+    /// tick (the M5 gate, checked in batch), and the same arrivals whatever the frame rate.
     /// </summary>
     public class GuestLiftLoopTests
     {
@@ -99,8 +99,8 @@ namespace ChairliftCo.Tests.EditMode
             var roster = _demo.Guests.Roster;
             var lifts = _demo.Lifts.Lifts.Lifts;
             var previous = lifts.ToDictionary(l => l, l => new List<int>());
-            int maxQueue = 0, maxRiding = 0, maxSkiing = 0;
-            const int ticks = 36000; // one hour
+            int maxQueue = 0, maxRiding = 0, maxSkiing = 0, maxWalking = 0;
+            const int ticks = 54000; // an hour and a half (walks between lifts and the long summit runs make loops longer since 6.5)
             for (int t = 1; t <= ticks; t++)
             {
                 traffic.AdvanceTicks(1);
@@ -122,7 +122,9 @@ namespace ChairliftCo.Tests.EditMode
 
                 Assert.AreEqual(roster.CountIn(GuestState.Queueing), queued, $"tick {t}: queueing = in the lift queues");
                 Assert.AreEqual(roster.CountIn(GuestState.Riding), riding, $"tick {t}: riding = on chairs");
-                Assert.AreEqual(roster.CountIn(GuestState.Skiing), traffic.Movement.MovingCount, $"tick {t}: skiing = moving");
+                Assert.AreEqual(roster.CountIn(GuestState.Walking), traffic.WalkingCount, $"tick {t}: walking = on a walk to a lift");
+                Assert.AreEqual(roster.CountIn(GuestState.Skiing) + traffic.WalkingCount, traffic.Movement.MovingCount, $"tick {t}: skiing + walking = moving");
+                maxWalking = Mathf.Max(maxWalking, traffic.WalkingCount);
                 Assert.AreEqual(roster.Count, roster.CountIn(GuestState.Expected) + queued + riding + traffic.Movement.MovingCount, $"tick {t}: every guest in one place");
                 maxQueue = Mathf.Max(maxQueue, queued);
                 maxRiding = Mathf.Max(maxRiding, riding);
@@ -132,7 +134,7 @@ namespace ChairliftCo.Tests.EditMode
             }
 
             var loops = roster.Guests.Select(g => traffic.LoopsOf(g.Id)).ToList();
-            TestContext.WriteLine($"1 h, {roster.Count} guests: {traffic.CompletedLoops} loops (each {loops.Min()}–{loops.Max()}), at most {maxQueue} queueing, {maxRiding} riding, {maxSkiing} skiing; {traffic.LiftStatusLine()}");
+            TestContext.WriteLine($"1.5 h, {roster.Count} guests: {traffic.CompletedLoops} loops (each {loops.Min()}–{loops.Max()}), at most {maxQueue} queueing, {maxRiding} riding, {maxSkiing} skiing or walking, {maxWalking} walking; {traffic.LiftStatusLine()}");
             foreach (var lift in lifts)
                 TestContext.WriteLine($"  {lift.Name} ({lift.Preset.Name}): {lift.Operation.Queue.TotalBoarded} boarded, mean wait {lift.Operation.Queue.MeanWaitSeconds:0} s, longest {lift.Operation.Queue.LongestWaitSeconds:0} s");
 
@@ -148,6 +150,16 @@ namespace ChairliftCo.Tests.EditMode
                 if (g.History.RunsOn(trail.Id) > 0)
                     Assert.IsTrue(SkillComfort.CanSki(g.Skill, trail.Difficulty.Level), $"{g} skied {trail.Name} ({trail.Difficulty.Level})");
             TestContext.WriteLine(traffic.ChoiceLine());
+
+            // Step 6.5 in the game: every queue join followed a lift choice, and some guests left a lift for another.
+            Assert.AreEqual(traffic.LiftChoices, roster.Guests.Sum(g => g.History.LiftChoices));
+            Assert.AreEqual(traffic.LeftForAnotherLift, roster.Guests.Sum(g => g.History.LeftForAnotherLift));
+            Assert.AreEqual(roster.Count + traffic.CompletedLoops + traffic.WalkingCount, traffic.LiftChoices, "one choice per arrival and per descent (those walking chose but have not joined yet)");
+            Assert.Greater(traffic.LeftForAnotherLift, 0, "guests walk on from where a descent ends to another lift");
+            TestContext.WriteLine(traffic.WaitLine());
+            TestContext.WriteLine(traffic.LiftChoiceLine());
+            StringAssert.StartsWith("Waits     ", traffic.WaitLine());
+            StringAssert.StartsWith("Lift picks ", traffic.LiftChoiceLine());
             Assert.GreaterOrEqual(loops.Min(), 3, "every guest completed at least three loops");
             foreach (var lift in lifts) Assert.Greater(lift.Operation.Queue.TotalBoarded, 0, $"{lift.Name} carried guests");
             StringAssert.StartsWith("Lifts     ", traffic.LiftStatusLine());
@@ -188,7 +200,7 @@ namespace ChairliftCo.Tests.EditMode
                         if (op.GuestOnSeat(c, s) > 0) Put(op.GuestOnSeat(c, s), $"{lift.Name} chair {c} seat {s}");
                 }
 
-                foreach (var p in traffic.Movement.Moving) Put(p.GuestId, "skiing");
+                foreach (var p in traffic.Movement.Moving) Put(p.GuestId, traffic.WalkingTo(p.Route) != null ? "walking" : "skiing");
             }
         }
 
@@ -204,7 +216,7 @@ namespace ChairliftCo.Tests.EditMode
 
             TestContext.WriteLine($"{at30.Count} arrivals in 480 s; first {at30.First()}; last {at30.Last()}");
             Assert.Greater(at30.Count, 20);
-            Assert.Greater(_demo.Traffic.CompletedLoops, 10, "guests rode and came back to the lifts");
+            Assert.Greater(_demo.Traffic.CompletedLoops, 5, "guests rode and came back to the lifts");
             CollectionAssert.AreEqual(at30.Where(a => a.tick <= 4700).ToList(), at144.Where(a => a.tick <= 4700).ToList(), "same guests arrive in the same ticks at the same times");
         }
 

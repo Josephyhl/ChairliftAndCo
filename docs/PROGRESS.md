@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M6 Step 6.4 — Select suitable runs (batch)
+- **Last verified step:** M6 Step 6.5 — Estimate waits and choose alternatives (batch)
 - **Milestone:** M6 · Decisions and routing — In progress (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 6.5 — Estimate waits and choose alternatives (owner, 2026-12-27: guest movement is not the focus; the 5.10 trials moved to M13)
+- **Next assignment:** Step 6.6 — Evolve hunger, fatigue and spending intent (owner, 2026-12-27: guest movement is not the focus; the 5.10 trials moved to M13)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -87,6 +87,38 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 6.5 · Estimate waits and choose alternatives — Verified (batch) · not yet looked at in the editor
+- Lift choice (D65): at the base and wherever a descent ends, a guest chooses the lift to queue for next among
+  every lift it can walk to. Each wait is estimated from the line and the guests heading there first, less the
+  chairs that pass during the walk. Lifts that are closed, have no way down the guest can ski, or have a wait
+  beyond its patience are rejected with the reason. The rest are compared by how much skiing a round gives for
+  its time: the best way down's appeal × meters over walk + wait + ride + descent. A lift elsewhere is reached
+  on foot (Walking). Development arrivals now appear at the base and choose the same way.
+- Acceptance (compare a crowded and an empty lift): `LiftChoiceTests`. Two identical double chairs 50 m away:
+  both empty, 400 guests split 187 / 213 by the draw; with 100 in line at either one (~4 min after the walk),
+  400 of 400 take the empty one, whichever it is; a guest with less patience than the wait rejects the crowded
+  lift ("too long: ~4 min wait (patience …)") and, with every line that long, takes the best anyway (marked
+  impatient). Standing at a lift with 4 in line (~15 s), 333 of 400 stay rather than walk 40 m; with 60 in line
+  (~3 min) none stay. A 1½-minute ride 150 m away draws all 400 from a 5-minute ride here; one as slow as here
+  draws none. Closed lifts, lifts with no way down and lifts with nothing suitable are rejected with the reason;
+  with none left the guest has "nowhere to go". After one Blue Run, 300 of 300 loyal intermediates stay with
+  the blue lift and 300 of 300 variety seekers go to the green they have not skied. Waits: 3 s for an empty
+  quad at a 6 s headway, 63 s with 40 in front, 33 s after a 30 s walk.
+- On the demo resort (300 guests from the base): with all lines empty, Lift 2 (Summit Express) 228 and
+  Lift 5 72; with 400 in line at Lift 2 (~10 min) only guests patient enough still take it (147), the rest go
+  to Lift 1. At Lift 2's bottom, 228 stay with an empty line, 32 with 400 in line ("Lift 1: walk 337 m · ~3 s
+  wait · 638 m run (best of 4 lifts; here ~10 min)").
+- In the game (1.5 h, 60 guests): 523 loops, each guest 4–17, no guest lost, counts conserved every tick
+  (queueing, riding, skiing and walking), 0 forced descents; 595 lift choices, 154 left the lift they skied
+  to for another; boardings Lift 1 1, Lift 2 258, Lift 3 113, Lift 4 8, Lift 5 203 (6.4 had the summit at 26
+  in an hour). Arrivals identical at 30 and 144 fps. Half an hour with 300 guests: Lift 2 522 (mean wait 39 s,
+  longest 194 s), Lift 5 387, Lift 3 19, Lifts 1 and 4 none.
+- Known: with lines this short, guests favour the lifts with the longest runs (the summit) and the long green
+  (Lift 5); the short Lifts 1 and 4 only fill once the others queue. Walks are straight lines drawn with the
+  skiing figure. The loop test now runs 1.5 h because walks and summit runs make loops longer. The panel's
+  "Waits" and "Lift picks" lines have not been looked at in the editor.
+- `tools/verify.sh setup all`: EditMode 608/608, PlayMode 6/6, macOS build, 0 warnings.
 
 ### 6.4 · Select suitable runs — Verified (batch) · not yet looked at in the editor
 - Run choice (D64, replaces the 5.9 draw D60): every way down from a lift top is an option; options with a

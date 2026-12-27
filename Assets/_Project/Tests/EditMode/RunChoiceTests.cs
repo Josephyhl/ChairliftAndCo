@@ -31,7 +31,7 @@ namespace ChairliftCo.Tests.EditMode
         static TrailEnd BasePad(MapPoint p) => TrailEnd.AtStation(StarterSites.BasePadZone, p);
 
         /// <summary>Guests of one skill with variety between the bounds (default profile otherwise).</summary>
-        static IReadOnlyList<Guest> GuestsOf(GuestSkill skill, int count, double minVariety = 0.0, double maxVariety = 1.0)
+        internal static IReadOnlyList<Guest> GuestsOf(GuestSkill skill, int count, double minVariety = 0.0, double maxVariety = 1.0)
         {
             var weights = new double[4];
             weights[(int)skill] = 1.0;
@@ -43,7 +43,7 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         /// <summary>A top station with a green, a blue, a black shortcut off the blue, a black-only run and a dead end.</summary>
-        static (TrailNetwork net, ResortGraph graph, ResortNode top) Hill()
+        internal static (TrailNetwork net, ResortGraph graph, ResortNode top) Hill()
         {
             var net = new TrailNetwork();
             Trail(net, "Green Way", DifficultyLevel.Green, Top(P(500, 900)), BasePad(P(500, 300)), P(500, 900), P(250, 600), P(500, 300));

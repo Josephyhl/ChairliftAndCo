@@ -5,8 +5,8 @@ namespace ChairliftCo.Core.Guests
 {
     /// <summary>
     /// What a guest has done today (Step 6.4): how often each trail was skied and the last run choice, so novelty
-    /// can favour trails not yet skied and the inspector (6.9) can show the last decision. Satisfaction (6.7) and
-    /// spending (6.6) add to it later. Not saved yet.
+    /// can favour trails not yet skied and the inspector (6.9) can show the last decision; since 6.5 also its lift
+    /// choices and how far it walked between lifts. Satisfaction (6.7) and spending (6.6) add to it later. Not saved yet.
     /// </summary>
     public sealed class GuestHistory
     {
@@ -24,6 +24,21 @@ namespace ChairliftCo.Core.Guests
         /// <summary>The last run choice, or null before the first.</summary>
         public RunChoice LastChoice { get; private set; }
 
+        /// <summary>Lifts chosen so far (Step 6.5).</summary>
+        public int LiftChoices { get; private set; }
+
+        /// <summary>Lift choices that left the lift the guest stood at for another.</summary>
+        public int LeftForAnotherLift { get; private set; }
+
+        /// <summary>Lift choices where every line the guest could ski from was beyond its patience.</summary>
+        public int ImpatientChoices { get; private set; }
+
+        /// <summary>Meters walked to the chosen lifts.</summary>
+        public double WalkedMeters { get; private set; }
+
+        /// <summary>The last lift choice with a lift chosen, or null before the first.</summary>
+        public LiftChoice LastLiftChoice { get; private set; }
+
         /// <summary>How many chosen descents used the trail.</summary>
         public int RunsOn(int trailId) => _runs.TryGetValue(trailId, out int n) ? n : 0;
 
@@ -39,9 +54,25 @@ namespace ChairliftCo.Core.Guests
                 if (counted.Add(id)) _runs[id] = RunsOn(id) + 1;
         }
 
+        /// <summary>Records a lift choice that chose a lift (others change nothing).</summary>
+        public void Record(LiftChoice choice)
+        {
+            if (choice?.Chosen == null) return;
+            LastLiftChoice = choice;
+            LiftChoices++;
+            if (choice.LeftTheLiftHere) LeftForAnotherLift++;
+            if (choice.Impatient) ImpatientChoices++;
+            WalkedMeters += choice.Chosen.Candidate.WalkMeters;
+        }
+
         public void Clear()
         {
             _runs.Clear();
+            LiftChoices = 0;
+            LeftForAnotherLift = 0;
+            ImpatientChoices = 0;
+            WalkedMeters = 0.0;
+            LastLiftChoice = null;
             Descents = 0;
             ForcedDescents = 0;
             LastChoice = null;

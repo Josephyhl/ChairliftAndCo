@@ -233,26 +233,14 @@ namespace ChairliftCo.Core.Routing
             if (options == null || options.Count == 0) return null;
             ulong item = ((ulong)(uint)guest.Id << 32) | (uint)decision;
             var random = DeterministicRandom.ForItem(seed, RandomStreams.GuestRoutes, item);
-            var history = guest.History;
             var scores = new List<RunOptionScore>(options.Count);
             RunOptionScore best = null;
             foreach (var option in options)
             {
                 double draw = random.NextDouble(); // drawn for every option, so the draws never depend on which are suitable
-                string rejected = null;
-                if (!SkillComfort.CanSki(guest.Skill, option.Hardest))
-                    rejected = "too hard: " + Label(option.Hardest) + " on " + option.HardestTrailName;
-                double liked = 0.0, fresh = 0.0;
-                for (int i = 0; i < option.Pieces.Count; i++)
-                {
-                    double meters = option.Pieces[i].LengthMeters;
-                    liked += meters * SkillComfort.Preference(guest.Skill, option.Levels[i]);
-                    if (history.RunsOn(option.Pieces[i].TrailId) == 0) fresh += meters;
-                }
-
-                double preference = option.Meters > 0.0 ? liked / option.Meters : 0.0;
-                double novelty = option.Meters > 0.0 ? fresh / option.Meters : 0.0;
-                double score = preference + NoveltyWeight * guest.Variety * novelty + DrawWeight * draw;
+                string rejected = Rejection(guest, option);
+                double appeal = Appeal(guest, option, out double preference, out double novelty);
+                double score = appeal + DrawWeight * draw;
                 var s = new RunOptionScore(option, rejected, preference, novelty, score);
                 scores.Add(s);
                 if (s.Suitable && (best == null || s.Score > best.Score)) best = s;
@@ -267,6 +255,43 @@ namespace ChairliftCo.Core.Routing
             }
 
             return new RunChoice(guest.Id, from ?? options[0].Pieces[0].From, scores, best, forced);
+        }
+
+        /// <summary>Why <paramref name="guest"/> would not take <paramref name="option"/> ("too hard: black on Headwall"), or null when it would.</summary>
+        public static string Rejection(Guest guest, RunOption option) =>
+            SkillComfort.CanSki(guest.Skill, option.Hardest) ? null : "too hard: " + Label(option.Hardest) + " on " + option.HardestTrailName;
+
+        /// <summary>
+        /// How much <paramref name="guest"/> wants <paramref name="option"/> without the draw: preference (length-weighted
+        /// liking of its difficulties) + <see cref="NoveltyWeight"/> × variety × novelty (share of its meters on trails
+        /// not skied today).
+        /// </summary>
+        public static double Appeal(Guest guest, RunOption option, out double preference, out double novelty)
+        {
+            if (guest == null) throw new ArgumentNullException(nameof(guest));
+            if (option == null) throw new ArgumentNullException(nameof(option));
+            var history = guest.History;
+            double liked = 0.0, fresh = 0.0;
+            for (int i = 0; i < option.Pieces.Count; i++)
+            {
+                double meters = option.Pieces[i].LengthMeters;
+                liked += meters * SkillComfort.Preference(guest.Skill, option.Levels[i]);
+                if (history.RunsOn(option.Pieces[i].TrailId) == 0) fresh += meters;
+            }
+
+            preference = option.Meters > 0.0 ? liked / option.Meters : 0.0;
+            novelty = option.Meters > 0.0 ? fresh / option.Meters : 0.0;
+            return preference + NoveltyWeight * guest.Variety * novelty;
+        }
+
+        /// <summary>The easiest of <paramref name="options"/> (lowest hardest difficulty, then fewest meters at it, then shortest), or null.</summary>
+        public static RunOption Easiest(IReadOnlyList<RunOption> options)
+        {
+            RunOption best = null;
+            if (options == null) return null;
+            foreach (var o in options)
+                if (best == null || Easier(o, best)) best = o;
+            return best;
         }
 
         public static string Label(DifficultyLevel level) => level switch

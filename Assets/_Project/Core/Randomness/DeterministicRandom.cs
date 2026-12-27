@@ -27,6 +27,9 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>Each guest's choice of run and forks on a descent (Step 5.9): affects routes and so arrival times.</summary>
         public const ulong GuestRoutes = 10;
+
+        /// <summary>Each guest's choice of which lift to queue for next (Step 6.5): affects queues and so waits.</summary>
+        public const ulong GuestLiftChoices = 11;
     }
 
     /// <summary>

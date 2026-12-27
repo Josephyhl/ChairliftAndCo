@@ -26,10 +26,13 @@ namespace ChairliftCo.Runtime.Guests
     /// order they arrive (<see cref="LiftQueue"/>), board from the front one per seat as chairs pass the load
     /// point, ride, unload at the top and ski down a run from the top station (<see cref="GuestDescents"/>:
     /// along merges, down forks they choose) to the queue of the lift at its bottom. Lifts carrying guests
-    /// advance on the same ticks, so boardings and arrivals do not depend on the frame rate. Until arrivals
-    /// exist (M6–M7), expected guests join the queue of each open lift with a run from its top, one per
-    /// <see cref="DepartureSpacingSeconds"/>; a guest whose descent ends away from any lift goes back to the
-    /// expected pool. Without a lift, guests ski each built trail from its top and go back to the expected
+    /// advance on the same ticks, so boardings and arrivals do not depend on the frame rate. Where a descent ends
+    /// (a lift's bottom station or the base) the guest chooses the lift to queue for next (Step 6.5,
+    /// <see cref="LiftChooser"/>): the one there or another within walking distance, by the runs from its top,
+    /// the walk and the expected wait, and walks to it if it is elsewhere. Until arrivals exist (6.8), expected
+    /// guests appear at the base one at a time (one per <see cref="DepartureSpacingSeconds"/> divided by the open
+    /// lifts) and choose a lift the same way; a guest with no lift to choose goes back to the expected pool.
+    /// Without a lift, guests ski each built trail from its top and go back to the expected
     /// pool at the bottom (the development loop of 5.3). Speeds follow the pitch of each guest's line and its skill
     /// (Step 5.5, <see cref="GuestPace"/>): routes carry the terrain's elevation, every guest leaves the top
     /// at its slowest speed and stays within its skill's minimum and maximum; with speed by terrain off,
@@ -72,15 +75,17 @@ namespace ChairliftCo.Runtime.Guests
         readonly Dictionary<GuestRoute, int> _onRoute = new Dictionary<GuestRoute, int>();
         readonly List<GuestArrival> _arrivals = new List<GuestArrival>();
         readonly Dictionary<LiftOperation, BuiltLift> _liftOf = new Dictionary<LiftOperation, BuiltLift>();
-        readonly Dictionary<BuiltLift, double> _lastLiftArrival = new Dictionary<BuiltLift, double>();
         readonly Dictionary<GuestRoute, GuestDescent> _descents = new Dictionary<GuestRoute, GuestDescent>();
+        readonly Dictionary<GuestRoute, GuestWalk> _walks = new Dictionary<GuestRoute, GuestWalk>();
+        readonly Dictionary<int, SortedDictionary<int, ResortPath>> _walksFrom = new Dictionary<int, SortedDictionary<int, ResortPath>>();
+        double _lastBaseArrival = double.NegativeInfinity;
         readonly Dictionary<int, int> _rides = new Dictionary<int, int>();
         readonly Dictionary<int, int> _loops = new Dictionary<int, int>();
         readonly List<int> _scratch = new List<int>();
         readonly List<BuiltLift> _liftScratch = new List<BuiltLift>();
         readonly ResortGraphCache _graphs = new ResortGraphCache();
         readonly Dictionary<int, List<RunOption>> _optionsFromTop = new Dictionary<int, List<RunOption>>();
-        int _optionsVersion = -1;
+        int _optionsVersion = -1, _walksVersion = -1;
         Riders _riders;
         GuestMovement _movement;
         GuestFiguresView _view;
@@ -127,8 +132,26 @@ namespace ChairliftCo.Runtime.Guests
         /// <summary>Loops guest <paramref name="guestId"/> completed.</summary>
         public int LoopsOf(int guestId) => _loops.TryGetValue(guestId, out int n) ? n : 0;
 
-        /// <summary>Descents that ended away from any lift (the guest went back to the expected pool).</summary>
+        /// <summary>Descents (or walks to a lift that closed) after which no lift could be chosen: the guest went back to the expected pool.</summary>
         public int LeftTheTrails { get; private set; }
+
+        /// <summary>Lifts chosen at the base or where a descent ended (Step 6.5).</summary>
+        public int LiftChoices { get; private set; }
+
+        /// <summary>Lift choices that left the lift the guest stood at for another one (Step 6.5).</summary>
+        public int LeftForAnotherLift { get; private set; }
+
+        /// <summary>Lift choices where every line the guest could ski from was beyond its patience (Step 6.5).</summary>
+        public int ImpatientChoices { get; private set; }
+
+        /// <summary>The latest lift choice that chose a lift, or null.</summary>
+        public LiftChoice LastLiftChoice { get; private set; }
+
+        /// <summary>Guests walking to a lift now.</summary>
+        public int WalkingCount => _walks.Count;
+
+        /// <summary>The lift a walking guest's route leads to, or null (not a walk).</summary>
+        public BuiltLift WalkingTo(GuestRoute route) => route != null && _walks.TryGetValue(route, out var w) ? w.ToLift : null;
 
         /// <summary>Guests who unloaded at a top station with no way down from it (back to the expected pool).</summary>
         public int NoWayDown { get; private set; }
@@ -190,13 +213,71 @@ namespace ChairliftCo.Runtime.Guests
             return options;
         }
 
-        /// <summary>The easiest hardest difficulty among the ways down from a lift's top, or null with none.</summary>
-        DifficultyLevel? EasiestFromTop(int liftId)
+        /// <summary>The shortest walk from <paramref name="from"/> to each lift's bottom station on foot, by lift id, found once per graph.</summary>
+        public IReadOnlyDictionary<int, ResortPath> WalksFrom(ResortNode from)
         {
-            DifficultyLevel? easiest = null;
-            foreach (var o in OptionsFromTop(liftId))
-                if (easiest == null || o.Hardest < easiest) easiest = o.Hardest;
-            return easiest;
+            var graph = Graph;
+            if (_walksVersion != _graphs.Version)
+            {
+                _walksFrom.Clear();
+                _walksVersion = _graphs.Version;
+            }
+
+            if (from == null) return new SortedDictionary<int, ResortPath>();
+            if (!_walksFrom.TryGetValue(from.Index, out var walks))
+            {
+                walks = LiftWalks.From(graph, from);
+                _walksFrom[from.Index] = walks;
+            }
+
+            return walks;
+        }
+
+        /// <summary>
+        /// Guests on their way to <paramref name="lift"/>'s queue — skiing a descent that ends there or walking there —
+        /// who will get there within <paramref name="withinSeconds"/> at their current speed (Step 6.5).
+        /// </summary>
+        public int HeadingTo(BuiltLift lift, double withinSeconds)
+        {
+            if (lift == null || _movement == null || !(withinSeconds > 0.0)) return 0;
+            int n = 0;
+            foreach (var p in _movement.Moving)
+            {
+                var to = _descents.TryGetValue(p.Route, out var d) ? d.ToLift : _walks.TryGetValue(p.Route, out var w) ? w.ToLift : null;
+                if (!ReferenceEquals(to, lift)) continue;
+                double eta = (p.Route.LengthMeters - p.DistanceMeters) / System.Math.Max(0.5, p.SpeedMetersPerSecond);
+                if (eta <= withinSeconds) n++;
+            }
+
+            return n;
+        }
+
+        /// <summary>
+        /// The lifts <paramref name="guest"/> could queue for from <paramref name="from"/> (the base or a lift's bottom
+        /// station) — every lift whose bottom station it can walk to, or with <paramref name="dropOff"/> every lift with
+        /// no walk — with their expected waits once there, and its choice among them (Step 6.5). Null without lifts.
+        /// Choosing changes nothing: the guest's history counts the choice only once it is acted on.
+        /// </summary>
+        public LiftChoice ChooseLift(Guest guest, ResortNode from, bool dropOff = false)
+        {
+            if (guest == null || !LiftsCarryGuests || (from == null && !dropOff)) return null;
+            var walks = dropOff ? null : WalksFrom(from);
+            var candidates = new List<LiftCandidate>();
+            var lifts = new List<BuiltLift>(liftTool.Lifts.Lifts);
+            lifts.Sort((a, b) => a.Id.CompareTo(b.Id));
+            foreach (var lift in lifts)
+            {
+                ResortPath walk = null;
+                if (!dropOff && !walks.TryGetValue(lift.Id, out walk)) continue;
+                double meters = walk != null ? walk.Meters : 0.0;
+                var op = lift.Operation;
+                candidates.Add(new LiftCandidate(lift.Id, lift.Name, meters, op.State == LiftState.Open, op.Queue.Count,
+                    HeadingTo(lift, meters / LiftChooser.WalkMetersPerSecond), op.SeatsPerChair, op.Capacity.DispatchIntervalSeconds, op.Capacity.RideSeconds,
+                    OptionsFromTop(lift.Id), walk));
+            }
+
+            var roster = guests != null ? guests.Roster : null;
+            return LiftChooser.Choose(guest, candidates, roster != null ? roster.Seed : 0, guest.History.LiftChoices + 1, from);
         }
 
         /// <summary>The descent guest's route belongs to, or null (a trail-loop run).</summary>
@@ -259,7 +340,7 @@ namespace ChairliftCo.Runtime.Guests
                 {
                     SyncLifts(roster);
                     foreach (var lift in liftTool.Lifts.Lifts) lift.Operation.AdvanceTo(tickEnd);
-                    if (roster != null) ArriveAtLifts(roster, tickEnd);
+                    if (roster != null) ArriveAtBase(roster, tickEnd);
                 }
                 else if (roster != null) Depart(roster, movement.ElapsedSeconds);
 
@@ -274,26 +355,123 @@ namespace ChairliftCo.Runtime.Guests
 
         void Arrive(GuestRoster roster, GuestArrival arrival)
         {
+            var guest = roster?.Find(arrival.GuestId);
+            double seconds = _liftTimeOffset + arrival.ArrivalSeconds;
+            if (_walks.TryGetValue(arrival.Route, out var walk))
+            {
+                _walks.Remove(arrival.Route);
+                if (guest == null) return;
+                var to = walk.ToLift;
+                if (LiftsCarryGuests && ReferenceEquals(liftTool.Lifts.Find(to.Id), to) && to.Operation.State == LiftState.Open)
+                {
+                    JoinQueue(roster, guest.Id, to, seconds, walk.AfterDescent);
+                    return;
+                }
+
+                // The lift stopped boarding or was removed on the way: choose again from its bottom station.
+                if (LiftsCarryGuests && ChooseAndGo(roster, guest, Graph.LiftBottom(to.Id), arrival.Route.End, seconds, walk.AfterDescent)) return;
+                LeftTheTrails++;
+                roster.SetState(guest.Id, GuestState.Expected);
+                return;
+            }
+
             CompletedRuns++;
-            bool known = roster?.Find(arrival.GuestId) != null;
             if (_descents.TryGetValue(arrival.Route, out var descent))
             {
                 _descents.Remove(arrival.Route);
-                var lift = descent.ToLift;
-                if (lift != null && liftTool != null && ReferenceEquals(liftTool.Lifts.Find(lift.Id), lift) && known)
+                if (guest != null && LiftsCarryGuests)
                 {
-                    lift.Operation.Queue.Join(arrival.GuestId, _liftTimeOffset + arrival.ArrivalSeconds);
-                    roster.SetState(arrival.GuestId, GuestState.Queueing);
-                    CompletedLoops++;
-                    _loops[arrival.GuestId] = LoopsOf(arrival.GuestId) + 1;
-                    return;
+                    // Where the descent ended: the bottom station of the lift it leads to, or the base.
+                    var lift = descent.ToLift;
+                    var graph = Graph;
+                    var at = lift == null ? graph.Base : ReferenceEquals(liftTool.Lifts.Find(lift.Id), lift) ? graph.LiftBottom(lift.Id) : null;
+                    if (ChooseAndGo(roster, guest, at, arrival.Route.End, seconds, afterDescent: true)) return;
                 }
 
                 LeftTheTrails++;
             }
             else Leave(arrival.Route);
 
-            if (known) roster.SetState(arrival.GuestId, GuestState.Expected);
+            if (guest != null) roster.SetState(guest.Id, GuestState.Expected);
+        }
+
+        /// <summary>A guest walking to a lift's queue, and whether the walk follows a descent (joining then completes a loop).</summary>
+        sealed class GuestWalk
+        {
+            public GuestWalk(BuiltLift toLift, bool afterDescent)
+            {
+                ToLift = toLift;
+                AfterDescent = afterDescent;
+            }
+
+            public BuiltLift ToLift { get; }
+            public bool AfterDescent { get; }
+        }
+
+        /// <summary>Walks shorter than this are skipped: the guest joins the queue at once.</summary>
+        public const double MinWalkMeters = 1.0;
+
+        /// <summary>Chooses a lift for <paramref name="guest"/> from <paramref name="from"/> and sends it there; false when it has none to choose.</summary>
+        bool ChooseAndGo(GuestRoster roster, Guest guest, ResortNode from, MapPoint? standingAt, double seconds, bool afterDescent, bool dropOff = false)
+        {
+            var choice = ChooseLift(guest, from, dropOff);
+            if (choice?.Chosen == null) return false;
+            guest.History.Record(choice);
+            LiftChoices++;
+            LastLiftChoice = choice;
+            if (choice.LeftTheLiftHere) LeftForAnotherLift++;
+            if (choice.Impatient) ImpatientChoices++;
+
+            var candidate = choice.Chosen.Candidate;
+            var lift = liftTool.Lifts.Find(candidate.LiftId);
+            var route = candidate.WalkMeters >= MinWalkMeters ? WalkRoute(standingAt, candidate.Walk, lift) : null;
+            if (route == null)
+            {
+                JoinQueue(roster, guest.Id, lift, seconds, afterDescent);
+                return true;
+            }
+
+            Movement.Begin(guest.Id, route, LiftChooser.WalkMetersPerSecond, 0.0, GuestTurns.None);
+            _walks[route] = new GuestWalk(lift, afterDescent);
+            roster.SetState(guest.Id, GuestState.Walking);
+            return true;
+        }
+
+        void JoinQueue(GuestRoster roster, int guestId, BuiltLift lift, double seconds, bool loop)
+        {
+            lift.Operation.Queue.Join(guestId, seconds);
+            roster.SetState(guestId, GuestState.Queueing);
+            if (!loop) return;
+            CompletedLoops++;
+            _loops[guestId] = LoopsOf(guestId) + 1;
+        }
+
+        /// <summary>
+        /// The walk on foot from where the guest stands along <paramref name="walk"/>'s places (the base, other stations)
+        /// to <paramref name="lift"/>'s queue entry; null when it is shorter than <see cref="MinWalkMeters"/>.
+        /// </summary>
+        GuestRoute WalkRoute(MapPoint? standingAt, ResortPath walk, BuiltLift lift)
+        {
+            var points = new List<MapPoint>();
+            if (standingAt.HasValue) points.Add(standingAt.Value);
+            else if (walk != null) points.Add(walk.From.Point);
+            if (walk != null)
+                for (int i = 0; i + 1 < walk.Edges.Count; i++) points.Add(walk.Edges[i].To.Point);
+            var entry = lift.Report.LowerStation?.Find(StationAnchorKind.Entry);
+            points.Add(entry.HasValue ? entry.Value.Point : lift.Lower.Center);
+            double meters = 0.0;
+            for (int i = 1; i < points.Count; i++)
+                meters += System.Math.Sqrt((points[i].East - points[i - 1].East) * (points[i].East - points[i - 1].East) + (points[i].North - points[i - 1].North) * (points[i].North - points[i - 1].North));
+            if (points.Count < 2 || meters < MinWalkMeters) return null;
+            double[] heights = null;
+            var query = terrain != null ? terrain.Query : null;
+            if (query != null)
+            {
+                heights = new double[points.Count];
+                for (int i = 0; i < heights.Length; i++) heights[i] = query.HeightAt(points[i]);
+            }
+
+            return new GuestRoute(points, 0, 0.0, heights);
         }
 
         sealed class ArrivalOrder : IComparer<GuestArrival>
@@ -326,7 +504,6 @@ namespace ChairliftCo.Runtime.Guests
             foreach (var lift in _liftScratch)
             {
                 _liftOf.Remove(lift.Operation);
-                _lastLiftArrival.Remove(lift);
                 if (ReferenceEquals(lift.Operation.Riders, _riders)) lift.Operation.Riders = null;
                 _scratch.Clear();
                 lift.Operation.Queue.Clear(_scratch);
@@ -336,23 +513,26 @@ namespace ChairliftCo.Runtime.Guests
         }
 
         /// <summary>
-        /// Development arrivals: each open lift with a way down from its top takes the next expected guest who can
-        /// ski one of them (Step 6.4: beginners do not go up a lift with only harder runs), one per spacing.
+        /// Development arrivals (until 6.8): one expected guest at a time appears at the base and chooses a lift
+        /// (Step 6.5) — the first by id with a lift it can ski down from — then walks to its queue; one arrival per
+        /// spacing divided by the open lifts with a way down. When no lift is within walking distance of the base,
+        /// guests are dropped off at the lift they choose.
         /// </summary>
-        void ArriveAtLifts(GuestRoster roster, double seconds)
+        void ArriveAtBase(GuestRoster roster, double seconds)
         {
+            if (roster.CountIn(GuestState.Expected) == 0) return;
+            int open = 0;
             foreach (var lift in liftTool.Lifts.Lifts)
+                if (lift.Operation.State == LiftState.Open && OptionsFromTop(lift.Id).Count > 0) open++;
+            if (open == 0 || seconds - _lastBaseArrival < departureSpacingSeconds / open - 1e-9) return;
+            _lastBaseArrival = seconds;
+            var graph = Graph;
+            bool dropOff = WalksFrom(graph.Base).Count == 0;
+            var start = dropOff ? (MapPoint?)null : graph.Base.Point;
+            foreach (var guest in roster.Guests)
             {
-                if (lift.Operation.State != LiftState.Open) continue;
-                if (_lastLiftArrival.TryGetValue(lift, out double last) && seconds - last < departureSpacingSeconds - 1e-9) continue;
-                var easiest = EasiestFromTop(lift.Id);
-                if (easiest == null) continue;
-                if (roster.CountIn(GuestState.Expected) == 0) return;
-                var guest = NextExpected(roster, easiest.Value);
-                if (guest == null) continue;
-                lift.Operation.Queue.Join(guest.Id, seconds);
-                roster.SetState(guest.Id, GuestState.Queueing);
-                _lastLiftArrival[lift] = seconds;
+                if (guest.State != GuestState.Expected || Movement.IsMoving(guest.Id)) continue;
+                if (ChooseAndGo(roster, guest, graph.Base, start, seconds, afterDescent: false, dropOff)) return;
             }
         }
 
@@ -521,6 +701,51 @@ namespace ChairliftCo.Runtime.Guests
             return line;
         }
 
+        /// <summary>
+        /// "Waits     Lift 1 ~45 s (12 in line) · Lift 2 ~3 s · Lift 3 closed": the expected wait of a guest joining each
+        /// queue now (Step 6.5); null without a lift.
+        /// </summary>
+        public string WaitLine()
+        {
+            if (!LiftsCarryGuests) return null;
+            var parts = new List<string>();
+            foreach (var lift in liftTool.Lifts.Lifts)
+            {
+                var op = lift.Operation;
+                if (op.State != LiftState.Open)
+                {
+                    parts.Add(lift.Name + " " + op.State.ToString().ToLowerInvariant());
+                    continue;
+                }
+
+                string part = lift.Name + " " + LiftWaits.Label(LiftWaits.Seconds(op.Queue.Count, op.SeatsPerChair, op.Capacity.DispatchIntervalSeconds));
+                if (op.Queue.Count > 0) part += " (" + op.Queue.Count.ToString(CultureInfo.InvariantCulture) + " in line)";
+                parts.Add(part);
+            }
+
+            return "Waits     " + string.Join(" · ", parts);
+        }
+
+        /// <summary>
+        /// "Lift picks 120 · 14 for another lift · 0 over patience · 3 walking · last: guest 12 (advanced, patience 6 min) Lift 2:
+        /// walk 211 m · ~5 s wait · 1850 m run (best of 3 lifts; here ~3 min)"; null without a lift.
+        /// </summary>
+        public string LiftChoiceLine()
+        {
+            if (!LiftsCarryGuests) return null;
+            string last = "";
+            if (LastLiftChoice != null)
+            {
+                var guest = guests != null ? guests.Roster.Find(LastLiftChoice.GuestId) : null;
+                last = string.Format(CultureInfo.InvariantCulture, " · last: guest {0}{1} {2}", LastLiftChoice.GuestId,
+                    guest != null ? string.Format(CultureInfo.InvariantCulture, " ({0}, patience {1:0} min)", guest.Skill.ToString().ToLowerInvariant(), guest.PatienceSeconds / 60.0) : "",
+                    LastLiftChoice.Describe());
+            }
+
+            return string.Format(CultureInfo.InvariantCulture, "Lift picks {0} · {1} for another lift · {2} over patience · {3} walking{4}",
+                LiftChoices, LeftForAnotherLift, ImpatientChoices, WalkingCount, last);
+        }
+
         /// <summary>One line for the panel: how many are skiing on how many trails, runs finished, how many give way and their mean speed.</summary>
         public string StatusLine()
         {
@@ -553,14 +778,6 @@ namespace ChairliftCo.Runtime.Guests
                 _onRoute[route] = count + 1;
                 _lastDeparture[route] = now;
             }
-        }
-
-        /// <summary>The first expected guest (by id) who skis runs up to <paramref name="hardest"/>, or null.</summary>
-        Guest NextExpected(GuestRoster roster, DifficultyLevel hardest)
-        {
-            foreach (var guest in roster.Guests)
-                if (guest.State == GuestState.Expected && !Movement.IsMoving(guest.Id) && SkillComfort.CanSki(guest.Skill, hardest)) return guest;
-            return null;
         }
 
         Guest NextExpected(GuestRoster roster)
