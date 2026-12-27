@@ -185,7 +185,7 @@ Milestone status: **Planned** · estimate 8–15 h
 | 10.5 | Apply traffic compaction | Planned |  |
 | 10.6 | Place snow guns | Planned |  |
 | 10.7 | Enforce production constraints | Planned |  |
-| 10.8 | Schedule groomers | Planned |  |
+| 10.8 | Groom or leave each trail, and schedule groomers | Planned |  |
 | 10.9 | Apply opening rules | Planned |  |
 
 ## M11 · Management interface

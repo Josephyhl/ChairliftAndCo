@@ -170,6 +170,8 @@ Assume inventory is replenished for exactly $840, all current bills are paid, an
 
 At M9 sample daily weather from a seeded sequence. Show seven days of forecast with uncertainty. Apply wind closures per exposed lift and record downtime. At M10 track snow depth, coverage and surface condition on a grid coarser than the terrain. Update at fixed simulated intervals. Account for snowfall, production, compaction, melt, elevation and aspect. Grooming redistributes and compacts existing snow. It cannot create snow.
 
+Grooming is the owner's call, trail by trail (owner, 2026-12-27). A groomed trail shows corduroy. An ungroomed trail keeps natural snow with no corduroy. Beginners and intermediates pick ungroomed runs less often and lose satisfaction on them. Some advanced and expert guests prefer them. Each groomed trail is charged every night by its area, and the charge is booked as grooming in the daily accounts. Machine hours and fuel refine that charge once groomers are scheduled.
+
 Charge snowmaking by metered water and energy, limited by equipment, available water and a configurable temperature or wet-bulb rule. Display the estimate before scheduling. A closed return trail must trigger a connectivity check before more riders board. Provide a reason and reopening condition for every closure.
 
 ### Screen layout
@@ -389,7 +391,7 @@ M0–M8 totals 76 steps and 63–111 hours. Treat all estimates as initial plann
 - [ ] **10.5** Apply traffic compaction — compare busy and empty trails.
 - [ ] **10.6** Place snow guns — preview coverage and available supply.
 - [ ] **10.7** Enforce production constraints — reconcile metered water, power and cash.
-- [ ] **10.8** Schedule groomers — enforce machine hours and fuel cost.
+- [ ] **10.8** Groom or leave each trail, and schedule groomers — the owner sets each trail groomed or ungroomed (corduroy only on groomed). Guests react by skill. Groomed trails are charged nightly by area. Enforce machine hours and fuel cost.
 - [ ] **10.9** Apply opening rules — explain a closure and protect return routes.
 
 **Gate.** Compare two identical warm spells with and without overnight snowmaking. Report extra operating hours, cost and resulting margin.
