@@ -400,6 +400,8 @@ namespace ChairliftCo.Runtime.Construction
             if (IsActive) return;
             var trails = TrailToolResolved;
             if (trails != null && trails.IsActive) trails.Deactivate(); // restores picking before we pause it
+            var facilities = GetComponent<FacilityPlacementTool>();
+            if (facilities != null && facilities.IsActive) facilities.Deactivate();
             IsActive = true;
             if (picking != null)
             {

@@ -127,11 +127,11 @@ Milestone status: **Verified** (gate checked 2026-12-27 in batch, see PROGRESS.m
 
 ## M7 · Facilities
 
-Milestone status: **Planned** · estimate 6–12 h
+Milestone status: **In progress** · estimate 6–12 h
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
-| 7.1 | Place footprints | Planned |  |
+| 7.1 | Place footprints | Verified (batch) |  |
 | 7.2 | Validate grounding and overlap | Planned |  |
 | 7.3 | Create the base lodge | Planned |  |
 | 7.4 | Serve meals | Planned |  |

@@ -978,6 +978,45 @@ reference; every model, palette and interface stays original (design doc §1). R
   The panel selects a guest with [G] (nearest the pointer within 25 m), [,] and [.] or ◀ ▶ (previous or next guest at
   the resort by id), and shows the inspector in a box beside it (`GuestArea`) until closed.
 
+### Facility footprints (Step 7.1: `Core/Buildings`, `Core/Spatial/OrientedRect.cs`, `Runtime/Construction/FacilityPlacementTool.cs`, `FacilityFootprintView.cs`)
+- `FacilityCatalog` (Core): the facilities in the order [C] cycles through them, each a `FacilitySpec` (width along the
+  entrance side × depth, entrance width, approach depth, services in words). The lodge and the lot keep the base pad's
+  reserved sizes (Step 1.5); the others are provisional defaults:
+
+  | Facility | Footprint | Entrance | Approach | Services |
+  |---|---|---|---|---|
+  | Lodge | 32 × 20 m | 6 m | 8 m | ticket window · rental desk · kitchen · dining room |
+  | Ticket office | 8 × 6 m | 3 m | 6 m | ticket windows |
+  | Rental shop | 16 × 12 m | 4 m | 6 m | rental counter and racks |
+  | Restaurant | 24 × 16 m | 4 m | 8 m | kitchen · dining room |
+  | Parking lot | 60 × 40 m | 8 m | 6 m | car spaces; guests walk out through the gate |
+
+- `FacilityFootprint`: spec, center and facing — the compass bearing the entrance looks along (0° north, 90° east),
+  normalized to [0, 360). `Body` is an `OrientedRect` (depth along the facing, width across); the entrance is the middle
+  of the front side (`Entrance`, `EntranceEnd(±1)`); `Approach` is the strip straight out in front of it (the entrance
+  plus 1 m each side, the spec's approach deep) and `ApproachPoint` its far end. `Rotated(steps)` turns about the center
+  in 15° steps; `InsideMap` needs body and approach on the map. `OrientedRect` (Core/Spatial) is a general turned
+  rectangle: corners, containment, distance, inside-map and overlap by separating axes (touching is not overlap).
+- `FacilityPlan`: the placed footprints (`FacilitySite`: id, name, footprint) in placing order. Ids are never reused;
+  names count each kind ("Lodge 1", "Lodge 2") and are not reused either. `FacilityDraft`: the kind and facing the
+  next click places, kept between placements; starts with the lodge facing south.
+- `FacilityAccess.For(footprint, query, target)` → `FacilityAccessReport` for the preview: ground at the entrance
+  and at the approach's far end, the approach grade, and the straight way from the approach to the target (the base
+  pad's center): meters, height difference, and the angle between the facing and the way to the target (the entrance
+  "faces it" within 90°). Nothing here refuses a placement.
+- Runtime: `FacilityPlacementTool` on the terrain object beside the trail and lift tools (one construction tool at a
+  time; each ends the others and picking pauses while one is on). [B] toggles it ([F] tilts the camera), [C] the next
+  facility (Shift+C back), [ and ] turn the footprint 15°, a click places it, Backspace removes the latest, Esc leaves.
+  The only refusal is a footprint whose body or approach would leave the map. Placed footprints stay drawn when the
+  tool is off and are cleared when the terrain is rebuilt. `FacilityFootprintView` drapes each outline on the ground
+  in its kind's color (lodge orange, ticket office yellow, rental shop violet, restaurant pink, lot blue-grey), the
+  entrance as a bold white bar with an arrow out across the approach, and the approach as a thinner outline; the
+  candidate is faint (red when it would leave the map) and draws its way to the base (cyan when the entrance faces the
+  base, amber when it faces away). The panel adds "facility [B]" to the mode line and, while the tool is on, the
+  status, kind, access and placed lines.
+- Setup adds the tool to both scenes' terrain object and links it to the terrain, camera, panel, picking mode and the
+  pick-marker material, and the panel back to it.
+
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
   since the art pass (owner A5, D53): capsule limbs, ellipsoid hips, body, boots and gloves, round helmet,
@@ -1071,6 +1110,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Guest inspector as IMGUI text beside the panel; the selected figure is not highlighted | Inspector in the game UI with a marker on the guest | M11 (management interface) |
 | Run and lift choices weigh difficulty, novelty, length, walks and waits, not needs | Choices by hunger, fatigue and spending intent | M7 (somewhere to eat and rest) |
 | Guest requests (ticket, rental, meal, rest) stay pending; nothing fulfils or charges them | Ticket window, rental shop and lodge that serve and charge once | M7 |
+| Facility footprints are only recorded: no ground, overlap or entrance checks, no cost, trees stay, no building or service | Validated footprints (7.2), the base lodge with walking paths and seating (7.3), services (7.4–7.8) | M7 |
 | Ticket $75, rental $40 and meal $20 as fixed prices guests plan with | Prices the player sets | M8 (pricing) |
 | Need rates and thresholds (D68) a starting set, timed from the clock's start | Tuned rates over an operating day | 6.8 (operating day), playtests |
 | Satisfaction points (D69) a starting set; every guest starts at 70 | Tuned weights; reputation from departing satisfaction | Playtests, M8–M9 (reputation) |
@@ -1152,6 +1192,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D69 | 2026-12-27 | Satisfaction (Step 6.7): every guest starts at 70 and each experience adds an event with its driver, points and reason — runs add (decaying, by liking, plus new trails by variety); waits beyond half the patience, impatient choices, long walks, forced runs, no way down, unaffordable wants and each half hour hungry or tired with nowhere to go deduct by fixed rules — and the score is the start plus the events, kept within 0–100 | The step asks to explain each deduction: an event log with a reason per event explains any score exactly and gives the departure reason (the driver that took the most) for 6.8. Decaying run enjoyment keeps a long day from outweighing everything (at most +20); comfort tied to each guest's patience makes the same wait cost a passholder more than a patient first-timer. Rules over a log stay deterministic and cheap; weights are a starting set for playtests |
 | D70 | 2026-12-27 | Arrivals and exits (Step 6.8): guests arrive at seeded times in bands of a 9:00–16:00 day and are admitted only if their budget covers ticket and rental and a lift they can ski from is open, else turned away with the reason; at decision points they go home once the day is over, at 15 % energy or below 40 satisfaction, walking or skiing to the base, riding a lift with a way home, or brought back by staff; a closed lift's queue is drained at once, each guest choosing again; every departure is recorded with its reason | The design admits or turns away with a reason, replans at closures and decision points, records satisfaction, spending, runs, waiting and the main reason on departure, and recovers guests with no reachable exit. Deciding only at decision points keeps guests out of two places at once and needs no mid-route replanning; draining the whole queue in one step, in order, is what "without duplicating riders" checks. Riding home before calling staff keeps recoveries for real dead ends (none on the demo); instant recovery and fixed hours are fixtures until staff and the calendar exist |
 | D71 | 2026-12-27 | Art pass 2 (owner A9): groomed runs are painted by the terrain shader from a map-wide distance field instead of being drawn as strips; relief is baked once per mountain; built lifts are generated models with the rope drawn down to boarding height at the stations; crags, snow-laden trees and a cut map edge; MSAA 4× | The owner found the picture far from the wanted look and asked for fine polish of mountain, runs, lifts and the join between run and mountain. Strips on top of the snow can only meet it at a hard edge and flicker where they cross; one surface can blend, merge and be edited by name. The real rope comes down at stations, but lowering the checked line would change clearance, costs and timing, so only the drawing follows it. Replaces D33 for built runs; the run being drawn keeps its strip. Everything stays procedural and cosmetic: no imported models, own random stream, no effect on the simulation |
+| D72 | 2026-12-27 | Facility footprints (Step 7.1): a catalog of five facilities (lodge, ticket office, rental shop, restaurant, parking lot) placed by a turned rectangle with one entrance in the middle of its front side and an approach strip in front; facing in 15° steps; the preview shows the way from the approach to the base and whether the entrance faces it; a click records the footprint, refused only off the map | The step asks to preview rotation and access; the design keeps service points separate so a combined lodge and a later restaurant share logic, so each facility is its own kind with services in words for now. One entrance per facility is the least that lets 7.2 reject blocked entries and 7.3 join walking paths; the approach strip gives them the ground to check. Showing the way to the base, not refusing, keeps 7.1 to its boundary: ground, overlap and entrances are 7.2. [B] because [F] already tilts the camera |
 
 ## Package dependencies
 

@@ -236,6 +236,8 @@ MonoBehaviour:
   guestsPerTrail: 12
   departureSpacingSeconds: 4
   turnsEnabled: 1
+  waitBoards: 1
+  timedArrivals: 1
 --- !u!1 &605959326
 GameObject:
   m_ObjectHideFlags: 0
@@ -252,6 +254,7 @@ GameObject:
   - component: {fileID: 605959332}
   - component: {fileID: 605959333}
   - component: {fileID: 605959334}
+  - component: {fileID: 605959335}
   m_Layer: 0
   m_Name: Terrain
   m_TagString: Untagged
@@ -325,6 +328,7 @@ MonoBehaviour:
   picking: {fileID: 605959332}
   trailTool: {fileID: 605959333}
   liftTool: {fileID: 605959334}
+  facilityTool: {fileID: 605959335}
   guests: {fileID: 227673604}
   traffic: {fileID: 227673605}
 --- !u!114 &605959331
@@ -408,6 +412,24 @@ MonoBehaviour:
   funds: {fileID: 227673603}
   clickSlopPixels: 6
   grabRadiusPixels: 14
+--- !u!114 &605959335
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 605959326}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 47dbb20fb6d14428f8b5521eff938add, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ChairliftCo.Runtime::ChairliftCo.Runtime.Construction.FacilityPlacementTool
+  terrain: {fileID: 605959327}
+  viewCamera: {fileID: 1916707259}
+  panel: {fileID: 605959330}
+  picking: {fileID: 605959332}
+  markerMaterial: {fileID: 2100000, guid: 8a949c8be4e1744bdbb40a099bc38d91, type: 2}
+  clickSlopPixels: 6
 --- !u!1 &740222333
 GameObject:
   m_ObjectHideFlags: 0

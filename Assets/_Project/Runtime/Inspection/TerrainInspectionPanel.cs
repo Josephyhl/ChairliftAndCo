@@ -43,6 +43,8 @@ namespace ChairliftCo.Runtime.Inspection
         [SerializeField] TrailDrawingTool trailTool;
         [Tooltip("Lift placement tool whose proposal the panel shows (optional).")]
         [SerializeField] LiftPlacementTool liftTool;
+        [Tooltip("Facility placement tool whose footprints the panel shows (optional).")]
+        [SerializeField] FacilityPlacementTool facilityTool;
         [Tooltip("Guest roster whose counts the panel shows (optional).")]
         [SerializeField] ResortGuests guests;
         [Tooltip("Guest traffic whose skiers the panel counts (optional).")]
@@ -106,6 +108,12 @@ namespace ChairliftCo.Runtime.Inspection
             set => liftTool = value;
         }
 
+        public FacilityPlacementTool FacilityTool
+        {
+            get => facilityTool;
+            set => facilityTool = value;
+        }
+
         public ResortGuests Guests
         {
             get => guests;
@@ -118,13 +126,16 @@ namespace ChairliftCo.Runtime.Inspection
             set => traffic = value;
         }
 
-        /// <summary>"Mode      inspect · trail [T] · lift [L]" with the active mode in capitals.</summary>
+        /// <summary>"Mode      inspect · trail [T] · lift [L] · facility [B]" with the active mode in capitals (facility only with the tool).</summary>
         public string ModeLine()
         {
             bool trail = trailTool != null && trailTool.isActiveAndEnabled && trailTool.IsActive;
             bool lift = liftTool != null && liftTool.isActiveAndEnabled && liftTool.IsActive;
+            bool hasFacility = facilityTool != null && facilityTool.isActiveAndEnabled;
+            bool facility = hasFacility && facilityTool.IsActive;
             string Mark(string name, bool on) => on ? "[" + name.ToUpperInvariant() + "]" : name;
-            return "Mode      " + Mark("inspect", !trail && !lift) + " · " + Mark("trail", trail) + " [T] · " + Mark("lift", lift) + " [L]";
+            string line = "Mode      " + Mark("inspect", !trail && !lift && !facility) + " · " + Mark("trail", trail) + " [T] · " + Mark("lift", lift) + " [L]";
+            return hasFacility ? line + " · " + Mark("facility", facility) + " [B]" : line;
         }
 
         /// <summary>
@@ -310,7 +321,13 @@ namespace ChairliftCo.Runtime.Inspection
 
             bool typingField = false;
             GUILayout.Label(ModeLine(), _style);
-            if (liftTool != null && liftTool.isActiveAndEnabled && liftTool.IsActive)
+            if (facilityTool != null && facilityTool.isActiveAndEnabled && facilityTool.IsActive)
+            {
+                foreach (string line in new[] { facilityTool.StatusLine(), facilityTool.KindLine(), facilityTool.AccessLine(), facilityTool.PlacedLine() })
+                    if (line.Length > 0) GUILayout.Label(line, _style);
+                GUILayout.Label(FacilityPlacementTool.HintLine, _style);
+            }
+            else if (liftTool != null && liftTool.isActiveAndEnabled && liftTool.IsActive)
             {
                 GUILayout.Label(liftTool.StatusLine(), _style);
                 string line = liftTool.MetricsLine();
@@ -368,6 +385,7 @@ namespace ChairliftCo.Runtime.Inspection
             }
 
             if (liftTool != null && liftTool.isActiveAndEnabled) DrawBuiltLifts();
+            if (facilityTool != null && facilityTool.isActiveAndEnabled && !facilityTool.IsActive && facilityTool.Plan.Count > 0) GUILayout.Label(facilityTool.PlacedLine(), _style);
             if (guests != null)
             {
                 var roster = guests.Roster;

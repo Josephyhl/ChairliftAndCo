@@ -2,9 +2,10 @@
 
 ## Current state
 
-- **Last verified step:** M6 gate — Close a popular route mid-day and account for every affected visitor (batch)
-- **Milestone:** M6 · Decisions and routing — Verified 2026-12-27 (batch); M7 · Facilities next (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 7.1 — Place footprints (awaiting the owner's go-ahead)
+- **Last verified step:** 7.1 — Place footprints (batch)
+- **Milestone:** M7 · Facilities — In progress (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Next assignment:** Step 7.2 — Validate grounding and overlap (awaiting the owner's go-ahead)
+- **Owner change 2026-12-27:** grooming is the owner's choice per trail (corduroy only when groomed, guests react by skill, nightly charge by area), planned in Step 10.8 (`Chairlift_and_Co.md` §5)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Outside the numbered steps:** Art pass 2 on mountain, runs and lifts (owner A9, D71) — Verified (batch), look approved by the owner from pictures, not yet looked at in the editor
 - **Blockers:** none
@@ -102,6 +103,44 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 7.1 · Place footprints — Verified (batch) · not yet looked at in the editor
+- A facility tool beside the trail and lift tools: [B] on and off, [C] the next facility, [ and ] turn it 15°, click
+  to place, Backspace removes the latest, Esc leaves. One construction tool at a time.
+- Five facilities: lodge 32 × 20 m (the base pad's reserved size), ticket office 8 × 6 m, rental shop 16 × 12 m,
+  restaurant 24 × 16 m, parking lot 60 × 40 m (also the reserved size). Each has one entrance in the middle of its
+  front side and an approach strip in front of it. Design: D72.
+- The preview follows the pointer: outline on the ground in the facility's color, the entrance as a white bar with an
+  arrow out, the approach outline, and a line from the approach to the base, cyan when the entrance faces the base,
+  amber when it turns away. The panel shows, for example:
+
+  ```
+  Mode      inspect · trail [T] · lift [L] · [FACILITY] [B]
+  Kind      Restaurant 24 × 16 m · entrance 4 m · kitchen · dining room · facing E (90°)
+  Access    entrance 320.6 m · approach 8 m at -0.5 % · Base 100 m away, 0.6 m lower · entrance faces it (5° off)
+  Placed    Lodge 1, Parking lot 1, Rental shop 1 (3 footprints; nothing built yet)
+  ```
+
+- Placing only records the footprint. The only refusal is a footprint whose body or approach would leave the map;
+  ground, overlap and blocked entrances are Step 7.2, the lodge building with paths and seating 7.3. Placed
+  footprints stay drawn with the tool off and go when the terrain is rebuilt.
+- Acceptance ("preview rotation and access"):
+  - `FacilityFootprintTests` (9, Core): catalog; the entrance and approach of a south-facing lodge; turning about the
+    center in 15° steps (west, south-east, a full turn, negative angles); turned-rectangle overlap; the approach must
+    fit on the map; plan ids and names never reused; the draft cycles and turns; access on a 5 % plane (entrance and
+    approach heights, grade, way to the base, facing 0°, 90° and 180° off) and off the map.
+  - `FacilityPlacementToolTests` (8, default seed below the base pad): one tool at a time with the mode line; the
+    preview is centered on the pointer, lies on the ground, has the entrance on the facing side and a way line from
+    the approach to the base pad's center; six presses of ] face it west and twelve face it north to the base;
+    [C] changes the size; click places, Backspace removes, Esc keeps what was placed; clicks over the panel and drags
+    place nothing; a footprint over the map edge is refused and shown red; rebuilding the terrain clears them.
+  - `BootstrapSceneSetupTests`: the tool is on the terrain object, linked to terrain, camera, panel, picking and
+    material, and the panel to it; a second run changes nothing.
+- Batch render of the demo base area (temporary capture script, not committed): lodge, lot and rental shop placed,
+  a restaurant previewed facing away from the base (amber, 119° off) and turned to face it (cyan, 5° off). The first
+  render showed the restaurant's red too close to the error red; it is pink now.
+- `tools/verify.sh setup all`: setup added the tool to both scenes; EditMode 667/667, PlayMode 6/6, macOS build,
+  0 warnings.
 
 ### Art pass 2 · Mountain, runs and lifts (owner A9, A10, outside the numbered steps) — Verified (batch) · look approved by the owner from pictures · not yet looked at in the editor
 - Asked by the owner on 2026-12-27 (words in `docs/ART_REQUESTS.md` A9): fine polish of the mountain, the runs, the

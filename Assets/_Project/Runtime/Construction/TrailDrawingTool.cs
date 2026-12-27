@@ -311,6 +311,8 @@ namespace ChairliftCo.Runtime.Construction
             if (IsActive) return;
             var lift = GetComponent<LiftPlacementTool>();
             if (lift != null && lift.IsActive) lift.Deactivate(); // one construction mode at a time; restores picking first
+            var facilities = GetComponent<FacilityPlacementTool>();
+            if (facilities != null && facilities.IsActive) facilities.Deactivate();
             IsActive = true;
             if (picking != null)
             {

@@ -314,6 +314,25 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void RunTwice_FacilityToolIsLinkedToTerrainCameraPanelAndMarkerMaterial()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            var second = BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            Assert.IsFalse(second.Changed);
+            var tool = All<FacilityPlacementTool>(Active).Single();
+            var view = All<TerrainView>(Active).Single();
+            Assert.AreSame(view.gameObject, tool.gameObject, "Step 7.1: the facility tool sits beside the trail and lift tools");
+            Assert.AreSame(view, tool.Terrain);
+            Assert.AreSame(Managed(Active, BootstrapSceneSetup.CameraId).GetComponent<Camera>(), tool.ViewCamera);
+            var panel = All<TerrainInspectionPanel>(Active).Single();
+            Assert.AreSame(panel, tool.Panel);
+            Assert.AreSame(panel.GetComponent<TerrainPickingMode>(), tool.Picking);
+            Assert.AreSame(tool, panel.FacilityTool);
+            Assert.AreEqual(BootstrapSceneSetup.PickMarkerMaterialPath, AssetDatabase.GetAssetPath(tool.MarkerMaterial));
+        }
+
+        [Test]
         public void RunTwice_TrailToolHasMarkerAndRibbonMaterials()
         {
             BootstrapSceneSetup.CreateOrUpdate(_scenePath);
