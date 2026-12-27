@@ -443,7 +443,11 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(0, _tool.View.ProblemsShown);
             Assert.IsFalse(_tool.View.UnsupportedShown);
             Assert.AreEqual(plan.Towers.Count, _tool.View.TowersShown);
-            Assert.AreEqual(plan.Towers.Count + 2, _tool.View.Line.positionCount, "lower, every tower top, upper");
+            var cable = report.Cable;
+            Assert.IsNotNull(cable, "towers carry the line, so the cable loop is built");
+            Assert.IsTrue(_tool.View.Line.loop, "the line is the closed cable loop");
+            Assert.AreEqual(cable.Points.Count - 1, _tool.View.Line.positionCount, "every loop point once (closed by the renderer)");
+            StringAssert.Contains("closed", _tool.CableLine());
             var ridge = report.Profile.Problems[0];
             StringAssert.Contains("1 stretch short", _tool.ProfileLine());
             StringAssert.Contains("above the line", _tool.ProfileLine());
@@ -458,7 +462,15 @@ namespace ChairliftCo.Tests.EditMode
                 Assert.IsTrue(pole.gameObject.activeInHierarchy);
                 Assert.AreEqual(t.FootingLowMeters, pole.GetPosition(0).y, 0.01, $"tower {t.Number} pole foot");
                 Assert.AreEqual(t.TopMeters, pole.GetPosition(1).y, 0.01, $"tower {t.Number} pole top");
-                Assert.AreEqual(t.TopMeters, _tool.View.Line.GetPosition(i + 1).y, 0.01, "the line passes over the tower");
+                int onArms = 0;
+                for (int k = 0; k < _tool.View.Line.positionCount; k++)
+                {
+                    var q = _tool.View.Line.GetPosition(k);
+                    var arm = _tool.View.TowerPole(i).GetPosition(1);
+                    if (Mathf.Abs(q.y - (float)t.TopMeters) < 0.01f && Mathf.Abs(Vector2.Distance(new Vector2(q.x, q.z), new Vector2(arm.x, arm.z)) - 2.5f) < 0.01f) onArms++;
+                }
+
+                Assert.AreEqual(2, onArms, $"tower {t.Number}: both strands pass the cross-arm ends");
                 var footing = _tool.View.TowerFooting(i);
                 var corners = plan.FootingCorners(t);
                 for (int k = 0; k < 4; k++)
@@ -494,6 +506,9 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsTrue(post.gameObject.activeInHierarchy);
             Assert.AreEqual(-ridge.LowestClearanceMeters, post.GetPosition(0).y - post.GetPosition(1).y, 0.05, "the post spans the crest down to the line");
             StringAssert.Contains("cannot carry the line", _tool.TowersLine());
+            Assert.IsNull(report.Cable, "no cable loop without towers for the whole line");
+            Assert.AreEqual("", _tool.CableLine());
+            Assert.IsFalse(_tool.View.Line.loop);
             chart = _tool.ProfileChart;
             top = chart.GetPixel(x, chart.height - 1);
             Assert.Greater(top.r, 0.4f, "a red column over the crest");

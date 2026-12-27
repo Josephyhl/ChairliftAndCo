@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M4 Step 4.3 — Place towers (batch)
+- **Last verified step:** M4 Step 4.4 — Generate cable loops (batch)
 - **Milestone:** M4 · Chairlifts — In progress (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M4 Step 4.4 — Generate cable loops
+- **Next assignment:** M4 Step 4.5 — Orient stations
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -58,6 +58,25 @@ through the trail tool and selected by clicking with the picking mode, as a play
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 4.4 · Generate cable loops — Verified (batch) · not yet looked at in the editor
+- Acceptance: verify continuity at both turnarounds. `LiftCableTests` (7) check every loop from its points
+  alone: closed (last point = first), no gaps (strand steps ≤ 3 m, turn steps one bullwheel chord), parts
+  in order (up strand, upper turn, down strand, lower turn), heading change at each join no more than half a
+  turn step, each turn sweeping 180° on the bullwheel circle at the terminal line height, lengths adding up.
+  Also: strands through both cross-arm ends of every tower (up on the right), 2 % sag at mid-span, strand
+  clearance over the ground right below, finer sampling, no loop without a complete tower plan, the starter
+  and spur lines, and 30 random lines on the default seed.
+- Default seed: starter lift loop 1,310 m (up 647, down 647, two half turns of r 2.5 m), sag up to 2.0 m,
+  6 towers, tallest 12.6 m.
+- Changes to 4.2/4.3 behavior, with tests updated: towers keep clearance under the sagged cable and use the
+  10 m standard height (an even ramp now gives ~10 m towers, not alternating 8/15 m); the profile takes the
+  higher ground of either strand (new side-slope test); 5 m clearance right at a terminal easing to 8 m;
+  a 90 m line now needs one tower because of sag.
+- `tools/verify.sh setup all`: EditMode 493/493, PlayMode 5/5, build OK, 0 warnings.
+- Batch captures (temporary script, not committed): starter loop, both turnarounds close up, a tower with
+  both strands, a span's sag from the side, the spur loop, and two profile charts.
+- D43. Not in this step: stations, chairs, motion, capacity, cost and building (4.5–4.10).
 
 ### 4.3 · Place towers — Verified (batch) · not yet looked at in the editor
 - Acceptance: verify span limits and terrain contact. `LiftTowerTests` (9) check every finished plan

@@ -138,7 +138,7 @@ namespace ChairliftCo.Tests.EditMode
         [Test]
         public void RequiredClearance_EasesFromTheTerminals_WhenTheyDiffer()
         {
-            var s = new LiftProfileSettings { TerminalLineHeightMeters = 5, MinimumClearanceMeters = 8, ApproachMeters = 40 };
+            var s = new LiftProfileSettings { TerminalLineHeightMeters = 5, TerminalClearanceMeters = 5, MinimumClearanceMeters = 8, ApproachMeters = 40 };
             Assert.AreEqual(5, s.RequiredAt(0, 400), 1e-9);
             Assert.AreEqual(6.5, s.RequiredAt(20, 400), 1e-9);
             Assert.AreEqual(8, s.RequiredAt(40, 400), 1e-9);
@@ -146,12 +146,25 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(6.5, s.RequiredAt(380, 400), 1e-9);
             Assert.AreEqual(5, s.RequiredAt(400, 400), 1e-9);
 
-            // Terminals 5 m up on an even slope: short only away from the terminals, ends are fine.
+            // The line 5 m above the terminals on an even slope: short only away from the terminals, ends are fine.
             var profile = LiftProfile.Sample(Lower, Upper, Terrain(), s);
             Assert.AreEqual(1, profile.Problems.Count);
             Assert.Greater(profile.Problems[0].StartMeters, 0);
             Assert.Less(profile.Problems[0].EndMeters, 400);
             Assert.AreEqual(5.0, profile.Problems[0].LowestClearanceMeters, 0.01);
+        }
+
+        [Test]
+        public void SideSlope_UsesTheHigherStrandsGround()
+        {
+            // Ground rising 20° to the east under a line running north: the right (east) strand is 2.5 m uphill.
+            var q = Terrain((e, n) => (e - 1000) * Tan20 - n * Tan20);
+            var profile = LiftProfile.Sample(Lower, Upper, q);
+            double expected = 2.5 * Tan20;
+            Assert.AreEqual(expected, profile.Samples[100].GroundMeters - profile.Samples[100].CenterGroundMeters, 0.01, "the right strand's ground is higher");
+            Assert.AreEqual(8.0 - expected, profile.LowestClearanceMeters, 0.02, "clearance is measured from the higher strand");
+            var centerOnly = LiftProfile.Sample(Lower, Upper, q, new LiftProfileSettings { GaugeMeters = 0 });
+            Assert.AreEqual(8.0, centerOnly.LowestClearanceMeters, 0.02);
         }
 
         [Test]

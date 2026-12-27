@@ -33,6 +33,9 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>Tower heights and span limits (Step 4.3).</summary>
         public LiftTowerSettings Towers { get; set; } = new LiftTowerSettings();
 
+        /// <summary>How the cable loop is sampled (Step 4.4).</summary>
+        public LiftCableSettings Cable { get; set; } = new LiftCableSettings();
+
         /// <summary>Clearance problems listed one per issue; any beyond this are summed up in one more issue.</summary>
         public int MaxClearanceIssues { get; set; } = 3;
 
@@ -114,6 +117,9 @@ namespace ChairliftCo.Core.Lifts
 
         /// <summary>Towers under the line (Step 4.3); null whenever <see cref="Profile"/> is.</summary>
         public LiftTowerPlan Towers { get; internal set; }
+
+        /// <summary>The haul rope loop (Step 4.4); null unless the towers carry the whole line.</summary>
+        public LiftCableLoop Cable { get; internal set; }
 
         public IReadOnlyList<LiftIssue> Issues => _issues;
         public IReadOnlyList<TerminalTrailLink> TrailLinks => _links;
@@ -201,7 +207,11 @@ namespace ChairliftCo.Core.Lifts
             {
                 report.Profile = LiftProfile.Sample(lower.Value, upper.Value, query, settings.Profile);
                 report.Towers = LiftTowerPlan.Place(report.Profile, query, settings.Towers);
+                report.Cable = LiftCableLoop.Build(report.Towers, settings.Cable);
                 CheckTowers(report, report.Towers);
+                if (report.Cable != null)
+                    report.Add(LiftIssueSeverity.Info, null, "cable", string.Format(CultureInfo.InvariantCulture, "cable loop {0:0} m · sag up to {1:0.0} m · bullwheels {2:0.0} m across",
+                        report.Cable.LengthMeters, report.Cable.MaxSagMeters, 2 * report.Cable.BullwheelRadiusMeters));
                 CheckClearance(report, report.Profile, report.Towers, settings);
             }
 

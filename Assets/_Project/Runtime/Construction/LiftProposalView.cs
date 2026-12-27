@@ -17,7 +17,9 @@ namespace ChairliftCo.Runtime.Construction
     /// the line. Step 4.3: when towers are placed the line runs from support to support over placeholder
     /// towers (a pole from the lowest footing corner to the line, a cross-arm, the footing outlined on the
     /// ground); the red stretches then only show while the towers cannot carry the line, and the part
-    /// beyond the last tower is drawn red. Lines only: no colliders, nothing that picking could hit.
+    /// beyond the last tower is drawn red. Step 4.4: with a cable loop, the line is the closed loop itself
+    /// (both strands with sag, through the cross-arm ends, and the half turns at the terminals). Lines
+    /// only: no colliders, nothing that picking could hit.
     /// </summary>
     public sealed class LiftProposalView
     {
@@ -35,7 +37,7 @@ namespace ChairliftCo.Runtime.Construction
         public static readonly Color WarningColor = new Color(1f, 0.72f, 0.05f, 1f);
         public static readonly Color TowerColor = new Color(0.30f, 0.32f, 0.36f, 1f);
 
-        /// <summary>Cross-arm width of a placeholder tower, meters.</summary>
+        /// <summary>Cross-arm width of a placeholder tower when the profile has no gauge, meters (otherwise the gauge).</summary>
         public const float CrossArmMeters = 5f;
 
         /// <summary>Alpha of a terminal that only follows the pointer (not placed yet).</summary>
@@ -158,12 +160,29 @@ namespace ChairliftCo.Runtime.Construction
             SetPositions(_upperPost, b - Vector3.up * height, b, color, width * 0.8f);
             if (plan == null)
             {
+                _line.loop = false;
                 SetPositions(_line, a, b, color, width * 1.2f);
                 SetActive(_unsupported, false);
                 return;
             }
 
+            if (report.Cable != null)
+            {
+                // The closed cable loop.
+                _buffer.Clear();
+                var loop = report.Cable.Points;
+                for (int i = 0; i < loop.Count - 1; i++) _buffer.Add(World(frame, loop[i].Point, loop[i].ElevationMeters));
+                _line.loop = true;
+                _line.positionCount = _buffer.Count;
+                _line.SetPositions(_buffer.ToArray());
+                _line.widthMultiplier = width * 0.8f;
+                Tint(_line, color);
+                SetActive(_unsupported, false);
+                return;
+            }
+
             // The line over the towers; beyond the last support of an incomplete plan, red and straight to the upper terminal.
+            _line.loop = false;
             _buffer.Clear();
             _buffer.Add(a);
             foreach (var t in plan.Towers) _buffer.Add(World(frame, t.Point, t.TopMeters));
@@ -202,7 +221,9 @@ namespace ChairliftCo.Runtime.Construction
                 var across = new Vector3(dn, 0f, -de); // world x = east, z = north
                 var top = World(frame, t.Point, t.TopMeters);
                 SetPositions(v.Pole, World(frame, t.Point, t.FootingLowMeters), top, color, width * 0.9f);
-                SetPositions(v.Arm, top - across * (CrossArmMeters / 2), top + across * (CrossArmMeters / 2), color, width * 0.7f);
+                float arm = (float)plan.Profile.Settings.GaugeMeters;
+                if (arm <= 0f) arm = CrossArmMeters;
+                SetPositions(v.Arm, top - across * (arm / 2), top + across * (arm / 2), color, width * 0.7f);
 
                 _buffer.Clear();
                 foreach (var corner in plan.FootingCorners(t)) _buffer.Add(Ground(frame, query, corner) + Vector3.up * 0.3f);

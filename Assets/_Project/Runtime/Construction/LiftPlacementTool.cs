@@ -391,12 +391,23 @@ namespace ChairliftCo.Runtime.Construction
             return plan == null ? "" : DescribeTowers(plan);
         }
 
+        /// <summary>"Cable     loop 1,012 m · up 499 m · down 499 m · 2 × 180° turns, r 2.5 m · sag up to 2.0 m"; empty without a loop.</summary>
+        public string CableLine()
+        {
+            var cable = Report?.Cable;
+            return cable == null ? "" : DescribeCable(cable);
+        }
+
+        public static string DescribeCable(LiftCableLoop cable) => string.Format(CultureInfo.InvariantCulture,
+            "Cable     loop {0:#,0} m · up {1:0} m · down {2:0} m · 2 × 180° turns, r {3:0.0} m · sag up to {4:0.0} m · closed",
+            cable.LengthMeters, cable.UpStrandMeters, cable.DownStrandMeters, cable.BullwheelRadiusMeters, cable.MaxSagMeters);
+
         public static string DescribeTowers(LiftTowerPlan plan)
         {
             var c = CultureInfo.InvariantCulture;
             var s = plan.Settings;
             if (!plan.IsComplete) return "Towers    cannot carry the line: " + plan.FailureReason;
-            return string.Format(c, "Towers    {0} · longest span {1:0.0} m (max {2:0}) · tallest {3:0.0} m ({4:0}–{5:0} m) · line kept {6:0} m above ground",
+            return string.Format(c, "Towers    {0} · longest span {1:0.0} m (max {2:0}) · tallest {3:0.0} m ({4:0}–{5:0} m) · cable kept {6:0} m above ground",
                 plan.Towers.Count, plan.LongestSpanMeters, s.MaxSpanMeters, plan.TallestTowerMeters, s.MinTowerHeightMeters, s.MaxTowerHeightMeters, plan.Profile.Settings.MinimumClearanceMeters);
         }
 

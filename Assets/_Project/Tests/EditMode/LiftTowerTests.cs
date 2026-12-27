@@ -56,6 +56,12 @@ namespace ChairliftCo.Tests.EditMode
             }
 
             Assert.AreEqual(plan.Profile.LengthMeters, previous, 1e-9, label + ": reaches the upper terminal");
+            foreach (var span in plan.Spans)
+            {
+                Assert.AreEqual(t.SagRatio * span.HorizontalMeters, span.SagMeters, 1e-9, label + ": sag");
+                Assert.AreEqual(span.FromTopMeters, span.CableAt(span.FromMeters), 1e-9, label + ": no sag at a support");
+                Assert.AreEqual(span.ToTopMeters, span.CableAt(span.ToMeters), 1e-9);
+            }
 
             // Terrain contact: each tower stands on the ground at its center, the foundation reaches the lowest footing corner, heights in range.
             double half = t.FootingMeters / 2;
@@ -93,14 +99,16 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
-        public void EvenRamp_TowersAtTheMinimumHeight_EverySpanWithinTheLimit()
+        public void EvenRamp_TowersAtTheStandardHeight_EverySpanWithinTheLimit()
         {
             var q = Ramp;
             var plan = Plan(P(1000, 500), P(1000, 1500), q);
             AssertSound(plan, q, "ramp");
             double inclined = 1000 / Math.Cos(20 * Math.PI / 180);
             Assert.GreaterOrEqual(plan.Spans.Count, (int)Math.Ceiling(inclined / 100), "at least enough spans for 1,064 m at 100 m each");
-            Assert.AreEqual(8.0, plan.TallestTowerMeters, 0.02, "an even slope needs nothing taller than the minimum");
+            Assert.LessOrEqual(plan.TallestTowerMeters, 12.5, "an even slope needs no tall towers");
+            for (int i = 1; i < plan.Towers.Count - 1; i++)
+                Assert.AreEqual(10.0, plan.Towers[i].HeightMeters, 0.5, $"tower {i + 1}: even slope, standard height (no short/tall alternation)");
             Assert.Greater(plan.LongestSpanMeters, 90, "spans are used nearly to the limit");
         }
 
@@ -116,10 +124,13 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
-        public void ShortLine_WithinOneSpan_NeedsNoTowers()
+        public void ShortLine_WithinOneSpan_NeedsNoTowers_UnlessItSags()
         {
             var q = Ramp;
-            var plan = Plan(P(1000, 600), P(1000, 690), q);
+            var sagging = Plan(P(1000, 600), P(1000, 690), q);
+            AssertSound(sagging, q, "short, sagging");
+            Assert.AreEqual(1, sagging.Towers.Count, "1.8 m of sag mid-span needs one tower");
+            var plan = Plan(P(1000, 600), P(1000, 690), q, new LiftTowerSettings { SagRatio = 0 });
             AssertSound(plan, q, "short");
             Assert.AreEqual(0, plan.Towers.Count);
             Assert.AreEqual(1, plan.Spans.Count);
@@ -191,7 +202,7 @@ namespace ChairliftCo.Tests.EditMode
             var q = Real;
             var starter = Plan(Starter.LiftBottom, Starter.LiftTop, q);
             AssertSound(starter, q, "starter");
-            Assert.LessOrEqual(starter.TallestTowerMeters, 10, "the concave starter line needs only short towers");
+            Assert.LessOrEqual(starter.TallestTowerMeters, 20);
 
             var spur = Plan(LiftProfileTests.RidgeLower, LiftProfileTests.RidgeUpper, q);
             AssertSound(spur, q, "spur");

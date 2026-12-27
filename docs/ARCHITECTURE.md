@@ -381,6 +381,18 @@ reference; every model, palette and interface stays original (design doc §1). R
   pole from the lowest footing corner to the line with a cross-arm and the footing outlined on the ground,
   and the part beyond the last tower red; the chart draws the towers and the supported line; the panel adds
   a towers line.
+- Cable loop (Step 4.4, `Core/Lifts/LiftCable.cs`): spans now sag as a parabola, 2 % of the span's horizontal
+  length at mid-span (`LiftTowerSettings.SagRatio`, `LiftSpan.SagMeters`, `CableAt`), and placement keeps the
+  clearance under the sagged cable. Towers get the standard height (10 m) when a lower one would do, so an
+  even slope gives even towers; heights are measured from the ground at the tower center. The profile's
+  ground is the highest of the ground under the line and under both strands (gauge 5 m), and the required
+  clearance eases from 5 m right at a terminal (loading areas) to 8 m over 40 m. `LiftCableLoop.Build(plan)`
+  (null for an incomplete plan) returns one closed list of `CablePoint`s: the up strand on the right of the
+  line looking uphill, half a horizontal circle (radius = half the gauge, at the terminal line height)
+  around the upper terminal, the down strand on the left, half a circle around the lower terminal ending on
+  the first point. Strands pass exactly through the cross-arm ends at the tower tops; points every 2 m or
+  less, 24 pieces per turn. The report carries `Cable` and an info line; the view draws the closed loop;
+  the panel adds a cable line (lengths, turns, sag).
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -562,6 +574,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D40 | 2026-12-26 | Lift terminals are proposed as plain data (`LiftProposal`) and checked in Core into errors, warnings and info; footprints default to the starter reservations (16 × 12 m); each starter reservation accepts only its own terminal; the preview never claims a lift is buildable | Same draft/check/view split as trails, testable without Unity; one footprint size keeps the starter lift valid on its own sites; warnings let the player choose steep or long lines while errors stop impossible ones; clearance, towers and cost (4.2–4.9) add to the same report |
 | D41 | 2026-12-26 | Line clearance is checked on the straight line 8 m above both terminals against an 8 m minimum; stretches short of it are warnings ("ridge" when the ground rises through the line), not errors | Even and concave slopes pass and only bulges toward the line are flagged; towers (4.3) are what clear ridges, so 4.2 reports where and by how much the line must rise, and 4.3/4.9 turn whatever towers cannot fix into errors |
 | D42 | 2026-12-26 | Towers are placed automatically by a greedy rule (farthest clear span, lowest working height, one raise when stuck) under 100 m span and 8–20 m height limits; a line they cannot carry is an error, ridges they carry become info | Keeps the player on terminal choice (the design's "preview towers") with a predictable, testable layout; limits are editable game rules; greedy can miss a layout a search would find on extreme terrain, which shows as an error naming the spot, not a bad line |
+| D43 | 2026-12-26 | One closed haul-rope loop: up strand on the right looking uphill, down strand on the left, 5 m gauge, horizontal half turns of radius 2.5 m at the terminal line height; parabolic sag of 2 % of the span, kept clear by tower placement (standard 10 m towers, 5 m clearance right at the terminals) | One list of points around the loop is what chairs (4.6–4.7) will travel along; continuity is checkable at both turns; sag and both strands are included in the clearance guarantee instead of being checked after the fact; gauge and sag ratio are editable defaults |
 
 ## Package dependencies
 

@@ -247,6 +247,8 @@ namespace ChairliftCo.Runtime.Inspection
                 if (profile.Length > 0) GUILayout.Label(profile, _style);
                 string towers = liftTool.TowersLine();
                 if (towers.Length > 0) GUILayout.Label(towers, _style);
+                string cable = liftTool.CableLine();
+                if (cable.Length > 0) GUILayout.Label(cable, _style);
                 var chart = liftTool.ProfileChart;
                 if (chart != null)
                 {

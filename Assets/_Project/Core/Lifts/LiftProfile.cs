@@ -18,33 +18,48 @@ namespace ChairliftCo.Core.Lifts
         /// </summary>
         public double TerminalLineHeightMeters { get; set; } = 8.0;
 
+        /// <summary>
+        /// Distance between the two cable strands (up and down), centered on the line (Step 4.4). The
+        /// profile's ground is the highest of the ground under the line and under either strand, so
+        /// clearance holds for both strands on a side slope. 0 samples the center only.
+        /// </summary>
+        public double GaugeMeters { get; set; } = 5.0;
+
         /// <summary>Clearance the open line needs above the ground (snow surface) away from the terminals.</summary>
         public double MinimumClearanceMeters { get; set; } = 8.0;
 
         /// <summary>
-        /// Within this horizontal distance of a terminal the required clearance eases from the terminal line
-        /// height to the minimum (matters only when the two differ).
+        /// Clearance required right at a terminal, where chairs come down to the loading or unloading area
+        /// (Step 4.4: lets the sagging cable leave and reach the terminals).
+        /// </summary>
+        public double TerminalClearanceMeters { get; set; } = 5.0;
+
+        /// <summary>
+        /// Within this horizontal distance of a terminal the required clearance eases from
+        /// <see cref="TerminalClearanceMeters"/> to the minimum.
         /// </summary>
         public double ApproachMeters { get; set; } = 40.0;
 
         /// <summary>
         /// Clearance required at horizontal distance <paramref name="d"/> along a line <paramref name="length"/> long:
-        /// the terminal line height at either end, rising linearly to the minimum over the approach distance.
+        /// the terminal clearance at either end, rising linearly to the minimum over the approach distance.
         /// </summary>
         public double RequiredAt(double d, double length)
         {
             double fromEnd = Math.Max(0.0, Math.Min(d, length - d));
-            double minimum = Math.Max(MinimumClearanceMeters, TerminalLineHeightMeters);
+            double minimum = MinimumClearanceMeters;
+            double atTerminal = Math.Min(TerminalClearanceMeters, minimum);
             if (ApproachMeters <= 0.0 || fromEnd >= ApproachMeters) return minimum;
-            return TerminalLineHeightMeters + (minimum - TerminalLineHeightMeters) * fromEnd / ApproachMeters;
+            return atTerminal + (minimum - atTerminal) * fromEnd / ApproachMeters;
         }
     }
 
     /// <summary>One sample of the ground under the straight line.</summary>
     public readonly struct LiftProfileSample
     {
-        public LiftProfileSample(double distanceMeters, MapPoint point, double groundMeters, double lineMeters, double requiredMeters)
+        public LiftProfileSample(double distanceMeters, MapPoint point, double groundMeters, double lineMeters, double requiredMeters, double? centerGroundMeters = null)
         {
+            CenterGroundMeters = centerGroundMeters ?? groundMeters;
             DistanceMeters = distanceMeters;
             Point = point;
             GroundMeters = groundMeters;
@@ -55,7 +70,12 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>Horizontal distance from the lower terminal center.</summary>
         public double DistanceMeters { get; }
         public MapPoint Point { get; }
+
+        /// <summary>Highest ground under the line and under both strands here.</summary>
         public double GroundMeters { get; }
+
+        /// <summary>Ground on the line itself (where a tower would stand).</summary>
+        public double CenterGroundMeters { get; }
 
         /// <summary>Height of the straight line here (no sag: that comes with the cable in a later step).</summary>
         public double LineMeters { get; }
@@ -168,13 +188,23 @@ namespace ChairliftCo.Core.Lifts
             double lineLow = query.HeightAt(lower) + settings.TerminalLineHeightMeters;
             double lineHigh = query.HeightAt(upper) + settings.TerminalLineHeightMeters;
             int steps = Math.Max(1, (int)Math.Ceiling(length / settings.SampleSpacingMeters));
+            double half = Math.Max(0.0, settings.GaugeMeters) / 2;
+            double re = dn / length * half, rn = -de / length * half; // to the right of the line, looking uphill
             var samples = new List<LiftProfileSample>(steps + 1);
             for (int k = 0; k <= steps; k++)
             {
                 double t = (double)k / steps;
                 var p = k == steps ? upper : new MapPoint(lower.East + de * t, lower.North + dn * t);
                 double d = length * t;
-                samples.Add(new LiftProfileSample(d, p, query.HeightAt(p), lineLow + (lineHigh - lineLow) * t, settings.RequiredAt(d, length)));
+                double center = query.HeightAt(p);
+                double ground = center;
+                if (half > 0.0)
+                {
+                    if (query.TryGetHeight(new MapPoint(p.East + re, p.North + rn), out double right)) ground = Math.Max(ground, right);
+                    if (query.TryGetHeight(new MapPoint(p.East - re, p.North - rn), out double left)) ground = Math.Max(ground, left);
+                }
+
+                samples.Add(new LiftProfileSample(d, p, ground, lineLow + (lineHigh - lineLow) * t, settings.RequiredAt(d, length), center));
             }
 
             return new LiftProfile(samples, FindProblems(samples), settings);

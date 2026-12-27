@@ -19,6 +19,19 @@ namespace ChairliftCo.Core.Lifts
         public double MinTowerHeightMeters { get; set; } = 8.0;
         public double MaxTowerHeightMeters { get; set; } = 20.0;
 
+        /// <summary>
+        /// Height a tower gets when a lower one would also work (Step 4.4): covers mid-span sag on an even
+        /// slope so neighbouring towers come out alike instead of alternating short and tall.
+        /// </summary>
+        public double StandardTowerHeightMeters { get; set; } = 10.0;
+
+        /// <summary>
+        /// Cable sag at mid-span as a share of the span's horizontal length (Step 4.4). The cable hangs as a
+        /// parabola below the straight line between support tops; placement keeps clearance under the sagged
+        /// cable. 0 = straight spans.
+        /// </summary>
+        public double SagRatio { get; set; } = 0.02;
+
         /// <summary>Side of the square tower footing; its lowest corner sets how deep the foundation goes.</summary>
         public double FootingMeters { get; set; } = 3.0;
     }
@@ -57,8 +70,9 @@ namespace ChairliftCo.Core.Lifts
     /// <summary>The line between two neighbouring supports.</summary>
     public readonly struct LiftSpan
     {
-        public LiftSpan(double fromMeters, double fromTopMeters, double toMeters, double toTopMeters, double lowestClearanceMeters)
+        public LiftSpan(double fromMeters, double fromTopMeters, double toMeters, double toTopMeters, double lowestClearanceMeters, double sagMeters = 0.0)
         {
+            SagMeters = sagMeters;
             FromMeters = fromMeters;
             FromTopMeters = fromTopMeters;
             ToMeters = toMeters;
@@ -75,8 +89,18 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>Straight length between the support tops (the span the limit applies to).</summary>
         public double LengthMeters => Math.Sqrt(HorizontalMeters * HorizontalMeters + (ToTopMeters - FromTopMeters) * (ToTopMeters - FromTopMeters));
 
-        /// <summary>Smallest line height above the ground within the span.</summary>
+        /// <summary>Smallest cable height above the ground within the span (sag included).</summary>
         public double LowestClearanceMeters { get; }
+
+        /// <summary>How far the cable hangs below the straight line at mid-span.</summary>
+        public double SagMeters { get; }
+
+        /// <summary>Cable height at horizontal distance <paramref name="d"/> within the span: straight line minus a parabolic sag.</summary>
+        public double CableAt(double d)
+        {
+            double t = HorizontalMeters > 0 ? Math.Max(0.0, Math.Min(1.0, (d - FromMeters) / HorizontalMeters)) : 0.0;
+            return FromTopMeters + (ToTopMeters - FromTopMeters) * t - 4.0 * SagMeters * t * (1.0 - t);
+        }
     }
 
     /// <summary>
@@ -85,7 +109,7 @@ namespace ChairliftCo.Core.Lifts
     /// the cable in 4.4). Every span keeps the profile's required clearance and stays within
     /// <see cref="LiftTowerSettings.MaxSpanMeters"/>; every tower stands on the ground at its center, within
     /// the height range. Placement is greedy: from each support, the farthest position a tower within the
-    /// height range can reach with a clear span, at the lowest height that works; when stuck, the previous
+    /// height range can reach with a clear span, at the standard height or the lowest that works if taller; when stuck, the previous
     /// tower is raised to its maximum once. If that still fails the plan is incomplete and says where.
     /// Plain data, deterministic.
     /// </summary>
@@ -138,19 +162,18 @@ namespace ChairliftCo.Core.Lifts
             }
         }
 
-        /// <summary>Height of the supported line at horizontal distance <paramref name="d"/> (straight between supports; beyond a failure, straight to the upper terminal).</summary>
+        /// <summary>
+        /// Height of the cable at horizontal distance <paramref name="d"/>: straight between support tops minus
+        /// the span's sag; beyond a failure, straight to the upper terminal (no sag).
+        /// </summary>
         public double LineAt(double d)
         {
+            foreach (var span in _spans)
+                if (d <= span.ToMeters + 1e-9) return span.CableAt(d);
             var samples = Profile.Samples;
-            double prevD = 0, prevZ = samples[0].LineMeters;
-            foreach (var t in _towers)
-            {
-                if (d <= t.DistanceMeters) return Lerp(prevD, prevZ, t.DistanceMeters, t.TopMeters, d);
-                prevD = t.DistanceMeters;
-                prevZ = t.TopMeters;
-            }
-
             var last = samples[samples.Count - 1];
+            double prevD = _spans.Count > 0 ? _spans[_spans.Count - 1].ToMeters : 0.0;
+            double prevZ = _spans.Count > 0 ? _spans[_spans.Count - 1].ToTopMeters : samples[0].LineMeters;
             return Lerp(prevD, prevZ, last.DistanceMeters, last.LineMeters, d);
         }
 
@@ -198,7 +221,7 @@ namespace ChairliftCo.Core.Lifts
             {
                 var (i0, z0, _) = supports[supports.Count - 1];
                 double d0 = s[i0].DistanceMeters;
-                if (SpanLength(length - d0, endZ - z0) <= settings.MaxSpanMeters && MinimumTop(s, i0, z0, last) <= endZ + tolerance)
+                if (SpanLength(length - d0, endZ - z0) <= settings.MaxSpanMeters && MinimumTop(s, i0, z0, last, settings.SagRatio) <= endZ + tolerance)
                     break; // the upper terminal is reachable
 
                 int best = -1;
@@ -208,12 +231,15 @@ namespace ChairliftCo.Core.Lifts
                     double d1 = s[i1].DistanceMeters;
                     if (d1 - d0 > settings.MaxSpanMeters || length - d1 < settings.MinSpanMeters) continue;
                     if (d1 - d0 < settings.MinSpanMeters) break;
-                    double low = s[i1].GroundMeters + settings.MinTowerHeightMeters;
-                    double high = s[i1].GroundMeters + settings.MaxTowerHeightMeters;
-                    double top = Math.Max(low, MinimumTop(s, i0, z0, i1) - tolerance);
+                    // At least the minimum height, and clearance at the tower itself over the strands' ground.
+                    double low = Math.Max(s[i1].CenterGroundMeters + settings.MinTowerHeightMeters, s[i1].GroundMeters + s[i1].RequiredMeters);
+                    double high = s[i1].CenterGroundMeters + settings.MaxTowerHeightMeters;
+                    double top = Math.Max(low, MinimumTop(s, i0, z0, i1, settings.SagRatio) - tolerance);
                     if (top > high + tolerance || SpanLength(d1 - d0, top - z0) > settings.MaxSpanMeters) continue;
+                    double standard = Math.Min(high, s[i1].CenterGroundMeters + settings.StandardTowerHeightMeters);
+                    if (standard > top && SpanLength(d1 - d0, standard - z0) <= settings.MaxSpanMeters) top = standard;
                     best = i1;
-                    bestTop = top;
+                    bestTop = Math.Min(top, high);
                     break;
                 }
 
@@ -227,7 +253,7 @@ namespace ChairliftCo.Core.Lifts
                 var prev = supports[supports.Count - 1];
                 if (!prev.Raised)
                 {
-                    double maxTop = s[prev.Index].GroundMeters + settings.MaxTowerHeightMeters;
+                    double maxTop = s[prev.Index].CenterGroundMeters + settings.MaxTowerHeightMeters;
                     var before = supports[supports.Count - 2];
                     if (maxTop > prev.Top + 1e-9 && SpanLength(s[prev.Index].DistanceMeters - s[before.Index].DistanceMeters, maxTop - before.Top) <= settings.MaxSpanMeters)
                     {
@@ -267,14 +293,10 @@ namespace ChairliftCo.Core.Lifts
                 if (k + 1 < supports.Count) (i1, z1) = (supports[k + 1].Index, supports[k + 1].Top);
                 else if (failure == null) (i1, z1) = (last, endZ);
                 else break;
+                var span = new LiftSpan(s[i0].DistanceMeters, z0, s[i1].DistanceMeters, z1, 0.0, Math.Max(0.0, settings.SagRatio) * (s[i1].DistanceMeters - s[i0].DistanceMeters));
                 double lowest = double.MaxValue;
-                for (int j = i0; j <= i1; j++)
-                {
-                    double t = i1 > i0 ? (s[j].DistanceMeters - s[i0].DistanceMeters) / (s[i1].DistanceMeters - s[i0].DistanceMeters) : 0;
-                    lowest = Math.Min(lowest, z0 + (z1 - z0) * t - s[j].GroundMeters);
-                }
-
-                spans.Add(new LiftSpan(s[i0].DistanceMeters, z0, s[i1].DistanceMeters, z1, lowest));
+                for (int j = i0; j <= i1; j++) lowest = Math.Min(lowest, span.CableAt(s[j].DistanceMeters) - s[j].GroundMeters);
+                spans.Add(new LiftSpan(span.FromMeters, z0, span.ToMeters, z1, lowest, span.SagMeters));
             }
 
             return new LiftTowerPlan(profile, settings, towers, spans, failure, reason);
@@ -283,17 +305,18 @@ namespace ChairliftCo.Core.Lifts
         static double SpanLength(double horizontal, double rise) => Math.Sqrt(horizontal * horizontal + rise * rise);
 
         /// <summary>
-        /// Lowest line height at sample <paramref name="i1"/> such that the straight line from (i0, z0) keeps the
-        /// required clearance over every sample strictly between them.
+        /// Lowest line height at sample <paramref name="i1"/> such that the cable from (i0, z0), sagging
+        /// <paramref name="sagRatio"/> × span at mid-span, keeps the required clearance over every sample strictly between them.
         /// </summary>
-        static double MinimumTop(IReadOnlyList<LiftProfileSample> s, int i0, double z0, int i1)
+        static double MinimumTop(IReadOnlyList<LiftProfileSample> s, int i0, double z0, int i1, double sagRatio)
         {
             double d0 = s[i0].DistanceMeters, span = s[i1].DistanceMeters - d0;
+            double sag = Math.Max(0.0, sagRatio) * span;
             double top = double.MinValue;
             for (int j = i0 + 1; j < i1; j++)
             {
-                double need = s[j].GroundMeters + s[j].RequiredMeters;
                 double t = (s[j].DistanceMeters - d0) / span;
+                double need = s[j].GroundMeters + s[j].RequiredMeters + 4.0 * sag * t * (1.0 - t);
                 top = Math.Max(top, z0 + (need - z0) / t);
             }
 
