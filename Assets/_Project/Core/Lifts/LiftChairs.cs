@@ -161,6 +161,21 @@ namespace ChairliftCo.Core.Lifts
         }
     }
 
+    /// <summary>A chair passing a point of the loop: the n-th pass since travel zero, which chair, and at what rope travel.</summary>
+    public readonly struct ChairPass
+    {
+        public ChairPass(long number, int chairIndex, double travelMeters)
+        {
+            Number = number;
+            ChairIndex = chairIndex;
+            TravelMeters = travelMeters;
+        }
+
+        public long Number { get; }
+        public int ChairIndex { get; }
+        public double TravelMeters { get; }
+    }
+
     /// <summary>Where one chair hangs on the loop.</summary>
     public readonly struct ChairPose
     {
@@ -234,30 +249,61 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>Time for one chair to go once round the loop.</summary>
         public double LapSeconds => Loop.LengthMeters / LineSpeedMetersPerSecond;
 
-        /// <summary>Distance along the loop of chair <paramref name="index"/> at a simulation time, within one lap.</summary>
-        public double DistanceAt(int index, double seconds)
+        /// <summary>Distance along the loop of chair <paramref name="index"/> at a simulation time, within one lap (rope always running).</summary>
+        public double DistanceAt(int index, double seconds) => DistanceAtTravel(index, LineSpeedMetersPerSecond * seconds);
+
+        /// <summary>
+        /// Distance along the loop of chair <paramref name="index"/> once the rope has moved
+        /// <paramref name="travelMeters"/> since time zero (Step 4.10: a stopped rope stops adding travel).
+        /// </summary>
+        public double DistanceAtTravel(int index, double travelMeters)
         {
             if (index < 0 || index >= Count) throw new ArgumentOutOfRangeException(nameof(index));
             double lap = Loop.LengthMeters;
             // Travel is reduced to one lap first so long sessions keep their precision.
-            double travel = lap > 0 ? (LineSpeedMetersPerSecond * seconds) % lap : 0.0;
+            double travel = lap > 0 ? travelMeters % lap : 0.0;
             double s = (index * SpacingMeters + travel) % lap;
             return s < 0 ? s + lap : s;
         }
 
         /// <summary>Where chair <paramref name="index"/> hangs at a simulation time.</summary>
-        public ChairPose PoseAt(int index, double seconds)
+        public ChairPose PoseAt(int index, double seconds) => PoseAtTravel(index, LineSpeedMetersPerSecond * seconds);
+
+        public ChairPose PoseAtTravel(int index, double travelMeters)
         {
-            var c = Loop.Sample(DistanceAt(index, seconds));
+            var c = Loop.Sample(DistanceAtTravel(index, travelMeters));
             return new ChairPose(index, c.DistanceMeters, c.Point, c.ElevationMeters, c.HeadingEast, c.HeadingNorth, c.Part);
         }
 
         /// <summary>Every chair at a simulation time, in index order (fills <paramref name="into"/>, no other allocation).</summary>
-        public void PosesAt(double seconds, List<ChairPose> into)
+        public void PosesAt(double seconds, List<ChairPose> into) => PosesAtTravel(LineSpeedMetersPerSecond * seconds, into);
+
+        public void PosesAtTravel(double travelMeters, List<ChairPose> into)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
             into.Clear();
-            for (int k = 0; k < Count; k++) into.Add(PoseAt(k, seconds));
+            for (int k = 0; k < Count; k++) into.Add(PoseAtTravel(k, travelMeters));
+        }
+
+        /// <summary>
+        /// Chairs passing the loop distance <paramref name="pointMeters"/> while the rope travels from
+        /// <paramref name="fromTravel"/> (excluded) to <paramref name="toTravel"/> (included), in order: the
+        /// n-th pass happens at travel point + n × spacing and carries chair (−n) mod count.
+        /// </summary>
+        public void PassesBetween(double pointMeters, double fromTravel, double toTravel, List<ChairPass> into)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            into.Clear();
+            if (!(toTravel > fromTravel)) return;
+            double sp = SpacingMeters;
+            long j = (long)Math.Floor((fromTravel - pointMeters) / sp);
+            for (; ; j++)
+            {
+                double t = pointMeters + j * sp;
+                if (t <= fromTravel) continue;
+                if (t > toTravel) break;
+                into.Add(new ChairPass(j, (int)(((-j) % Count + Count) % Count), t));
+            }
         }
 
         public static LiftChairSet Place(LiftCableLoop loop, LiftPreset preset)

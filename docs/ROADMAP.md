@@ -82,7 +82,7 @@ Milestone status: **In progress** · estimate 10–16 h
 | 4.7 | Animate circulation | Verified | `git log --grep 'Step 4.7'` |
 | 4.8 | Derive dispatch and capacity | Verified | `git log --grep 'Step 4.8'` |
 | 4.9 | Validate placement and quote construction | Verified | `git log --grep 'Step 4.9'` |
-| 4.10 | Add controls and status | Planned |  |
+| 4.10 | Add controls and status | Verified | `git log --grep 'Step 4.10'` |
 
 ## M5 · NPC movement
 

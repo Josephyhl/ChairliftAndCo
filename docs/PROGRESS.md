@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M4 Step 4.9 — Validate placement and quote construction (batch)
+- **Last verified step:** M4 Step 4.10 — Add controls and status (batch)
 - **Milestone:** M4 · Chairlifts — In progress (M3 Verified 2026-12-26; M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M4 Step 4.10 — Add controls and status
+- **Next assignment:** M4 gate — "Construct a working loop from base to summit and back via a marked run"
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -58,6 +58,35 @@ through the trail tool and selected by clicking with the picking mode, as a play
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 4.10 · Add controls and status — Verified (batch) · not yet looked at in the editor
+- Acceptance: test stop, resume and removal with simulated occupancy. `LiftOperationTests` (5), on a double:
+  open, chairs board at the load point and empty at the unload point — full chairs give exactly 1,200
+  riders in an hour and riders sit only between load and unload; the default fixture (75 % of seats, spread
+  evenly: 1, 2, 1, 2 … on a double) gives 900/h. Close stops boarding, the line only empties, everyone who
+  boarded unloads, the lift closes within one ride and its rope then stands still; reopening boards again;
+  an empty lift closes at once. Stop holds the rope and every rider for 10 minutes (no boarding or
+  unloading); resume carries on in the state before (open, or closing — which then completes); closing
+  while stopped takes effect on resume. Removal is refused while anyone is aboard (also while stopped) and
+  allowed once drained. The result does not depend on how time is sliced (0.1 s ticks vs random slices,
+  closing at the same time: same riders, rope position, totals).
+- `LiftPlacementToolTests` (1 new): a built lift runs with the clock while the tool is off; each chair draws
+  as many riders as it carries; the status line shows state, aboard, measured and ideal throughput and the
+  fixture's share; removal is refused with the reason; stop holds the chairs, resume moves them; close
+  drains it (no riders drawn), then removal takes its stations, towers, cable and chairs away, keeps the
+  line cleared, frees the ground and refunds nothing; the next lift is Lift 2.
+- Chairs now stand where the rope's travel puts them (`LiftChairSet.*AtTravel`), so a held rope holds them;
+  time-based calls are travel at line speed (the 4.7 preview is unchanged).
+- Default seed, starter double built as Lift 1: after 5 minutes 69 aboard and 900 riders/h measured
+  (1,200 ideal); removal refused ("69 riders aboard — close it and let it drain"); stopped for a minute
+  with 69 aboard; closed, it drained 69 → 54 → 39 → 24 → 9 → 0 over about 4.5 minutes and then was removed.
+- `tools/verify.sh setup all`: EditMode 526/526, PlayMode 5/5, build OK, 0 warnings; setup already up to date.
+- Batch captures (temporary script, not committed; `Logs/Verification/step4.10-operation-captures.png`):
+  riders on a chair from the front and side, riders up the line, the closed empty line, after removal.
+- Known limits: riders are a development fixture until guests board (M5–M6), so there is no queue to
+  reroute yet; built lifts are controlled from the panel's buttons only (no picking a lift in the scene);
+  trails do not yet connect to lift stations (needed for the M4 gate's "via a marked run").
+- D49. M4 steps are complete; the gate is next.
 
 ### 4.9 · Validate placement and quote construction — Verified (batch) · not yet looked at in the editor
 - Acceptance: show the first blocking reason. `LiftBuildTests` (4): the quote prices every part from the

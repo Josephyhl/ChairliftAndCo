@@ -832,6 +832,80 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void LiftControls_StopResumeCloseAndRemove_WithSimulatedRiders()
+        {
+            // Step 4.10 in the tool: a built lift carries simulated riders; stop, resume, close and remove act on it.
+            var clockObject = new GameObject("Test clock");
+            try
+            {
+                var clock = clockObject.AddComponent<ChairliftCo.Runtime.Simulation.SimulationClockDriver>();
+                _tool.Clock = clock;
+                Start();
+                Click(FreeLower);
+                Click(FreeUpper);
+                Assert.IsNotNull(_tool.TryBuild());
+                _tool.UpdateVisuals(); // built lifts get their view on the next frame
+                var lift = _tool.Lifts.Lifts[0];
+                var op = lift.Operation;
+                var view = _tool.BuiltView(0);
+                _tool.Deactivate();
+
+                clock.Step(240.0);
+                _tool.UpdateBuiltVisuals();
+                Assert.AreEqual(240.0, op.Seconds, 1e-9, "built lifts run with the clock while the tool is off");
+                Assert.Greater(op.RidersAboard, 0);
+                for (int i = 0; i < lift.Chairs.Count; i++) Assert.AreEqual(op.RidersOnChair[i], view.RidersShown(i), $"chair {i}: riders drawn as aboard");
+                StringAssert.StartsWith("Lift 1    Fixed quad · open · " + op.RidersAboard + " aboard · ", _tool.LiftStatusLine(lift));
+                StringAssert.Contains("riders/h measured (2,400 ideal) · simulated riders 75%", _tool.LiftStatusLine(lift));
+
+                // Removal is refused while anyone is aboard.
+                int aboard = op.RidersAboard;
+                Assert.AreEqual("can't remove Lift 1: " + aboard + " riders aboard — close it and let it drain", _tool.RemoveLift(lift.Id));
+                Assert.AreEqual(1, _tool.Lifts.Count);
+
+                // Stop holds the chairs and riders; resume carries on.
+                StringAssert.StartsWith("Lift 1 stopped (rope held, ", _tool.StopLift(lift.Id));
+                var held = view.Chair(0).transform.position;
+                clock.Step(30.0);
+                _tool.UpdateBuiltVisuals();
+                Assert.AreEqual(held, view.Chair(0).transform.position, "chairs hold still");
+                Assert.AreEqual(aboard, op.RidersAboard);
+                Assert.AreEqual("Lift 1 open", _tool.ResumeLift(lift.Id));
+                clock.Step(5.0);
+                _tool.UpdateBuiltVisuals();
+                Assert.AreNotEqual(held, view.Chair(0).transform.position, "and move again");
+
+                // Close drains it; then it can be removed.
+                StringAssert.StartsWith("Lift 1 closing — draining ", _tool.CloseLift(lift.Id));
+                clock.Step(op.Capacity.RideSeconds + 10);
+                _tool.UpdateBuiltVisuals();
+                Assert.AreEqual(LiftState.Closed, op.State);
+                Assert.AreEqual(0, op.RidersAboard);
+                for (int i = 0; i < lift.Chairs.Count; i++) Assert.AreEqual(0, view.RidersShown(i));
+                StringAssert.Contains("Fixed quad · closed · 0 aboard", _tool.LiftStatusLine(lift));
+                Assert.AreEqual("Lift 1 removed (its line stays cleared)", _tool.RemoveLift(lift.Id));
+                Assert.AreEqual(0, _tool.Lifts.Count);
+                Assert.IsNull(_tool.BuiltView(0));
+                Assert.IsTrue(view.Root == null, "its stations, towers, cable and chairs are gone");
+                Assert.IsTrue(_forest.Clearings.Any(z => z.Name == BuiltLift.ClearingName(1)), "the line stays cleared");
+
+                // The ground is free again, and the next lift gets a new id.
+                Start();
+                Click(FreeLower);
+                Click(FreeUpper);
+                Assert.IsFalse(_tool.Report.Has("lift"));
+                StringAssert.StartsWith("Build     not yet: needs ", _tool.BuildLine(), "nothing was refunded");
+                _tool.Funds.Unlimited = true;
+                Assert.AreEqual("Build     ready — Enter builds Lift 2", _tool.BuildLine());
+            }
+            finally
+            {
+                _tool.Clock = null;
+                Object.DestroyImmediate(clockObject);
+            }
+        }
+
+        [Test]
         public void BuiltTrailEnds_AreCompatible_ButATrailsMiddleIsNot()
         {
             // Build a trail that ends exactly where the lower terminal will go.

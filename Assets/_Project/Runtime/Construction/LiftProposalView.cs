@@ -73,6 +73,8 @@ namespace ChairliftCo.Runtime.Construction
         readonly List<MeshRenderer> _chairs = new List<MeshRenderer>();
         readonly List<ChairPose> _poses = new List<ChairPose>();
         readonly Dictionary<int, Mesh> _chairMeshes = new Dictionary<int, Mesh>();
+        readonly Dictionary<int, Mesh> _riderMeshes = new Dictionary<int, Mesh>();
+        readonly List<int> _riderCounts = new List<int>();
         GameObject _chairRoot;
         LiftChairSet _chairsShown;
         Material _chairMaterial;
@@ -150,15 +152,32 @@ namespace ChairliftCo.Runtime.Construction
             return mesh;
         }
 
-        /// <summary>Simulation time the chairs were last placed for.</summary>
+        /// <summary>Simulation time the chairs were last placed for (time-driven preview).</summary>
         public double ChairSeconds { get; private set; }
 
+        /// <summary>Rope travel the chairs were last placed for.</summary>
+        public double ChairTravel { get; private set; } = double.NaN;
+
+        /// <summary>Riders drawn on each chair (by index), from the last <see cref="ShowChairsAtTravel"/>; empty without riders.</summary>
+        public int RidersShown(int chair) => chair < _riderCounts.Count ? _riderCounts[chair] : 0;
+
         /// <summary>
-        /// Shows chairs (or none with null) where they hang at simulation time <paramref name="seconds"/>.
-        /// Renderers and meshes change only when the set changes; positions whenever the time does.
-        /// <paramref name="material"/> must use the faceted vertex-color shader.
+        /// Shows chairs (or none with null) where they hang at simulation time <paramref name="seconds"/> with
+        /// the rope always running (the proposal preview). <paramref name="material"/> must use the faceted
+        /// vertex-color shader.
         /// </summary>
         public void ShowChairs(LiftChairSet set, Material material, MapFrame frame, double seconds = 0.0)
+        {
+            ChairSeconds = seconds;
+            ShowChairsAtTravel(set, material, frame, set != null ? set.LineSpeedMetersPerSecond * seconds : 0.0, null);
+        }
+
+        /// <summary>
+        /// Shows chairs where the rope's travel puts them (a built lift, Step 4.10), with
+        /// <paramref name="riders"/>[i] riders drawn on chair i (null: no riders). Renderers and meshes change
+        /// only when the set changes; positions whenever the travel does.
+        /// </summary>
+        public void ShowChairsAtTravel(LiftChairSet set, Material material, MapFrame frame, double travelMeters, IReadOnlyList<int> riders)
         {
             int n = set == null || material == null || !Root.activeSelf ? 0 : set.Count;
             if (_chairRoot == null)
@@ -168,7 +187,6 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             bool rebuilt = !(ReferenceEquals(set, _chairsShown) && n == ChairsShown && ReferenceEquals(material, _chairMaterial));
-            if (!rebuilt && seconds == ChairSeconds) return;
             if (rebuilt)
             {
                 _chairsShown = set;
@@ -196,11 +214,14 @@ namespace ChairliftCo.Runtime.Construction
                 }
 
                 ChairsShown = n;
+                ChairTravel = double.NaN;
             }
 
-            ChairSeconds = seconds;
+            if (n > 0) ShowRiders(set, material, n, riders);
+            if (travelMeters == ChairTravel) return;
+            ChairTravel = travelMeters;
             if (n == 0) return;
-            set.PosesAt(seconds, _poses);
+            set.PosesAtTravel(travelMeters, _poses);
             for (int i = 0; i < n; i++)
             {
                 var pose = _poses[i];
@@ -208,6 +229,42 @@ namespace ChairliftCo.Runtime.Construction
                 var facing = new Vector3((float)pose.HeadingEast, 0f, (float)pose.HeadingNorth);
                 _chairs[i].transform.SetPositionAndRotation(new Vector3((float)w.X, (float)w.Y, (float)w.Z), Quaternion.LookRotation(facing, Vector3.up));
             }
+        }
+
+        void ShowRiders(LiftChairSet set, Material material, int n, IReadOnlyList<int> riders)
+        {
+            while (_riderCounts.Count < _chairs.Count) _riderCounts.Add(-1);
+            for (int i = 0; i < n; i++)
+            {
+                int count = riders != null && i < riders.Count ? Mathf.Min(riders[i], set.Preset.Seats) : 0;
+                if (_riderCounts[i] == count) continue;
+                _riderCounts[i] = count;
+                var chair = _chairs[i].transform;
+                var holder = chair.childCount > 0 ? chair.GetChild(0) : null;
+                if (holder == null)
+                {
+                    if (count == 0) continue;
+                    var go = new GameObject("Riders") { hideFlags = HideFlags.DontSave };
+                    go.transform.SetParent(chair, false);
+                    go.AddComponent<MeshFilter>();
+                    var mr = go.AddComponent<MeshRenderer>();
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    holder = go.transform;
+                }
+
+                holder.GetComponent<MeshRenderer>().sharedMaterial = material;
+                holder.GetComponent<MeshFilter>().sharedMesh = RiderMesh(set.Preset.Seats, count);
+                holder.gameObject.SetActive(count > 0);
+            }
+        }
+
+        /// <summary>The rider mesh for a seat count and riders aboard (built once; null for none).</summary>
+        public Mesh RiderMesh(int seats, int riders)
+        {
+            if (riders <= 0) return null;
+            int key = seats * 64 + riders;
+            if (!_riderMeshes.TryGetValue(key, out var mesh) || mesh == null) _riderMeshes[key] = mesh = ChairMeshFactory.CreateRiders(ChairLayout.For(seats), riders);
+            return mesh;
         }
         public bool UnsupportedShown => _unsupported.gameObject.activeSelf && Root.activeSelf;
 
@@ -618,6 +675,8 @@ namespace ChairliftCo.Runtime.Construction
         {
             foreach (var mesh in _chairMeshes.Values) Destroy(mesh);
             _chairMeshes.Clear();
+            foreach (var mesh in _riderMeshes.Values) Destroy(mesh);
+            _riderMeshes.Clear();
             Destroy(Root);
             Destroy(_ring);
         }

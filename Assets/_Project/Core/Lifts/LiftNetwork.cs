@@ -6,12 +6,12 @@ namespace ChairliftCo.Core.Lifts
 {
     /// <summary>
     /// A lift that was built (Step 4.9): the checked line it was built on (terminals, stations, towers and
-    /// cable), its chairs and capacity, what it cost and the lift-line clearing. Plain data.
+    /// cable), its chairs and capacity, what it cost and the lift-line clearing, and how it runs (Step 4.10).
     /// </summary>
     public sealed class BuiltLift
     {
         public BuiltLift(int id, string name, LiftPlacementReport report, LiftChairSet chairs, LiftCapacity capacity, LiftQuote quote,
-            ExclusionZone clearing, int treesCleared)
+            ExclusionZone clearing, int treesCleared, double builtAtSeconds = 0.0)
         {
             if (report == null) throw new ArgumentNullException(nameof(report));
             if (!report.Lower.HasValue || !report.Upper.HasValue || report.Cable == null) throw new ArgumentException("A lift is built only on a complete line.", nameof(report));
@@ -23,6 +23,8 @@ namespace ChairliftCo.Core.Lifts
             Quote = quote;
             Clearing = clearing;
             TreesCleared = treesCleared;
+            BuiltAtSeconds = builtAtSeconds;
+            Operation = new LiftOperation(capacity, builtAtSeconds);
         }
 
         public int Id { get; }
@@ -34,6 +36,12 @@ namespace ChairliftCo.Core.Lifts
         public LiftQuote Quote { get; }
         public ExclusionZone Clearing { get; }
         public int TreesCleared { get; }
+
+        /// <summary>Simulation time it was built (its operation starts there, chairs where the preview showed them).</summary>
+        public double BuiltAtSeconds { get; }
+
+        /// <summary>How it is running: state, riders, boardings (Step 4.10).</summary>
+        public LiftOperation Operation { get; }
 
         public TerminalFootprint Lower => Report.Lower.Value;
         public TerminalFootprint Upper => Report.Upper.Value;

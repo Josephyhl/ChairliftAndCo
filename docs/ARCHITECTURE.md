@@ -441,6 +441,17 @@ reference; every model, palette and interface stays original (design doc §1). R
   resort's funds, clears the trees (`ForestView.ClearTrees`, kept as a clearing), stores a `BuiltLift` (the
   checked report, chairs, capacity, quote, clearing) and starts a fresh proposal. Built lifts are drawn by
   their own views, also while the tool is off, with chairs on the clock. The panel adds cost and build lines.
+- Operation (Step 4.10, `Core/Lifts/LiftOperation.cs`): each `BuiltLift` has a `LiftOperation` — state (Open,
+  Closing, Closed, Stopped), rope travel, riders per chair, totals and a `ThroughputMeter` of boardings.
+  `AdvanceTo(seconds)` moves the rope at line speed while open or closing and handles chairs passing the
+  unload point (empty) and the load point (board, while open) in rope order via `LiftChairSet.PassesBetween`,
+  so slicing does not matter; a closing lift stops exactly when its last rider unloads. Stop holds the rope
+  and riders, resume restores the state before; removal is refused while anyone is aboard. Riders are a
+  development fixture until guests arrive (`SimulatedOccupancy`, default 75 % of seats spread evenly over
+  dispatches). The tool advances every built lift to the clock each frame and draws chairs at the rope's
+  travel with placeholder riders (`ChairMeshFactory.CreateRiders`); the panel lists each built lift's
+  status with Close/Open, Stop/Resume and Remove buttons. Removal destroys the lift's view, keeps the
+  line cleared and refunds nothing.
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -628,6 +639,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D46 | 2026-12-26 | Chairs circulate as a pure function of simulation time: all clamped to the rope at line speed, chair k at k × spacing + speed × t along the loop; the view interpolates within the tick; express chairs keep line speed through the stations for now | Spacing through the turns is preserved by construction and testable exactly; nothing per chair needs ticking or saving, and any speed or time skip lands in the same place; detaching (slower chairs, bunching in the stations) changes spacing and is left for when boarding needs it (M6) |
 | D47 | 2026-12-26 | The dispatch interval is exact and the line speed gives way: a loop gets ceil(loop / spacing) chairs and runs at spacing / interval, at most the rated speed; ideal capacity is seats × 3,600 / interval; actual throughput is counted from boarding events at the load point | The design defines capacity by dispatch, so every line reproduces the table exactly while speed only changes the ride; slowing by under one chair in a lap (~1 %) is invisible and never exceeds the rating; counting boardings rather than computing makes empty seats and closures show up in the numbers later (M6) |
 | D48 | 2026-12-26 | Lifts are priced part by part from the checked line (proposed defaults: terminals $8k/$5k, towers $1k + $60/m, rope $6/m, chairs $100/seat, detachable ×2 terminals and ×1.5 chairs, $40/tree) and built all at once with Enter; one blocking reason is shown, chosen by a fixed rank rather than list order; built lifts block terminals on them or under their line | One reason ranked by what to fix first keeps the message actionable (moving a terminal off protected land is pointless while the line runs downhill); building all-or-nothing like trails keeps cash and trees consistent; with $50,000 the starter double line is just affordable and quads are a goal to save for, all editable |
+| D49 | 2026-12-26 | A built lift runs as an operation advanced by rope passes (not per-chair ticking): closing stops boarding and drains, stop holds rope and riders, removal needs an empty line; riders are a deterministic development fixture (a fixed share of seats) until guests board in M6; removal refunds nothing and keeps the line cleared | Exact passes make draining and throughput independent of frame or tick slicing, matching D46; the fixture exercises stop, resume and removal with people aboard as the step requires, and is replaced by real boarding without changing the operation; no refund keeps building a deliberate decision, like trails |
 
 ## Package dependencies
 

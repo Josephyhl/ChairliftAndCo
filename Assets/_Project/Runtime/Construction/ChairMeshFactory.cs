@@ -40,6 +40,39 @@ namespace ChairliftCo.Runtime.Construction
             return mesh;
         }
 
+        public static readonly Color JacketColor = new Color(0.16f, 0.36f, 0.78f, 1f);
+        public static readonly Color PantsColor = new Color(0.14f, 0.15f, 0.20f, 1f);
+        public static readonly Color FaceColor = new Color(0.92f, 0.76f, 0.62f, 1f);
+
+        /// <summary>
+        /// Placeholder riders on the first <paramref name="riders"/> seats of a chair (Step 4.10): a seated
+        /// torso, head and thighs per rider, in chair space. Null for no riders.
+        /// </summary>
+        public static Mesh CreateRiders(ChairLayout layout, int riders)
+        {
+            if (riders <= 0) return null;
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var colors = new List<Color>();
+            var triangles = new List<int>();
+            foreach (var part in layout.Parts)
+            {
+                if (part.Kind != ChairPartKind.Seat || part.Seat >= riders) continue;
+                float x = (float)part.CenterX;
+                float top = (float)(part.CenterY + part.SizeY / 2);
+                AddBox(vertices, normals, colors, triangles, new Vector3(x, top + 0.07f, 0.12f), new Vector3(0.34f, 0.14f, 0.42f) * 0.5f, PantsColor);
+                AddBox(vertices, normals, colors, triangles, new Vector3(x, top + 0.33f, -0.12f), new Vector3(0.38f, 0.52f, 0.26f) * 0.5f, JacketColor);
+                AddBox(vertices, normals, colors, triangles, new Vector3(x, top + 0.72f, -0.10f), new Vector3(0.22f, 0.24f, 0.22f) * 0.5f, FaceColor);
+            }
+
+            var mesh = new Mesh { name = $"Riders ({riders} of {layout.Seats})", hideFlags = HideFlags.DontSave };
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(triangles, 0, calculateBounds: true);
+            return mesh;
+        }
+
         static void AddBox(List<Vector3> v, List<Vector3> n, List<Color> c, List<int> t, Vector3 center, Vector3 half, Color color)
         {
             var axes = new[] { Vector3.right, Vector3.up, Vector3.forward };

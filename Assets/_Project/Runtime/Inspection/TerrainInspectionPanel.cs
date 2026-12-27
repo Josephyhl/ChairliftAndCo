@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
@@ -295,6 +297,8 @@ namespace ChairliftCo.Runtime.Inspection
                     + string.Format(CultureInfo.InvariantCulture, " · {0} trail{1} built", trailTool.BuiltTrails.Count, trailTool.BuiltTrails.Count == 1 ? "" : "s"), _style);
             }
 
+            if (liftTool != null && liftTool.isActiveAndEnabled) DrawBuiltLifts();
+
             if (camera != null)
             {
                 float heading = camera.transform.eulerAngles.y;
@@ -368,6 +372,28 @@ namespace ChairliftCo.Runtime.Inspection
                 "Ends      " + TrailDrawingTool.DescribeEnd(trail.Start, true, network) + " · " + TrailDrawingTool.DescribeEnd(trail.End, false, network),
             };
             return lines;
+        }
+
+        /// <summary>Step 4.10: each built lift's status with its controls (close/open, stop/resume, remove).</summary>
+        void DrawBuiltLifts()
+        {
+            var lifts = liftTool.Lifts.Lifts;
+            if (lifts.Count == 0) return;
+            foreach (var lift in lifts.ToArray())
+            {
+                GUILayout.Label(liftTool.LiftStatusLine(lift), _style);
+                var op = lift.Operation;
+                GUILayout.BeginHorizontal();
+                GUILayout.Space(80);
+                if (op.State == LiftState.Open && GUILayout.Button("Close", GUILayout.Width(80))) liftTool.CloseLift(lift.Id);
+                if ((op.State == LiftState.Closing || op.State == LiftState.Closed) && GUILayout.Button("Open", GUILayout.Width(80))) liftTool.OpenLift(lift.Id);
+                if (op.RopeRunning && GUILayout.Button("Stop", GUILayout.Width(80))) liftTool.StopLift(lift.Id);
+                if (op.State == LiftState.Stopped && GUILayout.Button("Resume", GUILayout.Width(80))) liftTool.ResumeLift(lift.Id);
+                if (GUILayout.Button("Remove", GUILayout.Width(80))) liftTool.RemoveLift(lift.Id);
+                GUILayout.EndHorizontal();
+            }
+
+            if (liftTool.LastControlMessage != null) GUILayout.Label("          " + liftTool.LastControlMessage, _style);
         }
 
         bool DrawSelectedTrail()

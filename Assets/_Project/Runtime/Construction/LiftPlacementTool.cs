@@ -225,7 +225,7 @@ namespace ChairliftCo.Runtime.Construction
             _lifts.TakeId();
             var zone = LineClearing(report, id);
             int cleared = _forest != null ? _forest.ClearTrees(zone) : 0;
-            var lift = new BuiltLift(id, name, report, chairs, capacity, quote, zone, cleared);
+            var lift = new BuiltLift(id, name, report, chairs, capacity, quote, zone, cleared, CirculationSeconds);
             _lifts.Add(lift);
             LastBuildMessage = string.Format(CultureInfo.InvariantCulture, "{0} built for {1}: {2} · {3} chairs · {4:#,0} riders/h · {5} tree{6} cleared",
                 name, Funds.Format(quote.Total), chairs.Preset.Name, chairs.Count, capacity.IdealRidersPerHour, cleared, cleared == 1 ? "" : "s");
@@ -541,13 +541,95 @@ namespace ChairliftCo.Runtime.Construction
                 _builtViews.Add(view);
             }
 
-            double seconds = CirculationSeconds;
+            AdvanceLifts();
             for (int i = 0; i < _builtViews.Count; i++)
             {
                 var lift = _lifts.Lifts[i];
+                var op = lift.Operation;
                 _builtViews[i].Update(lift.Report, true, true, query, camera, true);
-                _builtViews[i].ShowChairs(lift.Chairs, ChairMaterialResolved, query.Field.Frame, seconds);
+                _builtViews[i].ShowChairsAtTravel(lift.Chairs, ChairMaterialResolved, query.Field.Frame, op.TravelMeters, op.RidersOnChair);
             }
+        }
+
+        /// <summary>Runs every built lift up to the clock's time (boarding, unloading, draining).</summary>
+        public void AdvanceLifts()
+        {
+            double seconds = CirculationSeconds;
+            foreach (var lift in _lifts.Lifts) lift.Operation.AdvanceTo(seconds);
+        }
+
+        // ---- Lift controls (Step 4.10) ----
+
+        /// <summary>What the last lift control did ("Lift 1 closing — draining 46 riders", "can't remove Lift 1: …").</summary>
+        public string LastControlMessage { get; private set; }
+
+        /// <summary>Raised after a lift is removed.</summary>
+        public event Action<LiftPlacementTool, BuiltLift> LiftRemoved;
+
+        string Control(int id, Func<LiftOperation, bool> act, string failed)
+        {
+            var lift = _lifts.Find(id);
+            if (lift == null) return LastControlMessage = "no lift " + id;
+            AdvanceLifts(); // act at the current time
+            bool done = act(lift.Operation);
+            return LastControlMessage = done ? lift.Name + " " + lift.Operation.Describe() : lift.Name + " " + failed + " (" + lift.Operation.Describe() + ")";
+        }
+
+        /// <summary>Stops boarding; the lift drains and closes.</summary>
+        public string CloseLift(int id) => Control(id, op => op.Close(), "is not open");
+
+        /// <summary>Opens a closing or closed lift for boarding.</summary>
+        public string OpenLift(int id) => Control(id, op => op.Open(), "is already open");
+
+        /// <summary>Holds the rope where it is, riders aboard.</summary>
+        public string StopLift(int id) => Control(id, op => op.Stop(), "is not running");
+
+        /// <summary>Restarts a stopped rope.</summary>
+        public string ResumeLift(int id) => Control(id, op => op.Resume(), "is not stopped");
+
+        /// <summary>
+        /// Removes a built lift if nobody is aboard: its stations, towers, cable and chairs go and its
+        /// terminals' ground is free again; the lift line stays cleared and nothing is refunded.
+        /// </summary>
+        public string RemoveLift(int id)
+        {
+            var lift = _lifts.Find(id);
+            if (lift == null) return LastControlMessage = "no lift " + id;
+            AdvanceLifts();
+            string blocker = lift.Operation.RemoveBlocker;
+            if (blocker != null) return LastControlMessage = "can't remove " + lift.Name + ": " + blocker;
+            int index = IndexOf(lift);
+            _lifts.Remove(id);
+            if (index >= 0 && index < _builtViews.Count)
+            {
+                _builtViews[index].Destroy();
+                _builtViews.RemoveAt(index);
+            }
+
+            LiftRemoved?.Invoke(this, lift);
+            return LastControlMessage = lift.Name + " removed (its line stays cleared)";
+        }
+
+        int IndexOf(BuiltLift lift)
+        {
+            for (int i = 0; i < _lifts.Lifts.Count; i++) if (ReferenceEquals(_lifts.Lifts[i], lift)) return i;
+            return -1;
+        }
+
+        /// <summary>
+        /// "Lift 1    Double · open · 46 aboard · 1,152 riders/h measured (1,200 ideal) · simulated riders 75%".
+        /// </summary>
+        public string LiftStatusLine(BuiltLift lift)
+        {
+            var c = CultureInfo.InvariantCulture;
+            var op = lift.Operation;
+            double elapsed = op.Seconds - lift.BuiltAtSeconds;
+            double window = Math.Min(3600.0, elapsed);
+            string measured = window >= op.Capacity.DispatchIntervalSeconds
+                ? string.Format(c, "{0:#,0} riders/h measured", op.Boardings.RidersPerHour(op.Seconds, window))
+                : "measuring";
+            return string.Format(c, "{0,-9} {1} · {2} · {3} aboard · {4} ({5:#,0} ideal) · simulated riders {6:0}%",
+                lift.Name, lift.Preset.Name, op.Describe(), op.RidersAboard, measured, op.Capacity.IdealRidersPerHour, op.SimulatedOccupancy * 100);
         }
 
         void DestroyBuiltVisuals()
