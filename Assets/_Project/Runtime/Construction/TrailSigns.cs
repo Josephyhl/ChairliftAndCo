@@ -36,7 +36,7 @@ namespace ChairliftCo.Runtime.Construction
         public const float EdgeOffsetMeters = 3f;
 
         public const string TextShaderName = "ChairliftCo/Sign Text";
-        public const int FontPixels = 64;
+        public const int FontPixels = SignLettering.FontPixels;
 
         /// <summary>OS fonts tried in order (Latin first, then fonts with CJK glyphs).</summary>
         public static readonly string[] FontNames =
@@ -325,18 +325,7 @@ namespace ChairliftCo.Runtime.Construction
         static Color Face(Color c) => new Color(c.r, c.g, c.b, FaceLighting);
 
         /// <summary>Width of a name in meters at <see cref="LetterSizeMeters"/>.</summary>
-        public float MeasureText(string label)
-        {
-            if (string.IsNullOrEmpty(label)) return 0f;
-            var font = Font;
-            float scale = LetterSizeMeters / FontPixels;
-            if (font == null) return label.Length * 0.6f * LetterSizeMeters;
-            font.RequestCharactersInTexture(label, FontPixels, FontStyle.Bold);
-            float pen = 0f;
-            foreach (char c in label)
-                pen += font.GetCharacterInfo(c, out var info, FontPixels, FontStyle.Bold) ? info.advance : 0.5f * FontPixels;
-            return pen * scale;
-        }
+        public float MeasureText(string label) => SignLettering.Measure(string.IsNullOrEmpty(label) ? null : Font, label, LetterSizeMeters);
 
         void BuildText(SignState state)
         {
@@ -350,53 +339,18 @@ namespace ChairliftCo.Runtime.Construction
 
             font.RequestCharactersInTexture(state.Label + "H", FontPixels, FontStyle.Bold);
             _textMaterial.mainTexture = font.material != null ? font.material.mainTexture : null;
-            float scale = LetterSizeMeters / FontPixels;
-            float cap = font.GetCharacterInfo('H', out var h, FontPixels, FontStyle.Bold) ? h.maxY : 0.72f * FontPixels;
+            float cap = SignLettering.CapHeight(font, LetterSizeMeters);
             float half = state.Width / 2f;
             float badge = PanelHeightMeters - 2f * PaddingMeters;
             float startU = -half + PaddingMeters + badge + PaddingMeters;
-            float baseline = PostHeightMeters + PanelHeightMeters / 2f - cap * scale / 2f;
+            float baseline = PostHeightMeters + PanelHeightMeters / 2f - cap / 2f;
             float z = PanelDepthMeters / 2f + 0.015f;
 
             var vertices = new List<Vector3>();
             var uvs = new List<Vector2>();
             var colors = new List<Color>();
             var triangles = new List<int>();
-            foreach (float side in new[] { 1f, -1f })
-            {
-                var normal = new Vector3(0f, 0f, side);
-                float pen = 0f;
-                foreach (char c in state.Label)
-                {
-                    if (!font.GetCharacterInfo(c, out var g, FontPixels, FontStyle.Bold))
-                    {
-                        pen += 0.5f * FontPixels;
-                        continue;
-                    }
-
-                    if (g.maxX > g.minX && g.maxY > g.minY)
-                    {
-                        float u0 = startU + (pen + g.minX) * scale, u1 = startU + (pen + g.maxX) * scale;
-                        float y0 = baseline + g.minY * scale, y1 = baseline + g.maxY * scale;
-                        int i = vertices.Count;
-                        vertices.Add(new Vector3(-side * u0, y0, side * z));
-                        vertices.Add(new Vector3(-side * u1, y0, side * z));
-                        vertices.Add(new Vector3(-side * u1, y1, side * z));
-                        vertices.Add(new Vector3(-side * u0, y1, side * z));
-                        uvs.Add(g.uvBottomLeft);
-                        uvs.Add(g.uvBottomRight);
-                        uvs.Add(g.uvTopRight);
-                        uvs.Add(g.uvTopLeft);
-                        for (int k = 0; k < 4; k++) colors.Add(LetterColor);
-                        // Wind each quad to face +side·Z (Unity front faces: cross(b−a, c−a) toward the viewer).
-                        bool asIs = Vector3.Dot(Vector3.Cross(vertices[i + 1] - vertices[i], vertices[i + 2] - vertices[i]), normal) > 0f;
-                        if (asIs) triangles.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
-                        else triangles.AddRange(new[] { i, i + 2, i + 1, i, i + 3, i + 2 });
-                    }
-
-                    pen += g.advance;
-                }
-            }
+            SignLettering.Append(font, state.Label, startU, baseline, LetterSizeMeters, z, LetterColor, vertices, uvs, colors, triangles);
 
             if (state.Text == null) state.Text = new Mesh { name = state.Label + " lettering", hideFlags = HideFlags.DontSave };
             state.Text.Clear();

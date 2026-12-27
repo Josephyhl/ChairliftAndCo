@@ -104,7 +104,8 @@ namespace ChairliftCo.Core.Routing
     /// <summary>How one lift fared in a guest's lift choice: rejected (and why) or scored.</summary>
     public sealed class LiftOptionScore
     {
-        internal LiftOptionScore(LiftCandidate candidate, string rejected, bool tooLong, RunOption bestWayDown, double appeal, double cycleSeconds, double rate, double score)
+        internal LiftOptionScore(LiftCandidate candidate, string rejected, bool tooLong, RunOption bestWayDown, double appeal, double cycleSeconds, double rate, double score,
+            double liftNovelty = 1.0, bool beginnerLift = false)
         {
             Candidate = candidate;
             Rejected = rejected;
@@ -114,6 +115,8 @@ namespace ChairliftCo.Core.Routing
             CycleSeconds = cycleSeconds;
             Rate = rate;
             Score = score;
+            LiftNovelty = liftNovelty;
+            BeginnerLift = beginnerLift;
         }
 
         public LiftCandidate Candidate { get; }
@@ -138,8 +141,17 @@ namespace ChairliftCo.Core.Routing
         /// <summary>Appeal × meters of <see cref="BestWayDown"/> / <see cref="CycleSeconds"/>: enjoyed meters per second of the round.</summary>
         public double Rate { get; }
 
-        /// <summary><see cref="Rate"/> × (1 + draw weight × a seeded draw); the highest wins.</summary>
+        /// <summary>
+        /// <see cref="Rate"/> × (1 + lift variety weight × the guest's variety × <see cref="LiftNovelty"/>) × (1 + draw
+        /// weight × a seeded draw); the highest wins.
+        /// </summary>
         public double Score { get; }
+
+        /// <summary>How new this lift is to the guest today (<see cref="LiftChooser.LiftNovelty"/>: 1 not yet chosen, 0 the only one chosen).</summary>
+        public double LiftNovelty { get; }
+
+        /// <summary>Every way down from the top is green: a beginner lift, left to beginners while another lift suits the guest (Step 6.5b).</summary>
+        public bool BeginnerLift { get; }
 
         /// <summary>Getting there plus expected wait, seconds.</summary>
         public double TimeSeconds => Candidate.ApproachSeconds + Candidate.WaitSeconds;
@@ -234,9 +246,11 @@ namespace ChairliftCo.Core.Routing
     /// unless every line is. The rest are compared by how much skiing a round gives for the time it takes: for each
     /// way down from the top the guest can ski, appeal (<see cref="RunChooser.Appeal"/>: difficulty liking and novelty)
     /// × its meters, over walk + expected wait + ride + the descent itself; the best way down sets the lift's rate,
-    /// and a small seeded draw spreads guests over lifts that are about as good. So a guest walks from a crowded lift
-    /// to an empty one nearby, walks further for a long run on a fast lift, and leaves a lift whose runs it has skied
-    /// for one with new runs, when the walk is worth it.
+    /// raised for lifts the guest has not ridden much today by as much as it likes variety, and a small seeded draw.
+    /// So a guest walks from a crowded lift to an empty one nearby, walks further for a long run on a fast lift, and
+    /// leaves a lift whose runs it has skied for one with new runs, when the walk is worth it; with no lines anywhere,
+    /// guests who like variety still go round the lifts (Step 6.5b), and guests above beginner leave lifts with only
+    /// green runs to beginners while another lift suits them.
     /// </summary>
     public static class LiftChooser
     {
@@ -251,6 +265,34 @@ namespace ChairliftCo.Core.Routing
         /// because waits already spread them (a crowded lift rates worse), so a short line is rarely left for a walk.
         /// </summary>
         public const double DrawWeight = 0.1;
+
+        /// <summary>
+        /// Pull of lifts new to the guest today (Step 6.5b): the score is raised by this × the guest's variety (6.1) ×
+        /// <see cref="LiftNovelty"/>, so a guest who likes variety (up to 1) rates a lift it has not ridden today up
+        /// to 2.5 times one it has ridden every time, and a loyal guest (near 0) keeps to its best lift. Without it
+        /// every guest would keep taking the same best lift while lines are short.
+        /// </summary>
+        public const double LiftVarietyWeight = 1.5;
+
+        /// <summary>1 − the share of the guest's lift choices today that took <paramref name="liftId"/> (1 before the first).</summary>
+        public static double LiftNovelty(Guest guest, int liftId)
+        {
+            var history = guest?.History;
+            if (history == null || history.LiftChoices == 0) return 1.0;
+            return 1.0 - (double)history.ChoicesOf(liftId) / history.LiftChoices;
+        }
+
+        /// <summary>Why a guest above beginner passes a lift whose every way down is green while another lift suits it.</summary>
+        public const string BeginnerLiftReason = "a beginner lift (green runs only)";
+
+        /// <summary>True when the lift has ways down and every one is green.</summary>
+        public static bool IsBeginnerLift(IReadOnlyList<RunOption> waysDown)
+        {
+            if (waysDown == null || waysDown.Count == 0) return false;
+            foreach (var way in waysDown)
+                if (way.Hardest != DifficultyLevel.Green) return false;
+            return true;
+        }
 
         static readonly GuestSpeedSettings Speeds = new GuestSpeedSettings();
 
@@ -290,7 +332,6 @@ namespace ChairliftCo.Core.Routing
             var random = DeterministicRandom.ForItem(seed, RandomStreams.GuestLiftChoices, item);
             double speed = PlanningSpeed(guest.Skill);
             var scores = new List<LiftOptionScore>(candidates.Count);
-            LiftOptionScore best = null, bestTooLong = null;
             foreach (var c in candidates)
             {
                 double draw = random.NextDouble(); // one per candidate, so draws never depend on which are suitable
@@ -329,11 +370,32 @@ namespace ChairliftCo.Core.Routing
                     rejected = string.Format(CultureInfo.InvariantCulture, "too long: {0} wait (patience {1})", LiftWaits.Label(wait), LiftWaits.Label(guest.PatienceSeconds));
                 }
 
-                double score = bestWay != null ? rate * (1.0 + DrawWeight * draw) : double.NegativeInfinity;
-                var s = new LiftOptionScore(c, rejected, tooLong, bestWay, appeal, cycle, rate, score);
-                scores.Add(s);
+                double novelty = LiftNovelty(guest, c.LiftId);
+                double score = bestWay != null ? rate * (1.0 + LiftVarietyWeight * guest.Variety * novelty) * (1.0 + DrawWeight * draw) : double.NegativeInfinity;
+                scores.Add(new LiftOptionScore(c, rejected, tooLong, bestWay, appeal, cycle, rate, score, novelty, IsBeginnerLift(c.WaysDown)));
+            }
+
+            // Guests above beginner leave the green-only lifts to beginners while another lift suits them (Step 6.5b).
+            if (guest.Skill != GuestSkill.Beginner)
+            {
+                bool other = false;
+                foreach (var s in scores) other |= s.Suitable && !s.BeginnerLift;
+                if (other)
+                {
+                    for (int i = 0; i < scores.Count; i++)
+                    {
+                        var s = scores[i];
+                        if (!s.BeginnerLift || !(s.Suitable || s.TooLong)) continue;
+                        scores[i] = new LiftOptionScore(s.Candidate, BeginnerLiftReason, false, s.BestWayDown, s.Appeal, s.CycleSeconds, s.Rate, s.Score, s.LiftNovelty, true);
+                    }
+                }
+            }
+
+            LiftOptionScore best = null, bestTooLong = null;
+            foreach (var s in scores)
+            {
                 if (s.Suitable && (best == null || s.Score > best.Score)) best = s;
-                if (tooLong && (bestTooLong == null || s.Score > bestTooLong.Score)) bestTooLong = s;
+                if (s.TooLong && (bestTooLong == null || s.Score > bestTooLong.Score)) bestTooLong = s;
             }
 
             return new LiftChoice(guest.Id, from, scores, best ?? bestTooLong);

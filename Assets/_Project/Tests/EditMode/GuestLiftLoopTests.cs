@@ -163,11 +163,11 @@ namespace ChairliftCo.Tests.EditMode
             StringAssert.StartsWith("Waits     ", traffic.WaitLine());
             StringAssert.StartsWith("Lift picks ", traffic.LiftChoiceLine());
             Assert.GreaterOrEqual(loops.Min(), 3, "every guest completed at least three loops");
-            // With short lines the summit express draws the intermediates and the Meadow Double the beginners; the
-            // West Ridge Quad, out of walking reach of the base, is fed by the Ridge Link connector and the runs that
-            // end there (Step 6.5a). The Starter and Schoolhouse Doubles may sit idle at this crowd.
-            foreach (string name in new[] { "Lift 2", "Lift 3", "Lift 5" })
-                Assert.Greater(lifts.Single(l => l.Name == name).Operation.Queue.TotalBoarded, 0, $"{name} carried guests");
+            // Even with short lines guests go round the lifts (Step 6.5b): guests who like variety try the lifts they
+            // have not ridden today, so the Starter and Schoolhouse Doubles carry guests too, not just the summit
+            // express; the West Ridge Quad is fed by the Ridge Link connector and the runs that end there (6.5a).
+            foreach (var lift in lifts) Assert.Greater(lift.Operation.Queue.TotalBoarded, 0, $"{lift.Name} carried guests");
+            Assert.Less(lifts.Max(l => l.Operation.Queue.TotalBoarded), lifts.Sum(l => l.Operation.Queue.TotalBoarded) / 2, "no lift carries half the riders");
             StringAssert.StartsWith("Lifts     ", traffic.LiftStatusLine());
 
             // Drawn: skiing and queueing guests as figures (riders sit on the chairs as the lift's rider meshes).

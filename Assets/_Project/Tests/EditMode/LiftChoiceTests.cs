@@ -166,7 +166,8 @@ namespace ChairliftCo.Tests.EditMode
         {
             var ways = WaysDown(out var net);
             var blue = Only(ways, net, "Blue Run");
-            var green = Only(ways, net, "Green Way");
+            // The green's lift also has a black run (too hard for intermediates), so it is no beginner lift (6.5b).
+            var green = Only(ways, net, "Green Way").Concat(Only(ways, net, "Cliffs")).ToList();
             var loyal = RunChoiceTests.GuestsOf(GuestSkill.Intermediate, 300, 0.0, 0.1);
             var seekers = RunChoiceTests.GuestsOf(GuestSkill.Intermediate, 300, 0.9, 1.0);
 
@@ -180,6 +181,63 @@ namespace ChairliftCo.Tests.EditMode
             TestContext.WriteLine($"after one Blue Run: {loyalAfter}/{loyal.Count} loyal stay with it; {seekersAfter}/{seekers.Count} variety seekers go to the green they have not skied");
             Assert.AreEqual(loyal.Count, loyalAfter);
             Assert.GreaterOrEqual(seekersAfter, seekers.Count * 85 / 100);
+        }
+
+        [Test]
+        public void GreenOnlyLifts_AreLeftToBeginners_WhileAnotherLiftSuits()
+        {
+            var ways = WaysDown(out var net);
+            var blue = Only(ways, net, "Blue Run");
+            var green = Only(ways, net, "Green Way");
+            Assert.IsTrue(LiftChooser.IsBeginnerLift(green));
+            Assert.IsFalse(LiftChooser.IsBeginnerLift(blue));
+            Assert.IsFalse(LiftChooser.IsBeginnerLift(new List<RunOption>()), "no way down is no beginner lift");
+
+            // Intermediates pass the green-only lift right here for a blue one a walk away; beginners take the green.
+            var intermediates = RunChoiceTests.GuestsOf(GuestSkill.Intermediate, 200);
+            var beginners = RunChoiceTests.GuestsOf(GuestSkill.Beginner, 200);
+            foreach (var g in intermediates)
+            {
+                var c = LiftChooser.Choose(g, new[] { Lift(1, green, walk: 0.0), Lift(2, blue, walk: 300.0) }, Seed, 1);
+                Assert.AreEqual(2, c.Chosen.Candidate.LiftId, c.Describe());
+                var bunny = c.Options.Single(o => o.Candidate.LiftId == 1);
+                Assert.IsTrue(bunny.BeginnerLift);
+                Assert.AreEqual(LiftChooser.BeginnerLiftReason, bunny.Rejected);
+            }
+
+            Assert.AreEqual(beginners.Count, Picks(beginners, 1, Lift(1, green, walk: 0.0), Lift(2, blue, walk: 300.0)));
+
+            // With only green lifts, or a line at the blue beyond its patience, an intermediate takes the green after all.
+            Assert.AreEqual(intermediates.Count, Picks(intermediates, 1, Lift(1, green), Lift(3, green)) + Picks(intermediates, 3, Lift(1, green), Lift(3, green)));
+            var hasty = intermediates.Where(g => g.PatienceSeconds < 1100.0).ToList();
+            Assert.Greater(hasty.Count, intermediates.Count / 2);
+            Assert.AreEqual(hasty.Count, Picks(hasty, 1, Lift(1, green), Lift(2, blue, queued: 400)), "a 19-minute line beyond their patience sends them to the green lift");
+        }
+
+        [Test]
+        public void GuestsWhoLikeVariety_GoRoundTheLifts_LoyalGuestsKeepTheirBest()
+        {
+            var ways = WaysDown(out _);
+            var loyal = RunChoiceTests.GuestsOf(GuestSkill.Intermediate, 300, 0.0, 0.1);
+            var seekers = RunChoiceTests.GuestsOf(GuestSkill.Intermediate, 300, 0.9, 1.0);
+            // Lift 1 is the better lift (no walk); Lift 2 the same lift 200 m away.
+            LiftCandidate[] Both() => new[] { Lift(1, ways, walk: 0.0), Lift(2, ways, walk: 200.0) };
+            Assert.AreEqual(1.0, LiftChooser.LiftNovelty(loyal[0], 1), "every lift is new before the first choice");
+            Assert.AreEqual(loyal.Count, Picks(loyal, 1, Both()));
+            Assert.AreEqual(seekers.Count, Picks(seekers, 1, Both()), "a new guest takes the better lift, whatever its variety");
+
+            // Everyone has ridden Lift 1 three times today.
+            foreach (var g in loyal.Concat(seekers))
+            for (int d = 1; d <= 3; d++)
+                g.History.Record(LiftChooser.Choose(g, new[] { Lift(1, ways) }, Seed, d));
+            Assert.AreEqual(3, seekers[0].History.ChoicesOf(1));
+            Assert.AreEqual(0.0, LiftChooser.LiftNovelty(seekers[0], 1));
+            Assert.AreEqual(1.0, LiftChooser.LiftNovelty(seekers[0], 2));
+            int loyalStay = Picks(loyal, 1, Both());
+            int seekersMove = Picks(seekers, 2, Both());
+            TestContext.WriteLine($"after three rides on Lift 1: {loyalStay}/{loyal.Count} loyal stay; {seekersMove}/{seekers.Count} variety seekers walk to Lift 2");
+            Assert.AreEqual(loyal.Count, loyalStay);
+            Assert.AreEqual(seekers.Count, seekersMove);
         }
 
         [Test]

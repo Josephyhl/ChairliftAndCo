@@ -114,6 +114,7 @@ Milestone status: **In progress** · estimate 8–15 h
 | 6.4 | Select suitable runs | Verified | `git log --grep 'Step 6.4'` |
 | 6.5 | Estimate waits and choose alternatives | Verified | `git log --grep 'Step 6.5'` |
 | 6.5a | Link lifts with connector trails (owner, 2026-12-27) | Verified | `git log --grep 'Step 6.5a'` |
+| 6.5b | Show lift waits and spread guests over the lifts (owner, 2026-12-27) | Verified | `git log --grep 'Step 6.5b'` |
 | 6.6 | Evolve hunger, fatigue and spending intent | Planned |  |
 | 6.7 | Record satisfaction drivers | Planned |  |
 | 6.8 | Manage arrivals, closures and exits | Planned |  |

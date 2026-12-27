@@ -14,8 +14,9 @@ and the inherited scenario are unchanged.
   the terrain set to **Demo resort** (`TerrainView` preset) and the builder added.
 - Turning off **Build On Start** on the builder shows the bare demo map for drawing your own runs.
 - Guests (100 by default) then arrive at the base, choose a lift (Step 6.5), walk — and ski a connector
-  for the lifts too far to walk to (Step 6.5a) — queue, ride, unload and choose runs back to a lift. With
-  short lines most take the Summit Express or the Meadow Double.
+  for the lifts too far to walk to (Step 6.5a) — queue, ride, unload and choose runs back to a lift. A board
+  behind each lift's bottom station shows its current wait (Step 6.5b). The Summit Express is busiest; guests
+  who like variety go round the other lifts, and only beginners ride the Schoolhouse and Meadow Doubles.
 
 ## Reference
 

@@ -828,6 +828,24 @@ reference; every model, palette and interface stays original (design doc §1). R
 - Not yet: connectors drawn differently from runs on the map or the signs, walking paths (7.3), and choosing
   a connector by preference rather than time.
 
+### Lift wait boards and spreading guests (Step 6.5b, owner 2026-12-27: `Runtime/Guests/LiftWaitBoards.cs`, `Core/Routing/LiftChoice.cs`)
+- `LiftWaitBoards`: a dark board on two posts behind each lift's bottom station (3 m clear of the footprint,
+  away from the cable, across the station from the queue entry), facing down the lift line, with the lift's
+  name in white and the wait for a guest joining now in amber: "Wait < 1 min", "Wait ~4 min" (whole minutes),
+  "Wait ~1 h 05 min", or the state of a lift not boarding ("Closed", "Closing"). `GuestTraffic.DrawFrame` brings
+  them up to date every frame (`WaitBoardsEnabled`, on by default): boards appear with new lifts, go with removed
+  ones, and are relettered only when the text changes. Lettering comes from `SignLettering`, the glyph-quad code
+  the trail signs use (extracted from `TrailSigns`, unchanged output), with the trail tool's sign text material.
+  The panel's "Waits" line stays for exact seconds.
+- D67: lift novelty. `GuestHistory.ChoicesOf(liftId)` counts the lifts chosen today;
+  `LiftChooser.LiftNovelty(guest, liftId)` = 1 − that lift's share of the guest's choices (1 before the first).
+  The score is rate × (1 + 1.5 × variety × novelty) × (1 + 0.1 × draw): a guest who likes variety rates a lift
+  it has not ridden today up to 2.5 times one it rode every time, a loyal guest keeps to its best lift, and a
+  new guest is unaffected (every lift equally new), so the 6.5 comparisons stand. `LiftOptionScore.LiftNovelty`.
+- Beginner lifts: `LiftChooser.IsBeginnerLift(waysDown)` (ways down, every one green). A guest above beginner
+  rejects such a lift with "a beginner lift (green runs only)" while another lift suits it; with only green lifts,
+  or every other line beyond its patience, it takes one after all. `LiftOptionScore.BeginnerLift`.
+
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
   since the art pass (owner A5, D53): capsule limbs, ellipsoid hips, body, boots and gloves, round helmet,
@@ -914,6 +932,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | `MapFrame.Default` and `MountainSettings` defaults in code; seed on `TerrainView` | An authored map configuration asset | When the map size or seed must be chosen outside code (new-game setup) |
 | Expected guests appear at the base one at a time (spacing ÷ open lifts), choose a lift and never leave | Arrivals in time bands, parking and tickets, departures | M6 (6.8) and M7 |
 | Walks between lifts as straight lines through the base pad's center and station centers, drawn as the skiing figure at 1.3 m/s; base walks reach lift bottoms within 100 m of the pad | Walking paths and a walking pose | M7 (7.3 walking paths), art polish (D29) |
+| Lift wait boards as dark placeholder panels with OS-font lettering | Styled resort boards | Art polish (D29) |
 | Run and lift choices weigh difficulty, novelty, length, walks and waits, not needs | Choices by hunger, fatigue and spending intent | M6 (6.6), M7 |
 | Riders drawn as the lift's placeholder rider meshes | Each guest's own seated figure and jacket | Art polish (D29) |
 | Demo resort map and `DemoResortBuilder` (Step 5.6a) | A saved resort to load for tests and demos | Kept as a demo fixture; the builder can give way to loading a saved game once saving exists (M10) |
@@ -988,6 +1007,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D64 | 2026-12-27 | Run choice: every way down from a lift top to a lift bottom or the base is an option; options with a run above the guest's skill (green, blue, black, any) are rejected; the rest score length-weighted liking of their difficulties + 0.6 × variety × the share not yet skied today + 0.3 × a seeded draw per guest and decision; with nothing suitable the easiest way is taken and marked forced; arrivals send a guest only up a lift with a way down they can ski. Replaces D60 | Judging the whole way down, not the first trail, is what rejects a blue that ends in a black; the liking table makes beginners keep to green, intermediates favour blue and experts black, and variety times novelty makes enthusiasts spread over runs while loyal guests repeat favourites; the draw keeps similar guests from all taking the same run; forcing the easiest way rather than stranding keeps every guest accounted for and gives 6.7 a reason to deduct; filtering at arrival keeps forced descents at 0 on the demo |
 | D65 | 2026-12-27 | Lift choice: at the base and wherever a descent ends, the guest chooses among every lift whose bottom it can walk to; waits are estimated from the line and those heading there first, less the chairs passing during the walk; lifts closed, without a way down the guest can ski, or with a wait beyond its patience are rejected (unless every line is too long); the rest are compared by the best way down's appeal × meters over walk + wait + ride + descent time, times 1 + 0.1 × a seeded draw; arrivals appear at the base and walk to their lift | A rate per round puts walks, waits, ride speed and run length on one scale, so the same rule moves guests from a crowded lift to an empty one, to a fast lift worth a walk and to new runs, without hand-tuned weights between minutes and liking; patience (6.1) becomes a hard limit with a reason the inspector can show; counting only guests who get there first keeps the estimate honest for a guest who must walk; choosing at each bottom replaced "queue for the lift you skied to", which let guests drift onto small lifts whose runs return to themselves |
 | D66 | 2026-12-27 | Connector trails (owner, Step 6.5a): a trail may start at a lift's bottom station and glide one way down to another lift's bottom (or onto a trail); it is a trail in every other respect. Base walks shrink from 400 m to 100 m of the pad; guests reach a lift by the quickest mix of walks and the connectors their skill allows, timed at their pace on each connector's pitch, and travel there leg by leg (walking, then skiing) | The owner asked for links between lifts that guests ski rather than long automatic walks; making them ordinary trails reuses drawing, rating, cost, signs and the graph, so a player links lifts with the tool they already know; one way downhill keeps every trail a descent; walking only beside the base makes the base-area layout a design decision; timing connectors like skiing (not walking) is what makes a far lift worth choosing |
+| D67 | 2026-12-27 | Wait boards and spreading (owner, Step 6.5b): a board at each lift's bottom station shows the wait for a guest joining now in whole minutes; in lift choice, guests raise lifts they have not ridden today by 1 + 1.5 × variety × novelty, and guests above beginner leave green-only lifts to beginners while another lift suits them | With short lines every guest took the summit express (the Starter and Schoolhouse Doubles carried 0 riders in 1.5 h); the owner asked for visible waits and guests who spread over the lifts, except the beginner lifts. A per-guest random liking per lift was tried first and dropped: with two identical lifts 28 % still took one with a 4½-minute line. Novelty from today's history uses the variety trait the design gives experts, leaves a new guest's choice (and wait avoidance) untouched, and explains each move in the inspector |
 
 ## Package dependencies
 

@@ -69,6 +69,8 @@ namespace ChairliftCo.Runtime.Guests
         [SerializeField, Min(0.1f)] float departureSpacingSeconds = DefaultDepartureSpacingSeconds;
         [Tooltip("S-turns inside the trail (Step 5.4); off = straight down the centerline.")]
         [SerializeField] bool turnsEnabled = true;
+        [Tooltip("A board behind each lift's bottom station with its current wait (Step 6.5b).")]
+        [SerializeField] bool waitBoards = true;
 
         readonly Dictionary<BuiltTrail, GuestRoute> _routes = new Dictionary<BuiltTrail, GuestRoute>();
         readonly Dictionary<GuestRoute, double> _lastDeparture = new Dictionary<GuestRoute, double>();
@@ -89,6 +91,7 @@ namespace ChairliftCo.Runtime.Guests
         Riders _riders;
         GuestMovement _movement;
         GuestFiguresView _view;
+        LiftWaitBoards _boards;
         double _liftTimeOffset;
         bool _liftTimeSet;
 
@@ -103,6 +106,22 @@ namespace ChairliftCo.Runtime.Guests
         public float DepartureSpacingSeconds { get => departureSpacingSeconds; set => departureSpacingSeconds = Mathf.Max(0.1f, value); }
         public bool TurnsEnabled { get => turnsEnabled; set => turnsEnabled = value; }
         public bool SpeedByTerrain { get => speedByTerrain; set => speedByTerrain = value; }
+
+        /// <summary>Whether lift wait boards are drawn (Step 6.5b).</summary>
+        public bool WaitBoardsEnabled
+        {
+            get => waitBoards;
+            set
+            {
+                waitBoards = value;
+                if (value) return;
+                _boards?.Destroy();
+                _boards = null;
+            }
+        }
+
+        /// <summary>The lift wait boards, once drawn (null before the first frame or when off).</summary>
+        public LiftWaitBoards WaitBoards => _boards;
 
         public bool SpacingEnabled
         {
@@ -329,6 +348,8 @@ namespace ChairliftCo.Runtime.Guests
         {
             _view?.Destroy();
             _view = null;
+            _boards?.Destroy();
+            _boards = null;
         }
 
         void OnDestroy()
@@ -728,6 +749,7 @@ namespace ChairliftCo.Runtime.Guests
         /// <summary>Draws every moving guest at <paramref name="alpha"/> between the last two ticks (0–1).</summary>
         public void DrawFrame(double alpha)
         {
+            DrawWaitBoards();
             if (guests == null || terrain == null || terrain.Query == null || _movement == null) return;
             _view ??= new GuestFiguresView(material, transform);
             var roster = guests.Roster;
@@ -753,6 +775,14 @@ namespace ChairliftCo.Runtime.Guests
             }
 
             _view.EndFrame();
+        }
+
+        /// <summary>Brings the lift wait boards up to date (Step 6.5b): one per lift, with the wait for a guest joining now.</summary>
+        void DrawWaitBoards()
+        {
+            if (!waitBoards || liftTool == null || terrain == null || terrain.Query == null) return;
+            _boards ??= new LiftWaitBoards(transform, trailTool != null ? trailTool.SignTextMaterial : null);
+            _boards.Sync(liftTool.Lifts.Lifts, lift => LiftWaitBoards.WaitText(lift.Operation), terrain.Query);
         }
 
         /// <summary>Guests in a queue stand in lanes of this many, back from the entry.</summary>

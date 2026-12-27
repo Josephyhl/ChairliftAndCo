@@ -6,11 +6,12 @@ namespace ChairliftCo.Core.Guests
     /// <summary>
     /// What a guest has done today (Step 6.4): how often each trail was skied and the last run choice, so novelty
     /// can favour trails not yet skied and the inspector (6.9) can show the last decision; since 6.5 also its lift
-    /// choices and how far it walked between lifts. Satisfaction (6.7) and spending (6.6) add to it later. Not saved yet.
+    /// choices, how often each lift was chosen (6.5b) and how far it walked between lifts. Satisfaction (6.7) and spending (6.6) add to it later. Not saved yet.
     /// </summary>
     public sealed class GuestHistory
     {
         readonly Dictionary<int, int> _runs = new Dictionary<int, int>();
+        readonly Dictionary<int, int> _lifts = new Dictionary<int, int>();
 
         /// <summary>Descents chosen so far.</summary>
         public int Descents { get; private set; }
@@ -39,6 +40,9 @@ namespace ChairliftCo.Core.Guests
         /// <summary>The last lift choice with a lift chosen, or null before the first.</summary>
         public LiftChoice LastLiftChoice { get; private set; }
 
+        /// <summary>How many times the lift was chosen today (Step 6.5b).</summary>
+        public int ChoicesOf(int liftId) => _lifts.TryGetValue(liftId, out int n) ? n : 0;
+
         /// <summary>How many chosen descents used the trail.</summary>
         public int RunsOn(int trailId) => _runs.TryGetValue(trailId, out int n) ? n : 0;
 
@@ -60,6 +64,8 @@ namespace ChairliftCo.Core.Guests
             if (choice?.Chosen == null) return;
             LastLiftChoice = choice;
             LiftChoices++;
+            int liftId = choice.Chosen.Candidate.LiftId;
+            _lifts[liftId] = ChoicesOf(liftId) + 1;
             if (choice.LeftTheLiftHere) LeftForAnotherLift++;
             if (choice.Impatient) ImpatientChoices++;
             WalkedMeters += choice.Chosen.Candidate.WalkMeters;
@@ -68,6 +74,7 @@ namespace ChairliftCo.Core.Guests
         public void Clear()
         {
             _runs.Clear();
+            _lifts.Clear();
             LiftChoices = 0;
             LeftForAnotherLift = 0;
             ImpatientChoices = 0;

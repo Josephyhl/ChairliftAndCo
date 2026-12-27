@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Last verified step:** M6 Step 6.5a — Link lifts with connector trails (batch)
+- **Last verified step:** M6 Step 6.5b — Show lift waits and spread guests over the lifts (batch)
 - **Milestone:** M6 · Decisions and routing — In progress (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Next assignment:** Step 6.6 — Evolve hunger, fatigue and spending intent (owner, 2026-12-27: guest movement is not the focus; the 5.10 trials moved to M13)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
@@ -87,6 +87,42 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 6.5b · Show lift waits and spread guests over the lifts — Verified (batch) · not yet looked at in the editor
+- Owner, 2026-12-27: show each lift's wait, and guests should spread over the lifts by themselves, except the
+  small beginner-only lifts ("纯初级道的小缆车除外").
+- Wait boards: a dark board behind each lift's bottom station, on the side away from the queue, facing down the
+  lift line: the lift's name and "Wait < 1 min" / "Wait ~10 min" / "Closed", updated every frame, relettered only
+  when the text changes. The trail signs' lettering code moved into `SignLettering` (same output; `TrailSignTests`
+  pass).
+- Spreading (D67): guests rate lifts they have not ridden today higher by 1 + 1.5 × variety × novelty, so those
+  who like variety go round the lifts and loyal guests keep to their best; a new guest chooses as in 6.5. Guests
+  above beginner reject green-only lifts ("a beginner lift (green runs only)") while another lift suits them,
+  but take one when every other line is beyond their patience. A per-guest random liking per lift was tried
+  first and dropped: it spread guests (1.5 h: 96 / 187 / 176 / 143 / 86) but with two identical lifts 113 of 400
+  still took the one with a 4½-minute line.
+- Acceptance: `LiftWaitBoardTests`.
+  - Each demo lift has one board off the station, behind it, across from the queue entry and facing down the
+    line, reading "Lift 2 · Wait < 1 min"; with 400 in line "Lift 2 · Wait ~10 min".
+  - A closed lift reads "Closing"/"Closed"; a removed lift's board goes; off means no boards.
+  - Board times: 19 ahead on a double read "< 1 min" (57 s), 20 ahead "~1 min".
+- Acceptance: `LiftChoiceTests`.
+  - Intermediates pass a green-only lift right here for a blue one 300 m away (200 of 200); beginners take the
+    green (200 of 200); with only green lifts or a 19-minute blue line, intermediates take the green.
+  - After three rides on Lift 1, 300 of 300 variety seekers walk 200 m to an identical Lift 2; 300 of 300 loyal
+    guests stay.
+  - The 6.5 comparisons are unchanged (400/400 take the empty lift; 333/400 stay for 4 in line; 400/400 walk to
+    the faster ride).
+- In the game (1.5 h, 60 guests):
+  - 579 loops, each guest 6–19; counts conserved; 0 forced descents.
+  - Boardings: Lift 1 28, Lift 2 222, Lift 3 181, Lift 4 28, Lift 5 180. Every lift carried guests; 6.5a had
+    Lifts 1 and 4 at 0. The loop test checks every lift again, and that no lift carries half the riders.
+  - Half an hour with 300 guests: 129 / 457 / 72 / 38 / 349.
+- Known:
+  - The summit express is still the busiest, and the Starter Double gets few: its ride is slow for short runs.
+  - Arrivals' first choice is unchanged (the morning rush to the express); spreading starts with the second.
+  - The boards were checked in a test render, not yet in the editor; no board at the base yet.
+- `tools/verify.sh setup all`: EditMode 616/616, PlayMode 6/6, macOS build, 0 warnings.
 
 ### 6.5a · Link lifts with connector trails — Verified (batch) · not yet looked at in the editor
 - Owner, 2026-12-27: lifts can be linked by trails guests ski ("可滑的连接雪道"); automatic walks only when
