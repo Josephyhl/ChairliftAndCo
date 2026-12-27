@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Routing;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
@@ -330,6 +331,9 @@ namespace ChairliftCo.Runtime.Inspection
                 }
             }
 
+            if (trailTool != null && liftTool != null && (trailTool.Network.Count > 0 || liftTool.Lifts.Count > 0))
+                GUILayout.Label(Graph().SummaryLine(), _style);
+
             if (traffic != null)
             {
                 GUILayout.Label(traffic.StatusLine(), _style);
@@ -364,6 +368,26 @@ namespace ChairliftCo.Runtime.Inspection
 
             if (Current.HasValue && camera != null) DrawMarker(camera, Current.Value);
             UpdateTyping(typingField);
+        }
+
+        ResortGraph _graph;
+        (int, int, int, int) _graphKey;
+
+        /// <summary>The resort graph of the built trails and lifts (Step 6.2), rebuilt only when either network changes.</summary>
+        ResortGraph Graph()
+        {
+            var trails = trailTool.Network;
+            var lifts = liftTool.Lifts;
+            var key = (trails.Count, trails.NextId, lifts.Count, lifts.PeekId());
+            if (_graph == null || key != _graphKey)
+            {
+                var forest = terrain != null ? terrain.GetComponent<ForestView>() : null;
+                var pad = forest != null && forest.StarterSites != null ? forest.StarterSites.Base.Pad : (MapRect?)null;
+                _graph = ResortGraph.Build(trails, lifts, pad);
+                _graphKey = key;
+            }
+
+            return _graph;
         }
 
         /// <summary>Keyboard focus: Enter or Escape leaves a name field, a click outside the panel too.</summary>

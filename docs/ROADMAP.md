@@ -109,7 +109,7 @@ Milestone status: **In progress** · estimate 8–15 h
 | Step | Title | Status | Commit |
 |---|---|---|---|
 | 6.1 | Define guest profiles | Verified | `git log --grep 'Step 6.1'` |
-| 6.2 | Build directed connections | Planned |  |
+| 6.2 | Build directed connections | Verified | `git log --grep 'Step 6.2'` |
 | 6.3 | Find reachable paths | Planned |  |
 | 6.4 | Select suitable runs | Planned |  |
 | 6.5 | Estimate waits and choose alternatives | Planned |  |

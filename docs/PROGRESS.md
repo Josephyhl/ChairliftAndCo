@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** M6 Step 6.1 — Define guest profiles (batch)
+- **Last verified step:** M6 Step 6.2 — Build directed connections (batch)
 - **Milestone:** M6 · Decisions and routing — In progress (M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 6.2 — Build directed connections (owner, 2026-12-27: guest movement is not the focus; the 5.10 trials moved to M13)
+- **Next assignment:** Step 6.3 — Find reachable paths (owner, 2026-12-27: guest movement is not the focus; the 5.10 trials moved to M13)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Blockers:** none
 
@@ -87,6 +87,29 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 6.2 · Build directed connections — Verified (batch) · not yet looked at in the editor
+- `ResortGraph` (D62): base, lift stations, trail junctions, station sites and open ends as nodes; lift rides
+  (up), trail pieces (down, split where other trails start or end) and walks (both ways) as edges.
+- Acceptance (crossing lines stay separate without a junction): `ResortGraphTests`. Two trails drawn in an X
+  give five places (base and four open ends) and no place with pieces of both; from either top only that
+  trail is skiable. After a link forks from one at 100 m and merges into the other at 300 m, the first splits
+  into 0–100–300–400 m pieces, the second into two, and from the first's top all three are skiable; a fourth
+  trail crossing the link stays alone, and nothing leads back up from a bottom. A fork at a trail's very
+  start and a merge at its very end use that trail's own ends (no zero-length pieces); one station site is
+  one place; the base pad is the base.
+- On the demo resort: 29 places, 5 lift rides, 39 trail pieces, 10 walks, 0 open ends. Every lift edge goes
+  from a bottom to a higher top; every trail is a chain of pieces from 0 to its length, going down overall,
+  with no piece rising (largest rise −0.7 m); no trail skis into a top station or out of a bottom station;
+  every junction node is a trail end made on purpose. The demo has 6 crossings without a junction (Ridgeline
+  × Meadow, Ridgeline × Meadow Loop, Main Street × Schoolhouse Loop, Tamarack × West Way, Hemlock × West Way,
+  Easy Street × Schoolhouse Loop); none of those pairs meet at any junction. Building twice gives the same
+  edges.
+- Walks: all five lift bottoms are a walk from the base (56, 281, 416, 158 and 125 m from the base center);
+  the Summit Express and West Ridge Quad bottoms lie 211 and 346 m from the pad, so the base walk is 400 m
+  (a first try at 120 m left guests at the base unable to reach the summit). No other walks: the tops are far
+  apart.
+- The panel shows the "Network" line when trails or lifts exist. Guests do not use the graph yet (6.3–6.4).
 
 ### 6.1 · Define guest profiles — Verified (batch) · not yet looked at in the editor
 - Four profiles replace the 5.1 fixture shares (D61): first-timers, day visitors, passholders and

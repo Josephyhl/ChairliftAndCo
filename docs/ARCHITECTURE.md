@@ -705,6 +705,26 @@ reference; every model, palette and interface stays original (design doc §1). R
   removing a trail ends the descents over it. `LiftStatusLine()`: "Lifts     12 queueing · 20 riding · 37
   loops · mean wait 34 s". Without lifts, the 5.3 trail loop runs as before.
 
+### Resort graph (Step 6.2: `Core/Routing/ResortGraph.cs`)
+- D62: `ResortGraph.Build(trails, lifts, basePad, settings)` turns the built network into directed edges.
+  Nodes (`ResortNode`): the base (node 0, the base pad's center), each lift's bottom and top station, a
+  junction for every place inside a trail where another trail starts (fork) or ends (merge), each protected
+  station site that a trail touches (one node per site name; the base pad is the base), and an open node
+  for each trail end on open terrain. Edges (`ResortEdge`): one `Lift` edge per lift, bottom to top; `Trail`
+  pieces along each trail, top to bottom, from its start's node through its junctions (by distance) to its
+  end's node, with `FromMeters`/`ToMeters` along the centerline; `Walk` edges both ways between the base and
+  every lift bottom within `BaseWalkMeters` (400 m) of the base pad or on it, and between stations of
+  different lifts within `StationWalkMeters` (60 m) not already joined through the base.
+- A junction at a trail's very start or end is that end's own node, so chains of forks at a start resolve to
+  one place and no piece has zero length. Trails meet only through `TrailEnd` junctions: two trails that
+  merely cross share no node, so no route turns from one to the other.
+- Built in a stable order (base, lifts by id, junctions by trail id and distance, then end nodes), so the same
+  resort gives the same graph. `OutOf`/`Into` per node, `LiftBottom`/`LiftTop(liftId)`, `PiecesOf(trailId)`,
+  `SummaryLine()` ("Network   29 places · 5 lifts up · 39 trail pieces · 10 walks · 0 open ends" on the
+  demo). The panel shows that line, rebuilding the graph only when trail or lift counts or next ids change.
+- Not yet used by guests: 5.9 descents still walk the trail ends themselves; reachable paths (6.3) and run
+  choice (6.4) move onto the graph.
+
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
   since the art pass (owner A5, D53): capsule limbs, ellipsoid hips, body, boots and gloves, round helmet,
@@ -858,6 +878,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D59 | 2026-12-27 | Boarding queues live on the lift's operation and are strictly first in, first out; chairs passing the load point take guests from the front, one per seat, and a listener hears each boarding and unloading; lifts carrying guests are advanced on the simulation ticks and arrivals of one tick join queues in time order | First-in order and "never two guests on a seat" hold by construction and are tested over hours; the 4.10 operation and its exact rope passes stay the one place that moves chairs, simulated riders remain for lifts without guests; queue state only changes between ticks, so the lift tool advancing chairs every frame cannot change who boards (identical at 30 and 144 fps) |
 | D60 | 2026-12-27 | Until M6, a descent is planned at unloading by a seeded draw: an even choice among runs from the top station, each fork taken with probability 0.5, merges followed, ending at the queue of the lift at the last trail's bottom; one polyline from the unload point to the next queue entry | Uses only the recorded junctions and lift ends (D38, D50), so guests never cross trails that are not joined; every trail in the demo is skied and no guest is lost; kept simple as the owner asked (management is the focus): no skill, preference or wait in the choice yet, so guests gradually gather on lifts whose runs lead back to themselves until M6 chooses lifts and runs |
 | D61 | 2026-12-27 | Guests are drawn from four profiles (first-timer, day visitor, passholder, enthusiast), each with its own skill weights, snowboard, pass and own-gear shares, a triangular budget range in whole $5 and even patience and variety ranges; the profile is the first draw of the guest's own sequence | The design asks for beginners who favor gentle runs, experts who value variety and passholders who still buy lunch or rent; profiles keep those links (a first-timer rents and holds no pass) that independent draws would break, while settings stay plain data that tests check over 20,000 guests; a triangular budget puts most guests near the middle without long tails, and drawing the profile first keeps each guest independent of how the roster grew |
+| D62 | 2026-12-27 | The resort graph has the base, lift stations, trail junctions, station sites and open trail ends as nodes and lift rides, trail pieces and walks as directed edges; trails split only where another trail starts or ends on them; walks join the base with lift bottoms within 400 m of the base pad and stations of different lifts within 60 m | The design asks for directed edges with intersections only at intentional junctions; deriving junction nodes from `TrailEnd`s alone means crossing lines can never connect; a junction at a trail's end is that end, so forks at a start never make zero-length pieces; on the demo the Summit Express and West Ridge Quad bottoms lie 211 m and 346 m from the pad, and a shorter base walk would leave arriving guests unable to reach the summit, while real base areas span a few hundred meters; player-built paths can replace the distance rule in M7 |
 
 ## Package dependencies
 
