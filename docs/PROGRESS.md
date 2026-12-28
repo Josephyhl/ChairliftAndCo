@@ -2,9 +2,10 @@
 
 ## Current state
 
-- **Last verified step:** 7.6 — Rent equipment (batch)
+- **Last verified step:** 7.7 — Handle parking (batch)
 - **Milestone:** M7 · Facilities — In progress (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 7.7 — Handle parking (owner, 2026-12-28: do 7.4–7.7 in one run, committing and pushing each step)
+- **Next assignment:** Step 7.8 — Integrate staffing and queues (awaiting the owner's go-ahead; the run of 7.4–7.7 is done)
+- **Owner change 2026-12-28:** when a parking lot is full, guests use the resort's other lots; when all are full the arrival is refused and leaves a bad review (Step 7.7)
 - **Owner change 2026-12-27:** grooming is the owner's choice per trail (corduroy only when groomed, guests react by skill, nightly charge by area), planned in Step 10.8 (`Chairlift_and_Co.md` §5)
 - **Owner change 2026-12-27:** restaurants are kept simple: build cost, fixed daily cost, seats by size, the day's food set by the owner (leftovers wasted); a full dining room sends guests to another restaurant; capacity only by building more; meal price fixed at $20 for now. The base lodge holds the ticket window, rental desk and a restaurant (`Chairlift_and_Co.md` §4; Steps 7.3, 7.4, 8.5)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
@@ -106,6 +107,31 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 7.7 · Handle parking — Verified (batch) · not yet looked at in the editor
+- **The Base Lot**: the resort now starts with a parking lot as well as the lodge, on the place reserved for it beside
+  the base (the very large 180 × 80 m lot of D75), never removed. Every lot has 400 spaces. Design: D80.
+- **Arriving guests park** one car each at the lot nearest the base with a free space; when that lot is full they go on
+  to another lot of the resort (owner, 2026-12-28). Leaving frees the space.
+- **All lots full**: the arrival is refused ("every parking lot was full"), counted, and the guest leaves a bad review
+  (−15 satisfaction, the main deduction in its departure record). It buys nothing.
+- Panel, with the guests: "Parking   87 parked · 0 to another lot · 0 turned away (full) · 400 of 400 spaces free ·
+  Base Lot 400/400".
+- Acceptance ("record arrivals rejected by a full lot"):
+  - `ParkingTests` (2, Core): only lots park cars, nearest the base first; a full lot sends the next car to the other
+    lot; with all full there is no place and nothing changes; leaving frees a space for the next car; spaces = used +
+    free; a removed lot takes no new cars and goes once its cars have left.
+  - `ParkingDayTests` (2, demo, timed day of 100): checked every 2 minutes, one car in the Base Lot per guest at the
+    resort, every admitted guest parked and drove off; with an event filling the Base Lot and a second lot nearly full,
+    guests took the freed spaces, went on to the second lot, and then 76 arrivals were turned away, each recorded with
+    the reason, a parking review as its main deduction, no ticket and no car.
+  - The facility tool, lodge and building-model tests now count the Base Lot; the tool tests' open spot moved south of
+    the base ground, clear of the lot; a lot over its reserved place is now refused for overlapping the Base Lot.
+- `tools/verify.sh setup all`: EditMode 734/734 (`20261228T013646Z-editmode`), PlayMode 6/6, 0 warnings; its build
+  step crashed inside Unity (exit 139, the same mono/Burst crash seen before); `tools/verify.sh build` alone then
+  succeeded.
+- Not done here: guests come in parties and walk from their lot (they still start at the base); cars drawn coming and
+  going; the run of 7.4–7.7 the owner asked for ends here.
 
 ### 7.6 · Rent equipment — Verified (batch) · not yet looked at in the editor
 - **Rental desks**: the Base Lodge has 60 sets and every rental shop 120 (provisional). A guest without its own gear rents

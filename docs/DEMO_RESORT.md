@@ -115,7 +115,8 @@ Ridge Quad. Back: Lodge Link to Lift 4, then walk.
 
 Totals: 14,326 m of trails; 8 blue, 10 green (7 runs, 3 connectors), 6 black, no double black. Construction
 worth $690,368 (sandbox money; the starter double alone is $48,669). The Base Lodge stands on its reserved place on the
-base pad from the start (Step 7.3); no trail or lift runs into it.
+base pad from the start (Step 7.3); no trail or lift runs into it. Since Step 7.7 the Base Lot (400 spaces) stands on
+its reserved place below the pad too, and every arriving guest parks there.
 
 ## Differences from the reference
 

@@ -84,7 +84,7 @@ namespace ChairliftCo.Tests.EditMode
             _panel.FacilityTool = _tool;
 
             _base = _forest.StarterSites.Base.Pad.Center;
-            _spot = new MapPoint(_base.East, _forest.StarterSites.Base.Pad.MinNorth - 60); // open apron south of the pad
+            _spot = new MapPoint(_base.East, _forest.StarterSites.Base.LowerGround.MinNorth - 14); // open apron south of the base ground, clear of the Base Lot (7.7)
             Pose(_spot, 0f, 70f, 420f);
         }
 
@@ -282,9 +282,9 @@ namespace ChairliftCo.Tests.EditMode
             var lot = _forest.StarterSites.Base.ParkingLot.Center; // the level place the base pad keeps for it
             Hover(lot);
             Assert.AreEqual(FacilityKind.ParkingLot, _tool.Candidate.Value.Kind);
-            Assert.IsTrue(_tool.CandidateFits, string.Join("; ", _tool.Report.Issues));
+            Assert.IsTrue(_tool.Report.Has("overlap") && _tool.Report.FirstError.Contains(StarterFacilities.LotName), "since 7.7 the Base Lot stands there: " + string.Join("; ", _tool.Report.Issues));
             Assert.Greater(_tool.View.CandidateOutline.positionCount, lodgePoints);
-            Assert.AreEqual(FacilityFootprintView.ParkingColor.b, _tool.View.CandidateColor.b, 1e-4);
+            Assert.AreEqual(FacilityFootprintView.ErrorColor.b, _tool.View.CandidateColor.b, 1e-4, "red: the Base Lot is already there");
             Assert.AreEqual(lot, _tool.Candidate.Value.Center, "over its reserved place it takes exactly that place");
             StringAssert.Contains("facing E (90°)", _tool.KindLine());
         }
@@ -296,27 +296,27 @@ namespace ChairliftCo.Tests.EditMode
         {
             _tool.Activate();
             Click(_spot);
-            Assert.AreEqual(2, _tool.Plan.Count);
-            var lodge = _tool.Plan.Sites[1];
+            Assert.AreEqual(3, _tool.Plan.Count);
+            var lodge = _tool.Plan.Sites[2];
             Assert.AreEqual("Lodge 1", lodge.Name);
             Assert.AreEqual(180.0, lodge.Footprint.FacingDegrees);
             Assert.Less(Distance(_spot, lodge.Footprint.Center), 1.0);
             StringAssert.StartsWith("Built Lodge 1 facing S (180°) for $150,000", _tool.LastMessage);
-            Assert.AreEqual(2, _tool.View.PlacedShown);
-            Assert.AreEqual(1f, _tool.View.PlacedOutline(1).GetPropertyBlockColor(), 1e-4, "placed outlines are solid");
+            Assert.AreEqual(3, _tool.View.PlacedShown);
+            Assert.AreEqual(1f, _tool.View.PlacedOutline(2).GetPropertyBlockColor(), 1e-4, "placed outlines are solid");
 
             _tool.CycleKind(3); // restaurant
             var east = new MapPoint(_spot.East + 60, _spot.North);
             Hover(east, turn: -6); // facing east
             Click(east);
-            Assert.AreEqual(new[] { StarterFacilities.LodgeName, "Lodge 1", "Restaurant 1" }, _tool.Plan.Sites.Select(s => s.Name).ToArray());
-            Assert.AreEqual(90.0, _tool.Plan.Sites[2].Footprint.FacingDegrees);
-            StringAssert.StartsWith("Built     Base Lodge (starter), Lodge 1, Restaurant 1 · 256 seats · ", _tool.PlacedLine());
+            Assert.AreEqual(new[] { StarterFacilities.LodgeName, StarterFacilities.LotName, "Lodge 1", "Restaurant 1" }, _tool.Plan.Sites.Select(s => s.Name).ToArray());
+            Assert.AreEqual(90.0, _tool.Plan.Sites[3].Footprint.FacingDegrees);
+            StringAssert.StartsWith("Built     Base Lodge (starter), Base Lot (starter), Lodge 1, Restaurant 1 · 256 seats · ", _tool.PlacedLine());
 
             Key(undo: true);
-            Assert.AreEqual(2, _tool.Plan.Count);
+            Assert.AreEqual(3, _tool.Plan.Count);
             Assert.AreEqual("Demolished Restaurant 1 (no refund)", _tool.LastMessage);
-            Assert.AreEqual(2, _tool.View.PlacedShown);
+            Assert.AreEqual(3, _tool.View.PlacedShown);
 
             Key(cancel: true);
             Assert.IsFalse(_tool.IsActive);
@@ -324,9 +324,9 @@ namespace ChairliftCo.Tests.EditMode
             _tool.UpdateVisuals();
             Assert.IsFalse(_tool.View.CandidateShown, "no candidate once the tool is off");
             Assert.AreEqual(0, _tool.View.PlacedShown, "no outlines once the tool is off");
-            Assert.AreEqual(2, _tool.Models.PlacedCount, "the buildings stay");
+            Assert.AreEqual(3, _tool.Models.PlacedCount, "the buildings stay");
             Assert.IsNull(_tool.Models.Candidate);
-            Assert.AreEqual("Facility  mode off  [B] · 2 buildings", _tool.StatusLine());
+            Assert.AreEqual("Facility  mode off  [B] · 3 buildings", _tool.StatusLine());
         }
 
         [Test]
@@ -335,7 +335,7 @@ namespace ChairliftCo.Tests.EditMode
             _tool.Activate();
             Click(_spot, overUi: true);
             Click(_spot, drag: 40f);
-            Assert.AreEqual(1, _tool.Plan.Count);
+            Assert.AreEqual(2, _tool.Plan.Count);
             Assert.IsNull(_tool.LastMessage);
         }
 
@@ -346,7 +346,7 @@ namespace ChairliftCo.Tests.EditMode
             Hover(_spot);
             Assert.IsNull(_tool.TryPlace(new MapPoint(8, 1000)));
             Assert.AreEqual("Lodge can't go here: it would leave the map", _tool.LastMessage);
-            Assert.AreEqual(1, _tool.Plan.Count);
+            Assert.AreEqual(2, _tool.Plan.Count);
 
             var edge = new MapPoint(1000, 6);
             Pose(edge, 0f, 70f, 300f);
@@ -357,7 +357,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsFalse(_tool.View.AccessLine.gameObject.activeSelf, "no way to the base from a refused footprint");
             StringAssert.StartsWith("Facility  Lodge can't go here — it would leave the map", _tool.StatusLine());
             Click(edge);
-            Assert.AreEqual(1, _tool.Plan.Count);
+            Assert.AreEqual(2, _tool.Plan.Count);
         }
 
         [Test]
@@ -365,7 +365,7 @@ namespace ChairliftCo.Tests.EditMode
         {
             _tool.Activate();
             Click(_spot);
-            Assert.AreEqual(2, _tool.Plan.Count);
+            Assert.AreEqual(3, _tool.Plan.Count);
 
             _tool.CycleKind(3); // restaurant, 10 m east: it overlaps the lodge
             var near = new MapPoint(_spot.East + 10, _spot.North);
@@ -378,7 +378,7 @@ namespace ChairliftCo.Tests.EditMode
             StringAssert.StartsWith("Ground    ", _tool.GroundLine());
 
             Click(near);
-            Assert.AreEqual(2, _tool.Plan.Count);
+            Assert.AreEqual(3, _tool.Plan.Count);
             Assert.AreEqual("Restaurant can't go here: it overlaps Lodge 1", _tool.LastMessage);
 
             // Removing the lodge clears the way: the cached check follows the plan.
@@ -405,21 +405,23 @@ namespace ChairliftCo.Tests.EditMode
         [Test]
         public void TheStarterLodge_StandsOnTheBasePadFromTheStart_WithinAWalkOfTheBase_AndStays()
         {
-            var lodge = _tool.Plan.Sites.Single();
+            Assert.AreEqual(new[] { StarterFacilities.LodgeName, StarterFacilities.LotName }, _tool.Plan.Sites.Select(x => x.Name).ToArray(), "the inherited lodge and lot (7.7)");
+            Assert.IsTrue(_tool.Plan.Sites.All(x => x.Starter));
+            var lodge = _tool.Plan.Sites[0];
             Assert.IsTrue(lodge.Starter);
             Assert.AreEqual(StarterFacilities.LodgeName, lodge.Name);
             Assert.IsTrue(_forest.StarterSites.Base.Pad.Contains(lodge.Footprint.Center));
             Assert.AreEqual(96, _tool.DiningRooms.Seats);
             Assert.IsTrue(_tool.Paths.Any(p => p.ToBase), FacilityPaths.Describe(_tool.Paths));
             _tool.UpdateVisuals();
-            Assert.AreEqual(1, _tool.Models.PlacedCount, "the building stands with the tool off");
+            Assert.AreEqual(2, _tool.Models.PlacedCount, "the building stands with the tool off");
             Assert.AreEqual(0, _tool.View.PlacedShown, "without an outline");
             Assert.IsEmpty(_tool.View.Root.GetComponentsInChildren<LineRenderer>(false), "nothing is drawn on the snow: guests walk straight over it");
-            StringAssert.StartsWith("Built     Base Lodge (starter) · 96 seats · ", _tool.PlacedLine());
+            StringAssert.StartsWith("Built     Base Lodge (starter), Base Lot (starter) · 96 seats · ", _tool.PlacedLine());
 
             _tool.Activate();
             Key(undo: true);
-            Assert.AreEqual(1, _tool.Plan.Count);
+            Assert.AreEqual(2, _tool.Plan.Count);
             Assert.AreEqual("Base Lodge came with the resort and stays", _tool.LastMessage);
         }
 
@@ -477,7 +479,7 @@ namespace ChairliftCo.Tests.EditMode
             StringAssert.StartsWith("Facility  Lodge needs $150,000, have $50,000", _tool.StatusLine());
             Assert.AreEqual("Build     $150,000 · 96 seats · have $50,000", _tool.CostLine());
             Click(_spot);
-            Assert.AreEqual(1, _tool.Plan.Count);
+            Assert.AreEqual(2, _tool.Plan.Count);
             Assert.AreEqual("Lodge can't be built: needs $150,000, have $50,000", _tool.LastMessage);
             Assert.AreEqual(50_000, _tool.Funds.Balance);
 
@@ -513,12 +515,12 @@ namespace ChairliftCo.Tests.EditMode
         {
             _tool.Activate();
             Click(_spot);
-            Assert.AreEqual(2, _tool.Plan.Count);
+            Assert.AreEqual(3, _tool.Plan.Count);
             _tool.Deactivate();
             _view.Generate();
             _tool.UpdateVisuals();
-            Assert.AreEqual(1, _tool.Plan.Count, "only the starter lodge on the new map");
-            Assert.AreEqual(1, _tool.Models.PlacedCount);
+            Assert.AreEqual(2, _tool.Plan.Count, "only the starter lodge and lot on the new map");
+            Assert.AreEqual(2, _tool.Models.PlacedCount);
         }
     }
 

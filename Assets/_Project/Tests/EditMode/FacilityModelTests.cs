@@ -336,7 +336,7 @@ namespace ChairliftCo.Tests.EditMode
                 tool.ViewCamera = cameraObject.AddComponent<Camera>();
                 tool.UpdateVisuals();
                 Assert.IsFalse(tool.IsActive);
-                Assert.AreEqual(1, tool.Models.PlacedCount);
+                Assert.AreEqual(2, tool.Models.PlacedCount, "the Base Lodge and the Base Lot (7.7)");
                 var lodge = tool.Models.BuildingOf(tool.Plan.Sites[0]);
                 Assert.AreEqual(StarterFacilities.LodgeName, lodge.name);
                 Assert.AreEqual("Lodge", lodge.transform.Find("Building").GetComponent<MeshFilter>().sharedMesh.name);
@@ -348,7 +348,7 @@ namespace ChairliftCo.Tests.EditMode
                 _view.Generate();
                 tool.UpdateVisuals();
                 Assert.IsTrue(lodge == null, "the old one is gone");
-                Assert.AreEqual(1, tool.Models.PlacedCount);
+                Assert.AreEqual(2, tool.Models.PlacedCount, "the Base Lodge and the Base Lot (7.7)");
                 CollectionAssert.Contains(_view.Groomed.Names, FacilityModels.ZoneName(tool.Plan.Sites[0]));
                 tool.DestroyVisuals();
             }

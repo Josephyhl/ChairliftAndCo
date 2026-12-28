@@ -45,6 +45,9 @@ namespace ChairliftCo.Core.Guests
 
         /// <summary>A service sought but not given (Step 7.4: a meal sold out or a wait for a seat too long).</summary>
         Service,
+
+        /// <summary>Came by car and found every parking lot full (Step 7.7): not admitted.</summary>
+        Parking,
     }
 
     /// <summary>One change to a guest's satisfaction: its driver, the points (negative for a deduction), when, and why.</summary>
@@ -130,6 +133,9 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Off for a service sought but not given (Step 7.4: a meal sold out, a wait for a seat too long): a bad review.</summary>
         public double UnservedPoints { get; set; } = 5.0;
 
+        /// <summary>Off for finding every parking lot full and having to drive home (Step 7.7): a bad review.</summary>
+        public double FullParkingPoints { get; set; } = 15.0;
+
         public void Validate()
         {
             if (!(Start >= 0.0 && Start <= 100.0)) throw new ArgumentException("The start satisfaction must be in 0–100.");
@@ -137,7 +143,7 @@ namespace ChairliftCo.Core.Guests
             if (!(ComfortShare >= 0.0) || double.IsInfinity(ComfortShare)) throw new ArgumentException("The comfort share must be finite and not negative.");
             if (!(NeedPeriodSeconds > 0.0) || double.IsInfinity(NeedPeriodSeconds)) throw new ArgumentException("The need period must be positive.");
             foreach (double p in new[] { RunJoy, NewRunJoy, WaitPointsPerMinute, MaxWaitPoints, ImpatiencePoints, ForcedRunPoints, LongWalkMeters,
-                         WalkPointsPer100Meters, MaxWalkPoints, HungerPoints, FatiguePoints, OverBudgetPoints, NoWayDownPoints, UnservedPoints })
+                         WalkPointsPer100Meters, MaxWalkPoints, HungerPoints, FatiguePoints, OverBudgetPoints, NoWayDownPoints, UnservedPoints, FullParkingPoints })
                 if (!(p >= 0.0) || double.IsInfinity(p)) throw new ArgumentException("Satisfaction points must be finite and not negative.");
         }
     }
@@ -156,7 +162,7 @@ namespace ChairliftCo.Core.Guests
         readonly int[] _counts = new int[DriverCount];
         double _sum, _hungrySeconds, _tiredSeconds;
 
-        public const int DriverCount = (int)SatisfactionDriver.Service + 1;
+        public const int DriverCount = (int)SatisfactionDriver.Parking + 1;
 
         internal GuestSatisfaction(double start) => Start = start;
 
@@ -272,6 +278,10 @@ namespace ChairliftCo.Core.Guests
         /// <summary>A service sought but not given (Step 7.4), with the reason ("Base Lodge sold out").</summary>
         public SatisfactionEvent Unserved(double seconds, string reason, SatisfactionSettings s) =>
             Add(SatisfactionDriver.Service, -s.UnservedPoints, seconds, reason);
+
+        /// <summary>Found every parking lot full and drove home (Step 7.7).</summary>
+        public SatisfactionEvent ParkingFull(double seconds, SatisfactionSettings s) =>
+            Add(SatisfactionDriver.Parking, -s.FullParkingPoints, seconds, "every parking lot was full");
 
         /// <summary>Unloaded at <paramref name="lift"/>'s top with no way down.</summary>
         public SatisfactionEvent NoWayDown(double seconds, string lift, SatisfactionSettings s) =>

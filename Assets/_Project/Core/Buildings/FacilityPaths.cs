@@ -110,18 +110,30 @@ namespace ChairliftCo.Core.Buildings
         public const string LodgeName = "Base Lodge";
         public const double LodgeFacingDegrees = 180.0;
 
+        /// <summary>The inherited parking lot (Step 7.7: the design's "basic lot").</summary>
+        public const string LotName = "Base Lot";
+
         public static FacilityFootprint Lodge(StarterSites starter)
         {
             if (starter == null) throw new ArgumentNullException(nameof(starter));
             return new FacilityFootprint(FacilityCatalog.Get(FacilityKind.Lodge), starter.Base.Lodge.Center, LodgeFacingDegrees);
         }
 
-        /// <summary>Adds the starter lodge to an empty plan; returns it.</summary>
+        /// <summary>The Base Lot on the place reserved for it beside the base (D75), its gate toward the lodge.</summary>
+        public static FacilityFootprint Lot(StarterSites starter)
+        {
+            if (starter == null) throw new ArgumentNullException(nameof(starter));
+            return new FacilityDraft(FacilityKind.ParkingLot).At(starter.Base.ParkingLot.Center, starter.Base);
+        }
+
+        /// <summary>Adds the starter lodge and, since Step 7.7, the Base Lot to an empty plan; returns the lodge.</summary>
         public static FacilitySite AddTo(FacilityPlan plan, StarterSites starter)
         {
             if (plan == null) throw new ArgumentNullException(nameof(plan));
             if (plan.Count != 0) throw new InvalidOperationException("Starter facilities go into an empty plan.");
-            return plan.PlaceStarter(Lodge(starter), LodgeName);
+            var lodge = plan.PlaceStarter(Lodge(starter), LodgeName);
+            plan.PlaceStarter(Lot(starter), LotName);
+            return lodge;
         }
     }
 }

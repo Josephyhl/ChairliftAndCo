@@ -70,6 +70,18 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsFalse(check.HasErrors, string.Join("; ", check.Issues));
             Assert.IsTrue(check.OnBasePad);
 
+            // Step 7.7: the inherited lot takes the place reserved for it, gate toward the lodge, and fits there.
+            var lot = plan.Sites[1];
+            Assert.AreEqual(StarterFacilities.LotName, lot.Name);
+            Assert.IsTrue(lot.Starter);
+            Assert.AreEqual(FacilityKind.ParkingLot, lot.Kind);
+            Assert.AreEqual(Starter.Base.ParkingLot.Center.East, lot.Footprint.Center.East, 1e-9);
+            Assert.AreEqual(Starter.Base.ParkingLot.Center.North, lot.Footprint.Center.North, 1e-9);
+            Assert.AreEqual(FacilityDraft.ReservedLotFacingDegrees, lot.Footprint.FacingDegrees);
+            var lotCheck = FacilityPlacementCheck.Check(lot.Footprint, new TerrainQuery(Mountain.Field), Starter.Base.Pad.Center, null, null, null, Starter.ToMask(), Starter);
+            Assert.IsFalse(lotCheck.HasErrors, string.Join("; ", lotCheck.Issues));
+            Assert.IsFalse(plan.Remove(lot.Id), "it stays too");
+
             // Player buildings are counted apart from it and are the only ones Backspace removes.
             var built = plan.Place(F(FacilityKind.Lodge, 1000, 900, 180));
             Assert.AreEqual("Lodge 1", built.Name);
@@ -77,7 +89,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsFalse(plan.Remove(lodge.Id));
             Assert.AreSame(built, plan.RemoveLast());
             Assert.IsNull(plan.RemoveLast());
-            Assert.AreEqual(1, plan.Count);
+            Assert.AreEqual(2, plan.Count, "the lodge and, since 7.7, the Base Lot");
             plan.Clear();
             Assert.AreEqual(0, plan.Count, "a new map clears everything");
 

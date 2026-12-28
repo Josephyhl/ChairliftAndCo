@@ -48,6 +48,7 @@ namespace ChairliftCo.Runtime.Construction
         readonly Restaurants _restaurants = new Restaurants();
         readonly TicketWindows _tickets = new TicketWindows();
         readonly Rentals _rentals = new Rentals();
+        readonly Parking _parking = new Parking();
         System.Collections.Generic.List<FacilityPath> _paths = new System.Collections.Generic.List<FacilityPath>();
         (int plan, int lifts, TerrainQuery query) _pathsKey = (-1, -1, null);
 
@@ -125,6 +126,17 @@ namespace ChairliftCo.Runtime.Construction
             {
                 _rentals.Sync(Plan);
                 return _rentals;
+            }
+        }
+
+        /// <summary>The parking lots and their spaces (Step 7.7), nearest the base pad first, kept in step with <see cref="Plan"/>.</summary>
+        public Parking Parking
+        {
+            get
+            {
+                var plan = Plan;
+                _parking.Sync(plan, _forest != null && _forest.StarterSites != null ? _forest.StarterSites.Base.Pad.Center : (MapPoint?)null);
+                return _parking;
             }
         }
 

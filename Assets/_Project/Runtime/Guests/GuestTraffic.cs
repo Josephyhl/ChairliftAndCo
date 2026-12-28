@@ -61,7 +61,9 @@ namespace ChairliftCo.Runtime.Guests
     /// (paid once, kept if it leaves early) and a passholder has its pass scanned, one admission record each; without a
     /// ticket window nobody is admitted. A guest without its own gear rents a set at a rental desk on admission (Step 7.6,
     /// <see cref="Rentals"/>), paying once, and returns it to the same desk when it leaves; when every desk is out of sets,
-    /// guests who need one are turned away.
+    /// guests who need one are turned away. Guests come by car (Step 7.7, <see cref="Parking"/>): an arriving guest parks at the
+    /// lot nearest the base with a free space, going on to another lot of the resort when that one is full; when every lot
+    /// is full it is turned away with a bad review. Leaving frees its space.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(50)] // after SimulationClockDriver advanced the clock this frame
@@ -158,6 +160,9 @@ namespace ChairliftCo.Runtime.Guests
 
         /// <summary>The rental desks guests rent their sets at (Step 7.6): the facility tool's, or null without one.</summary>
         public Rentals Rentals => facilityTool != null ? facilityTool.Rentals : null;
+
+        /// <summary>The parking lots guests park at (Step 7.7): the facility tool's, or null without one.</summary>
+        public Parking Parking => facilityTool != null ? facilityTool.Parking : null;
 
         /// <summary>Where the guest is eating or waiting to eat, or null.</summary>
         public Restaurant EatingAt(int guestId) => _meals.TryGetValue(guestId, out var stop) ? stop.Restaurant : null;
@@ -545,6 +550,7 @@ namespace ChairliftCo.Runtime.Guests
                 for (int i = before; i < _requests.Count; i++) guest.Satisfaction.OverBudget(_requests[i], guest.Needs.BudgetLeft, roster.Settings.Satisfaction);
             var windows = TicketWindows;
             if (windows == null) return;
+            facilityTool.Parking.Park(guest.Id);
             bool pass = guest.Admission == GuestAdmission.SeasonPass;
             var ticket = guest.Needs.Latest(GuestRequestKind.Ticket);
             long price = ticket != null ? ticket.Dollars : roster.Settings.Needs.TicketDollars;
@@ -877,6 +883,7 @@ namespace ChairliftCo.Runtime.Guests
             _leaving.Remove(guest.Id);
             _joinedAt.Remove(guest.Id);
             Rentals?.Return(guest.Id); // the set goes back to its desk: no second sale
+            Parking?.Leave(guest.Id); // its car drives off
             roster.SetState(guest.Id, GuestState.Departed);
             _departures.Add(new GuestDeparture(guest, seconds, kind, reason, where));
         }
@@ -902,7 +909,20 @@ namespace ChairliftCo.Runtime.Guests
             {
                 var guest = _arrivalOrder[_nextArrival++];
                 if (guest.State != GuestState.Expected || guest.Needs.Arrived) continue;
-                string refused = seconds >= Day.CloseSeconds ? "came after the day ended" : ResortDaySettings.Unaffordable(guest, roster.Settings.Needs);
+                string refused = seconds >= Day.CloseSeconds ? "came after the day ended" : null;
+                var parking = Parking;
+                if (refused == null && parking != null && !parking.HasSpace)
+                {
+                    // It came by car and found nowhere to leave it: turned away before anything else, with a bad review.
+                    refused = parking.HasOpenLot ? "every parking lot was full" : "no parking lot";
+                    if (parking.HasOpenLot)
+                    {
+                        parking.TurnedAway();
+                        guest.Satisfaction.ParkingFull(seconds, roster.Settings.Satisfaction);
+                    }
+                }
+
+                refused ??= ResortDaySettings.Unaffordable(guest, roster.Settings.Needs);
                 var windows = TicketWindows;
                 if (refused == null && windows != null && windows.Windows.Count == 0) refused = "no ticket window";
                 var rentals = Rentals;
@@ -1727,6 +1747,13 @@ namespace ChairliftCo.Runtime.Guests
         {
             var rentals = Rentals;
             return rentals == null ? null : "Rentals   " + rentals.Describe();
+        }
+
+        /// <summary>"Parking   97 parked · 3 to another lot · 2 turned away (full) · 303 of 400 spaces free · Base Lot 303/400" (Step 7.7); null without the facility tool.</summary>
+        public string ParkingLine()
+        {
+            var parking = Parking;
+            return parking == null ? null : "Parking   " + parking.Describe();
         }
 
         /// <summary>"Tickets   46 tickets sold $3,450 · 38 passes scanned · Base Lodge 84" (Step 7.5); null without ticket windows.</summary>
