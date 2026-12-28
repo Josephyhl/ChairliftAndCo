@@ -2158,6 +2158,8 @@ namespace ChairliftCo.Runtime.Guests
             foreach (var r in _requests)
                 if (r.Status == GuestRequestStatus.OverBudget) over++;
             if (over > 0) line += string.Format(CultureInfo.InvariantCulture, " · {0} over budget", over);
+            int dear = RequestCount(GuestRequestKind.Meal, GuestRequestStatus.TooDear);
+            if (dear > 0) line += string.Format(CultureInfo.InvariantCulture, " · {0} found lunch too dear", dear);
             long paid = 0;
             foreach (var r in _requests)
                 if (r.Status == GuestRequestStatus.Served) paid += r.Dollars;

@@ -31,7 +31,7 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Time tired with nowhere to rest.</summary>
         Fatigue,
 
-        /// <summary>Something wanted that the rest of the budget did not cover.</summary>
+        /// <summary>Something wanted that the rest of the budget did not cover, or that cost more than the guest would pay (Step 8.5).</summary>
         OverBudget,
 
         /// <summary>Unloaded at a top station with no way down.</summary>
@@ -269,9 +269,12 @@ namespace ChairliftCo.Core.Guests
                 Note(made, Add(SatisfactionDriver.Fatigue, -s.FatiguePoints, now, "tired for " + Duration(_tiredSeconds) + " with nowhere to rest"));
         }
 
-        /// <summary>Wanted <paramref name="request"/> but could not cover it with <paramref name="budgetLeft"/>.</summary>
+        /// <summary>Wanted <paramref name="request"/> but could not cover it with <paramref name="budgetLeft"/>, or found it too dear.</summary>
         public SatisfactionEvent OverBudget(GuestRequest request, long budgetLeft, SatisfactionSettings s) =>
-            request == null || request.Status != GuestRequestStatus.OverBudget ? null
+            request != null && request.Status == GuestRequestStatus.TooDear
+                ? Add(SatisfactionDriver.OverBudget, -s.OverBudgetPoints, request.Seconds, string.Format(CultureInfo.InvariantCulture,
+                    "found a {0} too dear (${1})", request.Kind.ToString().ToLowerInvariant(), request.Dollars))
+            : request == null || request.Status != GuestRequestStatus.OverBudget ? null
                 : Add(SatisfactionDriver.OverBudget, -s.OverBudgetPoints, request.Seconds, string.Format(CultureInfo.InvariantCulture,
                     "could not afford a {0} (${1}; ${2} left)", request.Kind.ToString().ToLowerInvariant(), request.Dollars, Math.Max(0, budgetLeft)));
 

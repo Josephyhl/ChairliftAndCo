@@ -28,6 +28,9 @@ namespace ChairliftCo.Core.Guests
 
         /// <summary>A service was sought but could not fulfil it (Step 7.4: sold out, waited too long): not counted, nothing charged.</summary>
         Unserved,
+
+        /// <summary>Wanted and within the budget, but more than the guest is ready to pay for it (Step 8.5): not counted, nothing charged.</summary>
+        TooDear,
     }
 
     /// <summary>One request a guest made (Step 6.6): what, when (simulation seconds), the price it intends to pay, and its status.</summary>
@@ -59,7 +62,7 @@ namespace ChairliftCo.Core.Guests
         /// <summary>"meal $20 at 3 h 12 min" or "rental $40 at 0 h 02 min (over budget)".</summary>
         public string Describe() => string.Format(CultureInfo.InvariantCulture, "{0}{1} at {2}{3}", Kind.ToString().ToLowerInvariant(),
             Dollars > 0 ? " $" + Dollars.ToString(CultureInfo.InvariantCulture) : "", GuestNeeds.Clock(Seconds),
-            Status == GuestRequestStatus.OverBudget ? " (over budget)" : Status == GuestRequestStatus.Served ? " (served)" : Status == GuestRequestStatus.Unserved ? " (not served)" : "");
+            Status == GuestRequestStatus.OverBudget ? " (over budget)" : Status == GuestRequestStatus.Served ? " (served)" : Status == GuestRequestStatus.Unserved ? " (not served)" : Status == GuestRequestStatus.TooDear ? " (too dear)" : "");
 
         public override string ToString() => "guest " + GuestId.ToString(CultureInfo.InvariantCulture) + " " + Describe();
     }
@@ -136,6 +139,17 @@ namespace ChairliftCo.Core.Guests
         /// <summary>The prices guests see and plan with today (Step 8.0: the one price list; the reference prices unless set).</summary>
         public PriceList Prices { get; set; } = new PriceList();
 
+        /// <summary>What guests think is a normal price: they judge today's by it (Step 8.5).</summary>
+        public PriceList ReferencePrices { get; set; } = new PriceList();
+
+        /// <summary>
+        /// What a guest is ready to pay for a meal, in reference prices: each has its own limit, drawn evenly between these. At
+        /// or below the reference price nobody minds; above it some go without, and at the highest limit everyone does.
+        /// </summary>
+        public double MinMealWorth { get; set; } = 1.0;
+
+        public double MaxMealWorth { get; set; } = 2.5;
+
         public long TicketDollars { get => Prices.TicketDollars; set => Prices.TicketDollars = value; }
         public long RentalDollars { get => Prices.RentalDollars; set => Prices.RentalDollars = value; }
         public long MealDollars { get => Prices.MealDollars; set => Prices.MealDollars = value; }
@@ -157,6 +171,9 @@ namespace ChairliftCo.Core.Guests
             if (!(LunchHunger >= 0.0 && LunchHunger <= MealHunger)) throw new ArgumentException("The lunch hunger must be in [0, meal hunger].");
             if (Prices == null) throw new ArgumentException("A price list is needed.");
             Prices.Validate();
+            if (ReferencePrices == null) throw new ArgumentException("Reference prices are needed.");
+            ReferencePrices.Validate();
+            if (!(MinMealWorth >= 0.0) || !(MaxMealWorth >= MinMealWorth) || double.IsInfinity(MaxMealWorth)) throw new ArgumentException("What a meal is worth needs 0 ≤ least ≤ most.");
         }
 
         static void CheckRange(double min, double max, string name)
@@ -180,8 +197,9 @@ namespace ChairliftCo.Core.Guests
         readonly List<GuestRequest> _requests = new List<GuestRequest>();
         bool _wantsMeal, _wantsRest;
 
-        internal GuestNeeds(Guest guest, double hunger, double energy, double lunchSeconds = double.PositiveInfinity)
+        internal GuestNeeds(Guest guest, double hunger, double energy, double lunchSeconds = double.PositiveInfinity, double mealWorth = double.PositiveInfinity)
         {
+            MealWorth = mealWorth;
             _guest = guest;
             LunchSeconds = lunchSeconds;
             Hunger = StartHunger = hunger;
@@ -190,6 +208,12 @@ namespace ChairliftCo.Core.Guests
 
         /// <summary>The guest's own lunchtime, seconds after opening (Step 7.8 balancing); ∞ when it has none.</summary>
         public double LunchSeconds { get; }
+
+        /// <summary>The most it would pay for a meal, in reference prices (Step 8.5); ∞ when it does not mind.</summary>
+        public double MealWorth { get; }
+
+        /// <summary>The most it would pay for a meal in whole dollars; the longest number when it does not mind.</summary>
+        public long MostForMeal(GuestNeedsSettings s) => double.IsInfinity(MealWorth) ? long.MaxValue : (long)Math.Floor(MealWorth * s.ReferencePrices.MealDollars + 1e-9);
 
         /// <summary>Whether it has eaten a meal today.</summary>
         public bool HadLunch { get; private set; }
@@ -315,7 +339,7 @@ namespace ChairliftCo.Core.Guests
             if (!_wantsMeal && (Hunger >= s.MealHunger || lunch))
             {
                 _wantsMeal = true;
-                count += Request(GuestRequestKind.Meal, now, s.MealDollars, made);
+                count += Request(GuestRequestKind.Meal, now, s.MealDollars, made, MostForMeal(s));
             }
             else if (_wantsMeal && !lunch && Hunger < s.MealHunger - s.Rearm) _wantsMeal = false;
 
@@ -329,9 +353,9 @@ namespace ChairliftCo.Core.Guests
             return count;
         }
 
-        int Request(GuestRequestKind kind, double now, long dollars, List<GuestRequest> made)
+        int Request(GuestRequestKind kind, double now, long dollars, List<GuestRequest> made, long most = long.MaxValue)
         {
-            var status = dollars <= BudgetLeft ? GuestRequestStatus.Pending : GuestRequestStatus.OverBudget;
+            var status = dollars > BudgetLeft ? GuestRequestStatus.OverBudget : dollars > most ? GuestRequestStatus.TooDear : GuestRequestStatus.Pending;
             var request = new GuestRequest(_guest.Id, kind, now, dollars, status);
             if (request.Intended) IntendedSpend += dollars;
             _requests.Add(request);
@@ -345,7 +369,7 @@ namespace ChairliftCo.Core.Guests
             var wants = new List<string>();
             foreach (var r in _requests)
                 wants.Add(r.Kind.ToString().ToLowerInvariant() + (r.Dollars > 0 ? " $" + r.Dollars.ToString(CultureInfo.InvariantCulture) : "")
-                    + (r.Status == GuestRequestStatus.OverBudget ? " (over budget)" : r.Status == GuestRequestStatus.Served ? " (served)" : r.Status == GuestRequestStatus.Unserved ? " (not served)" : ""));
+                    + (r.Status == GuestRequestStatus.OverBudget ? " (over budget)" : r.Status == GuestRequestStatus.Served ? " (served)" : r.Status == GuestRequestStatus.Unserved ? " (not served)" : r.Status == GuestRequestStatus.TooDear ? " (too dear)" : ""));
             return string.Format(CultureInfo.InvariantCulture, "hunger {0:0} % · energy {1:0} %{2} · ${3} of ${4} planned",
                 100.0 * Hunger, 100.0 * Energy, wants.Count > 0 ? " · wants " + string.Join(", ", wants) : "", IntendedSpend, _guest.Budget);
         }

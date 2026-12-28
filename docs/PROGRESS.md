@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Last verified step:** 8.4 — Season passes (batch)
+- **Last verified step:** 8.5 — Food and beverage (batch)
 - **Milestone:** M7 · Facilities — Verified 2026-12-28 (batch), gate met, committed on the owner's word after the balancing pass (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Now:** M8 · Business simulation, all steps on the owner's brief of 2026-12-28 (each step committed and pushed; stop after the M8 gate)
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -127,6 +127,20 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 8.5 · Food and beverage — Verified (batch)
+
+- The player sets the **meal price** (resort-wide) and each restaurant's **meals per day** in the business panel, which
+  shows every restaurant's day: sold, wasted, left hungry, sales − food − running cost = profit.
+- **Food costs once**: ingredients are bought at opening (cash) and become an expense meal by meal, when eaten or thrown
+  away. The stock is empty every evening and each restaurant's profit equals the ledger's.
+- **Prices guests accept**: each has its own limit (1 to 2.5 times the usual $20). Refusing costs satisfaction.
+- **Experiments over five seeds** (`RestaurantFinanceTests`): too little food and too much both earn less than the right
+  amount; $24–28 earns most, $32 less than $20, $44 a loss; on a crowded day a second restaurant earns its keep, on a quiet
+  one it does not.
+- New restaurants now start with about one meal a seat (lodge 100, was 60; restaurant 60, was 40).
+- Kitchen, seats, lines, sharing between restaurants and the noon peak are unchanged.
+- Tests: `RestaurantFinanceTests` (5), food conservation in the two-day run. Full EditMode: 782/782 (219 s on three clones).
 
 ### 8.4 · Season passes — Verified (batch)
 

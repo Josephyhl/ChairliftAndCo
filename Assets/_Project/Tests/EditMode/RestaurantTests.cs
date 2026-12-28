@@ -49,8 +49,8 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(2, _restaurants.All.Count, "the ticket office has no dining room");
             Assert.AreEqual("Base Lodge", _lodge.Name);
             Assert.AreEqual(96 + 64, _restaurants.Seats);
-            Assert.AreEqual(60, _lodge.MealsPerDay);
-            Assert.AreEqual(40, _small.MealsPerDay);
+            Assert.AreEqual(100, _lodge.MealsPerDay, "about one a seat");
+            Assert.AreEqual(60, _small.MealsPerDay);
             Assert.IsFalse(_restaurants.DayOpen);
             Assert.Throws<ArgumentOutOfRangeException>(() => _lodge.MealsPerDay = -1);
             Assert.Greater(_restaurants.Economy.Of(FacilityKind.Lodge).DailyDollars, _restaurants.Economy.Of(FacilityKind.Restaurant).DailyDollars);
@@ -181,7 +181,8 @@ namespace ChairliftCo.Tests.EditMode
             var added = _restaurants.Of(site.Id);
             Assert.IsTrue(added.IsOpen, "built while the day is open: it opens at once");
             Assert.AreEqual(added.MealsPerDay, added.Prepared);
-            Assert.AreEqual(before - added.IngredientCost - added.OperatingCost, _funds.Balance);
+            Assert.AreEqual(before - added.FoodBought - added.OperatingCost, _funds.Balance);
+            Assert.AreEqual(0, added.IngredientCost, "nothing eaten or wasted yet");
 
             var only = new List<RestaurantChoice> { new RestaurantChoice(added, 5.0) };
             _restaurants.Visit(7, only, 50.0);
@@ -190,6 +191,8 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsNull(_restaurants.Of(site.Id));
             var out_ = _restaurants.Advance(60.0);
             Assert.AreEqual(7, out_.Single().GuestId, "its guest leaves");
+            Assert.AreEqual(added.Prepared, added.Wasted, "and all its food is thrown away, the plate it was making included");
+            Assert.AreEqual(Money.Cents(added.FoodBought), _funds.Ledger.Entries.Where(e => e.Category == LedgerCategory.FoodWaste).Sum(e => e.Cents));
         }
 
         [Test]

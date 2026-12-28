@@ -186,7 +186,8 @@ namespace ChairliftCo.Core.Buildings
     /// <summary>
     /// One restaurant's day (Step 7.4, D77): the dining room's seats, the meals the owner prepares per day, and what became of
     /// them. Food is prepared at opening (ingredients paid then, with the day's staff and energy), each meal sold to a seated
-    /// guest, and what is left at closing is wasted; so prepared = sold + left (+ wasted after closing).
+    /// guest, and what is left at closing is wasted; so prepared = sold + left (+ wasted after closing). Ingredients are an
+    /// expense when eaten or wasted, not when bought (Step 8.5), so a day's profit holds exactly the food of that day.
     /// </summary>
     public sealed class Restaurant
     {
@@ -195,6 +196,7 @@ namespace ChairliftCo.Core.Buildings
         readonly Dictionary<int, (double at, double waited, long dollars)> _handover = new Dictionary<int, (double at, double waited, long dollars)>();
         readonly double[] _stationFree;
         int _mealsPerDay;
+        long _ingredientDollars;
 
         internal Restaurant(DiningRoom room, int mealsPerDay, int stations)
         {
@@ -251,7 +253,7 @@ namespace ChairliftCo.Core.Buildings
         /// <summary>Meals sold today.</summary>
         public int Sold { get; private set; }
 
-        /// <summary>Meals thrown away at closing.</summary>
+        /// <summary>Meals thrown away: what was left at closing (or when the restaurant was demolished), and any plated but never handed over.</summary>
         public int Wasted { get; private set; }
 
         /// <summary>Meals still to sell.</summary>
@@ -270,10 +272,19 @@ namespace ChairliftCo.Core.Buildings
         public double LongestWaitSeconds { get; private set; }
 
         public long MealRevenue { get; private set; }
-        public long IngredientCost { get; private set; }
+
+        /// <summary>What today's ingredients cost to buy, at opening: cash, not yet an expense.</summary>
+        public long FoodBought { get; private set; }
+
+        /// <summary>Ingredients expensed so far (Step 8.5): of every meal handed over and every meal wasted.</summary>
+        public long IngredientCost => (Served + Wasted) * _ingredientDollars;
+
+        /// <summary>The part of it that was thrown away.</summary>
+        public long WasteCost => Wasted * _ingredientDollars;
+
         public long OperatingCost { get; private set; }
 
-        /// <summary>Meal revenue less ingredients and the day's staff and energy.</summary>
+        /// <summary>Meal revenue less ingredients used and wasted and the day's staff and energy.</summary>
         public long Profit => MealRevenue - IngredientCost - OperatingCost;
 
         /// <summary>Whether the guest sits here now.</summary>
@@ -292,19 +303,25 @@ namespace ChairliftCo.Core.Buildings
             IsOpen ? Prepared : MealsPerDay, Sold, IsOpen ? Left + " left" : Wasted + " wasted", Seats, Room.InUse,
             _line.Count > 0 ? " · " + _line.Count + " waiting" : "", SentElsewhere > 0 ? " · " + SentElsewhere + " sent elsewhere" : "");
 
+        /// <summary>"52 sold · 8 wasted · 3 left hungry · sales $1,040 − food $420 − running $400 = $220" (Step 8.5): the day so far, or the last one.</summary>
+        public string DescribeResult() => string.Format(CultureInfo.InvariantCulture, "{0} sold · {1}{2} · sales {3} − food {4} − running {5} = {6}",
+            Sold, IsOpen ? Left + " left" : Wasted + " wasted", LeftHungry > 0 ? " · " + LeftHungry + " left hungry" : "",
+            Funds.Format(MealRevenue), Funds.Format(IngredientCost), Funds.Format(OperatingCost), Funds.Format(Profit));
+
         internal void Open(EconomySettings economy, Funds funds, double now)
         {
             IsOpen = true;
             Prepared = _mealsPerDay;
-            Sold = Wasted = SentElsewhere = LeftHungry = 0;
+            Sold = Served = Wasted = SentElsewhere = LeftHungry = 0;
             LongestWaitSeconds = 0.0;
             MealRevenue = 0;
-            IngredientCost = Prepared * economy.IngredientDollars;
+            _ingredientDollars = economy.IngredientDollars;
+            FoodBought = Prepared * _ingredientDollars;
             OperatingCost = economy.Of(Site.Kind).DailyDollars;
             if (funds == null) return;
             var source = LedgerSource.Of(Site);
             string key = ":" + Site.Id.ToString(CultureInfo.InvariantCulture);
-            funds.Charge(LedgerCategory.FoodPurchase, IngredientCost, source, string.Format(CultureInfo.InvariantCulture, "{0}: ingredients for {1} meals", Name, Prepared), funds.Ledger.Today("food bought" + key), now);
+            funds.Charge(LedgerCategory.FoodPurchase, FoodBought, source, string.Format(CultureInfo.InvariantCulture, "{0}: ingredients for {1} meals", Name, Prepared), funds.Ledger.Today("food bought" + key), now);
             funds.Charge(LedgerCategory.FacilityOperations, OperatingCost, source, Name + ": the day's wages and running costs", funds.Ledger.Today("operations" + key), now);
         }
 
@@ -315,15 +332,32 @@ namespace ChairliftCo.Core.Buildings
             IsOpen = false;
             Prepared = Sold = Served = Wasted = SentElsewhere = LeftHungry = 0;
             LongestWaitSeconds = 0.0;
-            MealRevenue = IngredientCost = OperatingCost = 0;
+            MealRevenue = FoodBought = OperatingCost = 0;
             for (int i = 0; i < _stationFree.Length; i++) _stationFree[i] = double.NegativeInfinity;
         }
 
-        /// <summary>Takes a guest out of its seat or the line (Step 8.3: sent home at night); a meal not handed over is not sold.</summary>
-        internal void Drop(int guestId)
+        /// <summary>
+        /// Expenses the ingredients of <paramref name="meals"/> wasted meals (Step 8.5). They were paid for at opening, so no cash
+        /// moves; <paramref name="what"/> tells one waste of the day from another.
+        /// </summary>
+        void Waste(int meals, Funds funds, double now, string what)
+        {
+            if (meals <= 0) return;
+            Wasted += meals;
+            funds?.Ledger.Post(LedgerCategory.FoodWaste, Money.Cents(meals * _ingredientDollars), LedgerSource.Of(Site), string.Format(CultureInfo.InvariantCulture, "{0}: {1} meals wasted", Name, meals),
+                funds.Ledger.Today("food wasted:" + Site.Id.ToString(CultureInfo.InvariantCulture) + what), now);
+        }
+
+        /// <summary>Takes a guest out of its seat or the line (Step 8.3: sent home at night); a meal not handed over is not sold, and wasted once the kitchen has closed.</summary>
+        internal void Drop(int guestId, Funds funds, double now)
         {
             _line.RemoveAll(w => w.GuestId == guestId);
-            if (_handover.Remove(guestId)) Sold--;
+            if (_handover.Remove(guestId))
+            {
+                Sold--;
+                if (!IsOpen) Waste(1, funds, now, ":" + guestId.ToString(CultureInfo.InvariantCulture));
+            }
+
             if (_endsAt.Remove(guestId)) Room.Release(guestId);
         }
 
@@ -373,6 +407,8 @@ namespace ChairliftCo.Core.Buildings
                     _handover.Remove(id);
                     Served++;
                     if (ServiceLedger.Post(funds, ServiceKind.Meal, id, Site, h.dollars, h.at)) MealRevenue += h.dollars;
+                    // The meal is eaten: its ingredients, paid for at opening, become an expense with the sale (Step 8.5).
+                    funds?.Ledger.Post(LedgerCategory.Ingredients, Money.Cents(_ingredientDollars), LedgerSource.Of(Site), Name + ": ingredients of a meal", funds.Ledger.Today(ServiceLedger.KeyOf(ServiceKind.Meal, id, h.at) + ":food"), h.at);
                     events.Add(new MealEvent(MealEventKind.Served, id, this, h.at, h.waited, h.dollars));
                 }
             }
@@ -424,10 +460,10 @@ namespace ChairliftCo.Core.Buildings
         }
 
         /// <summary>Closing: what is left is wasted and the line goes home hungry; seated guests finish their meal.</summary>
-        internal void Close(double now, List<MealEvent> events)
+        internal void Close(double now, Funds funds, List<MealEvent> events)
         {
             if (!IsOpen) return;
-            Wasted = Prepared - Sold;
+            Waste(Prepared - Sold, funds, now, "");
             IsOpen = false;
             foreach (var w in _line)
             {
@@ -439,7 +475,7 @@ namespace ChairliftCo.Core.Buildings
         }
 
         /// <summary>Demolished: everyone inside or in line leaves (seated guests have eaten; the line leaves hungry).</summary>
-        internal void Evict(double now, List<MealEvent> events)
+        internal void Evict(double now, Funds funds, List<MealEvent> events)
         {
             var seated = new List<int>(_endsAt.Keys);
             seated.Sort();
@@ -452,6 +488,7 @@ namespace ChairliftCo.Core.Buildings
 
             _endsAt.Clear();
             Sold -= _handover.Count; // meals not yet handed over are not sold
+            Waste(IsOpen ? Prepared - Sold : _handover.Count, funds, now, ":demolished");
             _handover.Clear();
             foreach (var w in _line) events.Add(new MealEvent(MealEventKind.Closed, w.GuestId, this, now, Math.Max(0.0, now - w.Since)));
             _line.Clear();
@@ -518,8 +555,8 @@ namespace ChairliftCo.Core.Buildings
 
         public int Seats => _rooms.Seats;
 
-        /// <summary>Meals prepared each day for a new restaurant of <paramref name="spec"/> (provisional: lodge 60, restaurant 40).</summary>
-        public static int DefaultMealsPerDay(FacilitySpec spec) => spec.Kind == FacilityKind.Lodge ? 60 : spec.Seats * 5 / 8;
+        /// <summary>Meals prepared each day by a new restaurant of <paramref name="spec"/> until the owner says otherwise: about one a seat (lodge 100, restaurant 60).</summary>
+        public static int DefaultMealsPerDay(FacilitySpec spec) => (spec.Seats + 5) / 10 * 10;
 
         public Restaurant Of(int siteId)
         {
@@ -577,7 +614,7 @@ namespace ChairliftCo.Core.Buildings
 
             foreach (var r in _all)
                 if (!keep.Contains(r))
-                    r.Evict(_now, _pending);
+                    r.Evict(_now, _funds, _pending);
             _all.Clear();
             _all.AddRange(keep);
         }
@@ -594,7 +631,7 @@ namespace ChairliftCo.Core.Buildings
         /// <summary>Takes a guest out of wherever it eats or waits to (Step 8.3: sent home at night).</summary>
         public void Drop(int guestId)
         {
-            foreach (var r in _all) r.Drop(guestId);
+            foreach (var r in _all) r.Drop(guestId, _funds, _now);
         }
 
         /// <summary>Opens the day: every restaurant prepares its meals and pays ingredients, staff and energy (charged to <paramref name="funds"/>).</summary>
@@ -612,7 +649,7 @@ namespace ChairliftCo.Core.Buildings
             _now = now;
             var events = new List<MealEvent>(_pending);
             _pending.Clear();
-            foreach (var r in _all) r.Close(now, events);
+            foreach (var r in _all) r.Close(now, _funds, events);
             DayOpen = false;
             return events;
         }

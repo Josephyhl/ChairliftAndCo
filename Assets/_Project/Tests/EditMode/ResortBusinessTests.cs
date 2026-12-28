@@ -106,6 +106,16 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual((0, 0, 0), (traffic.Parking.Used, traffic.Rentals.Out, traffic.Restaurants.InUse));
             Assert.AreEqual(traffic.Rentals.RentedToday, traffic.Rentals.Returned);
             Assert.AreEqual(traffic.Restaurants.Prepared, traffic.Restaurants.Sold + traffic.Restaurants.Wasted);
+
+            // Step 8.5: the day's food is bought once, and all of it is eaten or wasted by the evening.
+            long Food(LedgerCategory category) => ledger.Entries.Where(e => e.Day == day.Day && e.Category == category).Sum(e => e.Cents);
+            long meal = Money.Cents(_resort.Funds.Settings.IngredientDollars);
+            Assert.AreEqual(traffic.Restaurants.Prepared * meal, Food(LedgerCategory.FoodPurchase));
+            Assert.AreEqual(traffic.Restaurants.Sold * meal, Food(LedgerCategory.Ingredients));
+            Assert.AreEqual(traffic.Restaurants.Wasted * meal, Food(LedgerCategory.FoodWaste));
+            Assert.AreEqual(0, ledger.FoodStockCents);
+            Assert.AreEqual(traffic.Restaurants.Sold * Money.Cents(day.Prices.MealDollars), Food(LedgerCategory.Food));
+            Assert.AreEqual(traffic.Restaurants.Sold, day.Visitors.Meals);
             Assert.That(traffic.LiftSeconds, Is.InRange(traffic.Day.CloseSeconds, traffic.Day.NightSeconds));
             Assert.IsTrue(ledger.Entries.Where(e => e.Day == day.Day).All(e => e.Seconds >= 0.0 && e.Seconds <= traffic.LiftSeconds + 0.1));
             foreach (var lift in _resort.Lifts.Lifts.Lifts)

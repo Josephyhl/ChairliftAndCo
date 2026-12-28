@@ -48,6 +48,9 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>Rounding of each day's pass sales and passholder visits (Step 8.4).</summary>
         public const ulong SeasonPasses = 17;
+
+        /// <summary>How much each guest would pay for a meal (Step 8.5).</summary>
+        public const ulong MealPrices = 18;
     }
 
     /// <summary>

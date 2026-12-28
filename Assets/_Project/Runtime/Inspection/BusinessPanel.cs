@@ -28,6 +28,11 @@ namespace ChairliftCo.Runtime.Inspection
         /// <summary>One press of − or + on the season pass.</summary>
         public const long PassStep = 25;
 
+        /// <summary>One press of − or + on the meal price, and on the meals a restaurant prepares.</summary>
+        public const long MealStep = 1;
+
+        public const int MealsStep = 10;
+
         GUIStyle _style;
         Vector2 _scroll;
 
@@ -106,9 +111,44 @@ namespace ChairliftCo.Runtime.Inspection
             GUILayout.Label(business.Phase == DayPhase.Open ? "Prices for tomorrow (today's are posted)" : "Prices for today", _style);
             PriceRow("Day ticket", business.Prices.TicketDollars, business.Posted?.TicketDollars, TicketStep, business.SetTicketPrice);
             PriceRow("Season pass", business.Prices.PassDollars, business.Posted?.PassDollars, PassStep, business.SetPassPrice);
+            PriceRow("Meal", business.Prices.MealDollars, business.Posted?.MealDollars, MealStep, business.SetMealPrice);
             foreach (string line in DemandLines()) GUILayout.Label(line, _style);
+            Restaurants();
             GUILayout.EndScrollView();
             GUILayout.EndArea();
+        }
+
+        /// <summary>Each restaurant: the meals it prepares, with − and +, and what the day (or the last one) brought.</summary>
+        void Restaurants()
+        {
+            var tool = business.Traffic.FacilityTool;
+            if (tool == null || tool.Restaurants.All.Count == 0) return;
+            GUILayout.Space(6f);
+            GUILayout.Label(MealsLine(), _style);
+            foreach (var r in tool.Restaurants.All)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(r.Name, _style, GUILayout.Width(130));
+                if (GUILayout.Button("−", GUILayout.Width(28))) tool.AdjustMeals(r, -MealsStep);
+                GUILayout.Label(r.MealsPerDay.ToString(CultureInfo.InvariantCulture) + " meals", _style, GUILayout.Width(80));
+                if (GUILayout.Button("+", GUILayout.Width(28))) tool.AdjustMeals(r, MealsStep);
+                GUILayout.FlexibleSpace();
+                GUILayout.EndHorizontal();
+                if (r.Prepared > 0) GUILayout.Label("          " + r.DescribeResult(), _style);
+            }
+        }
+
+        /// <summary>"Food      a meal costs $7 to make" and, after a day, how many guests went without one and why.</summary>
+        public string MealsLine()
+        {
+            string line = "Food      a meal costs " + Funds.Format(business.Economy.IngredientDollars) + " to make; what is not sold is thrown away";
+            var last = business.LastDay?.Visitors;
+            if (last == null) return line;
+            var why = new List<string>();
+            if (last.MealsTooDear > 0) why.Add(last.MealsTooDear.ToString(CultureInfo.InvariantCulture) + " found it too dear");
+            if (last.MealsMissed > 0) why.Add(last.MealsMissed.ToString(CultureInfo.InvariantCulture) + " got none (sold out or too long a line)");
+            if (last.MealsOverBudget > 0) why.Add(last.MealsOverBudget.ToString(CultureInfo.InvariantCulture) + " had no money left");
+            return line + string.Format(CultureInfo.InvariantCulture, ". Last day {0} ate{1}", last.Meals, why.Count > 0 ? ", " + string.Join(", ", why) : "");
         }
 
         void PriceRow(string name, long price, long? posted, long step, System.Func<long, long> set)

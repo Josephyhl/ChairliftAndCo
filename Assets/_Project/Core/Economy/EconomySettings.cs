@@ -76,6 +76,12 @@ namespace ChairliftCo.Core.Economy
         /// <summary>Ingredients of one prepared meal.</summary>
         public long IngredientDollars { get; set; } = 7;
 
+        /// <summary>
+        /// What each visitor brings for lunch on top of its profile's budget (Step 8.5). With it most can pay the reference price
+        /// after ticket and gear, so the meal price decides who eats more than empty pockets do.
+        /// </summary>
+        public long LunchMoneyDollars { get; set; } = 30;
+
         /// <summary>Lift construction and upkeep.</summary>
         public LiftCostSettings Lifts { get; set; } = new LiftCostSettings();
 
@@ -109,6 +115,7 @@ namespace ChairliftCo.Core.Economy
             if (Passes == null) throw new ArgumentException("Season pass settings are needed.");
             Passes.Validate();
             if (IngredientDollars < 0) throw new ArgumentException("Ingredients must not cost less than nothing.");
+            if (LunchMoneyDollars < 0) throw new ArgumentException("Lunch money must not be negative.");
             if (Lifts == null || Trails == null) throw new ArgumentException("Lift and trail costs are needed.");
             Lifts.Validate();
             Trails.Validate();

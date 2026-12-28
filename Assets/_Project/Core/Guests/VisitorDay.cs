@@ -12,15 +12,16 @@ namespace ChairliftCo.Core.Guests
     /// </summary>
     public sealed class VisitorDay
     {
-        public VisitorDay(int dayGuests, int passholders, long ticketDollars, long rentalDollars, long referenceTicketDollars)
+        public VisitorDay(int dayGuests, int passholders, long ticketDollars, long rentalDollars, long referenceTicketDollars, long lunchMoneyDollars = 0)
         {
             if (dayGuests < 0 || passholders < 0) throw new ArgumentOutOfRangeException(nameof(dayGuests), "Visitors cannot be fewer than none.");
-            if (ticketDollars < 0 || rentalDollars < 0 || referenceTicketDollars < 0) throw new ArgumentOutOfRangeException(nameof(ticketDollars), "Prices cannot be negative.");
+            if (ticketDollars < 0 || rentalDollars < 0 || referenceTicketDollars < 0 || lunchMoneyDollars < 0) throw new ArgumentOutOfRangeException(nameof(ticketDollars), "Prices cannot be negative.");
             DayGuests = dayGuests;
             Passholders = passholders;
             TicketDollars = ticketDollars;
             RentalDollars = rentalDollars;
             ReferenceTicketDollars = referenceTicketDollars;
+            LunchMoneyDollars = lunchMoneyDollars;
         }
 
         public int DayGuests { get; }
@@ -29,12 +30,15 @@ namespace ChairliftCo.Core.Guests
         public long RentalDollars { get; }
         public long ReferenceTicketDollars { get; }
 
+        /// <summary>What everyone puts in their pocket for lunch, on top of their profile's budget (Step 8.5).</summary>
+        public long LunchMoneyDollars { get; }
+
         /// <summary>What a guest brings, from the <paramref name="budget"/> its profile gives it.</summary>
         public long BudgetFor(GuestAdmission admission, bool needsRental, long budget)
         {
             long ticket = admission == GuestAdmission.DayTicket ? TicketDollars : 0;
             if (admission == GuestAdmission.DayTicket) budget += Math.Max(0, TicketDollars - ReferenceTicketDollars);
-            return Math.Max(budget, ticket + (needsRental ? RentalDollars : 0));
+            return Math.Max(budget, ticket + (needsRental ? RentalDollars : 0)) + LunchMoneyDollars;
         }
     }
 
@@ -65,6 +69,18 @@ namespace ChairliftCo.Core.Guests
         public IReadOnlyList<double> Opinions { get; private set; }
 
         public int Runs { get; private set; }
+
+        /// <summary>Meals eaten.</summary>
+        public int Meals { get; private set; }
+
+        /// <summary>Times a guest wanted a meal and found it too dear (Step 8.5).</summary>
+        public int MealsTooDear { get; private set; }
+
+        /// <summary>Times a guest wanted a meal it could not pay for with what was left of its budget.</summary>
+        public int MealsOverBudget { get; private set; }
+
+        /// <summary>Times a guest wanted a meal and could pay, but none came: sold out, too long a line, or closing time.</summary>
+        public int MealsMissed { get; private set; }
 
         /// <summary>Mean time a guest waited for lifts all day, seconds.</summary>
         public double AverageLiftWaitSeconds { get; private set; }
@@ -104,6 +120,16 @@ namespace ChairliftCo.Core.Guests
 
                 if (d.Kind == DepartureKind.Recovered) s.Recovered++;
             }
+
+            foreach (var guest in roster.Guests)
+                foreach (var r in guest.Needs.Requests)
+                {
+                    if (r.Kind != GuestRequestKind.Meal) continue;
+                    if (r.Status == GuestRequestStatus.Served) s.Meals++;
+                    else if (r.Status == GuestRequestStatus.TooDear) s.MealsTooDear++;
+                    else if (r.Status == GuestRequestStatus.OverBudget) s.MealsOverBudget++;
+                    else if (r.Status == GuestRequestStatus.Unserved) s.MealsMissed++;
+                }
 
             if (s.Admitted > 0)
             {
