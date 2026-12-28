@@ -114,6 +114,14 @@ namespace ChairliftCo.Core.Lifts
             return n;
         }
 
+        /// <summary>A new operating day (Step 8.3): nobody in line and the day's figures at zero.</summary>
+        public void StartDay()
+        {
+            Clear();
+            TotalJoined = TotalBoarded = 0;
+            TotalWaitSeconds = LongestWaitSeconds = 0.0;
+        }
+
         /// <summary>Takes everyone out (the lift was removed); their ids go to <paramref name="into"/> in queue order.</summary>
         public void Clear(List<int> into = null)
         {

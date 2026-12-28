@@ -521,6 +521,165 @@ namespace ChairliftCo.Runtime.Guests
             _liftOf.Clear();
         }
 
+        /// <summary>Whether operating days are opened and closed one by one (<see cref="StartDay"/>, Step 8.3); otherwise the first day just runs.</summary>
+        public bool DayByDay { get; private set; }
+
+        /// <summary>Between days: nothing moves until the next <see cref="StartDay"/>.</summary>
+        public bool DayEnded { get; private set; }
+
+        /// <summary>
+        /// Whether the day is done (Step 8.3): past closing and every guest gone home. Time stops at that very tick, so a day is as
+        /// long at any speed and frame rate.
+        /// </summary>
+        public bool DayOver { get; private set; }
+
+        /// <summary>Holds everything between two days (the planning period): no guests, no time passing.</summary>
+        public void EndDay()
+        {
+            DayByDay = true;
+            DayEnded = true;
+        }
+
+        /// <summary>
+        /// Starts an operating day at opening (Step 8.3) with the roster's guests, all still expected: time counts from 0 again for
+        /// the lifts, the services and the guests, and every figure of the day before is cleared. Trails, lifts, buildings and what
+        /// the owner set stay as they are. Yesterday's guests must have left.
+        /// </summary>
+        public void StartDay()
+        {
+            var roster = guests != null ? guests.Roster : null;
+            if (roster != null && roster.Present > 0) throw new System.InvalidOperationException(roster.Present + " guests are still at the resort.");
+            DayByDay = true;
+            DayEnded = DayOver = false;
+            _movement = null; // its time starts at 0 again
+            _liftTimeOffset = 0.0;
+            _liftTimeSet = true;
+            _serviceSeconds = 0.0;
+            _lastBaseArrival = double.NegativeInfinity;
+            _lastDeparture.Clear();
+            _onRoute.Clear();
+            _descents.Clear();
+            _trips.Clear();
+            _arrivals.Clear();
+            _requests.Clear();
+            _departures.Clear();
+            _leaving.Clear();
+            _joinedAt.Clear();
+            _rides.Clear();
+            _loops.Clear();
+            _meals.Clear();
+            _visits.Clear();
+            _completed.Clear();
+            _arrivalOrder.Clear();
+            _nextArrival = 0;
+            _arrivalRosterCount = -1;
+            _foodDayOpened = _foodDayClosed = false;
+            _leastPatience = _mostPatience = double.NaN;
+            LastLiftChoice = null;
+            LastChoice = null;
+            MealsServed = SentToAnotherRestaurant = LeftHungry = GaveUpWaiting = ClosureReroutes = Recoveries = 0;
+            CompletedRuns = CompletedLoops = LeftTheTrails = LiftChoices = LeftForAnotherLift = ImpatientChoices = ConnectorTrips = 0;
+            NoWayDown = ForcedDescents = ChosenDescents = 0;
+            if (liftTool != null)
+                foreach (var lift in liftTool.Lifts.Lifts) lift.Operation.StartDay();
+            if (facilityTool == null) return;
+            facilityTool.TicketWindows.StartDay();
+            facilityTool.Rentals.StartDay();
+            facilityTool.Parking.StartDay();
+            facilityTool.Restaurants.StartDay();
+        }
+
+        /// <summary>
+        /// Night staff bring everyone still at the resort home (Step 8.3): off a lift left stopped, out of a line or off a run, each
+        /// a recovery with its bad review. Returns how many. A day normally ends without it.
+        /// </summary>
+        public int SendEveryoneHome(string reason)
+        {
+            var roster = guests != null ? guests.Roster : null;
+            if (roster == null || roster.Present == 0) return 0;
+            double now = LiftSeconds;
+            if (liftTool != null)
+            {
+                foreach (var lift in liftTool.Lifts.Lifts)
+                {
+                    lift.Operation.Queue.Clear();
+                    lift.Operation.ClearRiders();
+                }
+            }
+
+            Movement.StopWhere(r => true);
+            _descents.Clear();
+            _trips.Clear();
+            int n = 0;
+            foreach (var guest in roster.Guests)
+            {
+                if (!GuestNeeds.Present(guest.State)) continue;
+                if (_meals.Remove(guest.Id)) Restaurants?.Drop(guest.Id);
+                if (facilityTool != null)
+                {
+                    facilityTool.TicketWindows.Drop(guest.Id);
+                    facilityTool.Rentals.Drop(guest.Id);
+                }
+
+                Recover(roster, guest, "the mountain", now, reason);
+                n++;
+            }
+
+            return n;
+        }
+
+        /// <summary>After closing: whether everyone has gone; at night staff bring home whoever has not.</summary>
+        bool EndOfDay(GuestRoster roster, double seconds)
+        {
+            if (roster != null && roster.Present > 0)
+            {
+                if (seconds < Day.NightSeconds) return false;
+                SendEveryoneHome("still on the mountain at " + Day.TimeOfDay(Day.NightSeconds));
+            }
+
+            DayOver = true;
+            return true;
+        }
+
+        /// <summary>The day's guests in numbers (Step 8.3): who came, got in, did not and why, and what they thought.</summary>
+        public VisitorStats Visitors()
+        {
+            var windows = TicketWindows;
+            return VisitorStats.Of(guests.Roster, _departures, id => windows?.Of(id)?.Paid);
+        }
+
+        /// <summary>
+        /// What is open to ski (Step 8.3): lifts running with a way down, what they carry, and the runs and difficulties from their
+        /// tops. What draws visitors.
+        /// </summary>
+        public ResortOffer Offer()
+        {
+            if (!LiftsCarryGuests) return default;
+            int lifts = 0;
+            double riders = 0.0;
+            var runs = new HashSet<int>();
+            var levels = new HashSet<DifficultyLevel>();
+            foreach (var lift in liftTool.Lifts.Lifts)
+            {
+                if (lift.Operation.State != LiftState.Open) continue;
+                var options = OptionsFromTop(lift.Id);
+                if (options.Count == 0) continue;
+                lifts++;
+                riders += lift.Capacity.IdealRidersPerHour;
+                foreach (var option in options)
+                {
+                    foreach (int id in option.TrailIds)
+                    {
+                        var trail = trailTool != null ? trailTool.Network.Find(id) : null;
+                        if (trail == null || trail.IsConnector || !runs.Add(id)) continue;
+                        levels.Add(trail.Difficulty.Level);
+                    }
+                }
+            }
+
+            return new ResortOffer(lifts, riders, runs.Count, levels.Count);
+        }
+
         /// <summary>
         /// Runs <paramref name="ticks"/> simulation ticks. Each tick: the lifts run to the tick's end (boarding
         /// from the queues, unloading onto descents), expected guests join lift queues (or, without lifts, leave
@@ -530,7 +689,7 @@ namespace ChairliftCo.Runtime.Guests
         public void AdvanceTicks(long ticks)
         {
             _arrivals.Clear();
-            if (ticks <= 0) return;
+            if (ticks <= 0 || DayEnded || DayOver) return;
             SyncRoutes();
             var movement = Movement;
             var roster = guests != null ? guests.Roster : null;
@@ -558,6 +717,7 @@ namespace ChairliftCo.Runtime.Guests
                         else ArriveAtBase(roster, tickEnd);
                     }
                 }
+                else if (roster != null && DayByDay && timedArrivals && liftTool != null) ArriveOnTime(roster, tickEnd); // nothing to ski: turned away
                 else if (roster != null) Depart(roster, movement.ElapsedSeconds);
 
                 // Ticket and rental lines run every tick, lifts or not, so nobody waits in one forever (Step 7.8).
@@ -570,6 +730,7 @@ namespace ChairliftCo.Runtime.Guests
                     _arrivals.Sort(before, _arrivals.Count - before, ArrivalOrder.Instance);
                 for (int i = before; i < _arrivals.Count; i++) Arrive(roster, _arrivals[i]);
                 if (roster != null) AdvanceNeeds(roster, _liftTimeOffset + movement.ElapsedSeconds, movement.TickSeconds);
+                if (DayByDay && tickEnd >= Day.CloseSeconds && EndOfDay(roster, tickEnd)) break;
             }
 
             if (facilityTool != null) facilityTool.Funds.Ledger.At(LiftSeconds); // what is built now is dated now (Step 8.1)

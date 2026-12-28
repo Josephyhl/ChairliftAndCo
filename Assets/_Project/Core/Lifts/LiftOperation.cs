@@ -87,6 +87,9 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>Simulation time the operation has been advanced to.</summary>
         public double Seconds { get; private set; }
 
+        /// <summary>How long the rope has run today (Step 8.3; its electricity, 8.8).</summary>
+        public double RunningSeconds { get; private set; }
+
         /// <summary>How far the rope has run since time zero (chairs stand where this puts them).</summary>
         public double TravelMeters { get; private set; }
 
@@ -208,6 +211,38 @@ namespace ChairliftCo.Core.Lifts
         }
 
         /// <summary>
+        /// Takes everyone off the chairs without unloading them at the top (Step 8.3: staff clear a lift left stopped at night);
+        /// the guests' ids go to <paramref name="into"/>. A closing lift is then closed.
+        /// </summary>
+        public void ClearRiders(List<int> into = null)
+        {
+            for (int k = 0; k < _seats.Length; k++)
+            {
+                if (_seats[k] > 0) into?.Add(_seats[k]);
+                _seats[k] = 0;
+            }
+
+            Array.Clear(_riders, 0, _riders.Length);
+            RidersAboard = 0;
+            if (State == LiftState.Closing) State = LiftState.Closed;
+            else if (State == LiftState.Stopped && _resumeTo == LiftState.Closing) _resumeTo = LiftState.Closed;
+        }
+
+        /// <summary>
+        /// A new operating day (Step 8.3): time starts at 0 again and the day's figures with it; the chairs stand where they
+        /// stopped and the lift keeps the state the owner left it in. Refused while anyone is aboard.
+        /// </summary>
+        public void StartDay()
+        {
+            if (RidersAboard > 0) throw new InvalidOperationException(RidersAboard + " riders are still aboard.");
+            Seconds = 0.0;
+            RunningSeconds = 0.0;
+            TotalBoarded = TotalUnloaded = 0;
+            Boardings.Clear();
+            Queue.StartDay();
+        }
+
+        /// <summary>
         /// Runs the lift up to simulation time <paramref name="seconds"/> (earlier times are ignored): the rope
         /// moves at line speed while open or closing; chairs passing the unload point empty, chairs passing the
         /// load point board while open. A closing lift stops exactly when its last rider unloads.
@@ -251,6 +286,7 @@ namespace ChairliftCo.Core.Lifts
                     {
                         // Drained: the rope stops right here.
                         TravelMeters = pass.TravelMeters;
+                        RunningSeconds += at - startSeconds;
                         State = LiftState.Closed;
                         Seconds = seconds;
                         return;
@@ -289,6 +325,7 @@ namespace ChairliftCo.Core.Lifts
             }
 
             TravelMeters = to;
+            RunningSeconds += seconds - startSeconds;
             Seconds = seconds;
         }
     }

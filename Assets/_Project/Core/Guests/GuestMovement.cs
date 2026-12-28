@@ -112,6 +112,7 @@ namespace ChairliftCo.Core.Guests
             public double Current; // speed actually skied in the last tick
             public bool GivingWay;
             public double Shift, PreviousShift;
+            public double Stretch, Target; // of its line where it stands at the start of this tick (see Look)
         }
 
         readonly List<SpacingAgent> _agents = new List<SpacingAgent>();
@@ -243,6 +244,7 @@ namespace ChairliftCo.Core.Guests
             double tickStart = ElapsedSeconds;
             TickCount++;
             bool spaced = Spacing != null && _movers.Count > 1;
+            foreach (var m in _movers) Look(m);
             if (spaced) ComputeLimits();
             int write = 0;
             for (int read = 0; read < _movers.Count; read++)
@@ -252,7 +254,7 @@ namespace ChairliftCo.Core.Guests
                 m.PreviousShift = m.Shift;
                 double length = m.Route.LengthMeters;
                 if (m.Pace != null)
-                    m.Speed = m.Pace.Approach(m.Speed, m.Pace.TargetSpeedOn(m.Route, m.Turns, m.Distance), TickSeconds);
+                    m.Speed = m.Pace.Approach(m.Speed, m.Target, TickSeconds);
                 double speed = m.Speed;
                 m.GivingWay = false;
                 if (spaced && _limits[read] < speed)
@@ -265,7 +267,7 @@ namespace ChairliftCo.Core.Guests
                 m.Current = speed;
                 if (spaced || m.Shift != 0.0) StepAside(m, spaced ? _sides[read] : 0);
                 // Centerline rate = ground speed / stretch (1 without turns), taken at the tick's midpoint.
-                double rate = speed / m.Turns.StretchOn(m.Route, m.Distance);
+                double rate = speed / m.Stretch;
                 if (!ReferenceEquals(m.Turns, GuestTurns.None))
                     rate = speed / m.Turns.StretchOn(m.Route, Math.Min(length, m.Distance + 0.5 * rate * TickSeconds));
                 double next = m.Distance + rate * TickSeconds;
@@ -303,6 +305,13 @@ namespace ChairliftCo.Core.Guests
             else m.Shift = m.Shift > 0.0 ? Math.Max(0.0, m.Shift - back) : Math.Min(0.0, m.Shift + back);
         }
 
+        /// <summary>The stretch of the guest's line where it stands and the speed it wants there: used by both spacing and the move, worked out once a tick.</summary>
+        static void Look(Mover m)
+        {
+            m.Stretch = m.Turns.StretchOn(m.Route, m.Distance);
+            m.Target = m.Pace != null ? m.Pace.TargetSpeedOn(m.Route, m.Distance, m.Stretch) : m.Speed;
+        }
+
         /// <summary>Spacing limits for every mover from their positions and speeds at the start of this tick.</summary>
         void ComputeLimits()
         {
@@ -310,13 +319,10 @@ namespace ChairliftCo.Core.Guests
             foreach (var m in _movers)
             {
                 var p = m.Turns.PointOn(m.Route, m.Distance, m.Shift);
-                double heading = m.Turns.HeadingOn(m.Route, m.Distance) * Math.PI / 180.0;
-                double desired = m.Pace != null ? m.Pace.TargetSpeedOn(m.Route, m.Turns, m.Distance) : m.Speed;
-                double offset = m.Turns.OffsetAt(m.Distance, m.Route.LengthMeters) + m.Shift;
                 _agents.Add(new SpacingAgent
                 {
-                    Id = m.Id, East = p.East, North = p.North, DirectionEast = Math.Sin(heading), DirectionNorth = Math.Cos(heading),
-                    Speed = m.Current, DesiredSpeed = desired, OffsetMeters = offset,
+                    Id = m.Id, East = p.East, North = p.North,
+                    Speed = m.Current, DesiredSpeed = m.Target,
                 });
             }
 
@@ -327,7 +333,22 @@ namespace ChairliftCo.Core.Guests
                 _sides = new int[size];
             }
 
-            Spacing.Limits(_agents, _limits, _sides);
+            Spacing.Place(_agents);
+            for (int i = 0; i < _agents.Count; i++)
+            {
+                _limits[i] = double.PositiveInfinity;
+                _sides[i] = 0;
+                if (!Spacing.HasCompany(i)) continue; // nobody near: which way it skis does not matter
+                var m = _movers[i];
+                double heading = m.Turns.HeadingOn(m.Route, m.Distance) * Math.PI / 180.0;
+                var a = _agents[i];
+                a.DirectionEast = Math.Sin(heading);
+                a.DirectionNorth = Math.Cos(heading);
+                a.OffsetMeters = m.Turns.OffsetAt(m.Distance, m.Route.LengthMeters) + m.Shift;
+                _agents[i] = a;
+            }
+
+            Spacing.Hold(_agents, _limits, _sides);
         }
 
         static void ValidateSpeed(double speed)

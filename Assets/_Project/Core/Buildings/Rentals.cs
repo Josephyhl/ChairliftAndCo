@@ -54,6 +54,12 @@ namespace ChairliftCo.Core.Buildings
             RentedToday++;
         }
 
+        internal void StartDay()
+        {
+            Queue.StartDay();
+            RentedToday = Returned = 0;
+        }
+
         internal void ReturnOne()
         {
             if (Out <= 0) throw new InvalidOperationException(Name + " has no set out.");
@@ -338,6 +344,29 @@ namespace ChairliftCo.Core.Buildings
             Returned++;
             if (!desk.IsOpen && desk.Out == 0 && desk.Queue.InService == 0 && desk.Queue.Waiting == 0) _desks.Remove(desk);
             return desk;
+        }
+
+        /// <summary>A new operating day (Step 8.3): every set is back on its rack, empty lines, the day's figures at zero.</summary>
+        public void StartDay()
+        {
+            if (Out > 0) throw new InvalidOperationException(Out + " sets are still out.");
+            foreach (var d in _desks) d.StartDay();
+            _prices.Clear();
+            _redirected.Clear();
+            _displaced.Clear();
+            _patience.Clear();
+            _rentedFrom.Clear();
+            _rentedToday.Clear();
+            RentedToday = Returned = GaveUp = 0;
+            Revenue = 0;
+        }
+
+        /// <summary>Takes a guest out of its rental line without a sale (Step 8.3: sent home at night); a set being fitted is <see cref="Return"/>ed first.</summary>
+        public void Drop(int guestId)
+        {
+            foreach (var d in _desks) d.Queue.Drop(guestId);
+            _prices.Remove(guestId);
+            _displaced.RemoveAll(d => d.guest == guestId);
         }
 
         /// <summary>"22 rented $880 · 18 out · 4 returned · 162 of 180 sets available · Base Lodge 40/60 · Rental shop 2 120/120"; "no rental desk" without one.</summary>

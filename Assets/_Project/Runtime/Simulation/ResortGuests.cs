@@ -1,4 +1,5 @@
 using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Randomness;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Runtime.Terrain;
 using UnityEngine;
@@ -24,6 +25,7 @@ namespace ChairliftCo.Runtime.Simulation
         [SerializeField, Min(0)] int initialGuests = DefaultInitialGuests;
 
         GuestRoster _roster;
+        int _rosterSeed;
         GuestRosterSettings _settings;
 
         public TerrainView Terrain { get => terrain; set => terrain = value; }
@@ -44,12 +46,12 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>The seed the roster is generated from: the terrain's, else the default.</summary>
         public int Seed => terrain != null ? terrain.Seed : MountainSettings.DefaultSeed;
 
-        /// <summary>The roster, created on first access.</summary>
+        /// <summary>The roster: the day's guests once a day has been opened (Step 8.3), else created on first access.</summary>
         public GuestRoster Roster
         {
             get
             {
-                if (_roster == null || _roster.Seed != Seed) ResetRoster();
+                if (_roster == null || _rosterSeed != Seed) ResetRoster();
                 return _roster;
             }
         }
@@ -57,8 +59,22 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>Starts over: a fresh roster from the seed with the initial guests.</summary>
         public void ResetRoster()
         {
+            _rosterSeed = Seed;
             _roster = new GuestRoster(Seed, Settings);
             _roster.Generate(initialGuests);
+        }
+
+        /// <summary>
+        /// Replaces the roster with the visitors of operating day <paramref name="day"/> (Step 8.3): their own guests each day, from
+        /// the day's seed (<see cref="DeterministicRandom.DaySeed"/>). Yesterday's guests must have left.
+        /// </summary>
+        public GuestRoster StartDay(int day, VisitorDay visitors)
+        {
+            if (_roster != null && _roster.Present > 0) throw new System.InvalidOperationException(_roster.Present + " guests are still at the resort.");
+            _rosterSeed = Seed;
+            _roster = new GuestRoster(DeterministicRandom.DaySeed(Seed, day), Settings);
+            _roster.Generate(visitors);
+            return _roster;
         }
     }
 }

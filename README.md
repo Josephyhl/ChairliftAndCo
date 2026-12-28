@@ -34,7 +34,8 @@ Windows Build Support is not required until M14.
 4. Select `SimulationRoot` and press Play. The **Diagnostics** section of the Simulation Clock Driver
    inspector shows simulation time and tick count increasing (10 ticks per second at speed 1).
 5. To play a new game, open `Assets/_Project/Scenes/StarterResort.unity` and press Play: an inherited hill with one
-   double chair, three runs, a lodge, a parking lot and $50,000.
+   double chair, three runs, a lodge, a parking lot and $50,000. Time stands still while you plan; set the ticket
+   price in the panel at the top right and press **N** to open the day (**M** hides the panel).
 6. For a ready-built ski area, open `Assets/_Project/Scenes/DemoResort.unity` and press Play: five lifts
    and 24 trails (21 runs and 3 connectors between lifts) build themselves on a demo map (see [docs/DEMO_RESORT.md](docs/DEMO_RESORT.md)).
 

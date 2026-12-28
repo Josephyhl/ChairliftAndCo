@@ -170,13 +170,24 @@ namespace ChairliftCo.Core.Guests
         public int Present => Count - CountIn(GuestState.Expected) - CountIn(GuestState.Departed);
 
         /// <summary>Adds <paramref name="count"/> new guests with the next ids; returns them.</summary>
-        public IReadOnlyList<Guest> Generate(int count)
+        public IReadOnlyList<Guest> Generate(int count) => Generate(count, null, null);
+
+        /// <summary>Adds the visitors of a day (Step 8.3): its day visitors, then its passholders, with the budgets they bring.</summary>
+        public IReadOnlyList<Guest> Generate(VisitorDay day)
+        {
+            if (day == null) throw new ArgumentNullException(nameof(day));
+            var all = new List<Guest>(Generate(day.DayGuests, GuestAdmission.DayTicket, day));
+            all.AddRange(Generate(day.Passholders, GuestAdmission.SeasonPass, day));
+            return all;
+        }
+
+        IReadOnlyList<Guest> Generate(int count, GuestAdmission? admission, VisitorDay day)
         {
             if (count < 0) throw new ArgumentOutOfRangeException(nameof(count), "Count must not be negative.");
             var added = new List<Guest>(count);
             for (int i = 0; i < count; i++)
             {
-                var guest = Create(Seed, NextId, Settings);
+                var guest = Create(Seed, NextId, Settings, admission, day);
                 NextId++;
                 _guests.Add(guest);
                 _byId.Add(guest.Id, guest);
@@ -200,22 +211,27 @@ namespace ChairliftCo.Core.Guests
             _counts[(int)state]++;
         }
 
-        /// <summary>The guest with <paramref name="id"/> as any roster with this seed and settings generates it.</summary>
-        public static Guest Create(int seed, int id, GuestRosterSettings settings = null)
+        /// <summary>
+        /// The guest with <paramref name="id"/> as any roster with this seed and settings generates it. With an
+        /// <paramref name="admission"/> (Step 8.3) it is a guest of that kind: profiles count by how many of theirs come that way.
+        /// </summary>
+        public static Guest Create(int seed, int id, GuestRosterSettings settings = null, GuestAdmission? admission = null, VisitorDay day = null)
         {
             if (id < 1) throw new ArgumentOutOfRangeException(nameof(id), "Guest ids start at 1.");
             settings ??= new GuestRosterSettings();
             var random = DeterministicRandom.ForItem(seed, RandomStreams.Guests, (ulong)id);
             var profiles = settings.Profiles;
             var weights = new double[profiles.Length];
-            for (int i = 0; i < weights.Length; i++) weights[i] = profiles[i].Weight;
+            for (int i = 0; i < weights.Length; i++)
+                weights[i] = profiles[i].Weight * (admission == null ? 1.0 : admission == GuestAdmission.SeasonPass ? profiles[i].SeasonPassShare : 1.0 - profiles[i].SeasonPassShare);
             var profile = profiles[Pick(weights, random.NextDouble())];
             var skill = (GuestSkill)Pick(profile.SkillWeights, random.NextDouble());
             var equipment = random.NextDouble() < profile.SnowboardShare ? GuestEquipment.Snowboard : GuestEquipment.Skis;
-            var admission = random.NextDouble() < profile.SeasonPassShare ? GuestAdmission.SeasonPass : GuestAdmission.DayTicket;
+            var drawn = random.NextDouble() < profile.SeasonPassShare ? GuestAdmission.SeasonPass : GuestAdmission.DayTicket; // always drawn, so the rest keeps its values
             bool ownsGear = random.NextDouble() < profile.OwnGearShare;
             double triangle = 0.5 * (random.NextDouble() + random.NextDouble());
             long budget = RoundBudget(profile.MinBudget + triangle * (profile.MaxBudget - profile.MinBudget), profile);
+            if (day != null) budget = day.BudgetFor(admission ?? drawn, !ownsGear, budget);
             double patience = Math.Round(profile.MinPatienceSeconds + random.NextDouble() * (profile.MaxPatienceSeconds - profile.MinPatienceSeconds));
             double variety = profile.MinVariety + random.NextDouble() * (profile.MaxVariety - profile.MinVariety);
             int jacket = DeterministicRandom.ForItem(seed, RandomStreams.GuestLooks, (ulong)id).Range(0, settings.JacketCount);
@@ -226,7 +242,7 @@ namespace ChairliftCo.Core.Guests
             double lunch = n.DrawLunchSeconds(needs.NextDouble(), needs.NextDouble(), needs.NextDouble()); // drawn after, so hunger and energy keep their values
             var arrivals = DeterministicRandom.ForItem(seed, RandomStreams.GuestArrivals, (ulong)id);
             double arrival = settings.Arrivals.Draw(arrivals.NextDouble(), arrivals.NextDouble());
-            return new Guest(id, profile.Kind, skill, equipment, admission, ownsGear, budget, patience, variety, jacket, hunger, energy,
+            return new Guest(id, profile.Kind, skill, equipment, admission ?? drawn, ownsGear, budget, patience, variety, jacket, hunger, energy,
                 settings.Satisfaction.Start, arrival, lunch);
         }
 

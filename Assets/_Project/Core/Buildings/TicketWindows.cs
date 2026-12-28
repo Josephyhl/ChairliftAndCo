@@ -320,6 +320,32 @@ namespace ChairliftCo.Core.Buildings
             return record;
         }
 
+        /// <summary>A new operating day (Step 8.3): no admissions yet, empty lines, the day's figures at zero; machines stay as set.</summary>
+        public void StartDay()
+        {
+            foreach (var p in _points)
+            {
+                p.Queue.StartDay();
+                p.Prices.Clear();
+            }
+
+            _records.Clear();
+            _byGuest.Clear();
+            _admittedAt.Clear();
+            _displaced.Clear();
+            PaidVisits = PassesScanned = GaveUp = 0;
+            TicketRevenue = 0;
+        }
+
+        /// <summary>Takes a guest out of its ticket line without a sale (Step 8.3: sent home at night).</summary>
+        public void Drop(int guestId)
+        {
+            foreach (var p in _points)
+                if (p.Queue.Drop(guestId))
+                    p.Prices.Remove(guestId);
+            _displaced.RemoveAll(d => d.guest == guestId);
+        }
+
         /// <summary>"46 tickets sold $3,450 · 38 passes scanned · Base Lodge 50 · Ticket office 1 34"; "no ticket window" without one.</summary>
         public string Describe()
         {

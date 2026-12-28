@@ -102,6 +102,13 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(ResortLayout.Starter, starterTerrain.GetComponent<DemoResortBuilder>().Layout);
             var cash = Managed(Active, BootstrapSceneSetup.SimulationRootId).GetComponent<ChairliftCo.Runtime.Simulation.ResortFunds>();
             Assert.AreEqual((50_000L, false), (cash.StartingCash, cash.Sandbox));
+
+            // Step 8.3: the business runs its days; a new game waits for the player, the demo opens by itself.
+            var business = cash.GetComponent<ChairliftCo.Runtime.Simulation.ResortBusiness>();
+            Assert.IsFalse(business.OpenAtStart);
+            Assert.AreSame(cash.GetComponent<ChairliftCo.Runtime.Guests.GuestTraffic>(), business.Traffic);
+            Assert.AreSame(cash.GetComponent<ChairliftCo.Runtime.Simulation.SimulationClockDriver>(), business.Clock);
+            Assert.AreSame(business, starterTerrain.GetComponent<ChairliftCo.Runtime.Inspection.BusinessPanel>().Business);
         }
 
         [Test]
@@ -217,10 +224,11 @@ namespace ChairliftCo.Tests.EditMode
 
             Assert.IsTrue(result.Saved);
             CollectionAssert.IsEmpty(result.Created);
-            // The restored driver, and the lift tool and guest traffic relinked to it (both run on that clock).
-            Assert.AreEqual(3, result.Repaired.Count, string.Join("; ", result.Repaired));
+            // The restored driver, and the lift tool, guest traffic and business day relinked to it (all run on that clock).
+            Assert.AreEqual(4, result.Repaired.Count, string.Join("; ", result.Repaired));
             Assert.IsTrue(result.Repaired.Any(r => r.Contains("linked lift placement tool")), string.Join("; ", result.Repaired));
             Assert.IsTrue(result.Repaired.Any(r => r.Contains("linked guest traffic")), string.Join("; ", result.Repaired));
+            Assert.IsTrue(result.Repaired.Any(r => r.Contains("linked resort business")), string.Join("; ", result.Repaired));
             Assert.AreEqual(1, All<SimulationClockDriver>(Active).Length);
             Assert.AreSame(All<SimulationClockDriver>(Active).Single(), All<LiftPlacementTool>(Active).Single().Clock);
             Assert.AreSame(All<SimulationClockDriver>(Active).Single(), All<ChairliftCo.Runtime.Guests.GuestTraffic>(Active).Single().Clock);

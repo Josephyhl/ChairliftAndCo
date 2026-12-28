@@ -1,0 +1,183 @@
+using System;
+using System.Collections.Generic;
+using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Guests;
+using ChairliftCo.Runtime.Demo;
+using ChairliftCo.Runtime.Guests;
+using UnityEngine;
+
+namespace ChairliftCo.Runtime.Simulation
+{
+    /// <summary>Where the business stands (Step 8.3).</summary>
+    public enum DayPhase
+    {
+        /// <summary>Between days: the clock stands still; the player builds, sets prices and opens the next day.</summary>
+        Planning,
+
+        /// <summary>The operating day runs.</summary>
+        Open,
+    }
+
+    /// <summary>
+    /// Runs the resort day by day (Step 8.3, D86): the player plans while time stands still, opens the day, guests come by the
+    /// demand of that morning's prices and reputation, and once the last has gone home the day is closed and the next one
+    /// planned. Prices are locked for the day when it opens. It only puts the parts together: how many come is
+    /// <see cref="DemandModel"/>, what they do <see cref="GuestTraffic"/>, what it earns the ledger.
+    /// </summary>
+    [DisallowMultipleComponent]
+    [DefaultExecutionOrder(60)] // after GuestTraffic ran the frame's ticks
+    [AddComponentMenu("Chairlift & Co./Resort Business")]
+    public sealed class ResortBusiness : MonoBehaviour
+    {
+        [SerializeField] SimulationClockDriver clock;
+        [SerializeField] ResortGuests guests;
+        [SerializeField] GuestTraffic traffic;
+        [Tooltip("Open the first day as soon as there is something to ski, instead of waiting for the player.")]
+        [SerializeField] bool openAtStart = true;
+        [Tooltip("Open the next day as soon as one closes, without a planning period.")]
+        [SerializeField] bool autoContinue;
+
+        readonly List<BusinessDay> _days = new List<BusinessDay>();
+        PriceList _prices;
+        Reputation _reputation;
+        bool _held;
+
+        public SimulationClockDriver Clock { get => clock; set => clock = value; }
+        public ResortGuests Guests { get => guests; set => guests = value; }
+        public GuestTraffic Traffic { get => traffic; set => traffic = value; }
+        public bool OpenAtStart { get => openAtStart; set => openAtStart = value; }
+        public bool AutoContinue { get => autoContinue; set => autoContinue = value; }
+
+        /// <summary>The resort's cash and ledger: those the building tools spend from.</summary>
+        public Funds Funds => traffic != null && traffic.FacilityTool != null ? traffic.FacilityTool.Funds : null;
+
+        public EconomySettings Economy => Funds?.Settings;
+
+        public DayPhase Phase { get; private set; } = DayPhase.Planning;
+
+        /// <summary>The day being planned or run, from 1: the ledger's.</summary>
+        public int Day => Funds != null ? Funds.Ledger.Day : 1;
+
+        /// <summary>The prices for the next day that opens; change them at any time.</summary>
+        public PriceList Prices => _prices ??= Economy.ReferencePrices.Copy();
+
+        /// <summary>The prices of the day running (or the last one), locked when it opened; null before the first.</summary>
+        public PriceList Posted { get; private set; }
+
+        public Reputation Reputation => _reputation ??= new Reputation(Economy.Demand);
+
+        /// <summary>What the calendar and the weather do to demand: neutral until M9.</summary>
+        public DemandModifiers Modifiers { get; set; } = DemandModifiers.Neutral;
+
+        /// <summary>The forecast the day running (or the last one) opened with; null before the first.</summary>
+        public DemandForecast TodaysForecast { get; private set; }
+
+        /// <summary>Every finished day, in order.</summary>
+        public IReadOnlyList<BusinessDay> Days => _days;
+
+        public BusinessDay LastDay => _days.Count > 0 ? _days[_days.Count - 1] : null;
+
+        /// <summary>Raised when a day has opened, and when one has closed.</summary>
+        public event Action<ResortBusiness> PhaseChanged;
+
+        /// <summary>The visitors to expect at the planned prices with what is open now.</summary>
+        public DemandForecast Forecast() => DemandModel.Forecast(traffic.Offer(), Prices, Reputation.Score, Economy, Modifiers);
+
+        /// <summary>Sets the next day's ticket price, whole dollars from 0 (a free day) to the highest allowed; returns the price set.</summary>
+        public long SetTicketPrice(long dollars) => Prices.TicketDollars = Math.Clamp(dollars, 0, Economy.HighestPrices.TicketDollars);
+
+        /// <summary>Holds the resort in its planning period until the first day is opened.</summary>
+        public void Hold()
+        {
+            if (_held || traffic == null) return;
+            _held = true;
+            if (Phase == DayPhase.Open) return;
+            traffic.EndDay();
+            if (clock != null) clock.Pause();
+        }
+
+        /// <summary>
+        /// Opens the day: locks the planned prices, draws the day's visitors from the demand they make and starts the clock at
+        /// opening. False while a day is running.
+        /// </summary>
+        public bool OpenDay()
+        {
+            if (Phase == DayPhase.Open || traffic == null || guests == null || Funds == null) return false;
+            _held = true;
+            var economy = Economy;
+            Posted = Prices.Copy();
+            guests.Settings.Needs.Prices = Posted;
+            TodaysForecast = DemandModel.Forecast(traffic.Offer(), Posted, Reputation.Score, economy, Modifiers);
+            int day = Day;
+            int visitors = DemandModel.Visitors(TodaysForecast, guests.Seed, day, economy.Demand);
+            int passholders = TodaysForecast.Offer.Skiable ? economy.Demand.PassVisitors : 0;
+            guests.StartDay(day, new VisitorDay(visitors, passholders, Posted.TicketDollars, Posted.RentalDollars, economy.ReferencePrices.TicketDollars));
+            traffic.StartDay();
+            Phase = DayPhase.Open;
+            if (clock != null)
+            {
+                clock.StartDay();
+                clock.Resume();
+            }
+
+            PhaseChanged?.Invoke(this);
+            return true;
+        }
+
+        /// <summary>
+        /// Closes the day once the last guest has gone: the reputation takes in what they thought, the day joins the history and
+        /// the ledger moves on to the next one. Each day closes once; false when none is over.
+        /// </summary>
+        public bool CloseDay()
+        {
+            if (Phase != DayPhase.Open || !traffic.DayOver) return false;
+            var visitors = traffic.Visitors();
+            Reputation.EndDay(visitors.Opinions);
+            _days.Add(new BusinessDay(Day, Posted, TodaysForecast, visitors, Reputation.Score));
+            traffic.EndDay();
+            Phase = DayPhase.Planning;
+            if (clock != null) clock.Pause();
+            Funds.Ledger.StartDay(Day + 1);
+            PhaseChanged?.Invoke(this);
+            if (autoContinue) OpenDay();
+            return true;
+        }
+
+        /// <summary>Runs one whole day at once without the clock (tests and simulations); returns it.</summary>
+        public BusinessDay RunDay(long ticksPerStep = 3000)
+        {
+            bool auto = autoContinue;
+            autoContinue = false;
+            if (Phase == DayPhase.Planning && !OpenDay()) throw new InvalidOperationException("The day cannot be opened.");
+            while (!traffic.DayOver) traffic.AdvanceTicks(ticksPerStep);
+            CloseDay();
+            autoContinue = auto;
+            return LastDay;
+        }
+
+        void Awake() => Hold();
+
+        void Start() => Hold();
+
+        void Update()
+        {
+            if (traffic == null) return;
+            if (Phase == DayPhase.Open)
+            {
+                CloseDay();
+                return;
+            }
+
+            if (openAtStart && _days.Count == 0 && ResortReady() && traffic.Offer().Skiable) OpenDay();
+        }
+
+        /// <summary>Whether the map is up and what the scene builds on it stands.</summary>
+        bool ResortReady()
+        {
+            var terrain = traffic.Terrain;
+            if (terrain == null || terrain.Query == null || traffic.FacilityTool == null) return false;
+            var builder = terrain.GetComponent<DemoResortBuilder>();
+            return builder == null || !builder.isActiveAndEnabled || !builder.BuildOnStart || !terrain.Mountain.IsDemo || builder.LastReport != null;
+        }
+    }
+}

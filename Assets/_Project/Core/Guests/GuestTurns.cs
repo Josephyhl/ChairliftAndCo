@@ -58,7 +58,8 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Straight down the centerline.</summary>
         public static readonly GuestTurns None = new GuestTurns(0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0);
 
-        readonly double _k1, _phase1, _k2, _phase2;
+        readonly double _k1, _phase1, _k2, _phase2, _mainWeight;
+        readonly bool _straight;
 
         public GuestTurns(double amplitudeMeters, double wavelengthMeters, double phase, double driftWavelengthMeters, double driftPhase, double driftWeight, double easeMeters, double laneMeters = 0.0)
         {
@@ -77,6 +78,8 @@ namespace ChairliftCo.Core.Guests
             _k2 = 2.0 * Math.PI / driftWavelengthMeters;
             _phase1 = phase;
             _phase2 = driftPhase;
+            _mainWeight = 1.0 - driftWeight;
+            _straight = amplitudeMeters == 0.0 && laneMeters == 0.0;
         }
 
         public double AmplitudeMeters { get; }
@@ -139,8 +142,8 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Sideways offset (m, positive right of travel) at <paramref name="s"/> along a route of <paramref name="lengthMeters"/>.</summary>
         public double OffsetAt(double s, double lengthMeters)
         {
-            if (AmplitudeMeters == 0.0 && LaneMeters == 0.0) return 0.0;
-            return Ease(s, lengthMeters, out _) * (LaneMeters + AmplitudeMeters * Wave(s, out _));
+            if (_straight) return 0.0;
+            return Ease(s, lengthMeters) * (LaneMeters + AmplitudeMeters * Wave(s));
         }
 
         /// <summary>d offset / ds: how fast the guest moves sideways per meter along the route.</summary>
@@ -165,9 +168,9 @@ namespace ChairliftCo.Core.Guests
             double from = Math.Max(0.0, s - half), to = Math.Min(route.LengthMeters, s + half);
             if (to - from < half) { from = Math.Max(0.0, to - 2.0 * half); to = Math.Min(route.LengthMeters, from + 2.0 * half); }
             if (to - from <= 1e-9) return 1.0;
-            var a = PointOn(route, from);
-            var b = PointOn(route, to);
-            double ground = Math.Sqrt((b.East - a.East) * (b.East - a.East) + (b.North - a.North) * (b.North - a.North));
+            Along(route, from, out double ae, out double an);
+            Along(route, to, out double be, out double bn);
+            double ground = Math.Sqrt((be - ae) * (be - ae) + (bn - an) * (bn - an));
             return Math.Max(0.05, ground / (to - from));
         }
 
@@ -175,11 +178,18 @@ namespace ChairliftCo.Core.Guests
         public MapPoint PointOn(GuestRoute route, double s)
         {
             if (route == null) throw new ArgumentNullException(nameof(route));
-            var c = route.PointAt(s);
+            Along(route, s, out double east, out double north);
+            return new MapPoint(east, north);
+        }
+
+        void Along(GuestRoute route, double s, out double east, out double north)
+        {
+            route.Along(s, out east, out north);
             double offset = OffsetAt(s, route.LengthMeters);
-            if (offset == 0.0) return c;
+            if (offset == 0.0) return;
             route.SmoothDirection(s, out double de, out double dn);
-            return new MapPoint(c.East + dn * offset, c.North - de * offset); // right of travel = (dn, −de)
+            east += dn * offset; // right of travel = (dn, −de)
+            north -= de * offset;
         }
 
         /// <summary>
@@ -236,6 +246,8 @@ namespace ChairliftCo.Core.Guests
             b = PointOn(route, to);
         }
 
+        double Wave(double s) => _mainWeight * Math.Sin(_k1 * s + _phase1) + DriftWeight * Math.Sin(_k2 * s + _phase2);
+
         double Wave(double s, out double derivative)
         {
             double w = DriftWeight;
@@ -251,6 +263,10 @@ namespace ChairliftCo.Core.Guests
             derivative = (da * b - a * db) / EaseMeters;
             return a * b;
         }
+
+        double Ease(double s, double length) => Smooth(s / EaseMeters) * Smooth((length - s) / EaseMeters);
+
+        static double Smooth(double x) => x <= 0.0 ? 0.0 : x >= 1.0 ? 1.0 : x * x * x * (10.0 + x * (6.0 * x - 15.0));
 
         static double Smooth(double x, out double derivative)
         {

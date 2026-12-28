@@ -156,6 +156,14 @@ namespace ChairliftCo.Core.Simulation
             _speed = speed;
         }
 
+        /// <summary>Starts counting from zero again (a new operating day, Step 8.3), keeping the speed and whether it is paused.</summary>
+        public void Restart()
+        {
+            _tickCount = 0;
+            _pendingNanos = 0;
+            _carryNanos = 0.0;
+        }
+
         /// <summary>Restores the state right after construction: no ticks, no pending time, initial speed and pause state.</summary>
         public void Reset()
         {

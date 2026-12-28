@@ -44,6 +44,8 @@ namespace ChairliftCo.Core.Guests
         readonly MapPoint[] _points;
         readonly double[] _distances;
         readonly double[] _elevations; // null: no elevation (flat)
+        readonly double _length;
+        int _near; // segment found last: guests move on from where they were, so the next lookup starts there (only a hint)
 
         /// <param name="points">At least two points with some length between them; repeated points are dropped.</param>
         /// <param name="trailId">The trail it follows (0 for none).</param>
@@ -82,6 +84,7 @@ namespace ChairliftCo.Core.Guests
             _points = kept.ToArray();
             _distances = distances.ToArray();
             _elevations = heights?.ToArray();
+            _length = total;
             TrailId = trailId;
         }
 
@@ -136,12 +139,29 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Horizontal distance from the start to each point.</summary>
         public IReadOnlyList<double> Distances => _distances;
 
-        public double LengthMeters => _distances[_distances.Length - 1];
+        public double LengthMeters => _length;
         public MapPoint Start => _points[0];
         public MapPoint End => _points[_points.Length - 1];
 
         /// <summary>The point <paramref name="distanceMeters"/> along the route (clamped to its ends).</summary>
-        public MapPoint PointAt(double distanceMeters) => Sample(distanceMeters).Point;
+        public MapPoint PointAt(double distanceMeters)
+        {
+            Along(distanceMeters, out double east, out double north);
+            return new MapPoint(east, north);
+        }
+
+        /// <summary><see cref="PointAt"/> without the struct: every moving guest asks for this some twenty times a tick, so it is kept lean.</summary>
+        internal void Along(double distanceMeters, out double east, out double north)
+        {
+            int i = SegmentAt(distanceMeters);
+            double from = _distances[i];
+            double t = (distanceMeters - from) / (_distances[i + 1] - from);
+            if (t < 0.0) t = 0.0;
+            else if (t > 1.0) t = 1.0;
+            double e = _points[i].East, n = _points[i].North;
+            east = e + (_points[i + 1].East - e) * t;
+            north = n + (_points[i + 1].North - n) * t;
+        }
 
         /// <summary>Position and direction <paramref name="distanceMeters"/> along the route (clamped to its ends).</summary>
         public RouteSample Sample(double distanceMeters)
@@ -171,9 +191,9 @@ namespace ChairliftCo.Core.Guests
                 to = Clamp(from + 2.0 * halfWindowMeters, 0.0, LengthMeters);
             }
 
-            var a = PointAt(from);
-            var b = PointAt(to);
-            double de = b.East - a.East, dn = b.North - a.North, length = Math.Sqrt(de * de + dn * dn);
+            Along(from, out double ae, out double an);
+            Along(to, out double be, out double bn);
+            double de = be - ae, dn = bn - an, length = Math.Sqrt(de * de + dn * dn);
             if (length < 1e-9)
             {
                 var sample = Sample(distanceMeters);
@@ -210,7 +230,14 @@ namespace ChairliftCo.Core.Guests
         int SegmentAt(double distanceMeters)
         {
             if (!(distanceMeters > 0.0)) return 0;
-            if (distanceMeters >= LengthMeters) return _points.Length - 2;
+            if (distanceMeters >= _length) return _points.Length - 2;
+            int near = _near;
+            if (_distances[near] <= distanceMeters)
+            {
+                if (distanceMeters < _distances[near + 1]) return near;
+                if (distanceMeters < _distances[near + 2]) return _near = near + 1; // in range: d < length, so near + 1 is not the last point
+            }
+
             int lo = 0, hi = _distances.Length - 1; // _distances[lo] <= d < _distances[hi]
             while (hi - lo > 1)
             {
@@ -219,7 +246,7 @@ namespace ChairliftCo.Core.Guests
                 else hi = mid;
             }
 
-            return lo;
+            return _near = lo;
         }
 
         static double Distance(MapPoint a, MapPoint b)

@@ -308,6 +308,25 @@ namespace ChairliftCo.Core.Buildings
             funds.Charge(LedgerCategory.FacilityOperations, OperatingCost, source, Name + ": the day's wages and running costs", funds.Ledger.Today("operations" + key), now);
         }
 
+        /// <summary>A new operating day (Step 8.3), before opening: empty seats and line, free stations, the day's figures at zero.</summary>
+        internal void StartDay()
+        {
+            if (_endsAt.Count > 0 || _line.Count > 0) throw new InvalidOperationException("Guests are still at " + Name + ".");
+            IsOpen = false;
+            Prepared = Sold = Served = Wasted = SentElsewhere = LeftHungry = 0;
+            LongestWaitSeconds = 0.0;
+            MealRevenue = IngredientCost = OperatingCost = 0;
+            for (int i = 0; i < _stationFree.Length; i++) _stationFree[i] = double.NegativeInfinity;
+        }
+
+        /// <summary>Takes a guest out of its seat or the line (Step 8.3: sent home at night); a meal not handed over is not sold.</summary>
+        internal void Drop(int guestId)
+        {
+            _line.RemoveAll(w => w.GuestId == guestId);
+            if (_handover.Remove(guestId)) Sold--;
+            if (_endsAt.Remove(guestId)) Room.Release(guestId);
+        }
+
         internal bool HasFood => IsOpen && Prepared - Sold > 0;
 
         /// <summary>
@@ -561,6 +580,21 @@ namespace ChairliftCo.Core.Buildings
                     r.Evict(_now, _pending);
             _all.Clear();
             _all.AddRange(keep);
+        }
+
+        /// <summary>A new operating day (Step 8.3), before opening: every restaurant empty and its figures at zero.</summary>
+        public void StartDay()
+        {
+            foreach (var r in _all) r.StartDay();
+            _pending.Clear();
+            _now = 0.0;
+            DayOpen = false;
+        }
+
+        /// <summary>Takes a guest out of wherever it eats or waits to (Step 8.3: sent home at night).</summary>
+        public void Drop(int guestId)
+        {
+            foreach (var r in _all) r.Drop(guestId);
         }
 
         /// <summary>Opens the day: every restaurant prepares its meals and pays ingredients, staff and energy (charged to <paramref name="funds"/>).</summary>

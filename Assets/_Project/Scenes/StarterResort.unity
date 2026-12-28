@@ -510,6 +510,7 @@ GameObject:
   - component: {fileID: 1968024773}
   - component: {fileID: 1968024776}
   - component: {fileID: 1968024775}
+  - component: {fileID: 1968024779}
   m_Layer: 0
   m_Name: SimulationRoot
   m_TagString: Untagged
@@ -616,6 +617,23 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1968024779
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1968024772}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3202edd4ae5f4646a2bb1cb0be857fdc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ChairliftCo.Runtime::ChairliftCo.Runtime.Simulation.ResortBusiness
+  clock: {fileID: 1968024774}
+  guests: {fileID: 1968024776}
+  traffic: {fileID: 1968024775}
+  openAtStart: 0
+  autoContinue: 0
 --- !u!1 &1993876058
 GameObject:
   m_ObjectHideFlags: 0
@@ -634,6 +652,7 @@ GameObject:
   - component: {fileID: 1993876061}
   - component: {fileID: 1993876060}
   - component: {fileID: 1993876059}
+  - component: {fileID: 1993876069}
   m_Layer: 0
   m_Name: Terrain
   m_TagString: Untagged
@@ -779,6 +798,7 @@ MonoBehaviour:
   facilityTool: {fileID: 1993876060}
   guests: {fileID: 1968024776}
   traffic: {fileID: 1968024775}
+  business: {fileID: 1993876069}
 --- !u!114 &1993876066
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -827,6 +847,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1993876069
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1993876058}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6ad2fcddd7f748a796b363d1b7df55d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ChairliftCo.Runtime::ChairliftCo.Runtime.Inspection.BusinessPanel
+  business: {fileID: 1968024779}
+  showPanel: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

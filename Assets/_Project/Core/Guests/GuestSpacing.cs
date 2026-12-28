@@ -18,7 +18,7 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Slowest a guest is held while giving way: nobody ever stops, so a queue always drains.</summary>
         public double FloorMetersPerSecond { get; set; } = 1.0;
 
-        /// <summary>Farthest ahead a guest looks; also the size of the grid cells used to find neighbors.</summary>
+        /// <summary>Farthest ahead a guest looks.</summary>
         public double MaxLookaheadMeters { get; set; } = 24.0;
 
         /// <summary>A guest held behind one slower than it wants to go by more than this steps aside to pass.</summary>
@@ -73,8 +73,13 @@ namespace ChairliftCo.Core.Guests
     /// </summary>
     public sealed class GuestSpacing
     {
-        readonly Dictionary<long, List<int>> _cells = new Dictionary<long, List<int>>();
-        readonly List<List<int>> _spare = new List<List<int>>();
+        // Scratch space, one entry per agent, reused every tick.
+        double[] _north = new double[0]; // sorted
+        int[] _order = new int[0];       // the agent each sorted entry belongs to
+        bool[] _company = new bool[0];
+        int[] _binding = new int[0];     // whom it is held behind (−1 nobody)
+        double[] _bindingRight = new double[0];
+        readonly List<int> _pairs = new List<int>(); // two agents close enough to matter to each other, i then j
 
         public GuestSpacing(GuestSpacingSettings settings = null)
         {
@@ -104,90 +109,116 @@ namespace ChairliftCo.Core.Guests
             }
 
             if (agents.Count < 2) return;
+            Place(agents);
+            Hold(agents, limits, passSides);
+        }
 
-            double cell = Settings.MaxLookaheadMeters;
-            Recycle();
-            for (int i = 0; i < agents.Count; i++)
+        /// <summary>Finds every pair of guests close enough to matter to each other, whichever way they ski: sorted by north, so nobody is compared with the whole mountain.</summary>
+        internal void Place(IReadOnlyList<SpacingAgent> agents)
+        {
+            int count = agents.Count;
+            if (_order.Length < count)
             {
-                long key = Key(Cell(agents[i].East, cell), Cell(agents[i].North, cell));
-                if (!_cells.TryGetValue(key, out var list))
-                {
-                    list = Rent();
-                    _cells[key] = list;
-                }
-
-                list.Add(i);
+                int size = Math.Max(count, 2 * _order.Length);
+                _north = new double[size];
+                _order = new int[size];
+                _company = new bool[size];
+                _binding = new int[size];
+                _bindingRight = new double[size];
             }
 
-            double clearance = Settings.ClearanceMeters;
-            for (int i = 0; i < agents.Count; i++)
+            for (int i = 0; i < count; i++)
             {
+                _north[i] = agents[i].North;
+                _order[i] = i;
+                _company[i] = false;
+            }
+
+            Array.Sort(_north, _order, 0, count);
+            _pairs.Clear();
+            double reach = Settings.MaxLookaheadMeters + Settings.ClearanceMeters;
+            for (int p = 0; p < count; p++)
+            {
+                int i = _order[p];
+                double north = _north[p], east = agents[i].East;
+                for (int q = p + 1; q < count; q++)
+                {
+                    double dn = _north[q] - north;
+                    if (dn > reach) break;
+                    int j = _order[q];
+                    double dx = agents[j].East - east;
+                    if (dx * dx + dn * dn > reach * reach) continue;
+                    _company[i] = _company[j] = true;
+                    _pairs.Add(i);
+                    _pairs.Add(j);
+                }
+            }
+        }
+
+        /// <summary>Whether anyone is close enough to placed guest <paramref name="i"/> to matter; if not, which way it skis makes no difference.</summary>
+        internal bool HasCompany(int i) => _company[i];
+
+        /// <summary><see cref="Limits"/> for guests already placed; <paramref name="limits"/> and <paramref name="passSides"/> start clear.</summary>
+        internal void Hold(IReadOnlyList<SpacingAgent> agents, double[] limits, int[] passSides)
+        {
+            for (int i = 0; i < agents.Count; i++) _binding[i] = -1;
+            for (int p = 0; p < _pairs.Count; p += 2)
+            {
+                int i = _pairs[p], j = _pairs[p + 1];
                 var a = agents[i];
-                double look = LookaheadMeters(a.Speed);
-                int binding = -1;
-                double bindingRight = 0.0;
-                long cx = Cell(a.East, cell), cy = Cell(a.North, cell);
-                for (long x = cx - 1; x <= cx + 1; x++)
-                for (long y = cy - 1; y <= cy + 1; y++)
-                {
-                    if (!_cells.TryGetValue(Key(x, y), out var list)) continue;
-                    foreach (int j in list)
-                    {
-                        if (j == i) continue;
-                        var b = agents[j];
-                        double dx = b.East - a.East, dn = b.North - a.North;
-                        double ahead = dx * a.DirectionEast + dn * a.DirectionNorth;
-                        if (!(ahead > 0.0) || ahead > look) continue;
-                        double right = dx * a.DirectionNorth - dn * a.DirectionEast; // b's distance to a's right
-                        double side = Math.Abs(right);
-                        if (side >= clearance) continue;
-
-                        // Each in the other's way: only the one further behind gives way.
-                        double back = -dx * b.DirectionEast - dn * b.DirectionNorth;
-                        if (back > 0.0 && Math.Abs(dx * b.DirectionNorth - dn * b.DirectionEast) < clearance && back <= LookaheadMeters(b.Speed))
-                        {
-                            bool yields = ahead > back || (ahead == back && a.Id > b.Id);
-                            if (!yields) continue;
-                        }
-
-                        double limit = b.Speed + (ahead - Settings.MinGapMeters) / Settings.HeadwaySeconds;
-                        limit = Math.Max(Settings.FloorMetersPerSecond, limit);
-                        if (limit < limits[i])
-                        {
-                            limits[i] = limit;
-                            binding = j;
-                            bindingRight = right;
-                        }
-                    }
-                }
-
-                // Held behind someone slower than it would like to go: step away from them to pass.
-                if (passSides != null && binding >= 0 && agents[binding].Speed < a.DesiredSpeed - Settings.PassMarginMetersPerSecond)
-                    passSides[i] = bindingRight > 0.0 ? -1 : bindingRight < 0.0 ? 1 : a.OffsetMeters > 0.0 ? -1 : 1;
+                var b = agents[j];
+                Consider(a, i, b, j, agents, limits);
+                Consider(b, j, a, i, agents, limits);
             }
-        }
 
-        static long Cell(double v, double size) => (long)Math.Floor(v / size);
-
-        static long Key(long x, long y) => (x << 32) ^ (y & 0xFFFFFFFFL);
-
-        List<int> Rent()
-        {
-            if (_spare.Count == 0) return new List<int>(8);
-            var list = _spare[_spare.Count - 1];
-            _spare.RemoveAt(_spare.Count - 1);
-            return list;
-        }
-
-        void Recycle()
-        {
-            foreach (var list in _cells.Values)
+            if (passSides == null) return;
+            for (int i = 0; i < agents.Count; i++)
             {
-                list.Clear();
-                _spare.Add(list);
+                // Held behind someone slower than it would like to go: step away from them to pass.
+                int binding = _binding[i];
+                if (binding < 0) continue;
+                var a = agents[i];
+                double right = _bindingRight[i];
+                if (agents[binding].Speed < a.DesiredSpeed - Settings.PassMarginMetersPerSecond)
+                    passSides[i] = right > 0.0 ? -1 : right < 0.0 ? 1 : a.OffsetMeters > 0.0 ? -1 : 1;
+            }
+        }
+
+        /// <summary>Holds <paramref name="a"/> (agent i) back if <paramref name="b"/> (agent j) is in its way.</summary>
+        void Consider(in SpacingAgent a, int i, in SpacingAgent b, int j, IReadOnlyList<SpacingAgent> agents, double[] limits)
+        {
+            double clearance = Settings.ClearanceMeters;
+            double dx = b.East - a.East, dn = b.North - a.North;
+            double ahead = dx * a.DirectionEast + dn * a.DirectionNorth;
+            if (!(ahead > 0.0) || ahead > LookaheadMeters(a.Speed)) return;
+            double right = dx * a.DirectionNorth - dn * a.DirectionEast; // b's distance to a's right
+            if (Math.Abs(right) >= clearance) return;
+
+            // Each in the other's way: only the one further behind gives way.
+            double back = -dx * b.DirectionEast - dn * b.DirectionNorth;
+            if (back > 0.0 && Math.Abs(dx * b.DirectionNorth - dn * b.DirectionEast) < clearance && back <= LookaheadMeters(b.Speed))
+            {
+                bool yields = ahead > back || (ahead == back && a.Id > b.Id);
+                if (!yields) return;
             }
 
-            _cells.Clear();
+            double limit = b.Speed + (ahead - Settings.MinGapMeters) / Settings.HeadwaySeconds;
+            limit = Math.Max(Settings.FloorMetersPerSecond, limit);
+            if (limit > limits[i] || double.IsPositiveInfinity(limit)) return;
+            // Several hold it equally (at the floor speed, say): always the same one of them, so the side it passes on does not flicker.
+            if (limit == limits[i] && _binding[i] >= 0 && !ComesFirst(b, j, agents[_binding[i]], _binding[i])) return;
+            limits[i] = limit;
+            _binding[i] = j;
+            _bindingRight[i] = right;
+        }
+
+        bool ComesFirst(in SpacingAgent a, int i, in SpacingAgent b, int j)
+        {
+            double size = Settings.MaxLookaheadMeters;
+            int east = Math.Floor(a.East / size).CompareTo(Math.Floor(b.East / size));
+            if (east != 0) return east < 0;
+            int north = Math.Floor(a.North / size).CompareTo(Math.Floor(b.North / size));
+            return north != 0 ? north < 0 : i < j;
         }
     }
 }

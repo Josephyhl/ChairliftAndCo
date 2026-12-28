@@ -341,6 +341,7 @@ namespace ChairliftCo.Editor.Setup
             EnsureComponent<ResortFunds>(go, createdObject, result, out _);
             EnsureComponent<ResortGuests>(go, createdObject, result, out _);
             EnsureComponent<GuestTraffic>(go, createdObject, result, out _);
+            EnsureComponent<ResortBusiness>(go, createdObject, result, out _);
         }
 
         /// <summary>Links the guest roster to the terrain (its seed) and the panel to the roster (Step 5.1).</summary>
@@ -388,7 +389,37 @@ namespace ChairliftCo.Editor.Setup
                 }
             }
 
+            // The business (Step 8.3): the day cycle on SimulationRoot and its panel beside the inspection panel.
+            bool businessLinked = false;
+            var business = simulationRoot.GetComponent<ResortBusiness>();
+            if (business != null && traffic != null)
+            {
+                var businessSerialized = new SerializedObject(business);
+                businessLinked |= LinkIfEmpty(businessSerialized, "clock", simulationRoot.GetComponent<SimulationClockDriver>());
+                businessLinked |= LinkIfEmpty(businessSerialized, "guests", guests);
+                businessLinked |= LinkIfEmpty(businessSerialized, "traffic", traffic);
+                if (businessLinked) businessSerialized.ApplyModifiedPropertiesWithoutUndo();
+                var books = EnsureComponent<BusinessPanel>(terrainObject, result.Created.Contains(TerrainName), result, out _);
+                var booksSerialized = new SerializedObject(books);
+                if (LinkIfEmpty(booksSerialized, "business", business))
+                {
+                    booksSerialized.ApplyModifiedPropertiesWithoutUndo();
+                    businessLinked = true;
+                }
+
+                if (panel != null)
+                {
+                    var panelSerialized = new SerializedObject(panel);
+                    if (LinkIfEmpty(panelSerialized, "business", books))
+                    {
+                        panelSerialized.ApplyModifiedPropertiesWithoutUndo();
+                        businessLinked = true;
+                    }
+                }
+            }
+
             bool fresh = result.Created.Contains(TerrainName) || result.Created.Contains(SimulationRootName);
+            if (businessLinked && !fresh) result.Repaired.Add($"{simulationRoot.name}: linked resort business");
             if ((linked || panelLinked) && !fresh) result.Repaired.Add($"{simulationRoot.name}: linked guest roster");
             if (trafficLinked && !fresh) result.Repaired.Add($"{simulationRoot.name}: linked guest traffic");
         }
@@ -697,6 +728,16 @@ namespace ChairliftCo.Editor.Setup
 
             if (linked) serialized.ApplyModifiedPropertiesWithoutUndo();
             if (linked && !added && !terrainIsNew) result.Repaired.Add($"{terrainObject.name}: linked demo resort builder");
+
+            // A new game waits for the player to open its first day (Step 8.3); the demo opens by itself.
+            var business = EnsureObject(scene, SimulationRootId, SimulationRootName, result, out _).GetComponent<ResortBusiness>();
+            if (business != null && business.OpenAtStart == (layout == ResortLayout.Starter))
+            {
+                var businessSerialized = new SerializedObject(business);
+                businessSerialized.FindProperty("openAtStart").boolValue = layout != ResortLayout.Starter;
+                businessSerialized.ApplyModifiedPropertiesWithoutUndo();
+                if (!terrainIsNew) result.Repaired.Add($"{business.name}: first day opens {(layout == ResortLayout.Starter ? "when the player says so" : "by itself")}");
+            }
         }
 
         static bool LinkIfEmpty(SerializedObject serialized, string property, UnityEngine.Object value)

@@ -58,6 +58,12 @@ namespace ChairliftCo.Core.Economy
         /// <summary>The reference prices: what a new game charges, and what demand compares the player's prices with.</summary>
         public PriceList ReferencePrices { get; set; } = new PriceList();
 
+        /// <summary>The most the player can ask (the least is 0: free).</summary>
+        public PriceList HighestPrices { get; set; } = new PriceList { TicketDollars = 300, RentalDollars = 150, MealDollars = 80 };
+
+        /// <summary>How many visitors come, by what is open, the price and the reputation (Step 8.3).</summary>
+        public DemandSettings Demand { get; set; } = new DemandSettings();
+
         /// <summary>Ingredients of one prepared meal.</summary>
         public long IngredientDollars { get; set; } = 7;
 
@@ -85,7 +91,11 @@ namespace ChairliftCo.Core.Economy
             if (StartingCashDollars < 0) throw new ArgumentException("Starting cash must not be negative.");
             if (ReferencePrices == null) throw new ArgumentException("Reference prices are needed.");
             ReferencePrices.Validate();
+            if (HighestPrices == null) throw new ArgumentException("Highest prices are needed.");
+            HighestPrices.Validate();
             if (ReferencePrices.TicketDollars == 0) throw new ArgumentException("The reference ticket price must be positive: demand compares prices with it.");
+            if (Demand == null) throw new ArgumentException("Demand settings are needed.");
+            Demand.Validate();
             if (IngredientDollars < 0) throw new ArgumentException("Ingredients must not cost less than nothing.");
             if (Lifts == null || Trails == null) throw new ArgumentException("Lift and trail costs are needed.");
             Lifts.Validate();

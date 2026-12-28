@@ -81,6 +81,12 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Hour of day the day ends: guests head home from the next place they would choose a lift.</summary>
         public double ClosesAtHour { get; set; } = 16.0;
 
+        /// <summary>Hour of day by which staff bring home whoever is still on the mountain (Step 8.3: a lift left stopped, say).</summary>
+        public double NightAtHour { get; set; } = 19.0;
+
+        /// <summary>Seconds after opening when it is night.</summary>
+        public double NightSeconds => (NightAtHour - OpensAtHour) * 3600.0;
+
         /// <summary>A guest whose energy falls to this goes home (there is nowhere to rest until M7).</summary>
         public double ExhaustedEnergy { get; set; } = 0.15;
 
@@ -99,6 +105,7 @@ namespace ChairliftCo.Core.Guests
         public void Validate()
         {
             if (!(OpensAtHour >= 0.0 && ClosesAtHour > OpensAtHour && ClosesAtHour <= 24.0)) throw new ArgumentException("The day needs 0 ≤ open < close ≤ 24 h.");
+            if (!(NightAtHour >= ClosesAtHour && NightAtHour <= 24.0)) throw new ArgumentException("Night needs close ≤ night ≤ 24 h.");
             if (!(ExhaustedEnergy >= 0.0 && ExhaustedEnergy < 1.0)) throw new ArgumentException("The exhausted energy must be in [0, 1).");
             if (!(LeaveBelowSatisfaction >= 0.0 && LeaveBelowSatisfaction <= 100.0)) throw new ArgumentException("The leaving satisfaction must be in 0–100.");
             if (!(ClosurePoints >= 0.0) || !(RecoveryPoints >= 0.0)) throw new ArgumentException("Points must not be negative.");

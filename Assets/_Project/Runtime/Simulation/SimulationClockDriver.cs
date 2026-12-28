@@ -47,6 +47,13 @@ namespace ChairliftCo.Runtime.Simulation
             speed = value;
         }
 
+        /// <summary>A new operating day (Step 8.3): the clock counts from zero again at the same speed, and no ticks are owed.</summary>
+        public void StartDay()
+        {
+            Clock.Restart();
+            LastStepTicks = 0;
+        }
+
         /// <summary>Advances the clock by an unscaled real-time delta. Called every frame by <see cref="Update"/>.</summary>
         public long Step(double unscaledDeltaSeconds)
         {

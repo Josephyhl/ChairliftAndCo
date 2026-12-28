@@ -1,0 +1,154 @@
+using System.Collections.Generic;
+using System.Linq;
+using ChairliftCo.Core.Buildings;
+using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Lifts;
+using ChairliftCo.Runtime.Demo;
+using ChairliftCo.Runtime.Simulation;
+using NUnit.Framework;
+
+namespace ChairliftCo.Tests.EditMode
+{
+    /// <summary>
+    /// Step 8.3 on the starting resort: days open and close one by one, the price posted in the morning is what every day guest
+    /// pays, once, and it decides how many come; each day starts clean and nothing is lost between two of them.
+    /// </summary>
+    public sealed class ResortBusinessTests
+    {
+        DemoResortFixture _resort;
+
+        [TearDown]
+        public void TearDown()
+        {
+            _resort?.Dispose();
+            _resort = null;
+        }
+
+        ResortBusiness Start()
+        {
+            _resort?.Dispose();
+            _resort = new DemoResortFixture(guests: 0, timed: true, restaurants: true, layout: ResortLayout.Starter);
+            return _resort.NewBusiness();
+        }
+
+        [Test]
+        public void TwoDays_ChargeThePostedPriceOnce_AndEachStartsClean()
+        {
+            var business = Start();
+            var traffic = _resort.Traffic;
+            Assert.AreEqual((DayPhase.Planning, 1), (business.Phase, business.Day));
+            traffic.AdvanceTicks(3000);
+            Assert.AreEqual(0.0, traffic.LiftSeconds, "time stands still while planning");
+            Assert.IsFalse(business.CloseDay(), "no day to close");
+
+            Assert.AreEqual(90, business.SetTicketPrice(90));
+            Assert.AreEqual(300, business.SetTicketPrice(9_999));
+            Assert.AreEqual(0, business.SetTicketPrice(-5));
+            business.SetTicketPrice(90);
+            var forecast = business.Forecast();
+            Assert.AreEqual((1, 3, 2), (forecast.Offer.Lifts, forecast.Offer.Runs, forecast.Offer.Difficulties));
+            Assert.IsTrue(business.OpenDay());
+            Assert.IsFalse(business.OpenDay(), "a day opens once");
+            Assert.AreEqual(forecast.Expected, business.TodaysForecast.Expected, 1e-9);
+
+            // A new price during the day is for tomorrow.
+            traffic.AdvanceTicks(18_000);
+            business.SetTicketPrice(60);
+            Assert.AreEqual((90L, 60L), (business.Posted.TicketDollars, business.Prices.TicketDollars));
+            Assert.IsFalse(business.CloseDay(), "guests are still here");
+            var first = business.RunDay();
+            Assert.AreEqual((DayPhase.Planning, 2, 1), (business.Phase, business.Day, business.Days.Count));
+            CheckDay(first, 90);
+            Assert.AreEqual(first.Reputation, business.Reputation.Score);
+            var firstGuests = _resort.Guests.Roster.Guests.Select(g => (g.Profile, g.Budget, g.ArrivalSeconds)).ToList();
+
+            var second = business.RunDay();
+            CheckDay(second, 60);
+            Assert.Greater(second.Visitors.Visitors, first.Visitors.Visitors, "a lower price brings more");
+            CollectionAssert.AreNotEqual(firstGuests, _resort.Guests.Roster.Guests.Take(firstGuests.Count).Select(g => (g.Profile, g.Budget, g.ArrivalSeconds)).ToList(), "other guests");
+            Assert.IsNull(_resort.Funds.Ledger.Check());
+            Assert.AreEqual(0, _resort.Funds.Ledger.DuplicatesRefused);
+            Assert.AreEqual(3, business.Day);
+        }
+
+        /// <summary>A finished day: everyone accounted for, gone, and every ticket charged once at the day's price.</summary>
+        void CheckDay(BusinessDay day, long price)
+        {
+            var traffic = _resort.Traffic;
+            var ledger = _resort.Funds.Ledger;
+            var roster = _resort.Guests.Roster;
+            TestContext.WriteLine(day.ToString());
+            Assert.AreEqual(price, day.Prices.TicketDollars);
+            Assert.AreEqual(roster.Count, day.Visitors.Visitors);
+            Assert.AreEqual(roster.Count, roster.CountIn(GuestState.Departed), "everyone went home");
+            Assert.AreEqual(roster.Count, traffic.Departures.Count);
+            Assert.AreEqual(day.Visitors.Visitors, day.Visitors.Admitted + day.Visitors.LostTotal);
+            Assert.Greater(day.Visitors.Admitted, 60);
+
+            var tickets = ledger.Entries.Where(e => e.Day == day.Day && e.Category == LedgerCategory.Tickets).ToList();
+            Assert.AreEqual(day.Visitors.DayTickets, tickets.Count, "one charge for each ticket issued");
+            Assert.IsTrue(tickets.All(e => e.Cents == Money.Cents(price)), "at the posted price");
+            Assert.AreEqual(traffic.TicketWindows.PassesScanned, day.Visitors.PassVisits);
+            Assert.AreEqual(traffic.TicketWindows.Records.Count, day.Visitors.Admitted);
+
+            // Only this day in the figures, nothing left over.
+            Assert.AreEqual((0, 0, 0), (traffic.Parking.Used, traffic.Rentals.Out, traffic.Restaurants.InUse));
+            Assert.AreEqual(traffic.Rentals.RentedToday, traffic.Rentals.Returned);
+            Assert.AreEqual(traffic.Restaurants.Prepared, traffic.Restaurants.Sold + traffic.Restaurants.Wasted);
+            Assert.That(traffic.LiftSeconds, Is.InRange(traffic.Day.CloseSeconds, traffic.Day.NightSeconds));
+            Assert.IsTrue(ledger.Entries.Where(e => e.Day == day.Day).All(e => e.Seconds >= 0.0 && e.Seconds <= traffic.LiftSeconds + 0.1));
+            foreach (var lift in _resort.Lifts.Lifts.Lifts)
+            {
+                Assert.AreEqual((0, 0), (lift.Operation.RidersAboard, lift.Operation.Queue.Count));
+                Assert.AreEqual(lift.Operation.TotalBoarded, lift.Operation.TotalUnloaded);
+                Assert.AreEqual(traffic.LiftSeconds, lift.Operation.RunningSeconds, 1e-6, "ran all day");
+            }
+        }
+
+        [Test]
+        public void TheSameDay_ComesOutTheSame_InBigStepsOrSmall()
+        {
+            string Run(long step)
+            {
+                var business = Start();
+                business.OpenDay();
+                // Two hours in big or small steps, then the rest alike: the split must not show.
+                for (long done = 0; done < 72_000; done += step) _resort.Traffic.AdvanceTicks(step);
+                business.RunDay(step == 3_000 ? 5_000 : 3_000);
+                return string.Join("\n", _resort.Funds.Entries.Select(e => e.Key + " " + e.Cents + " " + e.Seconds.ToString("R"))) + "\n" + business.LastDay + " " + _resort.Traffic.LiftSeconds.ToString("R");
+            }
+
+            string big = Run(3_000);
+            Assert.AreEqual(big, Run(450));
+        }
+
+        [Test]
+        public void ALiftLeftStopped_DoesNotHoldTheDay_NightStaffBringEveryoneHome()
+        {
+            var business = Start();
+            business.OpenDay();
+            var traffic = _resort.Traffic;
+            var lift = _resort.Lifts.Lifts.Lifts.Single();
+            while (lift.Operation.RidersAboard == 0) traffic.AdvanceTicks(100);
+            Assert.IsTrue(lift.Operation.Stop());
+            int aboard = lift.Operation.RidersAboard;
+            var day = business.RunDay();
+            TestContext.WriteLine(day.ToString());
+            Assert.GreaterOrEqual(day.Visitors.Recovered, aboard);
+            Assert.AreEqual(traffic.Day.NightSeconds, traffic.LiftSeconds, 0.11, "at night");
+            Assert.AreEqual(_resort.Guests.Roster.Count, _resort.Guests.Roster.CountIn(GuestState.Departed));
+            Assert.AreEqual((0, 0, 0, 0), (lift.Operation.RidersAboard, traffic.Rentals.Out, traffic.Parking.Used, traffic.TicketWindows.Waiting));
+            Assert.Less(business.Reputation.Score, 75.0, "nobody liked it");
+
+            // With no lift running nobody comes at all; the resort still opens, closes and goes on.
+            lift.Operation.Resume();
+            lift.Operation.Close();
+            Assert.AreEqual(LiftState.Closed, lift.Operation.State);
+            Assert.AreEqual(0, business.RunDay().Visitors.Visitors);
+            lift.Operation.Open();
+            Assert.Greater(business.Forecast().Expected, 20.0);
+            Assert.IsNull(_resort.Funds.Ledger.Check());
+        }
+    }
+}

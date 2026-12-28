@@ -184,6 +184,18 @@ namespace ChairliftCo.Core.Buildings
             return all;
         }
 
+        /// <summary>A new operating day (Step 8.3): time starts at 0 again, the line is empty and the day's figures are zero.</summary>
+        public void StartDay()
+        {
+            if (_busy.Count > 0 || _line.Count > 0) throw new InvalidOperationException("Guests are still in this line.");
+            _clock = double.NegativeInfinity;
+            Served = Abandoned = Unavailable = Started = 0;
+            TotalWaitSeconds = LongestWaitSeconds = 0.0;
+        }
+
+        /// <summary>Empties the line and the servers (Step 8.3: everyone is sent home at night); true when the guest was here.</summary>
+        internal bool Drop(int guestId) => _line.RemoveAll(w => w.guest == guestId) + _busy.RemoveAll(b => b.guest == guestId) > 0;
+
         /// <summary>
         /// The wait a guest joining now would have before a server takes it, with fixed service times and nobody giving up:
         /// every guest ahead goes to the earliest free server. Infinite without servers.

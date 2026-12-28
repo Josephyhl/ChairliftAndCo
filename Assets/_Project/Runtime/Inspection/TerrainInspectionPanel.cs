@@ -49,6 +49,8 @@ namespace ChairliftCo.Runtime.Inspection
         [SerializeField] ResortGuests guests;
         [Tooltip("Guest traffic whose skiers the panel counts (optional).")]
         [SerializeField] GuestTraffic traffic;
+        [Tooltip("Business panel sharing the screen (optional): clicks on it are not clicks on the terrain.")]
+        [SerializeField] BusinessPanel business;
 
         /// <summary>Panel area in IMGUI coordinates (origin top-left).</summary>
         public static readonly Rect PanelArea = new Rect(12, 12, 560, 660);
@@ -144,8 +146,9 @@ namespace ChairliftCo.Runtime.Inspection
         /// </summary>
         public bool BlocksPointer(Vector2 screenPosition, float screenHeight)
         {
-            if (!showPanel || !isActiveAndEnabled) return false;
             var p = new Vector2(screenPosition.x, screenHeight - screenPosition.y);
+            if (business != null && business.Covers(p, Screen.width, screenHeight)) return true;
+            if (!showPanel || !isActiveAndEnabled) return false;
             return PanelArea.Contains(p) || _guestId != 0 && GuestArea.Contains(p) || LiftPicker.IsShown(liftTool) && LiftPicker.Area(Screen.width, screenHeight).Contains(p);
         }
 

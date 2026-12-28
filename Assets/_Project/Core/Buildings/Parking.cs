@@ -35,6 +35,12 @@ namespace ChairliftCo.Core.Buildings
         /// <summary>Whether its lot still exists; a removed lot takes no new cars, but those parked still drive out.</summary>
         public bool IsOpen { get; internal set; } = true;
 
+        internal void StartDay()
+        {
+            ParkedToday = 0;
+            SentElsewhere = 0;
+        }
+
         internal bool Holds(int guestId) => _cars.Contains(guestId);
 
         internal void Park(int guestId)
@@ -197,6 +203,14 @@ namespace ChairliftCo.Core.Buildings
             }
 
             return null;
+        }
+
+        /// <summary>A new operating day (Step 8.3): the day's figures at zero; the lots are empty once everyone has left.</summary>
+        public void StartDay()
+        {
+            if (Used > 0) throw new InvalidOperationException(Used + " cars are still parked.");
+            foreach (var l in _lots) l.StartDay();
+            ParkedToday = SentToAnotherLot = TurnedAwayFull = 0;
         }
 
         /// <summary>Notes an arrival turned away because every lot was full.</summary>

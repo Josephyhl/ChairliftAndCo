@@ -39,6 +39,12 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>Cosmetic rock outcrops: shapes and places (art pass 2); never feeds simulation results.</summary>
         public const ulong Rocks = 14;
+
+        /// <summary>Each day's own variation in visitors (Step 8.3): affects how many come.</summary>
+        public const ulong Demand = 15;
+
+        /// <summary>The seed of each day's guests (Step 8.3): affects who comes after the first day.</summary>
+        public const ulong Days = 16;
     }
 
     /// <summary>
@@ -63,6 +69,11 @@ namespace ChairliftCo.Core.Randomness
         public static DeterministicRandom ForItem(int seed, ulong streamId, ulong item) =>
             new DeterministicRandom(Mix(unchecked((ulong)(uint)seed) ^ Mix(streamId + 0x9E3779B97F4A7C15UL)) ^ Mix(item + 0xD1B54A32D192ED03UL));
 
+        /// <summary>The seed of <paramref name="day"/>'s own guests (Step 8.3): the game's seed on day 1, another each day after.</summary>
+        public static int DaySeed(int seed, int day) =>
+            day <= 1 ? seed : (int)(ForItem(seed, RandomStreams.Days, (ulong)day).NextULong() >> 33);
+
+        /// <summary>The next 64 bits.</summary>
         public ulong NextULong()
         {
             unchecked

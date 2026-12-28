@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Last verified step:** 8.2 — Starting economy (batch)
+- **Last verified step:** 8.3 — Ticket pricing and demand (batch)
 - **Milestone:** M7 · Facilities — Verified 2026-12-28 (batch), gate met, committed on the owner's word after the balancing pass (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Now:** M8 · Business simulation, all steps on the owner's brief of 2026-12-28 (each step committed and pushed; stop after the M8 gate)
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -127,6 +127,22 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 8.3 · Ticket pricing and demand — Verified (batch)
+
+- The resort now runs **day by day**: planning (time stands still), open, closed, next day. The player sets the ticket price
+  while planning or for tomorrow while a day runs; the price is locked at opening and every day guest pays it once.
+- **Demand**: what is open × price (elasticity 1.3) × reputation × calendar and weather (1 until M9), with the design's
+  formula and every number in `DemandSettings`. Reputation moves a quarter of the way to each day's satisfaction.
+- **Starter resort, one day each** (seed of the scene): $90 → 102 came, all admitted (88 tickets, 14 passes), satisfaction
+  82; $60 → 174 came, 154 admitted, 20 left because no rental set was free, satisfaction 80.
+- Business panel at the top right: [N] opens the day, [M] hides the panel. The starter scene waits for the player; the demo
+  scene opens by itself once built.
+- Lost visitors are counted by cause (price, reputation, parking, tickets, rentals, tired or unhappy).
+- **Simulation 2.6 times faster**: a starter day took 45 s, now 17 s, with every guest in exactly the same place (hash of
+  6.9 million guest ticks and the day's cash unchanged).
+- Tests: `DemandTests` (6), `ResortBusinessTests` (3), scene links. Full EditMode: 772/772 (256 s on three clones).
+- Not done here: passes are still 14 visitors a day for free (8.4); rental and meal prices fixed (8.5, 8.6).
 
 ### 8.2 · Starting economy — Verified (batch)
 - **A new game** (`StarterResort.unity`, D85): $50,000, the Starter Double running, three runs (First Tracks green, Birch Run

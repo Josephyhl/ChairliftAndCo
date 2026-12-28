@@ -514,6 +514,7 @@ GameObject:
   - component: {fileID: 1175156211}
   - component: {fileID: 1175156210}
   - component: {fileID: 1175156219}
+  - component: {fileID: 1175156220}
   m_Layer: 0
   m_Name: Terrain
   m_TagString: Untagged
@@ -537,6 +538,7 @@ MonoBehaviour:
   lifts: {fileID: 1175156211}
   trails: {fileID: 1175156212}
   buildOnStart: 1
+  layout: 0
 --- !u!114 &1175156211
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -639,6 +641,7 @@ MonoBehaviour:
   facilityTool: {fileID: 1175156219}
   guests: {fileID: 1808365589}
   traffic: {fileID: 1808365588}
+  business: {fileID: 1175156220}
 --- !u!114 &1175156216
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -706,6 +709,20 @@ MonoBehaviour:
   markerMaterial: {fileID: 2100000, guid: 8a949c8be4e1744bdbb40a099bc38d91, type: 2}
   clickSlopPixels: 6
   funds: {fileID: 1808365586}
+--- !u!114 &1175156220
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1175156209}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6ad2fcddd7f748a796b363d1b7df55d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ChairliftCo.Runtime::ChairliftCo.Runtime.Inspection.BusinessPanel
+  business: {fileID: 1808365592}
+  showPanel: 1
 --- !u!1 &1808365585
 GameObject:
   m_ObjectHideFlags: 0
@@ -720,6 +737,7 @@ GameObject:
   - component: {fileID: 1808365586}
   - component: {fileID: 1808365589}
   - component: {fileID: 1808365588}
+  - component: {fileID: 1808365592}
   m_Layer: 0
   m_Name: SimulationRoot
   m_TagString: Untagged
@@ -739,7 +757,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: befea13b17550445f8a2e40e0dad1f08, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ChairliftCo.Runtime::ChairliftCo.Runtime.Simulation.ResortFunds
-  startingCash: 50000
+  startingCashOverride: -1
   sandbox: 0
 --- !u!114 &1808365587
 MonoBehaviour:
@@ -826,6 +844,23 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1808365592
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1808365585}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3202edd4ae5f4646a2bb1cb0be857fdc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ChairliftCo.Runtime::ChairliftCo.Runtime.Simulation.ResortBusiness
+  clock: {fileID: 1808365587}
+  guests: {fileID: 1808365589}
+  traffic: {fileID: 1808365588}
+  openAtStart: 1
+  autoContinue: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

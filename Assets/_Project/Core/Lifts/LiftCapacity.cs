@@ -124,6 +124,13 @@ namespace ChairliftCo.Core.Lifts
             TotalRiders += riders;
         }
 
+        /// <summary>Forgets every boarding (a new operating day starts at zero, Step 8.3).</summary>
+        public void Clear()
+        {
+            _boardings.Clear();
+            TotalRiders = 0;
+        }
+
         /// <summary>Riders who boarded after <paramref name="fromSeconds"/> and up to <paramref name="toSeconds"/>.</summary>
         public int RidersBetween(double fromSeconds, double toSeconds)
         {
