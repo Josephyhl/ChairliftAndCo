@@ -280,6 +280,35 @@ namespace ChairliftCo.Tests.EditMode
             }
         }
 
+        /// <summary>Step 9.6: what is built draws more guests a fifth of the way each day; what is closed keeps them away at once.</summary>
+        [Test]
+        public void WhatIsBuilt_IsKnownDayByDay_AndAClosedLiftIsMissedAtOnce()
+        {
+            var economy = new EconomySettings();
+            economy.Region.Market = new RegionalMarket { StartingDemand = 40, MatureDemand = 240, DailyCap = 480 }; // a small region, so that days are short
+            using var lab = new EconomyLab(8, 1.0, 400_000, economy);
+            var business = lab.Business;
+            Assert.AreEqual(40.0, business.Appeal.Target, 0.5, "the inherited resort is what the region's figure stands for");
+            Assert.AreEqual((40.0, 1.0), (business.Forecast().Baseline, business.OpenShare));
+            lab.Build(EconomyLab.WestRidge);
+            double target = business.Appeal.Target;
+            Assert.Greater(target, 60.0);
+            Assert.AreEqual(40.0, business.Forecast().Baseline, 1e-9, "nobody has heard of it on the day it is built");
+
+            business.RunDay();
+            Assert.AreEqual(40.0 + 0.2 * (target - 40.0), business.Forecast().Baseline, 1e-9);
+            CollectionAssert.Contains(business.Appeal.ChangesSince(business.AppealAfter(0)).Select(c => c.Factor), AppealFactor.LiftNetwork);
+            CollectionAssert.IsEmpty(business.Appeal.ChangesSince(business.AppealAfter(1)));
+
+            var quad = lab.Resort.Lifts.Lifts.Lifts.Last();
+            double open = business.Forecast().Baseline;
+            quad.Operation.Close();
+            Assert.Less(business.Forecast().Baseline, 0.8 * open, "a closed lift is missed at once");
+            Assert.AreEqual(target, business.Appeal.Target, 1e-9, "but it still stands");
+            quad.Operation.Open();
+            Assert.AreEqual(open, business.Forecast().Baseline, 1e-9);
+        }
+
         /// <summary>Step 9.1: a season's last evening stops the days until the player goes on; the resort goes on as it was and the old passes have run out.</summary>
         [Test]
         public void TheSeasonsEnd_StopsTheDays_AndTheNextOneGoesOn()

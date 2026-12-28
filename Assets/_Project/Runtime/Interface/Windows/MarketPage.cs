@@ -17,7 +17,7 @@ namespace ChairliftCo.Runtime.Interface
     {
         const int MostReasons = 5;
 
-        readonly Step _region, _ordinary, _expected;
+        readonly DemandStep _region, _ordinary, _expected;
         readonly Line _prices, _reputation, _calendar, _swing;
         readonly Label _when, _came, _in, _split, _winter, _noneLost;
         readonly SplitBar _bar = new SplitBar(16f, Palette.Green.Main, Palette.Red.Main);
@@ -27,9 +27,9 @@ namespace ChairliftCo.Runtime.Interface
 
         public MarketPage(UiContext ui) : base(ui)
         {
-            _region = new Step("The region at its best", Palette.Slate.Main);
-            _ordinary = new Step("Want to come on an ordinary day", Palette.Blue.Main);
-            _expected = new Step("", Palette.Teal.Main);
+            _region = new DemandStep("The region at its best", Palette.Slate.Main);
+            _ordinary = new DemandStep("Want to come on an ordinary day", Palette.Blue.Main);
+            _expected = new DemandStep("", Palette.Teal.Main);
             _prices = new Line("Your prices");
             _reputation = new Line("Your reputation");
             _calendar = new Line("");
@@ -68,7 +68,7 @@ namespace ChairliftCo.Runtime.Interface
             bool planning = Ui.Planning;
             var f = planning || b.TodaysForecast == null ? b.Forecast() : b.TodaysForecast;
             _region.Set(Kit.Number(market.MatureDemand) + " a day", b.Economy.Region.Name, 1.0);
-            _ordinary.Set(Kit.Number(f.Baseline) + " a day", Kit.Percent(market.Penetration(f.Baseline)) + " of that, " + Kit.Number(f.PassBaseline) + " of them with a season pass", market.Penetration(f.Baseline));
+            _ordinary.Set(Kit.Number(f.Baseline) + " a day", Kit.Percent(market.Penetration(f.Baseline)) + " of that, " + Kit.Number(f.PassBaseline) + " of them with a season pass" + (b.Appeal.Target > 1.02 * b.Awareness.Demand ? "; " + Kit.Number(b.Appeal.Target) + " once word has got around" : ""), market.Penetration(f.Baseline));
             _prices.Set(Signed(f.ByPrices), Tint(f.ByPrices));
             _reputation.Set(Signed(f.ByReputation), Tint(f.ByReputation));
             _calendar.Set(DayLine(b.BusyDay(b.Day)), Signed(f.ByCalendar), Tint(f.ByCalendar));
@@ -106,32 +106,6 @@ namespace ChairliftCo.Runtime.Interface
         internal static string Signed(double n) => Math.Abs(n) < 0.5 ? "±0" : (n > 0.0 ? "+" : "−") + Kit.Number(Math.Abs(n));
 
         internal static Color? Tint(double n) => n <= -0.5 ? Palette.Bad : n >= 0.5 ? Palette.Good : (Color?)null;
-
-        /// <summary>One stage of the demand: a name, how many, and a bar against what the region could give.</summary>
-        sealed class Step : VisualElement
-        {
-            readonly Label _name, _value, _about;
-            readonly Meter _meter = new Meter(14f);
-            readonly Color _color;
-
-            public Step(string name, Color color)
-            {
-                _color = color;
-                _name = Kit.Text(name, "bold");
-                _value = Kit.Text("", "bold big market__value");
-                _about = Kit.Text("", "soft small");
-                this.With(Kit.Row(_name, Kit.Spring(), _value), _meter.Margin(top: 4f, bottom: 4f), _about);
-            }
-
-            public void Named(string name) => _name.text = name;
-
-            public void Set(string value, string about, double share)
-            {
-                _value.text = value;
-                _about.text = about;
-                _meter.Set(share, _color);
-            }
-        }
 
         /// <summary>Why some did not get in, how many, and what would help; a click opens it.</summary>
         sealed class ReasonRow : VisualElement

@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 9.5 (batch); 11.7 still lacks its snow view, which needs M10
+- **Last verified step:** 9.6 (batch); 11.7 still lacks its snow view, which needs M10
 - **Milestone:** M9 · Calendar, regional market and weather — In progress, scope revised by the owner on 2026-12-28 (D97): 9.1 to 9.9 one after the other, each with its part of the interface, its tests and its own commit and push; then the gate, and stop (M11 In progress: open for the snow view and the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Now:** 9.6 (attractiveness and awareness) follows
+- **Now:** 9.7 (weather generation) follows
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
 - **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
@@ -236,6 +236,20 @@ tools), 60 guests, one simulated hour.
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
 
+### Step 9.6 · Resort attractiveness and awareness (D101) — Verified (batch)
+
+- **What a resort is worth to the region** comes from what guests can really use: ground (counted once), length, vertical, variety, lift capacity the
+  runs can take, lifts that open new ground, and services up to what the crowd needs. Every measure saturates. Stubs under 100 m, runs on top of
+  each other, lifts to nowhere and more seats than guests bring nothing.
+- **Measured**: inherited 252, a second chair on its own run about 300, the meadow side 390, meadow and west ridge with matching services 530, the
+  demo resort with five lifts about 860 once its base matches; 5 and 9 times the inherited measures 990 and 1,220. All within the owner's bands.
+- **Word gets around**: the demand of an ordinary day moves a fifth of the way to that worth each evening, up and down. Closing a lift, prices, the
+  date and the reputation act at once.
+- **On the screen**: an *Appeal* page in the Winter window: worth, awareness and share of the region, guests by reason, what changed in the last
+  seven days, and advice with the guests it would bring. Checked in rendered pictures at 1920 × 1080 and 1280 × 720.
+- One test changed its question: a quad nobody can get to is now checked against the appeal's target, because the forecast follows a day later at the earliest.
+- Tests: `ResortAppealTests` (8), one more in `ResortBusinessTests`, one PlayMode test of the page. 88 EditMode tests of the classes concerned and all 13 PlayMode tests passed.
+
 ### Step 9.5 · Weekday and holiday demand (D100) — Verified (batch)
 
 - **Every date has its factor**: from 0.65 on a Tuesday to 1.80 on a Saturday; Thanksgiving 1.50, Christmas and New Year 2.00, MLK and Presidents' Day
@@ -250,7 +264,7 @@ Newest first. Logs referenced below live in `Logs/Verification/` of the machine 
 
 - **A region with an end to it** in place of a fixed number of visitors for everything built: 250 guests on an ordinary day at the resort the
   player takes over, 1,500 at the best resort there could be, never more than 3,000 whatever comes together. Each doubling brings less than the
-  one before (250, 458, 777, 1,151). One set of figures per map (`ResortRegion.Market`).
+  one before (the curve itself was replaced in 9.6). One set of figures per map (`ResortRegion.Market`).
 - **Passholders are part of it.** The 250 are day guests and passholders together, and more passes mean fewer day tickets. Prices and
   reputation move the day guests alone. The day's own variation is ±5 % for both (it was ±8 % for day guests only).
 - **Wanting is not getting in.** Region, ordinary day, expected, set out, admitted and lost are separate figures. At 250 the inherited resort

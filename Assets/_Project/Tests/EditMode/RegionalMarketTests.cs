@@ -54,6 +54,7 @@ namespace ChairliftCo.Tests.EditMode
             }
 
             Assert.Greater(market.DemandAt(20.0), 1_400.0);
+            Assert.Less(market.DemandAt(0.5), 125.0, "and half a resort less than half of the guests");
         }
 
         [Test]
@@ -76,7 +77,7 @@ namespace ChairliftCo.Tests.EditMode
             foreach (int holders in new[] { 0, 1_500, 4_000 })
             {
                 var passes = Passes(holders, feast, huge);
-                var f = DemandModel.Forecast(huge, new PriceList { TicketDollars = 0 }, 100, Economy, feast, passes);
+                var f = DemandModel.Forecast(huge, new PriceList { TicketDollars = 0 }, 100, Economy, feast, passes, 1_400.0);
                 Assert.Greater(f.Expected + f.PassVisits, 3_000.0);
                 Assert.AreEqual(3_000.0, f.Total);
                 foreach (int day in Enumerable.Range(1, 40))
@@ -116,6 +117,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(800.0, DemandModel.Forecast(Starter, Usual, 75, big).Total, 1e-9);
             Assert.Throws<ArgumentException>(() => new RegionalMarket { MatureDemand = 200 }.Validate());
             Assert.Throws<ArgumentException>(() => new RegionalMarket { DailyCap = 1_000 }.Validate());
+            Assert.Throws<ArgumentException>(() => new RegionalMarket { Growth = 0.5 }.Validate());
         }
     }
 }

@@ -1347,7 +1347,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 
 | Part | Default |
 |---|---|
-| Ordinary day | `RegionalMarket.DemandAt(points ÷ 113)`; points = 15 + 20 per open lift + 25 per 1,000 riders/h + 12 per run + 6 per level of difficulty; nothing without a lift and a run down. Only lifts guests can get to from the base count (`GuestTraffic.LiftsInUse`) |
+| Ordinary day | `Awareness.Demand` × `OpenShare` since Step 9.6 (below); nothing without an open lift and a run down |
 | Price | (price ÷ $75) ^ −1.3, held in 0.25–2.0; free entry counts as 2.0 |
 | Reputation | 1 + 0.015 per point above or below 75, held in 0.3–1.4 |
 | Calendar, weather | `DemandModifiers`: the date (Step 9.5) and the weather (1 until Step 9.8), for day guests and passholders alike |
@@ -1368,8 +1368,9 @@ reference; every model, palette and interface stays original (design doc §1). R
 | `MatureDemand` | 1,500 | What the best resort there could be would have on an ordinary day; demand closes in on it and never gets there |
 | `DailyCap` | 3,000 | The most who set out on any day, after everything that brings more: holidays, weather, prices, reputation, passholders |
 
-- **The curve**: `DemandAt(strength) = 1500 × (1 − (1 − 250/1500)^strength)`. Strength 1 is the inherited resort, 0 nothing open. Twice as strong gives
-  458, four times 777, eight times 1,151: every step brings less than the one before.
+- **The curve**: `DemandAt(s) = 1500 × s^1.6 / (s^1.6 + 1500/250 − 1)`, where the strength *s* is 1 for the inherited resort and 0 with nothing
+  to ski. Smooth, and flatter with every step from about there on. What makes up the strength is in the section on appeal (Step 9.6, which
+  also replaced the first curve of 9.4 by this one).
 - **One pool for everybody.** Passholders come out of the same region: day guests = ordinary day − passholders who would come on one. More
   passes therefore mean fewer day tickets, not more people. Ticket, rental and parking prices and the reputation move the day guests only; a
   parking fee also keeps passholders away (Step 8.6). New pass sales grow with the ordinary day.
@@ -1387,6 +1388,37 @@ reference; every model, palette and interface stays original (design doc §1). R
   Nothing turns the one into the other but the simulated resort: parking spaces, ticket and rental lines, sets, the last admission.
 - **On the screen**: the *Market* page of the Winter window. On the left who wants to come, from the region down to this day; on the right who
   came, who got in, and each reason why others did not, with what would help. A click on a reason opens the panel where that is done.
+
+### Appeal and awareness (Step 9.6: `Core/Economy/ResortMeasures.cs`, `ResortAppeal.cs`, `Interface/Windows/AppealPage.cs`)
+- **What there is** (`ResortMeasures.Of`, from `GuestTraffic.Measure`), counted so that only what guests can use counts:
+
+| Measure | How it is taken |
+|---|---|
+| Terrain, length | Ground of the runs guests can reach from the base, on a grid of 8 m cells: ground two runs share counts once. A run under 100 m counts nothing, one of 400 m or more in full. Connectors are ways, not runs |
+| Vertical | From the lowest lower station to the highest upper station in use |
+| Variety | For each of the four difficulties up to 1, reached at one hectare |
+| Lift capacity | Riders an hour of the lifts in use, but no more than 400 for each hectare of runs |
+| Lift network | For each lift up to 1, by the hectares it leads to that no earlier lift does |
+| Tickets, food, rental, parking | Servers, seats, sets and spaces against what the mountain's crowd needs: 1 for 300 guests, 0.25, 0.35 and 0.5 each. More than needed adds nothing |
+
+- **From measures to strength** (`ResortAppeal`, D101). A measure *x* earns `weight × f(x) / f(x of the inherited resort)` with `f(x) = x / (x + half)`:
+
+| | Terrain | Length | Vertical | Variety | Lift capacity | Lift network |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| Weight | 28 | 16 | 8 | 12 | 20 | 16 |
+| Half | 250 ha | 130 km | 1,500 m | 12 | 60,000/h | 50 |
+
+  Each kind of service adds up to 7 % of the mountain's points. The sum against that of the inherited resort is the strength, and the regional
+  market turns it into the **target**: guests on an ordinary day once everybody knows.
+- **Where that puts a resort**: inherited 250; with a second chair on its own run about 300; a meadow side 390; two or three lift areas 450–550;
+  3.2 times the inherited measures 770, 5 times 990, 9 times 1,220. The owner's bands: 400–600, 650–900, 900–1,200, 1,200–1,500.
+- **Awareness**: the baseline of an ordinary day moves 20 % of the way to the target each evening, up and down. It starts at 250.
+- **At once, not by awareness**: prices, reputation, date and weather (`DemandModel`), and what is closed. `OpenShare` is the target with only the
+  lifts that run against the target with all of them; closing half the mountain keeps people away the same day, and does not make the region forget it.
+- **Counted once.** Reputation is not part of the appeal: it acts on day guests in `DemandModel`, and satisfaction acts through it. Prices touch day
+  guests only.
+- **On the screen**: the *Appeal* page of the Winter window: worth and awareness with their share of the region, guests by reason, what changed
+  over seven days, and up to four pieces of advice with the guests each would bring (tried on the resort as it is); a click opens the panel where it is done.
 
 ### Weekdays and holidays (Step 9.5: `Core/Seasons/DemandCalendar.cs`, `Interface/Windows/CalendarPage.cs`)
 - **One factor a day** (D100): that of the holiday the date belongs to, else that of its weekday. They never come on top of each other. Where two holidays
@@ -1803,6 +1835,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D98 | 2026-12-28 | The stages of an operating day are read from the clock, not kept as a state; nobody is let in for the last hour, and closing stays as it was: those in line at 16:00 still ride | A stage worked out from the time cannot disagree with what the lifts and the windows do. A guest who comes at 15:10 would pay a day ticket for one or two runs |
 | D99 | 2026-12-28 | Demand saturates toward a regional market (250 on an ordinary day at the start, 1,500 at best, never more than 3,000), and passholders are part of it instead of coming on top | Adding a fixed number of visitors per lift and run had no end, and selling passes made skiers out of nothing. The owner asked for the three figures; the curve that meets them needs no other |
 | D100 | 2026-12-28 | A holiday takes the place of the weekday instead of multiplying it, and both act on the whole crowd, passholders included | A Christmas Saturday at 1.8 × 2.0 would be a day no resort is built for. One factor a day can be read off the calendar |
+| D101 | 2026-12-28 | A resort's appeal is a sum of saturating measures of what guests can really use, compared with the inherited resort; the region learns of it a fifth of the way each day; closed lifts, prices, date and weather act at once | Points for each lift and run (D86) paid for stubs, runs on top of each other and lifts to nowhere. Ground counted once, a network counted by new ground and services counted against need leave nothing to gain from building the same thing again. Reputation stays outside, so that it counts once |
 | D97 | 2026-12-28 | M9 with the owner's revised scope. Its calendar: operating days keep their running number, dates are calculated from rules that belong to the map, a season is as long as its dates make it. Summers are skipped and free of cost, and the player says when the next winter begins | The ledger, the random streams and the passes already count by day number; a date worked out from it cannot disagree with them. Free summers need no made-up policy for upkeep and interest in months nobody plays, and leave the winter's result as it was |
 | D96 | 2026-12-28 | The player's interface: M11 taken before M9 and M10 (owner's request A13), laid out like Two Point Hospital, drawn in this game's own look, every function a button. UI Toolkit with vector-drawn panels; it reads the simulation and calls the same tools, and keeps no state of its own. A new game starts at 10×, with buttons for pause and 1, 10, 30, 100×. The developer readouts are hidden behind a switch in the menu; the − and = keys no longer change meals, since they also zoom. The built game starts in full screen; the menu's switch puts it into a window of four fifths of the screen, which can be resized | The owner found the game ready to show but not the panels. Buttons that call the tested tools cannot make a second set of rules. At speed 1 a day lasts seven hours, so the speed had to be in the player's hands (this delivers 9.2). Vector drawing is sharp on every screen and needs no outside art |
 | D95 | 2026-12-28 | A restaurant with a walking path to the base serves guests at every lift whose bottom station is at the base, by the walk from its door (M8 gate) | The gate's restaurant comparison: a $60,000 restaurant 100 m from the starter chair sold nothing all day while a hundred guests went hungry, because skiers come back to the chair, not to the middle of the base. The guests' map already joins those places on foot |

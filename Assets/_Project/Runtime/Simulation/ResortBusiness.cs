@@ -64,6 +64,11 @@ namespace ChairliftCo.Runtime.Simulation
         readonly List<BusinessDay> _days = new List<BusinessDay>();
         PriceList _prices;
         Reputation _reputation;
+        Awareness _awareness;
+        ResortAppeal _appeal;
+        List<ResortAppeal> _appeals;
+        double _openShare;
+        long _surveyed;
         SeasonPasses _passes;
         bool _held;
         readonly AssetRegister _assets = new AssetRegister();
@@ -215,7 +220,55 @@ namespace ChairliftCo.Runtime.Simulation
         public DemandForecast ForecastFor(int day)
         {
             var offer = traffic.Offer();
-            return DemandModel.Forecast(offer, Prices, Reputation.Score, Economy, ModifiersOn(day), PassForecastFor(day, offer));
+            return DemandModel.Forecast(offer, Prices, Reputation.Score, Economy, ModifiersOn(day), PassForecastFor(day, offer), OrdinaryDemand);
+        }
+
+        /// <summary>
+        /// What draws guests to the resort with everything it has running, and the demand that belongs to it once it is known (Step 9.6).
+        /// </summary>
+        public ResortAppeal Appeal
+        {
+            get
+            {
+                Survey();
+                return _appeal;
+            }
+        }
+
+        /// <summary>How far word of what there is has got around (Step 9.6).</summary>
+        public Awareness Awareness => _awareness ??= new Awareness(Economy.Region.Market.StartingDemand, Economy.Region.Appeal.AwarenessShare);
+
+        /// <summary>
+        /// The part of the demand that what is open now can hold on to (0–1): a lift or a lodge closed by the player keeps guests away
+        /// at once, not a fifth more each day (Step 9.6).
+        /// </summary>
+        public double OpenShare
+        {
+            get
+            {
+                Survey();
+                return _openShare;
+            }
+        }
+
+        /// <summary>Guests on an ordinary day with what is open now (Step 9.6).</summary>
+        public double OrdinaryDemand => Awareness.Demand * OpenShare;
+
+        /// <summary>The appeal at the end of a finished day, that of the inherited resort for day 0, and of now for a day that is not over.</summary>
+        public ResortAppeal AppealAfter(int day) => day < Appeals.Count ? Appeals[Math.Max(0, day)] : Appeal;
+
+        List<ResortAppeal> Appeals => _appeals ??= new List<ResortAppeal> { ResortAppeal.Of(Economy.Region.Appeal.Reference, Economy.Region.Appeal, Economy.Region.Market) };
+
+        /// <summary>Looks at the resort again when something was built, torn down, opened or closed.</summary>
+        void Survey()
+        {
+            long stamp = traffic.MeasureStamp();
+            if (_appeal != null && stamp == _surveyed) return;
+            _surveyed = stamp;
+            var region = Economy.Region;
+            _appeal = ResortAppeal.Of(traffic.Measure(true), region.Appeal, region.Market);
+            double open = ResortAppeal.Of(traffic.Measure(false), region.Appeal, region.Market).Target;
+            _openShare = _appeal.Target > 0.0 ? Math.Min(1.0, open / _appeal.Target) : 0.0;
         }
 
         /// <summary>Sets the next day's ticket price, whole dollars from 0 (a free day) to the highest allowed; returns the price set.</summary>
@@ -236,10 +289,10 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>The pass sales and passholder visits to expect at the planned prices.</summary>
         public PassForecast PassForecast() => PassForecastFor(PlannedDay, traffic.Offer());
 
-        PassForecast PassForecastFor(int day, ResortOffer offer) => Passes.Forecast(day, offer, Prices, Reputation.Score, Economy, ModifiersOn(day), Crowd(offer));
+        PassForecast PassForecastFor(int day, ResortOffer offer) => Passes.Forecast(day, offer, Prices, Reputation.Score, Economy, ModifiersOn(day), Crowd);
 
         /// <summary>The resort's ordinary demand against that of the one the player took over (Step 9.4).</summary>
-        double Crowd(ResortOffer offer) => DemandModel.Baseline(offer, Economy) / Economy.Region.Market.StartingDemand;
+        double Crowd => OrdinaryDemand / Economy.Region.Market.StartingDemand;
 
         /// <summary>Holds the resort in its planning period until the first day is opened.</summary>
         public void Hold()
@@ -269,7 +322,7 @@ namespace ChairliftCo.Runtime.Simulation
             guests.Settings.Needs.ReferencePrices = economy.ReferencePrices;
             int day = Day;
             TodaysForecast = Forecast();
-            int passholders = Passes.OpenDay(day, TodaysForecast.Offer, Posted, Reputation.Score, economy, Funds.Ledger, TodaysForecast.Modifiers, Crowd(TodaysForecast.Offer), DemandModel.Swing(guests.Seed, day, economy.Demand));
+            int passholders = Passes.OpenDay(day, TodaysForecast.Offer, Posted, Reputation.Score, economy, Funds.Ledger, TodaysForecast.Modifiers, Crowd, DemandModel.Swing(guests.Seed, day, economy.Demand));
             int visitors = DemandModel.Visitors(TodaysForecast, guests.Seed, day, economy.Demand, passholders);
             guests.StartDay(day, new VisitorDay(visitors, passholders, Posted.TicketDollars, Posted.RentalDollars, economy.ReferencePrices.TicketDollars, economy.LunchMoneyDollars, TodaysForecast.RenterFactor));
             traffic.StartDay();
@@ -300,6 +353,8 @@ namespace ChairliftCo.Runtime.Simulation
             Passes.CloseDay(Day, Funds.Ledger);
             Bank.CloseDay(traffic.ServiceSeconds);
             Reputation.EndDay(visitors.Opinions);
+            Awareness.EndDay(Appeal.Target);
+            Appeals.Add(Appeal);
             _days.Add(new BusinessDay(Day, Posted, TodaysForecast, visitors, Reputation.Score, Passes.SoldToday, Passes.Holders,
                 FinancialReport.Of(Funds.Ledger, Day, Day)));
             traffic.EndDay();

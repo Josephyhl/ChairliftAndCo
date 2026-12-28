@@ -19,6 +19,9 @@ namespace ChairliftCo.Core.Seasons
         /// <summary>How many skiers there are to win (Step 9.4).</summary>
         public RegionalMarket Market { get; set; } = new RegionalMarket();
 
+        /// <summary>What they look for in a resort (Step 9.6).</summary>
+        public AppealSettings Appeal { get; set; } = new AppealSettings();
+
         public void Validate()
         {
             if (string.IsNullOrWhiteSpace(Name)) throw new ArgumentException("A region needs a name.");
@@ -28,6 +31,8 @@ namespace ChairliftCo.Core.Seasons
             BusyDays.Validate();
             if (Market == null) throw new ArgumentException("A region needs a market.");
             Market.Validate();
+            if (Appeal == null) throw new ArgumentException("A region needs to know what its skiers look for.");
+            Appeal.Validate();
         }
     }
 }

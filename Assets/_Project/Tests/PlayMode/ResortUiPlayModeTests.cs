@@ -625,6 +625,29 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Leave();
         }
 
+        /// <summary>Step 9.6: the player sees what the resort is worth to the region, who comes for it by now, why, and what to build next.</summary>
+        [UnityTest, Timeout(120_000)]
+        public IEnumerator TheAppeal_SaysWhyTheyCome_AndWhatWouldBringMore()
+        {
+            yield return Load();
+            yield return Refreshed();
+            Click(ButtonSaying("Winter"));
+            yield return Refreshed();
+            Click(ButtonSaying("Appeal"));
+            yield return Refreshed();
+            var appeal = Business.Appeal;
+            CollectionAssert.AreEqual(new[] { Kit.Number(appeal.Target) + " a day", Kit.Number(Business.Awareness.Demand) + " a day" }, Texts("market__value"), "what it is worth, and who comes for it by now");
+            Assert.AreEqual(ResortAppeal.Factors, Root.Query(className: "appeal__factor").Build().Count(Showing), "every reason to come is there");
+            var advice = AppealAdvice.For(appeal, Business.Economy.Region.Appeal, Business.Economy.Region.Market);
+            Assert.Greater(advice.Count, 0);
+            var said = Root.Query<Label>().Build().Where(Showing).Select(l => l.text).ToArray();
+            foreach (var step in advice.Take(4)) CollectionAssert.Contains(said, "+" + Kit.Number(step.Guests) + " a day");
+            Click(ButtonSaying("Another lift"));
+            yield return Refreshed();
+            Assert.AreEqual(MainPanel.Lifts, _ui.Current, "advice leads to where it can be done");
+            yield return Leave();
+        }
+
         /// <summary>The gate of M11: a bottleneck is found, something is done about it, and the next evening shows that it worked, with what the player sees and clicks alone.</summary>
         [UnityTest, Timeout(300_000)]
         public IEnumerator Bottleneck_IsSeenInTheEvening_PutRightFromItsAlert_AndGoneTheNextEvening()

@@ -1,3 +1,4 @@
+using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
@@ -135,6 +136,64 @@ namespace ChairliftCo.Runtime.Interface
             if (share > 0) return (reason.Substring(fresh.Length, share - fresh.Length) == "100" ? "First time on " : "Partly new: ") + Run(reason.Substring(share + of.Length));
             return Sentence(reason);
         }
+
+        /// <summary>What draws guests, as the name of a row.</summary>
+        public static string Appeal(AppealFactor factor) => factor switch
+        {
+            AppealFactor.Terrain => "Ground to ski",
+            AppealFactor.RunLength => "Length of the runs",
+            AppealFactor.Vertical => "Height",
+            AppealFactor.Variety => "Difficulties",
+            AppealFactor.LiftCapacity => "Riders the lifts take",
+            AppealFactor.LiftNetwork => "Lifts with own runs",
+            AppealFactor.Tickets => "Ticket windows",
+            AppealFactor.Food => "Seats to eat and rest",
+            AppealFactor.Rental => "Rental gear",
+            _ => "Parking",
+        };
+
+        public static string IconOf(AppealFactor factor) => factor switch
+        {
+            AppealFactor.Terrain => "snow",
+            AppealFactor.RunLength => "length",
+            AppealFactor.Vertical => "drop",
+            AppealFactor.Variety => "steep",
+            AppealFactor.LiftCapacity => "riders",
+            AppealFactor.LiftNetwork => "lift",
+            AppealFactor.Tickets => "ticket",
+            AppealFactor.Food => "seat",
+            AppealFactor.Rental => "rental",
+            _ => "parking",
+        };
+
+        public static string About(AppealFactor factor) => factor switch
+        {
+            AppealFactor.Terrain => "The ground the runs cover. Where runs lie on each other it counts once, and very short runs hardly count.",
+            AppealFactor.RunLength => "All runs one after the other, as far as they have ground of their own.",
+            AppealFactor.Vertical => "From the lowest lift station to the highest top guests can get to.",
+            AppealFactor.Variety => "Green, blue, black and double black: each counts once there is a hectare of it.",
+            AppealFactor.LiftCapacity => "Riders an hour, as many as the runs have room for. More lifts than that bring nobody.",
+            AppealFactor.LiftNetwork => "Each lift counts as far as it leads to runs that no other lift does.",
+            AppealFactor.Tickets => "Enough windows and machines for the guests the mountain draws. More than enough brings nobody.",
+            AppealFactor.Food => "Enough seats in lodges and restaurants for the guests the mountain draws. More than enough brings nobody.",
+            AppealFactor.Rental => "Enough rental sets for the guests the mountain draws. More than enough brings nobody.",
+            _ => "Enough parking spaces for the guests the mountain draws. More than enough brings nobody.",
+        };
+
+        /// <summary>Why more or fewer people like the resort.</summary>
+        public static string Change(AppealFactor factor, bool more) => factor switch
+        {
+            AppealFactor.Terrain => more ? "More ground to ski" : "Less ground to ski",
+            AppealFactor.RunLength => more ? "Longer runs, or more of them" : "Fewer runs",
+            AppealFactor.Vertical => more ? "A higher top" : "A lower top",
+            AppealFactor.Variety => more ? "Runs for other skiers" : "Fewer difficulties",
+            AppealFactor.LiftCapacity => more ? "Lifts that take more riders" : "Lifts that take fewer riders",
+            AppealFactor.LiftNetwork => more ? "Lifts to new places" : "Fewer lifts",
+            AppealFactor.Tickets => more ? "Ticket windows" : "Too few ticket windows",
+            AppealFactor.Food => more ? "Seats to eat and rest" : "Too few seats",
+            AppealFactor.Rental => more ? "Rental gear" : "Too little rental gear",
+            _ => more ? "Parking" : "Too little parking",
+        };
 
         /// <summary>First letter large.</summary>
         public static string Sentence(string text) => string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);

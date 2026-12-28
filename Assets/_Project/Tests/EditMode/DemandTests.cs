@@ -17,8 +17,8 @@ namespace ChairliftCo.Tests.EditMode
         static readonly EconomySettings Economy = new EconomySettings();
         static readonly ResortOffer Starter = new ResortOffer(1, 1_200, 3, 2);
 
-        static DemandForecast At(long ticket, double reputation = 75.0, ResortOffer? offer = null, DemandModifiers? modifiers = null) =>
-            DemandModel.Forecast(offer ?? Starter, new PriceList { TicketDollars = ticket }, reputation, Economy, modifiers);
+        static DemandForecast At(long ticket, double reputation = 75.0, ResortOffer? offer = null, DemandModifiers? modifiers = null, double? baseline = null) =>
+            DemandModel.Forecast(offer ?? Starter, new PriceList { TicketDollars = ticket }, reputation, Economy, modifiers, baseline: baseline);
 
         [Test]
         public void HigherPrices_BringFewerVisitors_ByTheElasticity()
@@ -48,10 +48,7 @@ namespace ChairliftCo.Tests.EditMode
         {
             double starter = At(75).Expected;
             Assert.AreEqual(250.0, starter, 1e-9, "what the region wants of the resort the player takes over");
-            Assert.Greater(At(75, offer: new ResortOffer(1, 1_200, 4, 2)).Expected, starter, "a new run");
-            Assert.Greater(At(75, offer: new ResortOffer(2, 2_400, 4, 2)).Expected, At(75, offer: new ResortOffer(1, 1_200, 4, 2)).Expected, "a second lift");
-            Assert.Greater(At(75, offer: new ResortOffer(1, 2_400, 3, 2)).Expected, starter, "a faster lift");
-            Assert.Greater(At(75, offer: new ResortOffer(1, 1_200, 3, 3)).Expected, starter, "something for experts too");
+            Assert.AreEqual(420.0, At(75, baseline: 420.0).Expected, 1e-9, "a resort people like better (ResortAppealTests says why)");
             Assert.AreEqual(0.0, At(75, offer: new ResortOffer(0, 0, 0, 0)).Expected, "nothing to ski: nobody comes");
 
             Assert.Greater(At(75, 85).Expected, starter);

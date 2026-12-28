@@ -28,17 +28,17 @@ namespace ChairliftCo.Tests.EditMode
         {
             using var lab = new EconomyLab(seed: 8, cash: 250_000);
             var traffic = lab.Resort.Traffic;
-            var before = lab.Business.Forecast();
+            double before = lab.Business.Appeal.Target;
             var all = EconomyLab.WestRidge;
             lab.Build(new ResortPlan("cut off", all.Lifts, all.Trails.Where(t => t.Name != "Westside").ToArray()));
             Assert.AreEqual((1, 3), (traffic.Offer().Lifts, traffic.Offer().Runs), "the quad and its runs are out of reach");
-            Assert.AreEqual(before.Expected, lab.Business.Forecast().Expected, 1e-9);
+            Assert.AreEqual(before, lab.Business.Appeal.Target, 1e-9);
             Assert.AreEqual(3, traffic.OpenTrails().Count, "and nobody grooms them");
 
             lab.Build(new ResortPlan("the way there", new DemoLift[0], all.Trails.Where(t => t.Name == "Westside").ToArray()));
             var after = lab.Business.Forecast();
             Assert.AreEqual((2, 6), (after.Offer.Lifts, after.Offer.Runs));
-            Assert.Greater(after.Expected, before.Expected * 1.5);
+            Assert.Greater(lab.Business.Appeal.Target, before * 1.5, "word of it gets around from now on (Step 9.6)");
 
             // With the starter chair closed there is no way there either.
             lab.Resort.Lifts.Lifts.Lifts.First().Operation.Close();

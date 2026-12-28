@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
@@ -683,19 +684,46 @@ namespace ChairliftCo.Runtime.Guests
         /// The open lifts guests can use: they can get to its queue from the base, on foot, by trails or by riding other open lifts, and
         /// there is a way down from its top. A lift out in the forest without one draws nobody.
         /// </summary>
-        public List<BuiltLift> LiftsInUse()
+        /// <param name="ifAllRan">As if every lift that stands were open (Step 9.6).</param>
+        public List<BuiltLift> LiftsInUse(bool ifAllRan = false)
         {
             var used = new List<BuiltLift>();
             if (!LiftsCarryGuests) return used;
             var graph = Graph;
-            var reach = ResortReach.FromBase(graph, e => e.Kind != ResortEdgeKind.Lift || liftTool.Lifts.Find(e.LiftId)?.Operation.State == LiftState.Open);
+            bool Runs(BuiltLift lift) => lift != null && (ifAllRan || lift.Operation.State == LiftState.Open);
+            var reach = ResortReach.FromBase(graph, e => e.Kind != ResortEdgeKind.Lift || Runs(liftTool.Lifts.Find(e.LiftId)));
             foreach (var lift in liftTool.Lifts.Lifts)
             {
                 var bottom = graph.LiftBottom(lift.Id);
-                if (lift.Operation.State == LiftState.Open && bottom != null && reach.Reaches(bottom) && OptionsFromTop(lift.Id).Count > 0) used.Add(lift);
+                if (Runs(lift) && bottom != null && reach.Reaches(bottom) && OptionsFromTop(lift.Id).Count > 0) used.Add(lift);
             }
 
             return used;
+        }
+
+        /// <summary>
+        /// Measures what the resort has to offer (Step 9.6): everything that stands and that guests could get to, or only what is open. The buildings
+        /// that are closed count when everything does.
+        /// </summary>
+        public ResortMeasures Measure(bool ifAllRan)
+        {
+            var lifts = LiftsInUse(ifAllRan).Select(l => new LiftTerrain(l, OptionsFromTop(l.Id).SelectMany(o => o.TrailIds).Distinct().ToList()));
+            var tool = FacilityTool;
+            var sites = tool != null ? tool.Plan.Sites.Where(s => ifAllRan || (DayEnded ? s.OpensNext : s.IsOpen)) : null;
+            return ResortMeasures.Of(lifts, trailTool != null ? trailTool.Network : null, sites, tool != null ? tool.TicketWindows.Operations : null, tool != null ? tool.Restaurants.Settings : null);
+        }
+
+        /// <summary>What <see cref="Measure"/> depends on: while it stays the same, so do the measures.</summary>
+        public long MeasureStamp()
+        {
+            if (!LiftsCarryGuests) return -1;
+            _ = Graph;
+            long stamp = _graphs.Version;
+            void Mix(long v) => stamp = unchecked(stamp * 1_000_003 + v);
+            foreach (var lift in liftTool.Lifts.Lifts) Mix(2 * lift.Id + (lift.Operation.State == LiftState.Open ? 1 : 0));
+            if (trailTool != null) foreach (var trail in trailTool.Network.Trails) Mix(trail.Id);
+            if (FacilityTool != null) foreach (var site in FacilityTool.Plan.Sites) Mix(8 * (64 * site.Id + site.Level) + (site.IsOpen ? 1 : 0) + (site.OpensNext ? 2 : 0) + (DayEnded ? 4 : 0));
+            return stamp;
         }
 
         /// <summary>The trails skiable from the top of a lift in use, connectors included: those groomed for the day (Step 8.8).</summary>

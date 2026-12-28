@@ -1569,3 +1569,16 @@
     min-height: 54px;
     margin-right: 0;
 }
+
+/* ---- appeal ---- */
+.appeal__factors {
+    padding: 10px 14px 10px 14px;
+}
+
+.appeal__factor {
+    height: 29px;
+}
+
+.appeal__changes {
+    padding: 10px 18px 11px 18px;
+}
