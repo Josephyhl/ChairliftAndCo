@@ -110,7 +110,7 @@ namespace ChairliftCo.Core.Economy
             Lifts, Lifts == 1 ? "" : "s", RidersPerHour, Runs, Runs == 1 ? "" : "s", Difficulties, Difficulties == 1 ? "y" : "ies");
     }
 
-    /// <summary>What the calendar and the weather do to demand: neutral until those systems exist (M9).</summary>
+    /// <summary>What the calendar (Step 9.5) and the weather (Step 9.8) do to one day's demand, day guests and passholders alike.</summary>
     public readonly struct DemandModifiers
     {
         public static readonly DemandModifiers Neutral = new DemandModifiers(1.0, 1.0);
@@ -192,6 +192,25 @@ namespace ChairliftCo.Core.Economy
 
         /// <summary>Visitors who stay away because of the reputation (0 at or above neutral).</summary>
         public double PutOff => Math.Max(0.0, 1.0 - ReputationFactor) * Draw * PriceFactor * ExtrasFactor * Modifiers.Factor;
+
+        // From an ordinary day to this one, in guests: Baseline + these four = the total before the cap.
+
+        /// <summary>Guests won or lost by the prices of ticket, gear and parking, passholders who mind the parking fee included.</summary>
+        public double ByPrices => Draw * (PriceFactor * ExtrasFactor - 1.0) + OrdinaryPasses - PassBaseline;
+
+        /// <summary>Guests won or lost by the reputation.</summary>
+        public double ByReputation => Draw * PriceFactor * ExtrasFactor * (ReputationFactor - 1.0);
+
+        /// <summary>Guests won or lost by the weekday or the holiday (Step 9.5).</summary>
+        public double ByCalendar => Ordinary * (Modifiers.Calendar - 1.0);
+
+        /// <summary>Guests won or lost by the weather (Step 9.8).</summary>
+        public double ByWeather => Ordinary * Modifiers.Calendar * (Modifiers.Weather - 1.0);
+
+        /// <summary>Passholders who would come at these prices whatever the day.</summary>
+        double OrdinaryPasses => Modifiers.Factor > 0.0 ? PassVisits / Modifiers.Factor : PassBaseline;
+
+        double Ordinary => Draw * PriceFactor * ExtrasFactor * ReputationFactor + OrdinaryPasses;
 
         /// <summary>"112 expected: 113 drawn × 1.00 price ($75) × 0.99 reputation (74)".</summary>
         public string Describe()

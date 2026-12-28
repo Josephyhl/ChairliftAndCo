@@ -58,8 +58,8 @@ namespace ChairliftCo.Tests.EditMode
             Assert.Less(At(75, 60).Expected, starter);
             Assert.AreEqual(1.15, At(75, 85).ReputationFactor, 1e-12);
             Assert.AreEqual(0.3, At(75, 0).ReputationFactor);
-            Assert.AreEqual(1.0, DemandModifiers.Neutral.Factor, "weather and calendar are neutral until they exist");
-            Assert.AreEqual(1.5 * starter, At(75, modifiers: new DemandModifiers(1.5, 1.0)).Expected, 1e-9, "and are ready for them");
+            Assert.AreEqual(1.0, DemandModifiers.Neutral.Factor);
+            Assert.AreEqual(1.5 * starter, At(75, modifiers: new DemandModifiers(1.5, 1.0)).Expected, 1e-9, "a busy day brings that many more");
         }
 
         [Test]

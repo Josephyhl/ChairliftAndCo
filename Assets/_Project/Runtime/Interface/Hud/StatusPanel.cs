@@ -175,7 +175,9 @@ namespace ChairliftCo.Runtime.Interface
             bool over = business.SeasonEnded != null;
             int shown = over ? business.Day - 1 : business.Day;
             _date.text = calendar.Describe(shown);
-            _season.text = over ? "Winter " + business.SeasonEnded.Name + " is over" : "Day " + calendar.DayOfSeason(shown) + " of " + calendar.DaysIn(calendar.SeasonOf(shown));
+            var holiday = over ? null : business.BusyDay(shown).Holiday;
+            _season.style.color = holiday != null ? Palette.Hex(0xFFCF5A) : new StyleColor(StyleKeyword.Null);
+            _season.text = over ? "Winter " + business.SeasonEnded.Name + " is over" : holiday != null ? holiday.Name : "Day " + calendar.DayOfSeason(shown) + " of " + calendar.DaysIn(calendar.SeasonOf(shown));
             _running.Show(!planning);
             _planning.Show(planning);
             if (planning)
@@ -293,7 +295,8 @@ namespace ChairliftCo.Runtime.Interface
             var calendar = b.Calendar;
             if (b.SeasonEnded != null) return "Over. The next one opens on " + _ui.DateName(b.Day) + ".";
             int left = calendar.DaysLeftAfter(b.Day);
-            return (left > 0 ? Kit.Count(left, "day") + " to go after this one" : "The last day") + ". The lifts close for the summer on " + calendar.ClosingOf(b.Season).ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture) + ".";
+            var kind = b.BusyDay(b.Day);
+            return (kind.Holiday != null ? kind.Name + ": " : "") + Kit.Of("×{0:0.00} of an ordinary day's guests. ", kind.Factor) + "Day " + calendar.DayOfSeason(b.Day) + "; " + (left > 0 ? Kit.Count(left, "day") + " to go after it" : "the last one") + ". The lifts close for the summer on " + calendar.ClosingOf(b.Season).ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture) + ".";
         }
 
         string OpenTip()

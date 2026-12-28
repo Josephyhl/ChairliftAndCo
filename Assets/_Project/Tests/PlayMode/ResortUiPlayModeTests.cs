@@ -318,7 +318,7 @@ namespace ChairliftCo.Tests.PlayMode
         [UnityTest, Timeout(300_000)]
         public IEnumerator Accounts_EveryLineOpensToThePostingsThatMakeIt()
         {
-            yield return Load();
+            yield return Load(b => b.FixedModifiers = DemandModifiers.Neutral); // on a busy day the kitchen sells out at noon, and a row goes with it
             Click(ButtonSaying("Open the resort"));
             _ui.Traffic.Clock.Pause();
             ListRow[] Lines() => Root.Query<ListRow>(className: "listrow--account").Build().Where(r => Showing(r) && r.Q<Meter>() != null).ToArray();
@@ -511,14 +511,14 @@ namespace ChairliftCo.Tests.PlayMode
             // Thanksgiving weekend of 2026 is all of this short winter.
             yield return Load(b => b.Funds.Settings.Region.Season = new SeasonSettings { Closes = DateRule.Nth(4, System.DayOfWeek.Thursday, 11).Plus(1) });
             yield return Refreshed();
-            Assert.AreEqual(("Thu, Nov 26", "Day 1 of 2"), (Text("status__date"), Text("status__season")));
+            Assert.AreEqual(("Thu, Nov 26", "Thanksgiving"), (Text("status__date"), Text("status__season")));
             Business.Bank.Borrow(5_000);
             Click(ButtonSaying("Open the resort"));
             yield return RunTheDay();
             Assert.IsNull(Business.SeasonEnded);
             Click(ButtonSaying("Open Fri, Nov 27"));
             yield return Refreshed();
-            Assert.AreEqual(("Fri, Nov 27", "Day 2 of 2"), (Text("status__date"), Text("status__season")));
+            Assert.AreEqual(("Fri, Nov 27", "Thanksgiving"), (Text("status__date"), Text("status__season")));
             yield return RunTheDay();
 
             var winter = Business.SeasonEnded;
@@ -541,11 +541,57 @@ namespace ChairliftCo.Tests.PlayMode
             Click(ButtonSaying("On to winter 2027"));
             yield return Refreshed();
             Assert.IsNull(Business.SeasonEnded);
-            Assert.AreEqual(("Thu, Nov 25", "Day 1 of 2", "Open the resort"), (Text("status__date"), Text("status__season"), Text("status__open")));
+            Assert.AreEqual(("Thu, Nov 25", "Thanksgiving", "Open the resort"), (Text("status__date"), Text("status__season"), Text("status__open")));
             Assert.AreEqual((cash, debt, fame, lifts, trails, buildings), (Business.Funds.BalanceCents, Business.Funds.Ledger.DebtCents, Business.Reputation.Score,
                 _ui.Context.Lifts.Lifts.Lifts.Count, _ui.Context.Trails.BuiltTrails.Count, _ui.Context.Buildings.Plan.Sites.Count), "the summer changes nothing");
             Click(ButtonSaying("Open the resort"));
             Assert.AreEqual((DayPhase.Open, 3), (Business.Phase, Business.Day));
+            yield return Leave();
+        }
+
+        /// <summary>Step 9.5: the calendar shows busy days before they come, and what they were once they are over.</summary>
+        [UnityTest]
+        public IEnumerator TheCalendar_ShowsBusyDays_AndEveryDayCanBeLookedAt()
+        {
+            yield return Load();
+            yield return Refreshed();
+            Assert.AreEqual("Thanksgiving", Text("status__season"), "the first day is a holiday");
+            Click(Up<Plate>(Find<Label>("status__date")));
+            yield return Refreshed();
+            var page = Root.Q<CalendarPage>();
+            Assert.IsTrue(Showing(page), "the date leads to the calendar");
+            string[] Says() => page.Query<Label>().Build().Where(Showing).Select(l => l.text).ToArray();
+            Assert.AreEqual(("November 2026", 1), (Text("calendar__month"), page.Chosen));
+            CollectionAssert.Contains(Says(), "×1.50 of an ordinary day");
+            Assert.AreEqual("About " + Kit.Count((long)System.Math.Round(Business.Forecast().Total), "guest"), Text("forecast__guests"));
+            Assert.AreEqual(5, page.Query<Label>(className: "calendar__guests").Build().Count(l => Showing(l) && l.resolvedStyle.visibility == Visibility.Visible && l.text != ""), "November has five days of the season");
+
+            // A holiday ahead, then a day of its month.
+            Click(ButtonSaying("Christmas"));
+            yield return Refreshed();
+            int feast = Business.Calendar.DayOn(new System.DateTime(2026, 12, 24)).Value;
+            Assert.AreEqual(("December 2026", feast), (Text("calendar__month"), page.Chosen));
+            CollectionAssert.Contains(Says(), "Thu, Dec 24");
+            CollectionAssert.Contains(Says(), "×2.00 of an ordinary day");
+            Assert.AreEqual("About " + Kit.Count((long)System.Math.Round(Business.ForecastFor(feast).Total), "guest"), Text("forecast__guests"));
+            Assert.Greater(Business.ForecastFor(feast).Total, 1.3 * Business.Forecast().Total, "it is busier than Thanksgiving");
+            Click(Up<Button>(page.Query<Label>(className: "calendar__number").Build().Where(l => Showing(l) && l.text == "8").First()));
+            yield return Refreshed();
+            CollectionAssert.Contains(Says(), "×0.65 of an ordinary day", "Tuesday, December 8");
+
+            // Looking changes nothing; the finished day shows what it was.
+            Assert.AreEqual((1, DayPhase.Planning), (Business.Day, Business.Phase));
+            var day = Business.RunDay();
+            Click(ButtonSaying("Winter"));
+            yield return Refreshed();
+            if (_ui.Current != MainPanel.Season) _ui.Open(MainPanel.Season);
+            yield return Refreshed();
+            Click(ButtonSaying("Calendar"));
+            yield return Refreshed();
+            Assert.AreEqual(2, page.Chosen, "the day being planned");
+            Click(Up<Button>(page.Query<Label>(className: "calendar__number").Build().Where(l => Showing(l) && l.text == "26").First()));
+            yield return Refreshed();
+            Assert.AreEqual(Kit.Count(day.Visitors.Admitted, "guest"), Text("forecast__guests"));
             yield return Leave();
         }
 
@@ -583,7 +629,7 @@ namespace ChairliftCo.Tests.PlayMode
         [UnityTest, Timeout(300_000)]
         public IEnumerator Bottleneck_IsSeenInTheEvening_PutRightFromItsAlert_AndGoneTheNextEvening()
         {
-            yield return Load();
+            yield return Load(b => b.FixedModifiers = DemandModifiers.Neutral); // two days alike but for the meals
             Click(ButtonSaying("Open the resort"));
             yield return RunTheDay();
             Assert.AreEqual("Thu, Nov 26 is over", Texts("window__title").Single());

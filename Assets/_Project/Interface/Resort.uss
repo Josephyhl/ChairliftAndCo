@@ -1493,3 +1493,79 @@
     height: 26px;
     margin-right: 24px;
 }
+
+/* ---- calendar ---- */
+.calendar__month {
+    min-width: 236px;
+    -unity-text-align: middle-center;
+}
+
+.calendar__weekday {
+    margin-bottom: 4px;
+    -unity-text-align: middle-center;
+}
+
+.calendar__cell {
+    flex-shrink: 0;
+    padding: 6px 9px 6px 10px;
+    border-width: 3px;
+    border-radius: 13px;
+    border-color: rgba(255, 255, 255, 0);
+    background-color: rgb(255, 255, 255);
+    transition-property: background-color;
+    transition-duration: 90ms;
+}
+
+.calendar__cell:hover {
+    background-color: rgb(233, 243, 254);
+}
+
+.calendar__cell--weekend {
+    background-color: rgb(214, 240, 240);
+}
+
+.calendar__cell--weekend:hover {
+    background-color: rgb(196, 232, 232);
+}
+
+.calendar__cell--holiday {
+    background-color: rgb(255, 235, 186);
+}
+
+.calendar__cell--holiday:hover {
+    background-color: rgb(255, 226, 158);
+}
+
+.calendar__cell--past {
+    opacity: 0.62;
+}
+
+.calendar__cell--closed {
+    background-color: rgba(255, 255, 255, 0.25);
+    opacity: 0.55;
+}
+
+.calendar__cell--today {
+    border-color: rgb(120, 184, 247);
+}
+
+.calendar__cell--chosen {
+    border-color: rgb(28, 127, 230);
+    opacity: 1;
+}
+
+.calendar__number {
+    font-size: 17px;
+    -unity-font-style: bold;
+}
+
+.calendar__guests {
+    font-size: 17px;
+    color: rgb(62, 86, 118);
+    -unity-text-align: middle-right;
+}
+
+.calendar__holiday {
+    min-height: 54px;
+    margin-right: 0;
+}

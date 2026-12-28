@@ -252,6 +252,34 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsNull(_resort.Funds.Ledger.Check());
         }
 
+        /// <summary>Step 9.5: the date decides how many set out, and the forecast for a day to come says so beforehand.</summary>
+        [Test]
+        public void TheCalendar_DecidesHowManySetOut()
+        {
+            var economy = new EconomySettings();
+            economy.Region.Season = new SeasonSettings { FirstYear = 2026, Opens = DateRule.On(1, 11), Closes = DateRule.On(1, 20) }; // from a Sunday; MLK Weekend is the 17th to the 19th
+            economy.Region.Market = new RegionalMarket { StartingDemand = 40, MatureDemand = 240, DailyCap = 480 }; // a small region, so that days are short
+            _resort = new DemoResortFixture(guests: 0, timed: true, restaurants: true, layout: ResortLayout.Starter, funds: new Funds(50_000, false, economy));
+            var business = _resort.NewBusiness(ordinary: false);
+            CollectionAssert.AreEqual(new[] { 1.50, 0.90, 0.65, 0.75, 0.80, 1.15, 2.20, 2.20, 2.20, 0.65 }, Enumerable.Range(1, 10).Select(d => business.ForecastFor(d).Modifiers.Calendar));
+            Assert.AreEqual((1.0, "Sunday", "MLK Weekend"), (business.Forecast().Modifiers.Weather, business.BusyDay(1).Name, business.BusyDay(7).Name));
+            Assert.AreEqual(1.5 * 40.0, business.Forecast().Total, 1e-6);
+            Assert.AreEqual(2.2 * 40.0, business.ForecastFor(8).Expected + 2.2 * business.ForecastFor(8).PassBaseline, 1e-6);
+
+            foreach (double factor in new[] { 1.50, 0.90, 0.65 })
+            {
+                var expected = business.Forecast();
+                Assert.AreEqual(factor, expected.Modifiers.Calendar);
+                Assert.IsTrue(business.OpenDay());
+                Assert.AreEqual(business.Day + 1, business.PlannedDay);
+                Assert.AreEqual(business.BusyDay(business.Day + 1).Factor, business.Forecast().Modifiers.Calendar, "from the morning on the forecast is for tomorrow");
+                var day = business.RunDay();
+                Assert.AreEqual(expected.Total, day.Visitors.Visitors, 0.05 * expected.Total + 2.0, day.Describe());
+                Assert.AreEqual(factor, day.Forecast.Modifiers.Calendar);
+                TestContext.WriteLine(business.Calendar.Describe(day.Day) + ": " + day.Visitors.Describe());
+            }
+        }
+
         /// <summary>Step 9.1: a season's last evening stops the days until the player goes on; the resort goes on as it was and the old passes have run out.</summary>
         [Test]
         public void TheSeasonsEnd_StopsTheDays_AndTheNextOneGoesOn()

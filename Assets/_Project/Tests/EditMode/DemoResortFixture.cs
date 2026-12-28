@@ -111,13 +111,15 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         /// <summary>The day cycle on this resort (Step 8.3), in its planning period; its days run with <c>RunDay</c>.</summary>
-        public ResortBusiness NewBusiness()
+        /// <param name="ordinary">Every day is an ordinary one, whatever its date (Step 9.5); else the calendar counts.</param>
+        public ResortBusiness NewBusiness(bool ordinary = true)
         {
             var business = _simulationObject.AddComponent<ResortBusiness>();
             business.Clock = Clock;
             business.Guests = Guests;
             business.Traffic = Traffic;
             business.OpenAtStart = false;
+            if (ordinary) business.FixedModifiers = DemandModifiers.Neutral;
             business.Hold();
             return business;
         }

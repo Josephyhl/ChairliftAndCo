@@ -1350,7 +1350,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Ordinary day | `RegionalMarket.DemandAt(points ÷ 113)`; points = 15 + 20 per open lift + 25 per 1,000 riders/h + 12 per run + 6 per level of difficulty; nothing without a lift and a run down. Only lifts guests can get to from the base count (`GuestTraffic.LiftsInUse`) |
 | Price | (price ÷ $75) ^ −1.3, held in 0.25–2.0; free entry counts as 2.0 |
 | Reputation | 1 + 0.015 per point above or below 75, held in 0.3–1.4 |
-| Calendar, weather | 1 until M9 (`DemandModifiers`) |
+| Calendar, weather | `DemandModifiers`: the date (Step 9.5) and the weather (1 until Step 9.8), for day guests and passholders alike |
 | The day itself | ± 5 % at most, by seed and day only, so two prices on one day compare like for like; day guests and passholders alike |
 
   With an elasticity above 1 a dearer ticket always takes in less at the gate, but it also means shorter lines and less food; the money is in the balance.
@@ -1387,6 +1387,31 @@ reference; every model, palette and interface stays original (design doc §1). R
   Nothing turns the one into the other but the simulated resort: parking spaces, ticket and rental lines, sets, the last admission.
 - **On the screen**: the *Market* page of the Winter window. On the left who wants to come, from the region down to this day; on the right who
   came, who got in, and each reason why others did not, with what would help. A click on a reason opens the panel where that is done.
+
+### Weekdays and holidays (Step 9.5: `Core/Seasons/DemandCalendar.cs`, `Interface/Windows/CalendarPage.cs`)
+- **One factor a day** (D100): that of the holiday the date belongs to, else that of its weekday. They never come on top of each other. Where two holidays
+  overlap the first in the list counts. `ResortRegion.BusyDays`, one set per map:
+
+| Mon | Tue | Wed | Thu | Fri | Sat | Sun |
+|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| 0.90 | 0.65 | 0.75 | 0.80 | 1.15 | 1.80 | 1.50 |
+
+| Holiday | Days | Factor |
+|---|---|:-:|
+| Thanksgiving | the 4th Thursday of November and the Friday | 1.50 |
+| Christmas | December 24–30 | 2.00 |
+| New Year | December 31 and January 1 | 2.00 |
+| MLK Weekend | Saturday to the 3rd Monday of January | 2.20 |
+| Presidents' Day Weekend | Saturday to the 3rd Monday of February | 2.20 |
+
+- Dates come from the real year through `DateRule`. A winter has 17 holidays, and its days average 1.18–1.20 of an ordinary one.
+- **The forecast is for a date**: `ResortBusiness.ForecastFor(day)` says who would come on any day to come if nothing but the date changed;
+  `Forecast()` is that for the day being planned (tomorrow, once the resort is open). `DemandForecast.ByPrices`, `ByReputation`, `ByCalendar` and `ByWeather`
+  are the steps from an ordinary day to this one, in guests, and add up. `FixedModifiers` gives tests and trials the same factor every day.
+- When guests arrive during the day is as before (design §4): the factor changes how many, not when.
+- **On the screen**: the *Calendar* page of the Winter window (a click on the date opens it): a month at a time, weekends teal, holidays gold with a
+  star, the guests each day brought or should bring; a click on a day shows its kind, factor, guests, and once it is over what it earned; the
+  holidays ahead with the days until then. The date line names the holiday, the market and price pages have a line for the date.
 
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
@@ -1777,6 +1802,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D90 | 2026-12-28 | Facilities grow in three sizes that add to their starting figures; wages are inside one daily cost per building (Step 8.7, owner's M8 brief). New lots open 200 of their 400 marked spaces | One place per figure and one entry per building and day: nothing to staff, no wage counted twice. A lot of 400 never filled at M8's visitor numbers, so its size would have been no decision |
 | D98 | 2026-12-28 | The stages of an operating day are read from the clock, not kept as a state; nobody is let in for the last hour, and closing stays as it was: those in line at 16:00 still ride | A stage worked out from the time cannot disagree with what the lifts and the windows do. A guest who comes at 15:10 would pay a day ticket for one or two runs |
 | D99 | 2026-12-28 | Demand saturates toward a regional market (250 on an ordinary day at the start, 1,500 at best, never more than 3,000), and passholders are part of it instead of coming on top | Adding a fixed number of visitors per lift and run had no end, and selling passes made skiers out of nothing. The owner asked for the three figures; the curve that meets them needs no other |
+| D100 | 2026-12-28 | A holiday takes the place of the weekday instead of multiplying it, and both act on the whole crowd, passholders included | A Christmas Saturday at 1.8 × 2.0 would be a day no resort is built for. One factor a day can be read off the calendar |
 | D97 | 2026-12-28 | M9 with the owner's revised scope. Its calendar: operating days keep their running number, dates are calculated from rules that belong to the map, a season is as long as its dates make it. Summers are skipped and free of cost, and the player says when the next winter begins | The ledger, the random streams and the passes already count by day number; a date worked out from it cannot disagree with them. Free summers need no made-up policy for upkeep and interest in months nobody plays, and leave the winter's result as it was |
 | D96 | 2026-12-28 | The player's interface: M11 taken before M9 and M10 (owner's request A13), laid out like Two Point Hospital, drawn in this game's own look, every function a button. UI Toolkit with vector-drawn panels; it reads the simulation and calls the same tools, and keeps no state of its own. A new game starts at 10×, with buttons for pause and 1, 10, 30, 100×. The developer readouts are hidden behind a switch in the menu; the − and = keys no longer change meals, since they also zoom. The built game starts in full screen; the menu's switch puts it into a window of four fifths of the screen, which can be resized | The owner found the game ready to show but not the panels. Buttons that call the tested tools cannot make a second set of rules. At speed 1 a day lasts seven hours, so the speed had to be in the player's hands (this delivers 9.2). Vector drawing is sharp on every screen and needs no outside art |
 | D95 | 2026-12-28 | A restaurant with a walking path to the base serves guests at every lift whose bottom station is at the base, by the walk from its door (M8 gate) | The gate's restaurant comparison: a $60,000 restaurant 100 m from the starter chair sold nothing all day while a hundred guests went hungry, because skiers come back to the chair, not to the middle of the base. The guests' map already joins those places on foot |

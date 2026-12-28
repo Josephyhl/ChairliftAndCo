@@ -238,7 +238,7 @@ namespace ChairliftCo.Tests.EditMode
             RunUntil(lab, SolvencyState.Short);
 
             // The way back: a fair price, no buildings nobody needs, and ordinary days again.
-            business.Modifiers = new DemandModifiers(1.0, 1.0);
+            business.FixedModifiers = DemandModifiers.Neutral;
             foreach (var site in built) Assert.IsTrue(lab.Resort.Facilities.Sell(site), lab.Resort.Facilities.LastMessage);
             business.SetTicketPrice(75);
             lab.Run("cut back", 3);

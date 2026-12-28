@@ -203,7 +203,7 @@ namespace ChairliftCo.Runtime.Interface
     {
         readonly List<PriceCard> _cards = new List<PriceCard>();
         readonly Label _when, _guests, _holders, _income;
-        readonly Line _draw, _priced, _put, _passes;
+        readonly Line _draw, _priced, _put, _date;
         readonly Label _offer, _pay;
         readonly Tile _sales, _owed;
         readonly Notes _notes = new Notes();
@@ -229,15 +229,15 @@ namespace ChairliftCo.Runtime.Interface
             _guests = Kit.Text("", "forecast__guests");
             _holders = Kit.Text("", "soft wrap");
             _offer = Kit.Text("", "wrap soft small").Margin(top: 2f);
-            _draw = new Line("Day guests on an ordinary day");
+            _draw = new Line("On an ordinary day");
             _priced = new Line("Prices");
             _put = new Line("Reputation");
-            _passes = new Line("Passholders");
+            _date = new Line("");
             _income = Kit.Text("", "bold");
             _pay = Kit.Text("", "wrap soft small").Margin(top: 6f);
             var forecast = new Plate(PlateLook.Card, 18f).Class("forecast").With(
                 Kit.Row(new Badge("guests", Palette.Green, 58f, 18f), Kit.Column(_guests, _holders).Grow().Margin(left: 15f)),
-                Kit.Box("table__divider").Margin(top: 14f, bottom: 10f), _draw, _offer, _priced.Margin(top: 8f), _put, _passes,
+                Kit.Box("table__divider").Margin(top: 14f, bottom: 10f), _draw, _offer, _priced.Margin(top: 8f), _put, _date,
                 Kit.Row(Kit.Text("Tickets will bring", "bold"), Kit.Spring(), _income).Class("line--total line"), _pay);
             _sales = new Tile("pass", Palette.Blue, "Season passes");
             _owed = new Tile("clock", Palette.Slate, "Still to be earned");
@@ -245,6 +245,7 @@ namespace ChairliftCo.Runtime.Interface
             ui.Tips.On(_draw, "What draws guests", "Lifts they can use, what those carry, the runs and how many difficulties there are. More under Winter, Market.");
             ui.Tips.On(_priced, "Prices", "The dearer it is against what guests are used to, the fewer come. Cheaper brings more.");
             ui.Tips.On(_put, "Reputation", "What people say about the resort after every day.");
+            ui.Tips.On(_date, "The day", "Weekends and holidays are busy, the middle of the week is quiet. The calendar under Winter shows every day.");
             var right = Kit.Column(Heading("WHAT TO EXPECT"), forecast, Kit.Row(_sales.Grow(), Kit.Gap(12f), _owed.Grow()).Margin(top: 14f), _notes.Margin(top: 14f)).Grow().Margin(left: 26f);
             var row = Kit.Row(left, right).Grow();
             row.style.alignItems = Align.FlexStart;
@@ -261,14 +262,13 @@ namespace ChairliftCo.Runtime.Interface
             var p = b.PassForecast();
             _guests.text = "About " + Kit.Count((long)Math.Round(f.Total), "guest");
             _holders.text = f.Offer.Skiable ? planning ? "on " + Ui.DateName(b.Day) + ", with what is open now" : "tomorrow, with what is open now" : "Nobody comes before there is something to ski.";
-            _draw.Set(Kit.Number(f.Draw));
-            _offer.text = Kit.Count(f.Offer.Lifts, "lift") + ", " + Kit.Count(f.Offer.Runs, "run") + " of " + Kit.Count(f.Offer.Difficulties, "difficulty", "difficulties");
-            double priced = f.Draw * (f.PriceFactor * f.ExtrasFactor - 1.0), put = f.Expected - f.Draw * f.PriceFactor * f.ExtrasFactor;
-            _priced.Set(Signed(priced), priced <= -1.0 ? Palette.Bad : priced >= 1.0 ? Palette.Good : (Color?)null);
-            _put.Set(Signed(put), put <= -1.0 ? Palette.Bad : put >= 1.0 ? Palette.Good : (Color?)null);
-            _passes.Set(Signed(p.Visits));
+            _draw.Set(Kit.Number(f.Baseline));
+            _offer.text = Kit.Number(f.PassBaseline) + " of them with a pass. " + Kit.Count(f.Offer.Lifts, "lift") + ", " + Kit.Count(f.Offer.Runs, "run") + " of " + Kit.Count(f.Offer.Difficulties, "difficulty", "difficulties");
+            _priced.Set(MarketPage.Signed(f.ByPrices), MarketPage.Tint(f.ByPrices));
+            _put.Set(MarketPage.Signed(f.ByReputation), MarketPage.Tint(f.ByReputation));
+            _date.Set(MarketPage.DayLine(b.BusyDay(b.PlannedDay)), MarketPage.Signed(f.ByCalendar), MarketPage.Tint(f.ByCalendar));
             _income.text = "about " + Kit.Dollars((long)Math.Round(f.Expected) * Money.Cents(b.Prices.TicketDollars));
-            _pay.text = "from day tickets; passholders have paid already.";
+            _pay.text = "from day tickets if everybody gets in; passholders have paid already.";
             _sales.Set(Kit.Number(p.Holders), "about " + Kit.Number(p.Sales) + " more a day");
             long owed = Ui.Funds.Ledger.DeferredPassCents;
             _owed.Set(Kit.Dollars(owed), "day " + p.DayOfSeason + " of " + p.SeasonDays);
@@ -279,8 +279,6 @@ namespace ChairliftCo.Runtime.Interface
             if (last != null && last.MealsTooDear > 0) _notes.Say(NoteKind.Warning, Kit.Count(last.MealsTooDear, "guest") + " found the meals too dear on the last day.");
             _notes.End();
         }
-
-        static string Signed(double n) => Math.Abs(n) < 0.5 ? "±0" : (n > 0.0 ? "+" : "−") + Kit.Number(Math.Abs(n));
 
         /// <summary>One price: what it is, how it compares with what guests are used to, and − and + to change it.</summary>
         sealed class PriceCard : Plate

@@ -134,7 +134,7 @@ namespace ChairliftCo.Core.Economy
             bool renews = Renews(day) && _openedDay < day;
             double sales = Settings.SalesPerDay * crowd * interest * left + (renews ? Math.Min(Holders, Holders * Settings.RenewalShare * interest) : 0.0);
             double holders = renews ? sales : Holders + (_openedDay < day ? sales : 0.0);
-            double visits = offer.Skiable ? holders * VisitShare(prices, economy, modifiers) : 0.0;
+            double visits = offer.Skiable ? holders * Math.Min(1.0, VisitShare(prices, economy, modifiers)) : 0.0;
             return new PassForecast(sales, visits, offer.Skiable ? holders * Settings.VisitShare : 0.0, Holders, _calendar.DayOfSeason(day), length, prices.TicketDollars > 0 ? prices.PassDollars / (double)prices.TicketDollars : double.PositiveInfinity);
         }
 

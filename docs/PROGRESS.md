@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 9.4 (batch); 11.7 still lacks its snow view, which needs M10
+- **Last verified step:** 9.5 (batch); 11.7 still lacks its snow view, which needs M10
 - **Milestone:** M9 · Calendar, regional market and weather — In progress, scope revised by the owner on 2026-12-28 (D97): 9.1 to 9.9 one after the other, each with its part of the interface, its tests and its own commit and push; then the gate, and stop (M11 In progress: open for the snow view and the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Now:** 9.5 (weekday and holiday demand) follows
+- **Now:** 9.6 (attractiveness and awareness) follows
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
 - **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
@@ -235,6 +235,16 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### Step 9.5 · Weekday and holiday demand (D100) — Verified (batch)
+
+- **Every date has its factor**: from 0.65 on a Tuesday to 1.80 on a Saturday; Thanksgiving 1.50, Christmas and New Year 2.00, MLK and Presidents' Day
+  weekends 2.20. A holiday replaces the weekday. Dates are those of the real year; the tests check three years and a leap year.
+- **What it means at the start**: the first winter opens on Thanksgiving with about 375 guests, then 375, 450 and 375. The inherited resort lets
+  about 220 of them in (rental sets first, then the ticket line and parking). The busy days show the player what is missing.
+- **On the screen**: a *Calendar* page in the Winter window with every day of the winter to look at, the holidays ahead, and the name of the
+  holiday in the status panel. Checked in rendered pictures at 1920 × 1080 and 1280 × 720.
+- Tests: `DemandCalendarTests` (13), one more in `ResortBusinessTests`, one PlayMode test of the calendar. 82 EditMode tests of the classes concerned and all 10 PlayMode tests of the interface and the starting scenario passed; the accounts test runs on an ordinary day, because on Thanksgiving the kitchen sells out at noon and a row of the statement goes with it.
 
 ### Step 9.4 · Regional market capacity (D99) — Verified (batch)
 
