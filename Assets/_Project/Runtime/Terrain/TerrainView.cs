@@ -162,6 +162,8 @@ namespace ChairliftCo.Runtime.Terrain
                 // The base area is packed snow: people walk, queue and unload there all day.
                 var pad = mountain.BaseSite.Pad;
                 Groomed.SetArea("base area", pad.Center, 1.0, 0.0, pad.WidthEast, pad.DepthNorth, 20.0);
+                var lower = mountain.BaseSite.LowerGround;
+                Groomed.SetArea("lower base area", lower.Center, 1.0, 0.0, lower.WidthEast, lower.DepthNorth, 20.0);
             }
             Built?.Invoke(this);
             return mountain;

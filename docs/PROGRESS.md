@@ -9,6 +9,7 @@
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
 - **Outside the numbered steps:** Art pass 2 on mountain, runs and lifts (owner A9, D71) — Verified (batch), look approved by the owner from pictures, not yet looked at in the editor
 - **Outside the numbered steps:** Lift models to choose from (owner A11, D73) — Verified (batch), look approved by the owner from pictures, not yet looked at in the editor
+- **Outside the numbered steps:** Facility buildings and the very large parking lot (owner A12, D75) — Verified (batch), committed on the owner's word after seeing the pictures, not yet looked at in the editor
 - **Blockers:** none
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
@@ -24,8 +25,8 @@
 
 | Part | Evidence | Status |
 |---|---|---|
-| Base site | Step 1.5: level 140 × 56 m pad at map east 1,064–1,204 m, north 344–400 m, 427.4 m; lodge, lower station and lot fit level (unchanged in v4) | Met |
-| Downhill corridor | `DownhillCorridorTests.M1Gate_DefaultSeed…` (Unity EditMode, generator v4, 30 m slope window, 8-connected, no climbing > 0.5 m): summit (965 m) to lower station (427 m), steepest sample 26.4°, 2,259 m, 537 m drop, average 23.8 %, no double-diamond samples; seeds 1–10 also under 30° | Met (advanced/black route; no green or blue top-to-bottom route yet) |
+| Base site | Step 1.5: level 140 × 56 m pad at map east 1,064–1,204 m, north 344–400 m, 427.4 m; lodge, lower station and lot fit level (unchanged in v4). Since v5 (D75) 423.9 m, with level ground for a 180 × 80 m lot below it | Met |
+| Downhill corridor | `DownhillCorridorTests.M1Gate_DefaultSeed…` (Unity EditMode, generator v4, 30 m slope window, 8-connected, no climbing > 0.5 m): summit (965 m) to lower station (427 m), steepest sample 26.4°, 2,259 m, 537 m drop, average 23.8 %, no double-diamond samples; seeds 1–10 also under 30°. Unchanged in v5 but for 540 m drop, 23.9 % | Met (advanced/black route; no green or blue top-to-bottom route yet) |
 | How it was met | With v3 (peak 1,085 m) the gentlest route needed 31.1° (37 % double-diamond); profile changes moved it ~1°. Owner chose a 940–970 m peak (D18): summit moved north to v 0.90, valley heads lowered and faded in | — |
 | Visual check | Batch render (temporary capture script, not committed): home view frames the whole mountain; overlay (8 m window) gentle 28.4 %, moderate 31.4 %, steep 31.3 %, extreme 9.0 % | Verified (batch) |
 
@@ -104,6 +105,41 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### Facility buildings (owner A12) — Verified (batch) · committed on the owner's word after seeing the pictures · not yet looked at in the editor
+- Owner, 2026-12-27: model the five facilities of Step 7.1 in the game's style, finer, not rough; and a very large parking
+  lot at the foot of the mountain by the base lodge. Outside the numbered steps; Step 7.3 stays the next assignment.
+  Design: D75; words and meaning: A12.
+- A building stands on a footprint as soon as it is placed, and under the pointer while placing (red where it cannot
+  stand). Lodge, ticket office, rental shop, restaurant and lot each have a shape and color of their own. The outlines of
+  7.1 show only while the tool is on.
+- The parking lot is 180 × 80 m with 400 places instead of 60 × 40 m. It has level ground of its own below the base pad,
+  its gate in the short side toward the lodge. A click anywhere on that ground takes the reserved place exactly.
+- Changed under it: generator v5. On the default seed the base stands at 423.9 m (427.4 m before) and the starter lift
+  climbs 225 m (222 m). The mountain above the base is the same; the demo map keeps its 320.0 m and all its lifts and
+  runs, the nearest run 12 m from the lot. Prices there moved by a few dollars ($690,377 in all, $690,577 before).
+- On uneven ground the lot follows the snow; the others stand on stone foundations and boarded decks that reach down to it,
+  and snowbanks, ski racks, flags and trees around them stand at their own height.
+- Found on the way: roof snow showed a jagged edge (triangles of the skin turned over one by one; the skin now faces one
+  way as a whole). A wider base pad moved the point guests walk to and ran into the demo's Schoolhouse lift, so the pad
+  stayed and the lot got ground beside it.
+- New tests: `FacilityModelTests` (10: footprints filled and the way in clear, sound meshes within a budget, the same every
+  time, 400 places apart from each other, meshes shared, snow packed and trees cleared and given back, preview, the lot
+  and the surroundings on the ground, smoke, nothing left behind), one each in `BaseSiteTests` and `FacilityFootprintTests`.
+  Recorded values that changed with the ground (terrain and forest checksums, one lift's rope length, the number of starter
+  zones) were updated.
+- Checks: EditMode 703/703 as two halves at once in two copies of the project (`20261228T001119Z-editmode-parallel`; every
+  test ran once), PlayMode 6/6, `tools/verify.sh setup` (both scenes already up to date, byte-identical), macOS build,
+  0 warnings. The heights of two flights of steps were trimmed after the play tests and the build; EditMode ran after it.
+  One of the picture runs ended in a crash inside Unity's own Burst compiler thread while another Unity was running; the same
+  run alone finished, and no test or build crashed.
+- Frame time (batch editor, 1,920 × 1,080, MSAA 4×), median, empty base → all five placed: 14.3 → 14.6 ms (village),
+  19.0 → 20.2 (lot), 16.5 → 17.4 (base), 18.7 → 19.6 (far). Moving the lot's preview takes about 3 ms per new place, the
+  others under 0.7 ms.
+- Pictures: `Logs/Verification/buildings/`. Owner, 2026-12-27, shown them and asked whether to commit or change the look
+  first: "提交吧".
+- Not checked: placing them by hand in the editor; frame rate of the built game; guests walk through the buildings' ground
+  until walking paths come (7.3).
 
 ### 7.2 · Validate grounding and overlap — Verified (batch) · not yet looked at in the editor
 - Every facility preview is now checked; one that cannot go there is drawn red, the panel lists why, and a click is

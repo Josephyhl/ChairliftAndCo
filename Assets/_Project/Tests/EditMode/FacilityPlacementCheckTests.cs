@@ -230,7 +230,8 @@ namespace ChairliftCo.Tests.EditMode
                 Assert.IsFalse(lodge.HasErrors, "lodge facing {0}: {1}", facing, string.Join("; ", lodge.Issues));
                 Assert.IsTrue(lodge.OnBasePad);
                 Assert.Less(lodge.GroundRangeMeters, 0.5, "the pad is level");
-                var lot = At(FacilityKind.ParkingLot, b.ParkingLot, facing);
+                var lot = At(FacilityKind.ParkingLot, b.ParkingLot, facing + 90.0);
+                Assert.Less(lot.GroundRangeMeters, 0.5, "the lot's ground is level");
                 Assert.IsFalse(lot.HasErrors, "lot facing {0}: {1}", facing, string.Join("; ", lot.Issues));
             }
 

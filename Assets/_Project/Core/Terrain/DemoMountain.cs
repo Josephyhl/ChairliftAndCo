@@ -26,7 +26,7 @@ namespace ChairliftCo.Core.Terrain
     public static class DemoMountain
     {
         /// <summary>Change whenever the demo terrain changes.</summary>
-        public const int Version = 1;
+        public const int Version = 2;
 
         /// <summary>Seed the demo map reports (forest and other seeded streams use it).</summary>
         public const int Seed = 1050;
@@ -177,7 +177,7 @@ namespace ChairliftCo.Core.Terrain
 
             // Pass 3: real elevations (pad center → base, highest sample → summit), then level the pad.
             var plan = BaseSite.Plan(baseSettings, StarterStationEastMeters, BaseNorthMeters);
-            int padIndex = frame.ToIndex(frame.NearestSample(plan.pad.Center));
+            int padIndex = frame.ToIndex(frame.NearestSample(plan.Pad.Center));
             int peakIndex = 0;
             for (int i = 1; i < count; i++)
             {
@@ -195,7 +195,7 @@ namespace ChairliftCo.Core.Terrain
                 field.SetAtIndex(i, (float)h);
             }
 
-            var baseSite = MountainGenerator.LevelPad(frame, baseSettings, field, StarterStationEastMeters, BaseNorthMeters);
+            var baseSite = MountainGenerator.LevelPad(frame, baseSettings, field, StarterStationEastMeters, BaseNorthMeters, layout => layout.Pad.Center);
             var summit = new MapPoint(peakIndex % n * spacing, peakIndex / n * spacing);
             var ridgeEnds = new[] { new MapPoint(Crest[1, 0], Crest[1, 1]), new MapPoint(Crest[8, 0], Crest[8, 1]) };
             return new GeneratedMountain(field, Seed, summit, field.GetAtIndex(peakIndex), ridgeEnds, Array.Empty<MapPoint>(),

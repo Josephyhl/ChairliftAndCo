@@ -12,10 +12,10 @@ namespace ChairliftCo.Tests.EditMode
     public class ForestLayoutTests
     {
         /// <summary>
-        /// Default seed, generator v4, forest layout v3, default settings; recorded in Unity (Mono) on macOS arm64.
+        /// Default seed, generator v5, forest layout v3, default settings; recorded in Unity (Mono) on macOS arm64.
         /// (v2 was computed with .NET 10 and matched Unity, so positions do not depend on the runtime.)
         /// </summary>
-        const ulong DefaultSeedForestChecksumV3 = 0x2C439274DE3B5091UL;
+        const ulong DefaultSeedForestChecksumV3 = 0x21B64FDEEF7E5F37UL;
         const int DefaultSeedTreeCount = 19310;
 
         static readonly MapFrame Frame = MapFrame.Default;

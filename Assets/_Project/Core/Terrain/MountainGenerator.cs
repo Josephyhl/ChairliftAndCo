@@ -108,8 +108,9 @@ namespace ChairliftCo.Core.Terrain
         /// 3: adds the reserved base pad (Step 1.5).
         /// 4: peak 940–970 m (was 1,060–1,090), summit further north, valleys fade in below the summit
         /// (M1 gate: a downhill corridor without double-diamond terrain).
+        /// 5: level ground for a very large parking lot below the base pad; the pad is as high as the middle of it all.
         /// </summary>
-        public const int Version = 4;
+        public const int Version = 5;
 
         sealed class Feature
         {
@@ -310,31 +311,33 @@ namespace ChairliftCo.Core.Terrain
                 }
             }
 
-            return LevelPad(frame, s, field, centerEast, northEdge);
+            return LevelPad(frame, s, field, centerEast, northEdge, layout => layout.Whole.Center);
         }
 
         /// <summary>
-        /// Levels the base pad with the lower station centered on <paramref name="stationEast"/> and the pad's north
-        /// edge at <paramref name="northEdge"/>, shifting the whole row east or west if it would not fit in the map.
-        /// Inside the pad every sample is set to the pad elevation (the height at the pad's center sample); across
+        /// Levels the base pad and the ground below it with the lower station centered on <paramref name="stationEast"/> and
+        /// the pad's north edge at <paramref name="northEdge"/>, shifting everything east or west if it would not fit in the map.
+        /// On the level ground every sample is set to the pad elevation (the height at the sample nearest
+        /// <paramref name="reference"/>: the middle of it all cuts and fills the least); across
         /// the blend ring the terrain eases back to its natural height with a smoothstep, wide enough to add at most
         /// MaxBlendGrade. Heights stay between the pad elevation and the natural height, so elevation limits hold.
         /// </summary>
-        internal static BaseSite LevelPad(MapFrame frame, BaseSiteSettings s, HeightField field, double stationEast, double northEdge)
+        internal static BaseSite LevelPad(MapFrame frame, BaseSiteSettings s, HeightField field, double stationEast, double northEdge, Func<BaseSite.Layout, MapPoint> reference)
         {
             double centerEast = stationEast;
 
             // Keep the pad and its narrowest blend ring inside the map: shift the whole row if needed.
             var plan = BaseSite.Plan(s, centerEast, northEdge);
-            if (plan.pad.WidthEast + 2.0 * s.MinBlendMeters > frame.SizeMeters || plan.pad.MinNorth < s.MinBlendMeters)
+            var whole = plan.Whole;
+            if (whole.WidthEast + 2.0 * s.MinBlendMeters > frame.SizeMeters || whole.MinNorth < s.MinBlendMeters)
                 throw new ArgumentOutOfRangeException(nameof(MountainSettings.Base), "The base pad does not fit on the base apron.");
             double shift = 0.0;
-            if (plan.pad.MinEast < s.MinBlendMeters) shift = s.MinBlendMeters - plan.pad.MinEast;
-            else if (plan.pad.MaxEast > frame.SizeMeters - s.MinBlendMeters) shift = frame.SizeMeters - s.MinBlendMeters - plan.pad.MaxEast;
+            if (whole.MinEast < s.MinBlendMeters) shift = s.MinBlendMeters - whole.MinEast;
+            else if (whole.MaxEast > frame.SizeMeters - s.MinBlendMeters) shift = frame.SizeMeters - s.MinBlendMeters - whole.MaxEast;
             if (shift != 0.0) plan = BaseSite.Plan(s, centerEast + shift, northEdge);
 
-            var pad = plan.pad;
-            float padElevation = field[frame.NearestSample(pad.Center)];
+            float padElevation = field[frame.NearestSample(reference(plan))];
+            double Away(MapPoint p) => Math.Min(plan.Pad.DistanceTo(p), plan.LowerGround.DistanceTo(p));
 
             int n = frame.SamplesPerSide;
             double spacing = frame.SampleSpacingMeters;
@@ -343,7 +346,7 @@ namespace ChairliftCo.Core.Terrain
             for (int c = 0; c < n; c++)
             {
                 var point = new MapPoint(c * spacing, r * spacing);
-                if (!pad.Contains(point)) continue;
+                if (Away(point) > 0.0) continue;
                 double delta = Math.Abs(field[new GridCoord(c, r)] - padElevation);
                 if (delta > maxDelta) maxDelta = delta;
             }
@@ -354,7 +357,7 @@ namespace ChairliftCo.Core.Terrain
             for (int c = 0; c < n; c++)
             {
                 var point = new MapPoint(c * spacing, r * spacing);
-                double d = pad.DistanceTo(point);
+                double d = Away(point);
                 if (d >= blend) continue;
                 var sample = new GridCoord(c, r);
                 if (d == 0.0)
@@ -368,7 +371,7 @@ namespace ChairliftCo.Core.Terrain
                 field[sample] = (float)(h + (padElevation - h) * weight);
             }
 
-            return new BaseSite(pad, padElevation, blend, plan.station, plan.lodge, plan.lot);
+            return new BaseSite(plan.Pad, plan.LowerGround, padElevation, blend, plan.Station, plan.Lodge, plan.Lot);
         }
 
         /// <summary>Smooth bump: 1 at t = 0, falling to 0 at |t| ≥ 1 with zero slope at both ends.</summary>

@@ -46,8 +46,9 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(site.LodgeWidthMeters, Lodge.WidthMeters);
             Assert.AreEqual(site.LodgeDepthMeters, Lodge.DepthMeters);
             var lot = FacilityCatalog.Get(FacilityKind.ParkingLot);
-            Assert.AreEqual(site.LotWidthMeters, lot.WidthMeters);
-            Assert.AreEqual(site.LotDepthMeters, lot.DepthMeters);
+            // The lot's gate is in its short side, which looks east toward the lodge: across the map it is as wide as the spec is deep.
+            Assert.AreEqual(site.LotWidthMeters, lot.DepthMeters);
+            Assert.AreEqual(site.LotDepthMeters, lot.WidthMeters);
             foreach (var spec in FacilityCatalog.All)
             {
                 Assert.LessOrEqual(spec.EntranceWidthMeters, spec.WidthMeters, spec.Name);
@@ -134,8 +135,8 @@ namespace ChairliftCo.Tests.EditMode
         {
             var lot = FacilityCatalog.Get(FacilityKind.ParkingLot);
             Assert.IsTrue(new FacilityFootprint(lot, new MapPoint(1000, 1000), 0).InsideMap(Frame));
-            // 40 m deep facing south with its entrance 4 m from the south edge: the approach (6 m) would cross the edge.
-            var nearSouth = new FacilityFootprint(lot, new MapPoint(1000, 24), 180);
+            // Facing south with its entrance 4 m from the south edge: the approach (6 m) would cross the edge.
+            var nearSouth = new FacilityFootprint(lot, new MapPoint(1000, lot.DepthMeters / 2 + 4), 180);
             Assert.IsTrue(nearSouth.Body.InsideMap(Frame));
             Assert.IsFalse(nearSouth.InsideMap(Frame));
             Assert.IsTrue(nearSouth.Rotated(12).InsideMap(Frame), "turned to face north it fits");
@@ -143,6 +144,29 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         // Plan and draft
+
+        [Test]
+        public void Draft_LotOverItsReservedPlace_TakesThatPlace_GateTowardTheLodge()
+        {
+            var site = MountainGenerator.Generate(Frame, new MountainSettings()).BaseSite;
+            var draft = new FacilityDraft(FacilityKind.ParkingLot);
+            var corner = new MapPoint(site.ParkingLot.MinEast + 3, site.ParkingLot.MaxNorth - 3);
+            var there = draft.At(corner, site);
+            Assert.AreEqual(site.ParkingLot.Center, there.Center);
+            Assert.AreEqual(90.0, there.FacingDegrees);
+            Assert.Less(Math.Abs(there.Entrance.East - site.ParkingLot.MaxEast), 1e-6, "the gate is in the side toward the lodge");
+            Assert.Less(Math.Abs(there.Entrance.North - site.ParkingLot.Center.North), 1e-6);
+            foreach (int along in new[] { -1, 1 })
+            foreach (int across in new[] { -1, 1 })
+                Assert.Less(site.ParkingLot.DistanceTo(there.Body.At(along * there.Spec.DepthMeters / 2, across * there.Spec.WidthMeters / 2)), 1e-6, "it fills the reserved place");
+
+            var beside = new MapPoint(site.ParkingLot.MinEast - 5, site.ParkingLot.Center.North);
+            Assert.AreEqual(beside, draft.At(beside, site).Center, "elsewhere it follows the pointer");
+            Assert.AreEqual(180.0, draft.At(beside, site).FacingDegrees);
+            Assert.AreEqual(corner, draft.At(corner, null).Center, "a map without a reserved base");
+            draft.SetKind(FacilityKind.Restaurant);
+            Assert.AreEqual(corner, draft.At(corner, site).Center, "only the lot has a place there");
+        }
 
         [Test]
         public void Plan_GivesStableIdsAndNamesPerKind_NeverReused_AndRemovesTheLatest()

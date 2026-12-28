@@ -12,11 +12,11 @@ namespace ChairliftCo.Tests.EditMode
     public class StarterSitesTests
     {
         /// <summary>
-        /// Default seed, generator v4, forest layout v3, default forest and starter-site settings; recorded in Unity (Mono)
+        /// Default seed, generator v5, forest layout v3, default forest and starter-site settings; recorded in Unity (Mono)
         /// on macOS arm64. The unmasked forest stays at 19,310 trees (the forest layout's own golden value).
         /// </summary>
-        const ulong DefaultSeedStarterForestChecksum = 0x676388BF28F91A2DUL;
-        const int DefaultSeedStarterTreeCount = 19066;
+        const ulong DefaultSeedStarterForestChecksum = 0x2047D94300E3A9F4UL;
+        const int DefaultSeedStarterTreeCount = 18844;
 
         static readonly MapFrame Frame = MapFrame.Default;
         static GeneratedMountain _mountain;
@@ -71,13 +71,16 @@ namespace ChairliftCo.Tests.EditMode
             var sites = StarterSites.Plan(Mountain);
             var mask = sites.ToMask();
 
-            CollectionAssert.AreEqual(new[] { StarterSites.BasePadZone, StarterSites.LiftLineZone, StarterSites.TopStationZone }, mask.Zones.Select(z => z.Name));
-            Assert.IsTrue(mask.Zones.All(z => z.Kind == ExclusionKind.Protected));
+            CollectionAssert.AreEqual(new[] { StarterSites.BasePadZone, StarterSites.BaseGroundZone, StarterSites.LiftLineZone, StarterSites.TopStationZone }, mask.Zones.Select(z => z.Name));
+            Assert.IsTrue(mask.Zones.All(z => z.Kind == (z.Name == StarterSites.BaseGroundZone ? ExclusionKind.Clearing : ExclusionKind.Protected)), "the ground below the pad is cleared, not closed");
 
             var b = Mountain.BaseSite;
-            foreach (var rect in new[] { b.Pad, b.LowerStation, b.Lodge, b.ParkingLot, sites.TopStation, sites.TopSite })
+            foreach (var rect in new[] { b.Pad, b.LowerStation, b.Lodge, sites.TopStation, sites.TopSite })
             foreach (var corner in Corners(rect))
                 Assert.IsTrue(mask.IsProtected(corner), $"{rect} corner {corner}");
+
+            foreach (var corner in Corners(b.ParkingLot).Concat(Corners(b.LowerGround)))
+                Assert.IsTrue(mask.TryFindZone(corner, out _), $"no trees on the level ground: {corner}");
 
             for (double t = 0; t <= 1.0; t += 0.05)
             {

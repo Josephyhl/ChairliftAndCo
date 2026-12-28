@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ChairliftCo.Core.Spatial;
+using ChairliftCo.Core.Terrain;
 
 namespace ChairliftCo.Core.Buildings
 {
@@ -154,5 +155,17 @@ namespace ChairliftCo.Core.Buildings
 
         /// <summary>The footprint this draft would place at <paramref name="center"/>.</summary>
         public FacilityFootprint At(MapPoint center) => new FacilityFootprint(Spec, center, FacingDegrees);
+
+        /// <summary>
+        /// The footprint this draft would place at <paramref name="center"/> on a map with a reserved base: a parking lot
+        /// anywhere over the place reserved for it takes exactly that place, its gate toward the square by the lodge (owner A12).
+        /// </summary>
+        public FacilityFootprint At(MapPoint center, BaseSite site) =>
+            Kind == FacilityKind.ParkingLot && site != null && site.ParkingLot.Contains(center)
+                ? new FacilityFootprint(Spec, site.ParkingLot.Center, ReservedLotFacingDegrees)
+                : At(center);
+
+        /// <summary>East: the reserved lot lies west of the square.</summary>
+        public const double ReservedLotFacingDegrees = 90.0;
     }
 }

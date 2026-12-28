@@ -104,7 +104,7 @@ namespace ChairliftCo.Tests.EditMode
 
             Assert.IsNotNull(_forest.StarterSites);
             Assert.AreEqual(mountain.BaseSite.LowerStation.Center, _forest.StarterSites.LiftBottom);
-            Assert.AreEqual(3, _forest.Exclusions.Zones.Count);
+            Assert.AreEqual(4, _forest.Exclusions.Zones.Count, "base pad, the level ground below it, lift line, top station");
             var frame = mountain.Field.Frame;
             foreach (var go in _forest.TreeObjects)
             {

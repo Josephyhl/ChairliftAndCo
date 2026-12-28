@@ -231,7 +231,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsNotNull(report.Cable);
             AssertContinuous(report.Cable, "starter");
             Assert.IsTrue(report.Has("cable"));
-            Assert.AreEqual(2 * 640 + 2 * Math.PI * 2.5, report.Cable.LengthMeters, 15, "about twice the 640 m line plus two half turns");
+            Assert.AreEqual(2 * 641 + 2 * Math.PI * 2.5, report.Cable.LengthMeters, 15, "about twice the 641 m line plus two half turns");
 
             var spur = LiftPlacementCheck.Check(LiftProfileTests.RidgeLower, LiftProfileTests.RidgeUpper, q, Starter.ToMask(), Starter);
             Assert.IsNotNull(spur.Cable);

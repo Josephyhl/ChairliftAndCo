@@ -16,6 +16,7 @@ namespace ChairliftCo.Runtime.Construction
         readonly List<Color> _colors = new List<Color>();
         readonly List<Vector2> _thin = new List<Vector2>();
         readonly List<int> _triangles = new List<int>();
+        readonly List<Vector2> _feet = new List<Vector2>();
 
         /// <summary>Applied to everything added from now on (rotation, position and uniform scale).</summary>
         public Matrix4x4 Transform { get; set; } = Matrix4x4.identity;
@@ -28,9 +29,20 @@ namespace ChairliftCo.Runtime.Construction
 
         public int TriangleCount => _triangles.Count / 3;
 
+        /// <summary>
+        /// Where the thing being added touches the ground (X, Z), so it can be moved up or down as one piece; null for
+        /// snow and the like, whose every point follows the ground under it. See <see cref="Feet"/>.
+        /// </summary>
+        public Vector2? Foot { get; set; }
+
+        /// <summary>For every vertex, the place on the ground that carries it.</summary>
+        public Vector2[] Feet() => _feet.ToArray();
+
         int Vertex(Vector3 p, Vector3 n, Color c, float radius = 0f)
         {
-            _vertices.Add(Transform.MultiplyPoint3x4(p));
+            var at = Transform.MultiplyPoint3x4(p);
+            _vertices.Add(at);
+            _feet.Add(Foot ?? new Vector2(at.x, at.z));
             _normals.Add(Transform.MultiplyVector(n).normalized);
             _colors.Add(c);
             _thin.Add(radius > 0f && MinPixels > 0f ? new Vector2(radius * Transform.lossyScale.x, MinPixels) : Vector2.zero);
@@ -47,12 +59,67 @@ namespace ChairliftCo.Runtime.Construction
             _triangles.Add(outward ? c : b);
         }
 
+        /// <summary>A triangle in the order given, whatever its normals say.</summary>
+        void Fixed(int a, int b, int c)
+        {
+            if (Vector3.Cross(_vertices[b] - _vertices[a], _vertices[c] - _vertices[a]).sqrMagnitude < 1e-14f) return;
+            _triangles.Add(a);
+            _triangles.Add(b);
+            _triangles.Add(c);
+        }
+
         /// <summary>A flat polygon (convex, in order) facing <paramref name="normal"/>.</summary>
         public void Face(Vector3 normal, Color color, params Vector3[] points)
         {
             int first = _vertices.Count;
             foreach (var p in points) Vertex(p, normal, color);
             for (int i = 2; i < points.Length; i++) Triangle(first, first + i - 1, first + i);
+        }
+
+        /// <summary>A flat polygon (convex, in order) with a color at each corner, blending across it.</summary>
+        public void Face(Vector3 normal, Color[] colors, params Vector3[] points)
+        {
+            int first = _vertices.Count;
+            for (int i = 0; i < points.Length; i++) Vertex(points[i], normal, colors[i]);
+            for (int i = 2; i < points.Length; i++) Triangle(first, first + i - 1, first + i);
+        }
+
+        /// <summary>A shape made elsewhere: three numbers per vertex for place, normal and color.</summary>
+        public void Shape(float[] positions, float[] normals, float[] colors, int[] triangles)
+        {
+            int first = _vertices.Count;
+            for (int k = 0; k + 2 < positions.Length; k += 3)
+                Vertex(new Vector3(positions[k], positions[k + 1], positions[k + 2]), new Vector3(normals[k], normals[k + 1], normals[k + 2]), new Color(colors[k], colors[k + 1], colors[k + 2]));
+            for (int t = 0; t + 2 < triangles.Length; t += 3) Triangle(first + triangles[t], first + triangles[t + 1], first + triangles[t + 2]);
+        }
+
+        /// <summary>A smooth skin over a grid of points, seen from the side <paramref name="up"/> points to, with a color at each point.</summary>
+        public void Sheet(Vector3[,] points, System.Func<int, int, Color> color, Vector3 up)
+        {
+            // The whole skin faces one way: steep or folded parts would otherwise turn over one by one and leave holes.
+            int rows = points.GetLength(0), columns = points.GetLength(1), first = _vertices.Count;
+            float facing = 0f;
+            for (int r = 0; r + 1 < rows; r++)
+            for (int c = 0; c + 1 < columns; c++)
+                facing += Vector3.Dot(Vector3.Cross(points[r + 1, c + 1] - points[r, c], points[r, c + 1] - points[r + 1, c]), up);
+            float side = facing < 0f ? -1f : 1f;
+
+            for (int r = 0; r < rows; r++)
+            for (int c = 0; c < columns; c++)
+            {
+                var along = points[Mathf.Min(r + 1, rows - 1), c] - points[Mathf.Max(r - 1, 0), c];
+                var across = points[r, Mathf.Min(c + 1, columns - 1)] - points[r, Mathf.Max(c - 1, 0)];
+                var normal = side * Vector3.Cross(along, across);
+                Vertex(points[r, c], normal.sqrMagnitude > 1e-12f ? normal.normalized : up, color(r, c));
+            }
+
+            for (int r = 0; r + 1 < rows; r++)
+            for (int c = 0; c + 1 < columns; c++)
+            {
+                int v = first + r * columns + c, x = v + columns, y = v + 1, z = v + columns + 1;
+                Fixed(v, side > 0f ? x : y, side > 0f ? y : x);
+                Fixed(y, side > 0f ? x : z, side > 0f ? z : x);
+            }
         }
 
         /// <summary>A box; with <paramref name="bevel"/> its edges and corners are cut so they catch the light.</summary>

@@ -71,8 +71,9 @@ namespace ChairliftCo.Tests.EditMode
             double clearance = new BaseSiteSettings().ClearanceMeters;
             var map = new MapRect(0, 0, Frame.SizeMeters, Frame.SizeMeters);
 
-            Assert.IsTrue(map.Contains(site.Pad.Inflate(new BaseSiteSettings().MinBlendMeters)), $"{label}: pad and narrowest ring inside the map");
-            Assert.IsTrue(site.Pad.Inflate(-clearance + 1e-9).Contains(footprint), $"{label}: {footprint} inside {site.Pad} with clearance");
+            var ground = footprint == site.ParkingLot ? site.LowerGround : site.Pad;
+            Assert.IsTrue(map.Contains(ground.Inflate(new BaseSiteSettings().MinBlendMeters)), $"{label}: level ground and narrowest ring inside the map");
+            Assert.IsTrue(ground.Inflate(-clearance + 1e-9).Contains(footprint), $"{label}: {footprint} inside {ground} with clearance");
 
             float level = (float)site.PadElevationMeters;
             foreach (var sample in SamplesUnder(footprint.Inflate(clearance / 2.0)))
@@ -124,7 +125,7 @@ namespace ChairliftCo.Tests.EditMode
                     if (before == after) continue;
 
                     var point = Frame.SampleToMap(Frame.FromIndex(i));
-                    Assert.Less(site.Pad.DistanceTo(point), site.BlendMeters, $"seed {seed}: change outside the blend ring at {point}");
+                    Assert.Less(site.DistanceTo(point), site.BlendMeters, $"seed {seed}: change outside the blend ring at {point}");
                     Assert.That(after, Is.InRange(Math.Min(before, level), Math.Max(before, level)),
                         $"seed {seed}: blended height must lie between natural and pad elevation at {point}");
                 }
@@ -155,6 +156,30 @@ namespace ChairliftCo.Tests.EditMode
 
                 Assert.LessOrEqual(worst, maxStepChange, $"seed {seed}");
             }
+        }
+
+        [Test]
+        public void TheVeryLargeLot_LiesBelowTheRow_BesideTheSquareInFrontOfTheLodge()
+        {
+            foreach (int seed in SampleSeeds())
+            {
+                var site = MountainGenerator.Generate(Frame, new MountainSettings { Seed = seed }).BaseSite;
+                var lot = site.ParkingLot;
+                Assert.AreEqual(180.0, lot.WidthEast, $"seed {seed}");
+                Assert.AreEqual(80.0, lot.DepthNorth, $"seed {seed}");
+                Assert.AreEqual(8.0, site.Lodge.MinEast - lot.MaxEast, 1e-9, $"seed {seed}: right beside the lodge");
+                Assert.AreEqual(28.0, site.Lodge.MaxNorth - lot.MaxNorth, 1e-9, $"seed {seed}: the snow above it stays free for skiers");
+                Assert.Less(lot.Center.North, site.Lodge.MinNorth, $"seed {seed}: its gate opens onto the ground in front of the lodge");
+                Assert.IsTrue(site.Pad.Overlaps(site.LowerGround), $"seed {seed}: one level ground");
+                Assert.IsFalse(lot.Overlaps(site.Lodge) || lot.Overlaps(site.LowerStation), $"seed {seed}");
+                var square = new MapRect(lot.MaxEast, site.LowerGround.MinNorth, site.LowerGround.MaxEast, site.Lodge.MinNorth);
+                Assert.GreaterOrEqual(Math.Min(square.WidthEast, square.DepthNorth), 60.0, $"seed {seed}: room for the other buildings");
+                Assert.LessOrEqual(site.BlendMeters, 110.0, $"seed {seed}: at most about 7 m of cut or fill");
+                Assert.AreEqual(0.0, site.DistanceTo(lot.Center));
+                Assert.AreEqual(0.0, site.DistanceTo(site.Lodge.Center));
+            }
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => MountainGenerator.Generate(Frame, new MountainSettings { Base = new BaseSiteSettings { LotDropMeters = 60 } }));
         }
 
         [Test]

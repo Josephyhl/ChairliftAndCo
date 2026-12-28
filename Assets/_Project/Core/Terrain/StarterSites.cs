@@ -37,13 +37,16 @@ namespace ChairliftCo.Core.Terrain
     }
 
     /// <summary>
-    /// Land reserved for the inherited starter assets: the base pad (lodge, lower station, lot), the
+    /// Land reserved for the inherited starter assets: the base pad (lodge, lower station), the
     /// starter double chair's lift line running straight north (uphill) from the lower station, and its top
     /// station. Planned from the base site alone, so the same mountain always gives the same sites.
     /// </summary>
     public sealed class StarterSites
     {
         public const string BasePadZone = "Base pad";
+
+        /// <summary>The level ground below the pad (parking lot and square): kept clear of trees, open to building.</summary>
+        public const string BaseGroundZone = "Level ground by the lodge";
         public const string LiftLineZone = "Starter lift line";
         public const string TopStationZone = "Starter top station";
 
@@ -95,13 +98,14 @@ namespace ChairliftCo.Core.Terrain
             return new StarterSites(mountain.BaseSite, bottom, top, station, site, query.HeightAt(top), settings);
         }
 
-        /// <summary>The protected zones: base pad, lift line and top station site.</summary>
+        /// <summary>The protected zones (base pad, lift line, top station site) and the cleared level ground below the pad.</summary>
         public ExclusionMask ToMask()
         {
             var s = Settings;
             return new ExclusionMask(new[]
             {
                 ExclusionZone.Rect(BasePadZone, ExclusionKind.Protected, Base.Pad, s.PadFeatherMeters),
+                ExclusionZone.Rect(BaseGroundZone, ExclusionKind.Clearing, Base.LowerGround, s.PadFeatherMeters),
                 ExclusionZone.Corridor(LiftLineZone, ExclusionKind.Protected, LiftBottom, LiftTop, s.LiftLineWidthMeters, s.LiftLineFeatherMeters),
                 ExclusionZone.Rect(TopStationZone, ExclusionKind.Protected, TopSite, s.TopFeatherMeters),
             });

@@ -19,7 +19,8 @@ namespace ChairliftCo.Runtime.Construction
     /// the way from the approach to the base with its distance, height difference and whether the entrance faces it.
     /// Step 7.2: every candidate is checked (<see cref="FacilityPlacementCheck"/>) against the ground, the placed facilities,
     /// built lifts and trails and protected land; one with an error is drawn red, its reasons are listed and a click is refused.
-    /// Placed footprints stay drawn when the tool is off; they are cleared when the terrain is rebuilt.
+    /// A placed facility stands there as a finished building (<see cref="FacilityModels"/>, D75); its outline is drawn only while the
+    /// tool is on. All are cleared when the terrain is rebuilt.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class FacilityPlacementTool : MonoBehaviour
@@ -44,7 +45,8 @@ namespace ChairliftCo.Runtime.Construction
         TerrainQuery _planQuery;
         ForestView _forest;
         FacilityFootprintView _view;
-        Material _ownMaterial;
+        FacilityModels _models;
+        Material _ownMaterial, _ownBuildingMaterial;
 
         readonly FacilityPlacementSettings _settings = new FacilityPlacementSettings();
         FacilityPlacementReport _report;
@@ -72,13 +74,19 @@ namespace ChairliftCo.Runtime.Construction
 
         public FacilityFootprintView View => _view;
 
+        /// <summary>The buildings on the placed footprints and under the pointer (D75); null before any was shown.</summary>
+        public FacilityModels Models => _models;
+
         /// <summary>The footprint the next click would place: the draft at the pointer while the tool is active and the pointer is on the terrain.</summary>
-        public FacilityFootprint? Candidate => IsActive && _hover.Pick.IsValid ? Draft.At(_hover.Pick.Point) : (FacilityFootprint?)null;
+        public FacilityFootprint? Candidate => IsActive && _hover.Pick.IsValid ? Draft.At(_hover.Pick.Point, ReservedBase) : (FacilityFootprint?)null;
 
         /// <summary>Whether the candidate may be placed: checked with no errors (Step 7.2).</summary>
         public bool CandidateFits => Report is FacilityPlacementReport r && !r.HasErrors;
 
         public FacilityPlacementSettings Settings => _settings;
+
+        /// <summary>The map's reserved base; null without one.</summary>
+        BaseSite ReservedBase => _forest != null ? _forest.StarterSites?.Base : null;
 
         /// <summary>Where guests come from: the base pad's center, if the terrain has starter sites.</summary>
         public MapPoint? BaseTarget
@@ -196,6 +204,7 @@ namespace ChairliftCo.Runtime.Construction
             IsActive = false;
             if (picking != null && _pickingWasEnabled) picking.enabled = true;
             _view?.ShowCandidate(null, false, null, _query, ActiveCamera);
+            _models?.ShowCandidate(null, false, _query);
         }
 
         /// <summary>Picks the next (or previous) facility.</summary>
@@ -242,7 +251,7 @@ namespace ChairliftCo.Runtime.Construction
                 return null;
             }
 
-            var footprint = Draft.At(center);
+            var footprint = Draft.At(center, ReservedBase);
             var report = Check(footprint);
             if (report.HasErrors)
             {
@@ -272,7 +281,7 @@ namespace ChairliftCo.Runtime.Construction
             if (query != null) _planQuery = query;
         }
 
-        /// <summary>Draws the placed footprints and, while active, the candidate.</summary>
+        /// <summary>Draws the buildings on the placed footprints and, while active, the outlines and the candidate.</summary>
         public void UpdateVisuals()
         {
             if (!enabled || !gameObject.activeInHierarchy) return;
@@ -287,20 +296,48 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             var camera = ActiveCamera;
-            _view.ShowPlaced(Plan.Sites, query, camera);
+            _view.ShowPlaced(IsActive ? Plan.Sites : null, query, camera); // finished buildings need no outline
             var candidate = Candidate;
             _view.ShowCandidate(candidate, CandidateFits, candidate.HasValue ? Access : null, query, camera);
+            if (query == null || BuildingMaterial == null) return;
+            _models ??= new FacilityModels(transform, BuildingMaterial, terrain, terrain.GetComponent<ForestView>());
+            _models.ShowPlaced(Plan.Sites, query);
+            _models.ShowCandidate(candidate, CandidateFits, query);
+            _models.Animate(Time.timeAsDouble);
         }
 
         public void DestroyVisuals()
         {
             _view?.Destroy();
             _view = null;
-            if (_ownMaterial != null)
+            _models?.Destroy();
+            _models = null;
+            Release(ref _ownMaterial);
+            Release(ref _ownBuildingMaterial);
+        }
+
+        static void Release(ref Material material)
+        {
+            if (material == null) return;
+            if (Application.isPlaying) Destroy(material);
+            else DestroyImmediate(material);
+            material = null;
+        }
+
+        /// <summary>What buildings are drawn with: the trees' vertex-color material, or one made for them.</summary>
+        Material BuildingMaterial
+        {
+            get
             {
-                if (Application.isPlaying) Destroy(_ownMaterial);
-                else DestroyImmediate(_ownMaterial);
-                _ownMaterial = null;
+                var forest = terrain != null ? terrain.GetComponent<ForestView>() : null;
+                if (forest != null && forest.Material != null) return forest.Material;
+                if (_ownBuildingMaterial == null)
+                {
+                    var shader = Shader.Find(ConiferMeshFactory.ShaderName);
+                    if (shader != null) _ownBuildingMaterial = new Material(shader) { name = "Facility buildings (runtime)", hideFlags = HideFlags.DontSave };
+                }
+
+                return _ownBuildingMaterial;
             }
         }
 
@@ -337,8 +374,9 @@ namespace ChairliftCo.Runtime.Construction
         {
             if (!IsActive) return "";
             var s = Draft.Spec;
+            double facing = Candidate?.FacingDegrees ?? Draft.FacingDegrees;
             return string.Format(CultureInfo.InvariantCulture, "Kind      {0} {1:0} × {2:0} m · entrance {3:0} m · {4} · facing {5} ({6:0}°)",
-                s.Name, s.WidthMeters, s.DepthMeters, s.EntranceWidthMeters, s.Services, FacilityFootprint.Compass(Draft.FacingDegrees), Draft.FacingDegrees);
+                s.Name, s.WidthMeters, s.DepthMeters, s.EntranceWidthMeters, s.Services, FacilityFootprint.Compass(facing), facing);
         }
 
         /// <summary>"Access    entrance … · Base 140 m away, …"; empty without a candidate.</summary>
@@ -394,7 +432,7 @@ namespace ChairliftCo.Runtime.Construction
                 sb.Append(site.Name);
             }
 
-            sb.AppendFormat(CultureInfo.InvariantCulture, " ({0} footprint{1}; nothing built yet)", Plan.Count, Plan.Count == 1 ? "" : "s");
+            sb.AppendFormat(CultureInfo.InvariantCulture, " ({0} {1})", Plan.Count, Plan.Count == 1 ? "facility" : "facilities");
             return sb.ToString();
         }
     }

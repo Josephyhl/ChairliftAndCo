@@ -58,7 +58,8 @@ namespace ChairliftCo.Core.Buildings
 
     /// <summary>
     /// The facilities that can be placed (Step 7.1), in the order [C] cycles through them. The lodge and the parking lot keep
-    /// the sizes reserved on the base pad (Step 1.5: 32 × 20 m and 60 × 40 m); the others are provisional defaults.
+    /// the sizes reserved at the base (Step 1.5: 32 × 20 m; the lot 180 × 80 m, its gate in the
+    /// short side toward the lodge, since the owner asked for a very large one there, A12); the others are provisional defaults.
     /// </summary>
     public static class FacilityCatalog
     {
@@ -68,7 +69,7 @@ namespace ChairliftCo.Core.Buildings
             new FacilitySpec(FacilityKind.TicketOffice, "Ticket office", 8.0, 6.0, 3.0, 6.0, "ticket windows"),
             new FacilitySpec(FacilityKind.RentalShop, "Rental shop", 16.0, 12.0, 4.0, 6.0, "rental counter and racks"),
             new FacilitySpec(FacilityKind.Restaurant, "Restaurant", 24.0, 16.0, 4.0, 8.0, "kitchen · dining room"),
-            new FacilitySpec(FacilityKind.ParkingLot, "Parking lot", 60.0, 40.0, 8.0, 6.0, "car spaces; guests walk out through the gate"),
+            new FacilitySpec(FacilityKind.ParkingLot, "Parking lot", 80.0, 180.0, 12.0, 6.0, "car spaces; guests walk out through the gate"),
         };
 
         public static IReadOnlyList<FacilitySpec> All => Specs;

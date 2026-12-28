@@ -19,6 +19,10 @@ Planned for what is left (safety nets, lift signs, tracks that build up with tra
 gondola, each model's place on the mountain, and a picker with a picture of every model — **Verified** (batch; look approved
 by the owner from pictures, not yet looked at in the editor; see PROGRESS.md).
 
+**Facility buildings (owner, 2026-12-27, A12, D75), outside the numbered steps:** modeled buildings for the five
+facilities of 7.1 and a very large parking lot (180 × 80 m, 400 places) at the base — **Verified** (batch; the look
+was shown to the owner in pictures before committing; not yet looked at in the editor; see PROGRESS.md). What the buildings do stays with 7.3–7.7.
+
 ## M0 · Project foundation
 
 Milestone status: **Verified** (gate checked 2026-12-25, see PROGRESS.md) · estimate 2–4 h

@@ -43,14 +43,16 @@ the terrain is hand-modeled to these figures.
 
 ## Terrain (`Core/Terrain/DemoMountain.cs`)
 
-- `DemoMountain.Generate()`: 2 km map at 4 m, generator version 1, `IsDemo` true; about 0.2 s.
+- `DemoMountain.Generate()`: 2 km map at 4 m, generator version 2 (level ground for the very large
+  parking lot below the base pad, D75), `IsDemo` true; about 0.2 s.
 - A curved crest from the west shoulder over the summit (map 776, 1636) down to the east, with an
   inverted-L skiable face to the south: steep upper headwalls, a mid-mountain bench, a second steeper band,
   then a long gentle runout to a wide base. Behind the crest the ground falls away to the north; a valley
   on the west and a backdrop hill in the north-west frame the view.
 - Elevations are scaled so the base pad is exactly 320.0 m and the summit exactly 629.7 m. The base pad,
   lodge, lower station and parking use the same leveling as the seeded map (`MountainGenerator.LevelPad`),
-  with the starter lift's lower station at map east 1,240 m.
+  with the starter lift's lower station at map east 1,240 m. The parking lot's place, 180 × 80 m, is at map east
+  1,004–1,184 m, north 304–384 m, just below the pad; no lift or run of the plan touches it.
 - Slope of the land above the base: 37 % gentle, 51 % moderate, 12 % steep, 0.3 % extreme.
 - Only IEEE-exact operations (no sine or exponent), so the map is identical on every runtime; checked by
   `DemoResortTests`.
@@ -112,7 +114,7 @@ From the base: walk to Lift 4, ski Express Link to the Summit Express, and on al
 Ridge Quad. Back: Lodge Link to Lift 4, then walk.
 
 Totals: 14,326 m of trails; 8 blue, 10 green (7 runs, 3 connectors), 6 black, no double black. Construction
-worth $690,577 (sandbox money; the starter double alone is $48,879).
+worth $690,377 (sandbox money; the starter double alone is $48,669).
 
 ## Differences from the reference
 

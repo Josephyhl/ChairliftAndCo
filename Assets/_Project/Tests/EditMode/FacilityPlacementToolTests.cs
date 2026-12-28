@@ -284,6 +284,8 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsTrue(_tool.CandidateFits, string.Join("; ", _tool.Report.Issues));
             Assert.Greater(_tool.View.CandidateOutline.positionCount, lodgePoints);
             Assert.AreEqual(FacilityFootprintView.ParkingColor.b, _tool.View.CandidateColor.b, 1e-4);
+            Assert.AreEqual(lot, _tool.Candidate.Value.Center, "over its reserved place it takes exactly that place");
+            StringAssert.Contains("facing E (90°)", _tool.KindLine());
         }
 
         // Placing
@@ -308,7 +310,7 @@ namespace ChairliftCo.Tests.EditMode
             Click(east);
             Assert.AreEqual(new[] { "Lodge 1", "Restaurant 1" }, _tool.Plan.Sites.Select(s => s.Name).ToArray());
             Assert.AreEqual(90.0, _tool.Plan.Sites[1].Footprint.FacingDegrees);
-            Assert.AreEqual("Placed    Lodge 1, Restaurant 1 (2 footprints; nothing built yet)", _tool.PlacedLine());
+            Assert.AreEqual("Placed    Lodge 1, Restaurant 1 (2 facilities)", _tool.PlacedLine());
 
             Key(undo: true);
             Assert.AreEqual(1, _tool.Plan.Count);
@@ -320,7 +322,9 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsTrue(_picking.enabled);
             _tool.UpdateVisuals();
             Assert.IsFalse(_tool.View.CandidateShown, "no candidate once the tool is off");
-            Assert.AreEqual(1, _tool.View.PlacedShown, "placed footprints stay drawn");
+            Assert.AreEqual(0, _tool.View.PlacedShown, "no outlines once the tool is off");
+            Assert.AreEqual(1, _tool.Models.PlacedCount, "the building stays");
+            Assert.IsNull(_tool.Models.Candidate);
             Assert.AreEqual("Facility  mode off  [B] · 1 footprint placed", _tool.StatusLine());
         }
 

@@ -25,6 +25,7 @@ commit).
 | A9 | Fine polish of mountain, runs and lifts, and a natural join between run and mountain | 2026-12-27 | Done | Art pass 2 (D71), approved by the owner from pictures; what is left of A6–A8 stays there |
 | A10 | The edges of the runs: not the outlined, ragged edge of art pass 2 | 2026-12-27 | Done | Soft blend without an outline, approved by the owner from pictures |
 | A11 | A gondola and a six-seat express, and a profile picture of every lift to choose from | 2026-12-27 | Done | Built (D73), approved by the owner from pictures |
+| A12 | Buildings for the five facilities, in the game's style but finer; a very large parking lot by the base lodge | 2026-12-27 | Built | Built (D75), committed on the owner's word after seeing the pictures |
 
 ## A1 · Overall style
 
@@ -195,3 +196,29 @@ commit).
 - Profile pictures: one per model, all from the same angle, rendered from the real models. They stand on cards along the
   bottom of the screen while the lift tool is on, with the place, figures and price; a click chooses.
 - Owner, 2026-12-27, on the pictures: "可以没问题！". The final look of the cards comes with the interface (M11).
+
+## A12 · Buildings for the facilities — Built
+
+> 五种建筑
+> * 雪具大厅 32×20 m（售票、租板、厨房、餐厅都在里面），大小跟基地上预留的一样。
+> * 售票处 8×6 m，租赁店 16×12 m，餐厅 24×16 m。
+> * 停车场 60×40 m，也是基地预留的大小。
+> * 每种都有一个入口，在正面中间，门前有一块空地。
+>
+> 这是刚刚7.1的内容， 我需要你对 这几个楼 进行建模 和优化， 保持 跟整体游戏一样的美术风格， 并且同时 精美一些 不要过分粗糙
+
+> 停车场要那种非常大型的
+
+> 在山底 base lodge 附近建造的
+
+- What it means here: every facility of Step 7.1 becomes a real building in the style of the lifts and trees (small, bright,
+  vertex-colored, original), with enough detail to hold up close; each keeps its footprint, its one entrance in the middle
+  of the front and the open ground before it. The lot becomes very large, at the foot of the mountain beside the base lodge.
+- Delivered (D75): the lodge, a timber hall with a glazed gable between two log wings and a terrace; a yellow ticket
+  kiosk; a violet rental barn with skis in its windows; a restaurant chalet with a balcony and a winter garden; smoke from
+  the chimneys, lit windows, snow lying thick on every roof. One color per kind, so each is known from afar.
+- The lot: 180 × 80 m with 400 places (the first plan was 60 × 40 m), six times the area. Four lanes A–D, a walkway down the
+  middle to a timber gate that opens toward the lodge, a coach stop, snowbanks, light masts and a snowplow. The level ground
+  at the base was widened downhill for it.
+- Owner, 2026-12-27, shown the pictures: "提交吧".
+- Still open: cars and coaches come and go with Step 7.7; guests walking in and out with 7.3–7.6.

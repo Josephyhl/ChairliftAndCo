@@ -160,29 +160,33 @@ reference; every model, palette and interface stays original (design doc §1). R
   push relief below zero (no clamping kink). The relief is then rescaled as before, so minimum, peak,
   summit and ridge layout are unchanged. The noise key is drawn after the layout, so amplitude 0
   gives exactly the landforms-only field.
-- Base pad (Step 1.5, `BaseSite`, `BaseSiteSettings`, `Core/Spatial/MapRect`): one row of footprints
-  along the pad's north (uphill) edge, east to west: lower station 16 × 12 m, lodge 32 × 20 m, parking
-  lot 60 × 40 m, 8 m clearance between them and to the pad edge (pad 140 × 56 m). The station is centered
+- Base pad (Step 1.5, `BaseSite`, `BaseSiteSettings`, `Core/Spatial/MapRect`): along the pad's north (uphill)
+  edge, east to west: lower station 16 × 12 m, lodge 32 × 20 m and 60 × 40 m of free ground (where the first,
+  smaller lot was planned), 8 m clearance between them and to the pad edge (pad 140 × 56 m). The station is centered
   on the foot of the valley nearest the summit's east position (shifted only if the pad would leave the
-  map); the pad's north edge sits at 400 m north, where the mountain starts rising. Every sample in the
-  pad is set to the natural height at its center (427.4 m on the default apron); a smoothstep ring of
-  max(24 m, 1.5 × cut/fill ÷ 0.10) = 45 m blends back to natural terrain, staying between natural and
-  pad height. Cut/fill ≤ 3 m; the embankment on the apron side reaches about 26 % grade (15°), outside
-  the footprints. Applied after scaling, so it never touches the peak or detail.
+  map); the pad's north edge sits at 400 m north, where the mountain starts rising.
+- Ground for the very large lot (generator v5, D75, owner A12): `BaseSite.LowerGround`, level with the pad, starts 28 m
+  below the pad's north edge and runs west: 260 × 96 m with the lot's place, 180 × 80 m, at its west end and an open
+  square between its gate and the lodge. The pad itself, the lodge's and the station's places are where they were, so
+  "the base" that guests walk to and from is unchanged. `BaseSite.DistanceTo(point)` measures to either area.
+- Every sample in both areas is set to one height, the natural height at the middle of the whole (423.9 m on the default
+  seed; the demo map keeps the height at the pad's own center, 320.0 m); a smoothstep ring of
+  max(24 m, 1.5 × cut/fill ÷ 0.10) = 101 m (demo 64 m) blends back to natural terrain, staying between natural and
+  pad height. Cut/fill ≤ 6.7 m over 60 seeds. Applied after scaling, so it never touches the peak or detail.
 - Default seed 20261225: 3 ridges, 400.0–965.2 m, summit at map (964, 1,766) m, apron grade ≤ 10.7 %,
-  slope (8 m window) p50 17° / p90 30° / max 40°; detail changes samples by at most 13 m. Pad unchanged
-  from version 3 (427.4 m).
+  slope (8 m window) p50 17° / p90 30° / max 40°; detail changes samples by at most 13 m. The pad stands
+  at 423.9 m since version 5 (427.4 m before).
 - Determinism: own SplitMix64 generator (not `System.Random`, whose algorithm is not guaranteed across
   runtimes); the generator uses only +, −, ×, ÷ and `Math.Sqrt` (IEEE exact) — no `Sin`/`Exp`/`Pow`.
   `HeightField.ComputeChecksum()` (FNV-1a 64 over the float bits) identifies a result; the default
-  seed's version 4 checksums (full `0x86E07B20962CA2A3`, base off `0x7B3F6BD74BC7A3AF`, detail and base
-  off `0x395DB8E5248426A3`) were computed with .NET 10 and are reproduced in Unity (Mono). Earlier
+  seed's version 5 checksums (full `0xE6472A30498C5029`, base off `0x7B3F6BD74BC7A3AF` and detail and base
+  off `0x395DB8E5248426A3`, both as in version 4) were computed with .NET 10 and are reproduced in Unity (Mono). Earlier
   versions' terrain is not reproducible from the current code (the layout changed).
 - `TerrainView` holds a serialized `seed` (default 20261225) and calls `Generate()` on `Start`; its
   `preset` (`TerrainPreset.Seeded` by default, or `DemoResort`) picks the seeded generator or the demo map.
 - `GeneratedMountain` also stores the `GeneratorVersion` that made it and `IsDemo`. The base-pad leveling
-  is shared as `MountainGenerator.LevelPad(frame, settings, field, stationEast, northEdge)` (moved out of
-  `ReserveBase` unchanged, so the seeded checksums stay the same).
+  is shared as `MountainGenerator.LevelPad(frame, settings, field, stationEast, northEdge, reference)`; `reference` picks
+  the point whose natural height the level ground takes.
 
 ### Downhill corridors (`Core/Terrain/DownhillCorridor.cs`)
 - `DownhillCorridor.FindShortest(field, slopes, start, goal, capDegrees, maxClimbMeters = 0.5)`: Dijkstra
@@ -191,7 +195,7 @@ reference; every model, palette and interface stays original (design doc §1). R
   drop, steepest degrees, share per band) or null.
 - `FindGentlest(...)`: bisects the cap (to 0.1°) for the lowest cap at which a route exists.
 - Used with the 30 m trail window from the summit sample to the lower station's center sample to check
-  the M1 gate. Default seed: steepest 26.4°, 2,259 m long, 537 m drop, average grade 23.8 %, no
+  the M1 gate. Default seed: steepest 26.4°, 2,259 m long, 540 m drop, average grade 23.9 % (v5), no
   double-diamond samples; seeds 1–10 are tested under 30° (preview over 63 seeds: worst 28.6°).
 - It is a feasibility check, not trail design: trails, widths and grooming come in M5.
 
@@ -565,8 +569,9 @@ reference; every model, palette and interface stays original (design doc §1). R
 - Reproducible bit for bit: `RandomStreams.Forest`, grades instead of degrees, terrain height
   interpolation and value noise only (+, −, ×, ÷, sqrt). Every cell draws the same 7 random values kept or
   not, so thinning keeps a subset of the same trees and a local terrain change only moves nearby trees.
-  `ForestLayout.Version` = 3 (clumped groves for the ski-area look, D53); default seed: 19,310 trees,
-  checksum `0x2C439274DE3B5091` (recorded in Unity); with starter sites 19,066 (`0x676388BF28F91A2D`).
+  `ForestLayout.Version` = 3 (clumped groves for the ski-area look, D53); default seed on terrain v5: 19,310 trees,
+  checksum `0x21B64FDEEF7E5F37`; with starter sites 18,844 (`0x2047D94300E3A9F4`). On terrain v4:
+  `0x2C439274DE3B5091`; with starter sites 19,066 (`0x676388BF28F91A2D`).
   Version 2 (M2 gate, D28): 17,968 trees, `0x25E0329443FCC9AA` (.NET 10 = Unity). Version 1 (Step 2.4):
   7,813 trees, `0x8E576B25103B2FD8`.
 - `ForestView` (on the bootstrap `Terrain` object, added by setup with `Materials/Conifer.mat`,
@@ -594,9 +599,10 @@ reference; every model, palette and interface stays original (design doc §1). R
   cell are unchanged, so a mask only removes trees (unmasked forest and its golden value unchanged), and
   trees beyond every zone's clearance + feather are exactly the unmasked ones.
 - `StarterSites.Plan(mountain)` (provisional defaults in `StarterSiteSettings`): the base pad (feather
-  12 m); the starter double chair's lift line, 20 m wide, straight north from the lower station center
+  12 m); the level ground below it for the lot (`BaseGroundZone`, a clearing: free of trees, but runs, lifts and
+  buildings may use it); the starter double chair's lift line, 20 m wide, straight north from the lower station center
   for 600 m (feather 6 m); the top station footprint 16 × 12 m with 8 m clearance (feather 10 m). Default
-  seed: top at map (1,188, 986) m, 648.9 m, rise 222 m (seeds 1–10: 145–197 m). The top site is not
+  seed: top at map (1,188, 986) m, 648.9 m, rise 225 m (seeds 1–10: 145–197 m). The top site is not
   levelled — that is construction (M4). The exact starter lift and runs come with Step 8.2.
 - `ForestView` builds the mask from the starter sites (when the terrain came from the generator and
   `protectStarterSites` is on) plus `AddClearing` / `RemoveClearing` zones, which survive terrain rebuilds.
@@ -993,8 +999,8 @@ reference; every model, palette and interface stays original (design doc §1). R
 
 ### Facility footprints (Step 7.1: `Core/Buildings`, `Core/Spatial/OrientedRect.cs`, `Runtime/Construction/FacilityPlacementTool.cs`, `FacilityFootprintView.cs`)
 - `FacilityCatalog` (Core): the facilities in the order [C] cycles through them, each a `FacilitySpec` (width along the
-  entrance side × depth, entrance width, approach depth, services in words). The lodge and the lot keep the base pad's
-  reserved sizes (Step 1.5); the others are provisional defaults:
+  entrance side × depth, entrance width, approach depth, services in words). The lodge and the lot have the sizes
+  reserved at the base (Step 1.5; the lot very large since D75); the others are provisional defaults:
 
   | Facility | Footprint | Entrance | Approach | Services |
   |---|---|---|---|---|
@@ -1002,7 +1008,7 @@ reference; every model, palette and interface stays original (design doc §1). R
   | Ticket office | 8 × 6 m | 3 m | 6 m | ticket windows |
   | Rental shop | 16 × 12 m | 4 m | 6 m | rental counter and racks |
   | Restaurant | 24 × 16 m | 4 m | 8 m | kitchen · dining room |
-  | Parking lot | 60 × 40 m | 8 m | 6 m | car spaces; guests walk out through the gate |
+  | Parking lot | 80 × 180 m | 12 m | 6 m | car spaces (400); guests walk out through the gate |
 
 - `FacilityFootprint`: spec, center and facing — the compass bearing the entrance looks along (0° north, 90° east),
   normalized to [0, 360). `Body` is an `OrientedRect` (depth along the facing, width across); the entrance is the middle
@@ -1012,7 +1018,9 @@ reference; every model, palette and interface stays original (design doc §1). R
   rectangle: corners, containment, distance, inside-map and overlap by separating axes (touching is not overlap).
 - `FacilityPlan`: the placed footprints (`FacilitySite`: id, name, footprint) in placing order. Ids are never reused;
   names count each kind ("Lodge 1", "Lodge 2") and are not reused either. `FacilityDraft`: the kind and facing the
-  next click places, kept between placements; starts with the lodge facing south.
+  next click places, kept between placements; starts with the lodge facing south. `At(center, baseSite)` gives the
+  footprint: a parking lot whose center is inside the place reserved for it takes exactly that place, its gate toward the
+  lodge (east), so the player need not line up 180 m by hand.
 - `FacilityAccess.For(footprint, query, target)` → `FacilityAccessReport` for the preview: ground at the entrance
   and at the approach's far end, the approach grade, and the straight way from the approach to the target (the base
   pad's center): meters, height difference, and the angle between the facing and the way to the target (the entrance
@@ -1020,8 +1028,9 @@ reference; every model, palette and interface stays original (design doc §1). R
 - Runtime: `FacilityPlacementTool` on the terrain object beside the trail and lift tools (one construction tool at a
   time; each ends the others and picking pauses while one is on). [B] toggles it ([F] tilts the camera), [C] the next
   facility (Shift+C back), [ and ] turn the footprint 15°, a click places it, Backspace removes the latest, Esc leaves.
-  Since Step 7.2 every candidate is checked (next section); in 7.1 the only refusal was leaving the map. Placed footprints stay drawn when the
-  tool is off and are cleared when the terrain is rebuilt. `FacilityFootprintView` drapes each outline on the ground
+  Since Step 7.2 every candidate is checked (next section); in 7.1 the only refusal was leaving the map. Since D75
+  buildings stand on placed footprints ("Facility buildings" below); the outlines show only while the tool is on, and both
+  are cleared when the terrain is rebuilt. `FacilityFootprintView` drapes each outline on the ground
   in its kind's color (lodge orange, ticket office yellow, rental shop violet, restaurant pink, lot blue-grey), the
   entrance as a bold white bar with an arrow out across the approach, and the approach as a thinner outline; the
   candidate is faint (red when it would leave the map) and draws its way to the base (cyan when the entrance faces the
@@ -1062,7 +1071,39 @@ reference; every model, palette and interface stays original (design doc §1). R
   errors": the candidate is red otherwise, the status line gives the first error ("Restaurant can't go here — it
   overlaps Parking lot 1") and a click is refused with it. The panel adds a ground line ("Ground    320.0–321.2 m
   under it (1.1 m) · on the base pad") and up to six warning and error lines ("✗ …", "! …") under the access line.
-- Trees under a footprint are not an obstacle: building (7.3) clears them as trails and lifts do.
+- Trees under a footprint are not an obstacle: building clears them as trails and lifts do.
+
+### Facility buildings (D75, owner A12: `Runtime/Construction/FacilityModels.cs`, `FacilityMeshes.cs`, `ParkingLotMesh.cs`, `BuildingKit.cs`, `BuildingProps.cs`)
+- `BuildingKit` is what every building is made of: walls faced with field stone, logs, siding, shingles, metal seams or
+  cut blocks, each piece its own beveled tile with its own tone; upright boards with battens; windows, doors, roofs with a
+  soft quilt of snow, icicles and rafters; chimneys, railings, decks, steps; snowbanks and heaps; signs in stroke letters.
+  `BuildingProps` holds what stands around: fir trees (the forest's own model) with lights, parasols, ski racks, tables,
+  lanterns, flags, firewood, ten kinds of cars, coaches and a snowplow. All meshes are built in code with
+  `PropMeshBuilder`, colored by vertex and drawn with the conifer shader; no textures, no imported models.
+- `FacilityMeshes.Create(kind)` gives a building's `Parts`: `Solid` (what shows from afar), `Detail` (small things),
+  `Yard` (what stands on the snow around it, with the place on the ground that carries each point) and where its chimney
+  smokes. Model space: the middle of the footprint on the ground, +Z out through the entrance. Triangles:
+
+  | Facility | Look | Solid + detail + yard |
+  |---|---|---|
+  | Lodge | timber hall with a glazed gable between two log wings, stone base, terrace with red parasols | 77,315 + 21,800 + 14,788 |
+  | Ticket office | yellow kiosk under a steep roof, three windows, ropes to line up | 9,759 + 2,226 + 1,539 |
+  | Rental shop | violet barn, skis in the shop windows and racks | 26,379 + 4,680 + 1,935 |
+  | Restaurant | chalet with a balcony, winter garden, terrace with rose parasols | 54,248 + 23,186 + 7,770 |
+  | Parking lot | plowed asphalt, four lanes A–D, walkway to a timber gate, coach stop, 400 places | 82,605 + 40,928 |
+
+- `FacilityModels` (owned by the placement tool) puts a building on every placed footprint and shows the one under the
+  pointer, tinted red where it cannot stand. Buildings of a kind share their meshes; below 5.5 % of the screen's height a
+  `LODGroup` leaves out detail, yard and smoke. A building stands at the height of its entrance (`LevelOf`), raised if the
+  ground behind rises more than 0.6 m above it; its stone foundation and the boards under its deck go 4.4 m down, so they
+  meet the snow on any site the check allows.
+- On uneven ground `Lay` gives the lot, and the yard of a building, a copy of their own whose points go up or down with
+  the snow (2 m grid; flags, racks and trees move as one piece). Moving the lot's preview costs about 3 ms per new place
+  (Mono, M1 Pro), the others under 0.7 ms.
+- A placed facility packs the snow around it (`GroomedSurfaceMap.SetArea`, "facility <id>") and clears the trees under
+  body and approach; removing it gives both back. Chimney smoke is ten puffs placed by the time alone.
+- Cosmetic only: no colliders, nothing is read by checks or the simulation. The cars in the lot (108, always the same)
+  stand for guests' cars until parking is simulated (Step 7.7).
 
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
@@ -1083,7 +1124,7 @@ reference; every model, palette and interface stays original (design doc §1). R
   Nothing in the scene uses it yet; movement (5.3+) will supply poses.
 
 ### Demo resort (Step 5.6a: `Core/Terrain/DemoMountain.cs`, `Core/Demo`, `Runtime/Demo`; see `docs/DEMO_RESORT.md`)
-- `DemoMountain.Generate()`: a fixed, hand-modeled map (version 1, `IsDemo`) with a real small ski area's
+- `DemoMountain.Generate()`: a fixed, hand-modeled map (version 2, `IsDemo`) with a real small ski area's
   elevations (base pad 320.0 m, summit 629.7 m). Three passes: distance to a crest polyline and an
   inverse-distance crest height (both box-blurred, so oblique crest segments leave no creases); landforms
   from a piecewise pitch profile along the face (headwalls, bench, runout), back slope, apron, west valley
@@ -1242,6 +1283,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D72 | 2026-12-27 | Facility footprints (Step 7.1): a catalog of five facilities (lodge, ticket office, rental shop, restaurant, parking lot) placed by a turned rectangle with one entrance in the middle of its front side and an approach strip in front; facing in 15° steps; the preview shows the way from the approach to the base and whether the entrance faces it; a click records the footprint, refused only off the map | The step asks to preview rotation and access; the design keeps service points separate so a combined lodge and a later restaurant share logic, so each facility is its own kind with services in words for now. One entrance per facility is the least that lets 7.2 reject blocked entries and 7.3 join walking paths; the approach strip gives them the ground to check. Showing the way to the base, not refusing, keeps 7.1 to its boundary: ground, overlap and entrances are 7.2. [B] because [F] already tilts the camera |
 | D73 | 2026-12-27 | Lift models to choose from (owner A11): two presets added, Express six (6 seats, 5.0 m/s, 6 s, 3,600/h) and Gondola (cabins of 8, 6.0 m/s, 10 s, 2,880/h); each preset has a carrier (chair or cabin) and a role (lower mountain, mid-mountain, base to summit) that advises and never refuses; cards with a picture of every model while the lift tool is on; chairs of detachable lifts and guests entering cabins are drawn at walking pace in the stations; the demo's Summit Express is a gondola | The owner set the roles and asked for a picture per model so the player can choose. The simulation stays one even line at one speed: a slower station would change spacing, capacity and every timing test, so slowing down (`LiftDisplayPace`) and walking onto the deck and into the cabin (`CabinBoarding`) only change where things are drawn, and meet the simulation at the load and unload points. Pictures are rendered in the game from the real models, so they cannot go out of date and no image files are stored. The cards are a canvas because IMGUI shows pictures washed out in linear color; it stays owned by the inspection panel until M11. Role as advice, not a rule, keeps the choice the player's. Cabin costs are placeholders like the others (terminals ×3, towers ×1.25) until M8 balances them |
 | D74 | 2026-12-27 | Facility placement check (Step 7.2): one Core check lists every reason a footprint cannot go somewhere — off the map, ground under it varying by more than 4 m, an approach steeper than 15 %, over another facility or its approach, an entrance opening into a facility or a lift terminal, on a lift terminal or within 8 m of its line, on a built trail, on protected land or corridors (the base pad excepted) or the starter lift's reserved station — with warnings above 2 m and 8 %, and for an entrance onto a trail; the tool draws errors red, lists them and refuses the click with the first | The step asks to reject obstructed entries; 7.1 left one entrance and an approach strip per facility for this. Listing every reason, as the lift check does, lets the owner see what to move instead of guessing. Ground is refused rather than graded because nothing grades yet; 4 m is about one storey under a 20–40 m building, and 15 % is a steep ramp for guests in ski boots. 8 m from a lift line is the same reach the lift check uses for lines. Trees do not refuse: building clears them, as trails and lifts do. The base pad is protected from trees and trails, not from the base buildings it was levelled for |
+| D75 | 2026-12-27 | Buildings for the five facilities (owner A12, outside the numbered steps), built in code from one kit like the lifts, shown as soon as a footprint is placed; the parking lot grows from 60 × 40 m to 180 × 80 m with 400 places, on level ground of its own below the base pad (generator v5); a lot placed there takes the reserved place exactly; cars are only for show until 7.7 | The owner asked for modeled buildings in the game's style, finer than placeholders, and for a very large lot at the foot of the mountain by the base lodge. One kit keeps them one family and lets later buildings be added cheaply; a color per kind keeps them apart from afar. The lot could not go on the pad: a larger pad moved its center, which guests walk to and lifts are measured from, and ran into the demo's lifts, so the pad stays and the lot gets ground beside it, a clearing and not protected land, so runs and lifts can still end there. The whole base stands 3.5 m lower on the default seed, because level ground this wide takes the height at its middle. Seats, costs and use of the buildings stay with 7.3–7.7 |
 
 ## Package dependencies
 

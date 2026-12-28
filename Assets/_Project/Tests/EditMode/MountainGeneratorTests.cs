@@ -18,12 +18,12 @@ namespace ChairliftCo.Tests.EditMode
         /// Unity (Mono) shows the output does not depend on the runtime. If the algorithm changes on purpose,
         /// bump <see cref="MountainGenerator.Version"/> and record the new value here.
         /// </summary>
-        const ulong DefaultSeedChecksumV4 = 0x86E07B20962CA2A3UL;
+        const ulong DefaultSeedChecksumV5 = 0xE6472A30498C5029UL;
 
-        /// <summary>Version 4 with the base reservation turned off (landforms + detail).</summary>
+        /// <summary>Since version 4, with the base reservation turned off (landforms + detail).</summary>
         const ulong DefaultSeedChecksumV4BaseOff = 0x7B3F6BD74BC7A3AFUL;
 
-        /// <summary>Version 4 with detail and base turned off (landforms only).</summary>
+        /// <summary>Since version 4, with detail and base turned off (landforms only).</summary>
         const ulong DefaultSeedChecksumV4LandformsOnly = 0x395DB8E5248426A3UL;
 
         static GeneratedMountain Generate(int seed) => MountainGenerator.Generate(Frame, new MountainSettings { Seed = seed });
@@ -86,9 +86,9 @@ namespace ChairliftCo.Tests.EditMode
         {
             var mountain = Generate(MountainSettings.DefaultSeed);
 
-            Assert.AreEqual(4, mountain.GeneratorVersion);
+            Assert.AreEqual(5, mountain.GeneratorVersion);
             Assert.AreEqual(MountainSettings.DefaultSeed, mountain.Seed);
-            Assert.AreEqual(DefaultSeedChecksumV4, mountain.Field.ComputeChecksum(),
+            Assert.AreEqual(DefaultSeedChecksumV5, mountain.Field.ComputeChecksum(),
                 $"Got 0x{mountain.Field.ComputeChecksum():X16}. An intentional change needs a new generator version.");
         }
 
