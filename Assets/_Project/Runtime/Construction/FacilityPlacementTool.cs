@@ -47,6 +47,7 @@ namespace ChairliftCo.Runtime.Construction
         readonly FacilityPlan _plan = new FacilityPlan();
         readonly Restaurants _restaurants = new Restaurants();
         readonly TicketWindows _tickets = new TicketWindows();
+        readonly Rentals _rentals = new Rentals();
         System.Collections.Generic.List<FacilityPath> _paths = new System.Collections.Generic.List<FacilityPath>();
         (int plan, int lifts, TerrainQuery query) _pathsKey = (-1, -1, null);
 
@@ -114,6 +115,16 @@ namespace ChairliftCo.Runtime.Construction
             {
                 _tickets.Sync(Plan);
                 return _tickets;
+            }
+        }
+
+        /// <summary>The rental desks of the built lodges and rental shops and their sets (Step 7.6), kept in step with <see cref="Plan"/>.</summary>
+        public Rentals Rentals
+        {
+            get
+            {
+                _rentals.Sync(Plan);
+                return _rentals;
             }
         }
 

@@ -59,7 +59,9 @@ namespace ChairliftCo.Runtime.Guests
     /// seat too long or a restaurant closing on its line sends it back hungry with a bad review.
     /// Admission goes through a ticket window (Step 7.5, <see cref="TicketWindows"/>): an admitted day guest buys its ticket
     /// (paid once, kept if it leaves early) and a passholder has its pass scanned, one admission record each; without a
-    /// ticket window nobody is admitted.
+    /// ticket window nobody is admitted. A guest without its own gear rents a set at a rental desk on admission (Step 7.6,
+    /// <see cref="Rentals"/>), paying once, and returns it to the same desk when it leaves; when every desk is out of sets,
+    /// guests who need one are turned away.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(50)] // after SimulationClockDriver advanced the clock this frame
@@ -153,6 +155,9 @@ namespace ChairliftCo.Runtime.Guests
 
         /// <summary>The ticket windows guests are admitted at (Step 7.5): the facility tool's, or null without one.</summary>
         public TicketWindows TicketWindows => facilityTool != null ? facilityTool.TicketWindows : null;
+
+        /// <summary>The rental desks guests rent their sets at (Step 7.6): the facility tool's, or null without one.</summary>
+        public Rentals Rentals => facilityTool != null ? facilityTool.Rentals : null;
 
         /// <summary>Where the guest is eating or waiting to eat, or null.</summary>
         public Restaurant EatingAt(int guestId) => _meals.TryGetValue(guestId, out var stop) ? stop.Restaurant : null;
@@ -545,6 +550,11 @@ namespace ChairliftCo.Runtime.Guests
             long price = ticket != null ? ticket.Dollars : roster.Settings.Needs.TicketDollars;
             windows.Admit(guest.Id, pass ? AdmissionKind.SeasonPass : AdmissionKind.DayTicket, price, seconds, facilityTool.Funds);
             if (!pass && ticket != null && ticket.Status == GuestRequestStatus.Pending) guest.Needs.Serve(ticket);
+            if (!guest.NeedsRental) return;
+            var rental = guest.Needs.Latest(GuestRequestKind.Rental);
+            if (facilityTool.Rentals.Rent(guest.Id, rental != null ? rental.Dollars : roster.Settings.Needs.RentalDollars, facilityTool.Funds) != null
+                && rental != null && rental.Status == GuestRequestStatus.Pending)
+                guest.Needs.Serve(rental);
         }
 
         void Arrive(GuestRoster roster, GuestArrival arrival)
@@ -866,6 +876,7 @@ namespace ChairliftCo.Runtime.Guests
         {
             _leaving.Remove(guest.Id);
             _joinedAt.Remove(guest.Id);
+            Rentals?.Return(guest.Id); // the set goes back to its desk: no second sale
             roster.SetState(guest.Id, GuestState.Departed);
             _departures.Add(new GuestDeparture(guest, seconds, kind, reason, where));
         }
@@ -894,6 +905,9 @@ namespace ChairliftCo.Runtime.Guests
                 string refused = seconds >= Day.CloseSeconds ? "came after the day ended" : ResortDaySettings.Unaffordable(guest, roster.Settings.Needs);
                 var windows = TicketWindows;
                 if (refused == null && windows != null && windows.Windows.Count == 0) refused = "no ticket window";
+                var rentals = Rentals;
+                if (refused == null && guest.NeedsRental && rentals != null && rentals.Available == 0)
+                    refused = rentals.Desks.Count == 0 ? "no rental desk" : "no rental sets left";
                 LiftChoice choice = null;
                 if (refused == null)
                 {
@@ -1706,6 +1720,13 @@ namespace ChairliftCo.Runtime.Guests
             foreach (var r in _requests)
                 if (r.Status == GuestRequestStatus.Served) paid += r.Dollars;
             return line + (paid > 0 ? " · " + Funds.Format(paid) + " paid for services" : " · nothing charged");
+        }
+
+        /// <summary>"Rentals   22 rented $880 · 18 out · 4 returned · 42 of 60 sets available · Base Lodge 42/60" (Step 7.6); null without the facility tool.</summary>
+        public string RentalsLine()
+        {
+            var rentals = Rentals;
+            return rentals == null ? null : "Rentals   " + rentals.Describe();
         }
 
         /// <summary>"Tickets   46 tickets sold $3,450 · 38 passes scanned · Base Lodge 84" (Step 7.5); null without ticket windows.</summary>

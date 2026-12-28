@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 7.5 — Process ticket requests (batch)
+- **Last verified step:** 7.6 — Rent equipment (batch)
 - **Milestone:** M7 · Facilities — In progress (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 7.6 — Rent equipment (owner, 2026-12-28: do 7.4–7.7 in one run, committing and pushing each step)
+- **Next assignment:** Step 7.7 — Handle parking (owner, 2026-12-28: do 7.4–7.7 in one run, committing and pushing each step)
 - **Owner change 2026-12-27:** grooming is the owner's choice per trail (corduroy only when groomed, guests react by skill, nightly charge by area), planned in Step 10.8 (`Chairlift_and_Co.md` §5)
 - **Owner change 2026-12-27:** restaurants are kept simple: build cost, fixed daily cost, seats by size, the day's food set by the owner (leftovers wasted); a full dining room sends guests to another restaurant; capacity only by building more; meal price fixed at $20 for now. The base lodge holds the ticket window, rental desk and a restaurant (`Chairlift_and_Co.md` §4; Steps 7.3, 7.4, 8.5)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
@@ -106,6 +106,25 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 7.6 · Rent equipment — Verified (batch) · not yet looked at in the editor
+- **Rental desks**: the Base Lodge has 60 sets and every rental shop 120 (provisional). A guest without its own gear rents
+  a set when it is admitted, at the desk with the most sets left, pays $40 once, and brings the set back to the same desk
+  when it leaves, for free. Every set is on the racks or with a guest. Design: D79.
+- With no set left, a guest who needs one is turned away ("no rental sets left") before it buys a ticket.
+- A demolished rental shop rents nothing more but still takes its sets back.
+- Panel, with the guests: "Rentals   22 rented $880 · 18 out · 4 returned · 42 of 60 sets available · Base Lodge 42/60".
+- Acceptance ("conserve available, rented and returned sets"):
+  - `RentalTests` (2, Core): available + out = sets and rented = out + returned after every rent and return; the desk
+    with the most left rents next; a set goes back to its own desk; returns are free (no second sale); one set a guest a
+    day; a demolished shop closes, takes its set back and disappears; empty racks rent nothing.
+  - `RentalDayTests` (2, demo, timed day of 100): checked every 2 minutes of the day, the lodge's sets are conserved and
+    every set out is with a guest at the resort; one set per admitted guest without gear (22), all 22 back by the end,
+    one $40 sale each; with a school group holding all but three sets, guests who need one are turned away (18) and buy no
+    ticket.
+  - `TicketDayTests` now counts rentals among the takings.
+- `tools/verify.sh setup all`: EditMode 730/730 (`20261228T011824Z-editmode`), PlayMode 6/6, macOS build, 0 warnings.
+- Not done here: lines and staff at the desks (7.8); gear that wears out (M8).
 
 ### 7.5 · Process ticket requests — Verified (batch) · not yet looked at in the editor
 - **Ticket windows**: the Base Lodge and every ticket office have one. Each admitted guest gets exactly one admission

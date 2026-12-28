@@ -144,7 +144,7 @@ Milestone status: **In progress** · estimate 6–12 h
 | 7.3 | Create the base lodge | Verified (batch) |  |
 | 7.4 | Serve meals (food for the day, seats, full rooms send guests elsewhere) | Verified (batch) |  |
 | 7.5 | Process ticket requests | Verified (batch) |  |
-| 7.6 | Rent equipment | Planned |  |
+| 7.6 | Rent equipment | Verified (batch) |  |
 | 7.7 | Handle parking | Planned |  |
 | 7.8 | Integrate staffing and queues | Planned |  |
 
