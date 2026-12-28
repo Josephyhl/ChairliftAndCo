@@ -8,10 +8,25 @@ using UnityEngine.InputSystem;
 
 namespace ChairliftCo.Runtime.Inspection
 {
+    /// <summary>What the panel shows (Step 8.9).</summary>
+    public enum BusinessPage
+    {
+        /// <summary>The prices and the visitors they bring.</summary>
+        Visitors,
+
+        /// <summary>The buildings, lifts and trails: what they offer and cost, and larger sizes.</summary>
+        Buildings,
+
+        /// <summary>The accounts of a day or a longer stretch.</summary>
+        Accounts,
+
+        /// <summary>Every finished day in one line.</summary>
+        History,
+    }
+
     /// <summary>
-    /// The management panel (Step 8.3; the full dashboard comes with 8.9): the day and its cash in a bar that is always shown,
-    /// and with [M] the prices, the visitors they bring and how the last day went. [N] opens the day. Simple and functional
-    /// (D29).
+    /// The management panel (Steps 8.3, 8.9): the day and its cash in a bar that is always shown, and with [M] four pages:
+    /// prices and visitors, buildings, accounts and history. [N] opens the day. Simple and functional (D29).
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Chairlift & Co./Business Panel")]
@@ -37,11 +52,27 @@ namespace ChairliftCo.Runtime.Inspection
         /// <summary>One press of − or + on the rental price, and on the parking fee.</summary>
         public const long RentalStep = 5, ParkingStep = 1;
 
-        GUIStyle _style;
+        /// <summary>Finished days the history shows, the latest first.</summary>
+        public const int HistoryDays = 60;
+
+        static readonly string[] PageNames = { "Visitors", "Buildings", "Accounts", "History" };
+        static readonly string[] PeriodNames = { "Today", "Last day", "7 days", "Month", "Season", "All" };
+        static readonly float[] HistoryWidths = { 34f, 50f, 72f, 72f, 72f, 72f, 84f, 30f };
+
+        GUIStyle _style, _right;
         Vector2 _scroll;
+        BusinessPage _page;
+        ReportPeriod _period;
+        FinancialReport _report;
+        int _reportEntries = -1, _reportDays = -1;
+        ReportPeriod _reportPeriod;
 
         public ResortBusiness Business { get => business; set => business = value; }
         public bool ShowPanel { get => showPanel; set => showPanel = value; }
+        public BusinessPage Page { get => _page; set => _page = value; }
+
+        /// <summary>The stretch of days the accounts page shows.</summary>
+        public ReportPeriod Period { get => _period; set => _period = value; }
 
         /// <summary>The bar at the top right (pixels, origin top-left).</summary>
         public static Rect BarArea(float screenWidth) => new Rect(screenWidth - Width - Margin, Margin, Width, BarHeight);
@@ -93,6 +124,7 @@ namespace ChairliftCo.Runtime.Inspection
         {
             if (business == null || business.Traffic == null || business.Funds == null || business.Traffic.Terrain == null || business.Traffic.Terrain.Query == null) return;
             _style ??= new GUIStyle(GUI.skin.label) { fontSize = 13, richText = false, wordWrap = true };
+            _right ??= new GUIStyle(_style) { alignment = TextAnchor.UpperRight, wordWrap = false };
             GUILayout.BeginArea(BarArea(Screen.width), GUI.skin.box);
             GUILayout.BeginHorizontal();
             GUILayout.Label(DayLine(), _style);
@@ -111,7 +143,25 @@ namespace ChairliftCo.Runtime.Inspection
             if (!showPanel) return;
 
             GUILayout.BeginArea(Area(Screen.width, Screen.height), GUI.skin.box);
+            var page = (BusinessPage)GUILayout.Toolbar((int)_page, PageNames);
+            if (page != _page) _scroll = Vector2.zero;
+            _page = page;
+            if (_page == BusinessPage.Accounts) _period = (ReportPeriod)GUILayout.Toolbar((int)_period, PeriodNames);
             _scroll = GUILayout.BeginScrollView(_scroll);
+            switch (_page)
+            {
+                case BusinessPage.Visitors: VisitorsPage(); break;
+                case BusinessPage.Buildings: BuildingsPage(); break;
+                case BusinessPage.Accounts: AccountsPage(); break;
+                default: HistoryPage(); break;
+            }
+
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
+        }
+
+        void VisitorsPage()
+        {
             GUILayout.Label(business.Phase == DayPhase.Open ? "Prices for tomorrow (today's are posted)" : "Prices for today", _style);
             PriceRow("Day ticket", business.Prices.TicketDollars, business.Posted?.TicketDollars, TicketStep, business.SetTicketPrice);
             PriceRow("Season pass", business.Prices.PassDollars, business.Posted?.PassDollars, PassStep, business.SetPassPrice);
@@ -121,10 +171,100 @@ namespace ChairliftCo.Runtime.Inspection
             foreach (string line in DemandLines()) GUILayout.Label(line, _style);
             Restaurants();
             foreach (string line in ServiceLines()) GUILayout.Label(line, _style);
+        }
+
+        void BuildingsPage()
+        {
             Facilities();
+            GUILayout.Space(6f);
             foreach (string line in UpkeepLines()) GUILayout.Label(line, _style);
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
+        }
+
+        void AccountsPage()
+        {
+            var report = CurrentReport();
+            if (report == null)
+            {
+                GUILayout.Label("No day is finished yet.", _style);
+                return;
+            }
+
+            foreach (var row in ReportRows(report)) Row(row);
+            if (_period != ReportPeriod.LastDay) return;
+            GUILayout.Space(6f);
+            GUILayout.Label("Why", _style);
+            foreach (string line in WhyLines()) GUILayout.Label("    " + line, _style);
+        }
+
+        void HistoryPage()
+        {
+            HistoryRow(HistoryHeads);
+            for (int i = business.Days.Count - 1; i >= 0 && i >= business.Days.Count - HistoryDays; i--) HistoryRow(HistoryCells(business.Days[i]));
+        }
+
+        void Row(ReportRow row)
+        {
+            if (row.Kind == ReportRowKind.Heading) GUILayout.Space(6f);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label((row.Kind == ReportRowKind.Item ? "    " : "") + row.Label, _style);
+            if (row.Kind != ReportRowKind.Heading) GUILayout.Label(Money.Format(row.Cents), _right, GUILayout.Width(110));
+            GUILayout.EndHorizontal();
+        }
+
+        void HistoryRow(IReadOnlyList<string> cells)
+        {
+            GUILayout.BeginHorizontal();
+            for (int i = 0; i < cells.Count; i++) GUILayout.Label(cells[i], _right, GUILayout.Width(HistoryWidths[i]));
+            GUILayout.EndHorizontal();
+        }
+
+        /// <summary>The report of the chosen period, read again only when something was posted or a day finished.</summary>
+        FinancialReport CurrentReport()
+        {
+            int entries = business.Funds.Ledger.Entries.Count, days = business.Days.Count;
+            if (_reportEntries == entries && _reportDays == days && _reportPeriod == _period) return _report;
+            (_reportEntries, _reportDays, _reportPeriod) = (entries, days, _period);
+            return _report = business.Report(_period);
+        }
+
+        /// <summary>
+        /// The accounts page: cash and the six figures that sum the period up, revenue and expenses by category, what each part of
+        /// the resort earned, and how the profit became cash.
+        /// </summary>
+        public List<ReportRow> ReportRows(FinancialReport report)
+        {
+            var rows = new List<ReportRow>
+            {
+                new ReportRow(ReportRowKind.Heading, report.FromDay == report.ToDay
+                    ? "Day " + report.FromDay.ToString(CultureInfo.InvariantCulture) + (report.FromDay == business.Day ? ", so far" : "")
+                    : string.Format(CultureInfo.InvariantCulture, "Days {0} to {1}", report.FromDay, report.ToDay)),
+                new ReportRow(ReportRowKind.Item, "Cash now", business.Funds.BalanceCents),
+                new ReportRow(ReportRowKind.Item, "Revenue", report.RevenueCents),
+                new ReportRow(ReportRowKind.Item, "Operating expenses", report.ExpenseCents),
+                new ReportRow(ReportRowKind.Item, "Operating profit", report.OperatingProfitCents),
+                new ReportRow(ReportRowKind.Item, "Invested in building", report.CapitalCents),
+                new ReportRow(ReportRowKind.Item, "Net cash flow", report.NetCashCents),
+            };
+            rows.AddRange(report.ProfitRows());
+            rows.Add(new ReportRow(ReportRowKind.Heading, "Result of each part"));
+            foreach (var s in report.Segments) rows.Add(new ReportRow(ReportRowKind.Item, s.Label, s.ResultCents));
+            rows.Add(new ReportRow(ReportRowKind.Total, "Operating profit", report.OperatingProfitCents));
+            rows.AddRange(report.CashRows());
+            return rows;
+        }
+
+        /// <summary>Why the last day went as it did.</summary>
+        public List<string> WhyLines() => business.LastDay == null ? new List<string>() : DayReview.Of(business.LastDay, business.Days.Count > 1 ? business.Days[business.Days.Count - 2] : null);
+
+        public static readonly string[] HistoryHeads = { "Day", "Guests", "Revenue", "Costs", "Profit", "Invested", "Cash", "☺" };
+
+        /// <summary>A finished day under <see cref="HistoryHeads"/>, in whole dollars.</summary>
+        public static string[] HistoryCells(BusinessDay day)
+        {
+            string N(double n) => n.ToString("0", CultureInfo.InvariantCulture);
+            string M(long cents) => Funds.Format(Money.Dollars(cents));
+            var r = day.Report;
+            return new[] { N(day.Day), N(day.Visitors.Admitted), M(r.RevenueCents), M(r.ExpenseCents), M(r.OperatingProfitCents), M(r.CapitalCents), M(r.ClosingCashCents), N(day.Visitors.AverageSatisfaction) };
         }
 
         /// <summary>Each restaurant: the meals it prepares, with − and +, and what the day (or the last one) brought.</summary>

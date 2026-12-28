@@ -80,6 +80,48 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsNull(_resort.Funds.Ledger.Check());
             Assert.AreEqual(0, _resort.Funds.Ledger.DuplicatesRefused);
             Assert.AreEqual(3, business.Day);
+            CheckReports(business, first, second);
+        }
+
+        /// <summary>Step 8.9: the accounts of the days, of both together and of the day being planned, and the reasons given.</summary>
+        void CheckReports(ResortBusiness business, BusinessDay first, BusinessDay second)
+        {
+            var ledger = _resort.Funds.Ledger;
+            foreach (var day in business.Days) Assert.IsNull(day.Report.Check());
+            Assert.AreEqual(ledger.OpeningCents, first.Report.OpeningCashCents);
+            Assert.AreEqual(first.Report.ClosingCashCents, second.Report.OpeningCashCents);
+            Assert.AreEqual((0L, 30_000_00L), (first.Report.CapitalCents, second.Report.CapitalCents), "the lodge was enlarged while planning the second day");
+            Assert.AreEqual(ledger.ProfitCents, first.Report.OperatingProfitCents + second.Report.OperatingProfitCents);
+            foreach (var period in new[] { ReportPeriod.Week, ReportPeriod.Month, ReportPeriod.Season, ReportPeriod.All })
+            {
+                var r = business.Report(period);
+                Assert.AreEqual((1, 2, ledger.CashCents, ledger.ProfitCents), (r.FromDay, r.ToDay, r.ClosingCashCents, r.NetResultCents), period.ToString());
+            }
+
+            Assert.AreEqual(second.Report.NetCashCents, business.Report(ReportPeriod.LastDay).NetCashCents);
+            var today = business.Report(ReportPeriod.Today);
+            Assert.AreEqual((3, 0L, ledger.CashCents), (today.FromDay, today.NetCashCents, today.OpeningCashCents));
+
+            // At the break-even number of guests, each leaving as much as today's did, the day's costs are just covered.
+            foreach (var day in business.Days)
+            {
+                int needed = DayReview.BreakEvenGuests(day);
+                long each = DayReview.PerGuestCents(day), costs = DayReview.FixedCents(day.Report);
+                Assert.GreaterOrEqual(needed * each, costs);
+                Assert.Less((needed - 1) * each, costs);
+                Assert.AreEqual(day.Report.OperatingProfitCents > 0, day.Visitors.Admitted >= needed, "a profit needs that many");
+            }
+
+            var panel = _resort.View.gameObject.AddComponent<ChairliftCo.Runtime.Inspection.BusinessPanel>();
+            panel.Business = business;
+            var why = panel.WhyLines();
+            foreach (string line in why) TestContext.WriteLine("  " + line);
+            StringAssert.StartsWith("Day 2 made $", why[0]);
+            StringAssert.Contains("against day 1", why[1]);
+            Assert.IsTrue(why.Any(l => l.StartsWith("You invested $30,000")));
+            foreach (var row in panel.ReportRows(second.Report)) TestContext.WriteLine("  " + row);
+            Assert.AreEqual(ChairliftCo.Runtime.Inspection.BusinessPanel.HistoryHeads.Length, ChairliftCo.Runtime.Inspection.BusinessPanel.HistoryCells(first).Length);
+            TestContext.WriteLine(string.Join(" | ", ChairliftCo.Runtime.Inspection.BusinessPanel.HistoryCells(second)));
         }
 
         /// <summary>A finished day: everyone accounted for, gone, and every ticket charged once at the day's price.</summary>

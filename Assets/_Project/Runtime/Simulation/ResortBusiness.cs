@@ -20,6 +20,26 @@ namespace ChairliftCo.Runtime.Simulation
         Open,
     }
 
+    /// <summary>A stretch of days to report on (Step 8.9); all but the first cover finished days.</summary>
+    public enum ReportPeriod
+    {
+        /// <summary>The day running or being planned, as far as it has come.</summary>
+        Today,
+        LastDay,
+
+        /// <summary>The last seven finished days.</summary>
+        Week,
+
+        /// <summary>The month the last finished day is in, so far.</summary>
+        Month,
+
+        /// <summary>The season the last finished day is in, so far.</summary>
+        Season,
+
+        /// <summary>Everything since the start.</summary>
+        All,
+    }
+
     /// <summary>
     /// Runs the resort day by day (Step 8.3, D86): the player plans while time stands still, opens the day, guests come by the
     /// demand of that morning's prices and reputation, and once the last has gone home the day is closed and the next one
@@ -166,7 +186,8 @@ namespace ChairliftCo.Runtime.Simulation
             _assets.CloseDay(Funds.Ledger, Economy, Stands, traffic.ServiceSeconds);
             Passes.CloseDay(Day, Funds.Ledger);
             Reputation.EndDay(visitors.Opinions);
-            _days.Add(new BusinessDay(Day, Posted, TodaysForecast, visitors, Reputation.Score, Passes.SoldToday, Passes.Holders));
+            _days.Add(new BusinessDay(Day, Posted, TodaysForecast, visitors, Reputation.Score, Passes.SoldToday, Passes.Holders,
+                FinancialReport.Of(Funds.Ledger, Day, Day)));
             traffic.EndDay();
             Phase = DayPhase.Planning;
             if (clock != null) clock.Pause();
@@ -174,6 +195,24 @@ namespace ChairliftCo.Runtime.Simulation
             PhaseChanged?.Invoke(this);
             if (autoContinue) OpenDay();
             return true;
+        }
+
+        /// <summary>The accounts of a period (Step 8.9), read from the ledger; null when no day of it is finished yet.</summary>
+        public FinancialReport Report(ReportPeriod period)
+        {
+            var ledger = Funds.Ledger;
+            if (period == ReportPeriod.Today) return FinancialReport.Of(ledger, Day, Day);
+            if (LastDay == null) return null;
+            int last = LastDay.Day;
+            int Start(int days) => (last - 1) / days * days + 1;
+            return FinancialReport.Of(ledger, period switch
+            {
+                ReportPeriod.LastDay => last,
+                ReportPeriod.Week => Math.Max(1, last - 6),
+                ReportPeriod.Month => Start(Economy.DaysPerMonth),
+                ReportPeriod.Season => Start(Economy.Passes.SeasonDays),
+                _ => 1,
+            }, last);
         }
 
         IReadOnlyList<BuiltLift> Lifts => traffic.LiftTool != null ? traffic.LiftTool.Lifts.Lifts : Array.Empty<BuiltLift>();

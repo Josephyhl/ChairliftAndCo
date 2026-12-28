@@ -7,8 +7,10 @@ namespace ChairliftCo.Core.Economy
     /// <summary>One finished operating day (Step 8.3): the prices it was run at, who was expected and came, and what they thought.</summary>
     public sealed class BusinessDay
     {
-        public BusinessDay(int day, PriceList prices, DemandForecast forecast, VisitorStats visitors, double reputation, int passesSold = 0, int passholders = 0)
+        public BusinessDay(int day, PriceList prices, DemandForecast forecast, VisitorStats visitors, double reputation, int passesSold = 0, int passholders = 0,
+            FinancialReport report = null)
         {
+            Report = report;
             Day = day;
             Prices = prices ?? throw new ArgumentNullException(nameof(prices));
             Forecast = forecast ?? throw new ArgumentNullException(nameof(forecast));
@@ -32,6 +34,9 @@ namespace ChairliftCo.Core.Economy
 
         /// <summary>Season passes sold that morning (Step 8.4).</summary>
         public int PassesSold { get; }
+
+        /// <summary>The day's accounts (Step 8.9).</summary>
+        public FinancialReport Report { get; }
 
         /// <summary>People with a valid pass that day.</summary>
         public int Passholders { get; }

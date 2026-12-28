@@ -129,6 +129,9 @@ namespace ChairliftCo.Core.Economy
         /// <summary>The resort's own fixed costs each day (Step 8.8): administration, insurance, the access road.</summary>
         public long OverheadDollars { get; set; } = 2_500;
 
+        /// <summary>Operating days a report calls a month (Step 8.9); the calendar comes with M9.</summary>
+        public int DaysPerMonth { get; set; } = 30;
+
         /// <summary>Operating days over which a lift, a trail or a facility built by the player loses its price (Step 8.8); a season has 60.</summary>
         public int LiftLifeDays { get; set; } = 600;
 
@@ -189,6 +192,7 @@ namespace ChairliftCo.Core.Economy
             Trails.Validate();
             if (Facilities == null || Facilities.Length != FacilityCatalog.Count) throw new ArgumentException("A cost is needed for each of the " + FacilityCatalog.Count + " facility kinds.");
             if (OverheadDollars < 0) throw new ArgumentException("Overhead must not be negative.");
+            if (DaysPerMonth < 1) throw new ArgumentException("A month has at least one day.");
             if (LiftLifeDays < 1 || TrailLifeDays < 1 || FacilityLifeDays < 1) throw new ArgumentException("A useful life is at least one day.");
             if (WageDollars < 0) throw new ArgumentException("Wages must not be negative.");
             for (int i = 0; i < Facilities.Length; i++)

@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Last verified step:** 8.8 — Resort operating expenses (batch)
+- **Last verified step:** 8.9 — Financial reports (batch)
 - **Milestone:** M7 · Facilities — Verified 2026-12-28 (batch), gate met, committed on the owner's word after the balancing pass (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Now:** M8 · Business simulation, all steps on the owner's brief of 2026-12-28 (each step committed and pushed; stop after the M8 gate)
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -127,6 +127,18 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 8.9 · Financial reports — Verified (batch)
+
+- The [M] panel has four pages: **Visitors, Buildings, Accounts, History**. Accounts shows cash, revenue, operating expenses, operating
+  profit, investment and net cash flow for today, the last day, seven days, the month (30 days), the season (60) or everything; then
+  revenue and expenses by category, the result of each building, and how the profit became cash.
+- **Why** a day went as it did, in plain sentences: what changed since the day before, how many guests pay for the fixed costs, who
+  stayed away or went home and why, which building does not pay for itself.
+- Measured, starter resort, day 2 at $60 a ticket with an enlarged lodge: revenue $17,225, expenses $8,768, profit $8,456; about 83
+  guests pay for a day and 177 came. Net cash −$20,648 after the $30,000 lodge.
+- Tests: `FinancialReportTests` (3; the design document's worked day to the cent: $17,700 − $11,040 = $6,660, cash $50,000 → $56,560),
+  reports of both days in the two-day run. Full EditMode: 798 passed, 0 failed.
 
 ### 8.8 · Resort operating expenses — Verified (batch)
 
