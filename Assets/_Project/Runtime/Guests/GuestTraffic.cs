@@ -649,17 +649,16 @@ namespace ChairliftCo.Runtime.Guests
         }
 
         /// <summary>
-        /// What is open to ski (Step 8.3): lifts running with a way down, what they carry, and the runs and difficulties from their
-        /// tops. What draws visitors.
+        /// What is open to ski (Step 8.3): lifts guests can use, what they carry, and the runs and difficulties from their tops. What
+        /// draws visitors.
         /// </summary>
         public ResortOffer Offer()
         {
             if (!LiftsCarryGuests) return default;
             int lifts = 0;
             double riders = 0.0;
-            foreach (var lift in liftTool.Lifts.Lifts)
+            foreach (var lift in LiftsInUse())
             {
-                if (lift.Operation.State != LiftState.Open || OptionsFromTop(lift.Id).Count == 0) continue;
                 lifts++;
                 riders += lift.Capacity.IdealRidersPerHour;
             }
@@ -677,14 +676,32 @@ namespace ChairliftCo.Runtime.Guests
             return new ResortOffer(lifts, riders, runs, levels.Count);
         }
 
-        /// <summary>The trails skiable from the top of an open lift, connectors included: those groomed for the day (Step 8.8).</summary>
+        /// <summary>
+        /// The open lifts guests can use: they can get to its queue from the base, on foot, by trails or by riding other open lifts, and
+        /// there is a way down from its top. A lift out in the forest without one draws nobody.
+        /// </summary>
+        public List<BuiltLift> LiftsInUse()
+        {
+            var used = new List<BuiltLift>();
+            if (!LiftsCarryGuests) return used;
+            var graph = Graph;
+            var reach = ResortReach.FromBase(graph, e => e.Kind != ResortEdgeKind.Lift || liftTool.Lifts.Find(e.LiftId)?.Operation.State == LiftState.Open);
+            foreach (var lift in liftTool.Lifts.Lifts)
+            {
+                var bottom = graph.LiftBottom(lift.Id);
+                if (lift.Operation.State == LiftState.Open && bottom != null && reach.Reaches(bottom) && OptionsFromTop(lift.Id).Count > 0) used.Add(lift);
+            }
+
+            return used;
+        }
+
+        /// <summary>The trails skiable from the top of a lift in use, connectors included: those groomed for the day (Step 8.8).</summary>
         public HashSet<int> OpenTrails()
         {
             var open = new HashSet<int>();
             if (!LiftsCarryGuests || trailTool == null) return open;
-            foreach (var lift in liftTool.Lifts.Lifts)
+            foreach (var lift in LiftsInUse())
             {
-                if (lift.Operation.State != LiftState.Open) continue;
                 foreach (var option in OptionsFromTop(lift.Id))
                 foreach (int id in option.TrailIds)
                     if (trailTool.Network.Find(id) != null)
@@ -1620,7 +1637,8 @@ namespace ChairliftCo.Runtime.Guests
 
         /// <summary>
         /// The restaurants reachable on foot from <paramref name="at"/> (the base, a lift's bottom or top station) by their walking
-        /// paths (Step 7.3), with the walk; found once per plan and lift network.
+        /// paths (Step 7.3), with the walk; one with a path to the base also serves the lifts whose bottom stations are at the base
+        /// (M8 gate). Found once per plan and lift network.
         /// </summary>
         public IReadOnlyList<RestaurantChoice> RestaurantsFrom(ResortNode at)
         {
@@ -1631,12 +1649,18 @@ namespace ChairliftCo.Runtime.Guests
             {
                 _restaurantsAt.Clear();
                 foreach (var r in restaurants.All)
-                foreach (var path in facilityTool.PathsOf(r.Site))
                 {
                     if (!r.Site.IsOpen) continue;
-                    var place = (path.LiftId, path.Upper);
-                    if (!_restaurantsAt.TryGetValue(place, out var list)) _restaurantsAt[place] = list = new List<RestaurantChoice>();
-                    list.Add(new RestaurantChoice(r, path.LengthMeters));
+                    var paths = facilityTool.PathsOf(r.Site);
+                    foreach (var path in paths) Add((path.LiftId, path.Upper), r, path.LengthMeters);
+                    var atBase = paths.Find(p => p.ToBase);
+                    if (atBase.ToName == null || liftTool == null) continue;
+                    foreach (var lift in liftTool.Lifts.Lifts) // back from a run, at a lift by the base
+                    {
+                        var bottom = Graph.LiftBottom(lift.Id);
+                        if (bottom == null || !Graph.Walks(bottom, Graph.Base) || paths.Exists(p => p.LiftId == lift.Id && !p.Upper)) continue;
+                        Add((lift.Id, false), r, new FacilityPath(atBase.From, bottom.Point, bottom.Name, lift.Id, false).LengthMeters);
+                    }
                 }
 
                 _restaurantsKey = key;
@@ -1650,6 +1674,12 @@ namespace ChairliftCo.Runtime.Guests
                 _ => (-1, false),
             };
             return _restaurantsAt.TryGetValue(at_, out var found) ? found : (IReadOnlyList<RestaurantChoice>)System.Array.Empty<RestaurantChoice>();
+
+            void Add((int lift, bool upper) place, Restaurant r, double walkMeters)
+            {
+                if (!_restaurantsAt.TryGetValue(place, out var list)) _restaurantsAt[place] = list = new List<RestaurantChoice>();
+                list.Add(new RestaurantChoice(r, walkMeters));
+            }
         }
 
         /// <summary>

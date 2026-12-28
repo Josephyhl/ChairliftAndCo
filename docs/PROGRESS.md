@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 8.10 — Loans, bankruptcy and progression (batch)
-- **Milestone:** M7 · Facilities — Verified 2026-12-28 (batch), gate met, committed on the owner's word after the balancing pass (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Now:** M8 · Business simulation, all steps on the owner's brief of 2026-12-28 (each step committed and pushed; stop after the M8 gate)
+- **Last verified step:** M8 gate (batch)
+- **Milestone:** M8 · Business simulation — Verified 2026-12-28 (batch), gate met (M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Now:** stopped after the M8 gate, as the owner asked. Next would be M9 · Calendar and weather; its speed control (9.2) is what a playable build needs most: a day lasts seven real hours at speed 1 and only the Inspector changes it
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
 - **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
 - **Owner decision 2026-12-28 (approved, D81):** staffing is automatic. The player manages infrastructure, capacity, guest experience and profit; staff follow from each building's configuration (a ticket office has 1 administrator and its machines, 4 by default). No hiring, scheduling, individual employees or staff screen; wages wait for M8
@@ -79,6 +79,89 @@ the screen through the lift and trail tools, as a player would; sandbox cash, se
 | Visual check | Batch renders (temporary capture script, not committed; `Logs/Verification/m4-gate-loop.png`): draft ending at the lift, overview, top-down loop, run start beside the top station, run end beside the bottom station | Verified (batch) |
 | Not checked | Doing it by hand in the editor; other seeds; skiers actually using the loop (M5–M6) | — |
 
+### M8 gate (closed): "Play seven repeatable days, make a profitable operating change and reconcile the closing balance"
+
+Checked by `M8GateTests` (Unity EditMode, in every full run) and `M8Experiments` (explicit, run by name) on the starter resort of
+a new game, everything built and paid through the player's tools with the player's money. Seeds 8, 21 and 34 give other
+visitors on the same map. All figures measured 2026-12-27/28 in batch mode.
+
+| Part | Evidence | Status |
+|---|---|---|
+| Seven days in a row, reconciled | A loan, a second lift, paid parking, a ticket office built, closed and sold, a larger lodge, part of the loan repaid. Every day: guests → services → ledger → report agree to the cent, each service paid once at its posted price, one cost entry per building, lift and trail. Over the week: opening cash + net cash of the seven reports = closing cash; assets = built − sold − worn; loan = drawn − repaid. Seed 8: $50,000 + $17,124 = $67,124 | Met |
+| No duplicate payments or expenses | No refused duplicate in the ledger and no key used twice on any day; wages only inside the daily cost of each building | Met |
+| Season passes | Seven days' sales $9,450, of it $652.23 earned and $8,797.77 still owed to the holders; no holder ever paid for a ticket | Met |
+| Affordable or refused | Built and enlarged only with the cash to pay for it, paid once ($87,168 in the week); short of cash nothing is built or charged (`StarterResortTests`, `FinancingTests`) | Met |
+| Loans | $40,000 drawn and $10,000 repaid move cash and debt, never profit; $690 interest is the only expense of it | Met |
+| Guests and stock conserved | Every visitor admitted or lost, all gone home; boarded = unloaded; meals prepared = sold + wasted; every rental set back; no car, table or set in use overnight | Met |
+| Profit and loss | Ordinary week +$48,545 to +$50,736; the same week with 35 % of the visitors −$12,042 | Met |
+| Bankruptcy and recovery | $110,000 of buildings on credit and a $200 ticket in a poor stretch: short of cash on day 3 or 4. Cut back (buildings sold, ticket $75, ordinary days again): sound the next day, +$5,700 to +$6,400 a day after that. Nothing changed: it sells building after building and is bankrupt on day 27; books correct to the end, sandbox still open | Met |
+| Same game, same money | Three days with a loan, an upgrade and a new price, twice: every ledger entry the same (key, cents, second); another seed differs | Met |
+| Found and fixed | A lift nobody could reach raised demand and was groomed (D94). A restaurant at the base but not beside the lift sold nothing: skiers coming back to the chair never looked there (D95) | Fixed, with tests |
+| Built player | The macOS build starts in the starter resort (one lift, three runs built, waiting for the player); no error in its log over 25 s | Verified (log only) |
+| Not checked | Playing it by hand in the editor or the built player; how the panels look there | — |
+
+**Seven days, starter resort, the week above on ordinary days**
+
+| Seed | Revenue | Operating expenses | Operating profit | Interest | Built and enlarged | Closing cash | Loan left | Satisfaction |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 | $118,852 | $68,116 | $50,736 | $690 | $87,168 | $67,124 | $30,000 | 84 |
+| 21 | $117,942 | $68,122 | $49,820 | $690 | $87,168 | $66,208 | $30,000 | 84 |
+| 34 | $116,607 | $68,062 | $48,545 | $690 | $87,168 | $64,933 | $30,000 | 84 |
+
+**Controlled comparisons**, per day, mean of seeds 8, 21 and 34 (2 or 3 days each); the best choice, in bold, is the same on every seed
+
+| One thing changed | Guests | Lost | Lift wait | Meals sold / missed | Satisfaction | Operating profit |
+|---|---:|---:|---:|---:|---:|---:|
+| **1 · Ticket** $45 | 183 | 50 | 23 min | 100 / 76 | 81 | $4,704 |
+| $75 (reference) | 129 | 2 | 4 min | 100 / 29 | 86 | **$5,407** |
+| $140 | 67 | 0 | 2 min | 67 / 0 | 89 | $2,458 |
+| **2 · Restaurant**, ordinary days: lodge only | 130 | 0 | 4 min | 100 / 30 | 86 | **$4,805** |
+| and a small one ($60,000) | 130 | 0 | 4 min | 130 / 0 | 89 | $4,126 |
+| enlarged twice ($115,000) | 130 | 0 | 4 min | 130 / 0 | 89 | $2,695 |
+| twice the visitors: lodge only | 203 | 52 | 48 min | 100 / 103 | 79 | **$11,017** |
+| and a small one | 201 | 55 | 45 min | 160 / 41 | 85 | $10,792 |
+| enlarged twice | 200 | 57 | 42 min | 200 / 0 | 88 | $10,106 |
+| **3 · Parking** free | 129 | 2 | 4 min | 100 / 29 | 86 | $5,407 |
+| $6 | 125 | 1 | 4 min | 100 / 25 | 86 | **$5,873** |
+| $30 | 94 | 0 | 3 min | 93 / 0 | 89 | $5,284 |
+| **4 · Demand** half | 66 | 0 | 2 min | 66 / 0 | 89 | −$331 |
+| ordinary | 129 | 2 | 4 min | 100 / 29 | 86 | $5,407 |
+| half as many again | 164 | 30 | 13 min | 100 / 64 | 83 | **$7,640** |
+| **5 · Lifts**, larger lodge: one double chair | 132 | 0 | 4 min | 131 / 0 | 89 | $5,100 |
+| and a quad with its runs on the West Ridge ($131,264) | 202 | 43 | 28 min | 140 / 62 | 84 | **$9,299** |
+| 1.5 × the visitors, larger lodge and lot: one double chair | 191 | 3 | 31 min | 140 / 51 | 85 | $10,097 |
+| and a quad beside it ($67,556) | 262 | 78 | 33 min | 140 / 119 | 82 | **$14,221** |
+
+**Which restaurant for which resort** (`RestaurantFinanceTests`, five seeds, food for every guest; what the dining rooms earn a day)
+
+| Guests | Lodge only | + small | + medium | + large |
+|---:|---:|---:|---:|---:|
+| 200 | **$900** | $80 | −$376 | −$813 |
+| 400 | **$2,924** | $2,676 | $2,220 | $1,743 |
+| 600 | $2,916 | $4,224 | **$4,508** | $4,223 |
+| 800 | $2,524 | $4,436 | $5,272 | **$5,979** |
+| 1,000 | $1,788 | $4,204 | $5,148 | **$6,011** |
+
+**Weeks of play** (seeds 8 / 21 / 34)
+
+| Way of playing | Profit a day at the start → end | Closing cash less loans | Goal |
+|---|---|---|---|
+| Only opening the days, seven days | $5,300 → $6,200 | $100,017 / $99,143 / $97,112 | Day 7 on every seed |
+| Larger lodge, $6 parking, West Ridge on credit from day 5, eleven days | $4,900 → $10,400 | −$686 / −$2,767 / −$3,990 | Not yet: the money is in the mountain |
+
+**What it says about the economy**
+
+- **Decisions matter and have a middle.** The best ticket price is between cheap and dear, a small parking fee helps and a large one
+  gives it back, and a second restaurant pays somewhere between 400 and 550 guests a day, not in the starter resort: there the lodge's
+  own food order is the lever.
+- **Each investment shows the next bottleneck.** Lifts and runs bring the visitors; then the single chair, the 200 parking spaces, the
+  rental sets and the kitchen's food run out in turn. A second lift costs 16 (beside the first, on busy days) to 31 days
+  (West Ridge, ordinary days) of its extra profit, a quarter to half of a 60-day season, before interest.
+- **Lines do not get shorter by themselves.** Both new lifts brought more people than they took off the starter chair: better business,
+  not a better day for the guests.
+- **The first goal is easy.** A player who only opens the days reaches it on day 7, and investing early delays it. It is the design's
+  goal (§2) and left as it is; raising it is a matter of `GoalSettings` once the owner has played it.
+
 ### M7 gate (closed): "Observe an arrival, a lift ride, lunch and departure in one visit"
 
 Checked by `M7GateTests` (Unity EditMode) on the demo resort with a timed day (9:00–16:00, 100 potential visitors,
@@ -127,6 +210,16 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### M8 gate — Verified (batch)
+
+- Seven days in a row, bankruptcy and recovery, five controlled comparisons over three seeds; tables and conclusions under
+  "M8 gate" above.
+- **Changed by what they showed**: only lifts guests can reach draw visitors, and most of the draw comes from what is built (D94,
+  the starter resort still draws 113); restaurants at the base serve the lifts at the base (D95).
+- For the comparisons: `ResortGuests.GameSeed` (other visitors on the same map), `DemoResortBuilder.Build(plan, funds)` (build with the
+  player's cash), `EconomyLab` and `M8Experiments` (explicit tests, minutes long, run by name).
+- Tests: `M8GateTests` (3), `RestaurantFinanceTests` (+1). Final pipeline (`tools/verify.sh setup all`): setup unchanged, EditMode 810 passed, 0 failed (33 explicit ones run by name instead, all passed), PlayMode 7 passed, macOS build succeeded
 
 ### 8.10 · Loans, bankruptcy and progression — Verified (batch)
 

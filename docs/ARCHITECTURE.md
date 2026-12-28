@@ -1210,7 +1210,8 @@ reference; every model, palette and interface stays original (design doc §1). R
 - **Guests** (`GuestTraffic`, timed arrivals, `facilityTool` linked): restaurants open at the first tick and close at the
   end of the day. Where a guest would choose a lift (the base, a lift's bottom station) or a run (a lift's top), a
   hungry guest with a pending meal it can pay for looks among the restaurants whose walking paths reach that place
-  (`RestaurantsFrom`: path to the base, or to that station). Seated or in line it is `InService` (needs recover energy
+  (`RestaurantsFrom`: path to the base, or to that station; one with a path to the base also serves the lifts whose bottom
+  stations are at the base, D95). Seated or in line it is `InService` (needs recover energy
   there) until its meal ends or it gives up, then carries on from the same place. A served meal is charged once
   (`GuestNeeds.Serve`: the request becomes Served, hunger goes to 0, `Spent` grows); a guest sent away hungry has its
   request Unserved (out of the intended spend), stays hungry and gives a bad review (`SatisfactionDriver.Service`,
@@ -1345,7 +1346,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 
 | Part | Default |
 |---|---|
-| Draw | 40 + 15 per open lift + 20 per 1,000 riders/h + 8 per run + 5 per level of difficulty; nothing without a lift and a run down |
+| Draw | 15 + 20 per open lift + 25 per 1,000 riders/h + 12 per run + 6 per level of difficulty (weights of the M8 gate: what is built counts for most of it); nothing without a lift and a run down. Only lifts guests can get to from the base count (`GuestTraffic.LiftsInUse`) |
 | Price | (price ÷ $75) ^ −1.3, held in 0.25–2.0; free entry counts as 2.0 |
 | Reputation | 1 + 0.015 per point above or below 75, held in 0.3–1.4 |
 | Calendar, weather | 1 until M9 (`DemandModifiers`) |
@@ -1566,7 +1567,8 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Guest roster of a set size generated up front, still used by scenes and tests without `ResortBusiness` | The day's demand (`DemandModel`, 8.3) | Kept for tests of single systems |
 | The ledger is not saved | Saved games | M10 (saving) |
 | Trail removal keeps the clearing and refunds nothing | Regrowth or replanting, salvage | If playtests ask for it |
-| `Assets/Scenes/SampleScene.unity` (template) | Still the only scene in Build Settings | When the bootstrap scene becomes the build entry point |
+| `Assets/Scenes/SampleScene.unity` (template) | Second in the build list after `StarterResort.unity` (8.10), nothing opens it | When the template is removed |
+| `EconomyLab` and `M8Experiments` (tests, M8 gate) | A player running the starter resort for days with one thing changed; explicit, run by name | Kept for balancing |
 | `MapFrame.Default` and `MountainSettings` defaults in code; seed on `TerrainView` | An authored map configuration asset | When the map size or seed must be chosen outside code (new-game setup) |
 | Development loop (`TimedArrivals` off, used by the older demo tests): guests appear at the base one at a time (spacing ÷ open lifts) and never leave | Timed arrivals and departures (the default since 6.8) | Kept for tests of lift and run choice |
 | Operating day 9:00–16:00 fixed, the clock's 0 at opening; arrival bands a starting set | Calendar, opening hours the player sets | M9 (calendar), M11 (hours) |
@@ -1582,7 +1584,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Ticket windows (7.5): no opening hours; a passholder is scanned at once (only holders of a valid pass come, 8.4) | Gates, sharing and fraud | If playtests ask for it |
 | A season is 60 operating days in a row (8.4) | Dates, a closed summer | M9 (calendar) |
 | Operations (7.8, D81, D82): 45 s a sale, 120 s a fitting, 60 s to plate a meal, patience ranges, lunchtimes, staff ratios, all provisional; a guest that went without a meal does not look for one again that day; staff are counts by role; guests in a ticket or rental line are not drawn; the restaurant line moves on the tick (0.1 s), not at the exact second a station frees | Balanced service times, figures standing in line | Playtests, art polish |
-| Facilities are built (7.3) with gameplay costs, seats and limits; no grading; a larger one looks the same (8.7); walking paths are straight and not part of the guests' graph; demolishing refunds nothing | Larger models | Art polish |
+| Facilities are built (7.3) with gameplay costs, seats and limits; no grading; a larger one looks the same (8.7); walking paths are straight and not part of the guests' graph; selling a building brings half of its worth (8.10), lifts and trails cannot be sold | Larger models | Art polish |
 | Restaurants (7.4): ingredients $7, 30 min at the table, 5–20 min in line at most (by guest, since 7.8), 100 and 60 meals by default, all provisional; one day (opens at the first tick, closes at 16:00); guests reach a restaurant at once and are not drawn while there (the walk there and back is added to the meal) | Balanced prices and costs, a menu, days that repeat, figures walking the paths and sitting at their seats | M8 (economy), M9 (calendar), art polish |
 | Need rates and thresholds (D68) a starting set, timed from the clock's start | Tuned rates over an operating day | 6.8 (operating day), playtests |
 | Satisfaction points (D69) a starting set; every guest starts at 70 | Tuned weights; reputation from departing satisfaction | Playtests, M8–M9 (reputation) |
@@ -1679,6 +1681,8 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D88 | 2026-12-28 | Food is an expense when a meal is handed over or thrown away, not when bought (Step 8.5); guests have a limit of their own for a meal, and visitors bring lunch money | The design's settlement table. A limit per guest makes the price a choice with an optimum above the usual price and a cost in satisfaction; without lunch money most could not pay more than $20 after ticket and gear, and the price would have had no room at all |
 | D89 | 2026-12-28 | The rental price moves only visitors who need gear, and a parking fee is noticed little when small and nearly in full when large (Step 8.6) | With one flat price for everyone, a dearer set would also keep away people with their own skis. A fee weighed in full never pays against the ticket price and one weighed by half always does; a rising weight leaves a sensible fee to find, and free parking as a fair choice |
 | D90 | 2026-12-28 | Facilities grow in three sizes that add to their starting figures; wages are inside one daily cost per building (Step 8.7, owner's M8 brief). New lots open 200 of their 400 marked spaces | One place per figure and one entry per building and day: nothing to staff, no wage counted twice. A lot of 400 never filled at M8's visitor numbers, so its size would have been no decision |
+| D95 | 2026-12-28 | A restaurant with a walking path to the base serves guests at every lift whose bottom station is at the base, by the walk from its door (M8 gate) | The gate's restaurant comparison: a $60,000 restaurant 100 m from the starter chair sold nothing all day while a hundred guests went hungry, because skiers come back to the chair, not to the middle of the base. The guests' map already joins those places on foot |
+| D94 | 2026-12-28 | Demand counts only lifts guests can get to from the base, and most of the draw comes from what is built: 15 for the resort itself instead of 40, more per lift, run and capacity; the starter resort still draws 113 (M8 gate) | The gate's lift comparison showed a quad nobody could reach raising demand. With 40 visitors for nothing, what the player adds counted for too little of the draw; the new weights reward building without changing the start |
 | D93 | 2026-12-28 | Short cash runs through warning, a day of grace and an obligation to settle before it can end the game; bankrupt only when neither credit nor selling buildings covers the bills. The goal counts cash less loans. Buildings sell for half of what they are worth, which replaces their demolition without a refund (Step 8.10) | The design asks for one planning period to find the money and an end only if the bills still cannot be paid, with no automatic borrowing. With borrowed cash counted, a loan on the last evening would win the goal. Selling is one of the design's remedies; half keeps a building a decision |
 | D92 | 2026-12-28 | Reports are read from the ledger each time, never kept as running totals; the parts of the resort add up to the operating profit, with day tickets counted as skiing wherever they are sold (Step 8.9) | Totals kept beside the ledger are the "conflicting financial logic" the owner asked to remove. Crediting tickets to the building with the window would make the lodge look like the resort's whole income and every lift a loss |
 | D91 | 2026-12-28 | Fixed costs are charged at opening, costs of use at closing; depreciation comes from the ledger's own investments, in equal cumulative parts (Step 8.8) | The player sees in the morning what the day costs before a guest comes. A register fed by the ledger cannot hold an asset nobody paid for or miss one, and cumulative parts leave no cents over |

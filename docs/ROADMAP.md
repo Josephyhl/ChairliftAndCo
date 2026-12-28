@@ -150,7 +150,7 @@ Milestone status: **Verified 2026-12-28 (batch)** · estimate 6–12 h · gate m
 
 ## M8 · Business simulation
 
-Milestone status: **In progress** · estimate 8–14 h · owner's brief 2026-12-28: Economy & Business Simulation, each step committed and pushed on its own
+Milestone status: **Verified 2026-12-28 (batch)** · estimate 8–14 h · owner's brief 2026-12-28: Economy & Business Simulation, each step committed and pushed on its own · gate met by `M8GateTests` and `M8Experiments` (see PROGRESS.md)
 
 | Step | Title | Status | Commit |
 |---|---|---|---|

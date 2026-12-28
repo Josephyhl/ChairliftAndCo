@@ -43,8 +43,11 @@ namespace ChairliftCo.Runtime.Simulation
             set => _settings = value;
         }
 
-        /// <summary>The seed the roster is generated from: the terrain's, else the default.</summary>
-        public int Seed => terrain != null ? terrain.Seed : MountainSettings.DefaultSeed;
+        /// <summary>A seed of its own for this game's visitors, so games on one map can differ; null uses the terrain's.</summary>
+        public int? GameSeed { get; set; }
+
+        /// <summary>The seed the roster is generated from: the game's own, else the terrain's, else the default.</summary>
+        public int Seed => GameSeed ?? (terrain != null ? terrain.Seed : MountainSettings.DefaultSeed);
 
         /// <summary>The roster: the day's guests once a day has been opened (Step 8.3), else created on first access.</summary>
         public GuestRoster Roster

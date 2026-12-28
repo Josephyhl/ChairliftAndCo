@@ -50,25 +50,26 @@ namespace ChairliftCo.Core.Buildings
         public static bool Post(Funds funds, CompletedService service) => Post(funds, service.Kind, service.GuestId, service.Site, service.Dollars, service.Seconds);
 
         /// <summary>
-        /// Compares today's completed services with the ledger: every paid one has its entry with the same amount and category, and
+        /// Compares the completed services of a day (today, or <paramref name="day"/>) with the ledger: every paid one has its entry with the same amount and category, and
         /// the ledger has no ticket, rental, meal or parking fee beyond them. Null when they agree, else the first difference.
         /// </summary>
-        public static string Check(Ledger ledger, IReadOnlyList<CompletedService> services)
+        public static string Check(Ledger ledger, IReadOnlyList<CompletedService> services, int? day = null)
         {
+            int on = day ?? ledger.Day;
             int paid = 0;
             foreach (var s in services)
             {
                 var category = CategoryOf(s.Kind);
                 if (category == null || s.Dollars == 0) continue;
                 paid++;
-                var entry = ledger.Find(ledger.Today(KeyOf(s.Kind, s.GuestId, s.Seconds)));
+                var entry = ledger.Find(Ledger.OnDay(on, KeyOf(s.Kind, s.GuestId, s.Seconds)));
                 if (entry == null) return s.Kind + " of guest " + s.GuestId + " is not in the ledger";
                 if (entry.Category != category || entry.Cents != Money.Cents(s.Dollars)) return s.Kind + " of guest " + s.GuestId + " is posted as " + entry;
             }
 
             int posted = 0;
             foreach (var e in ledger.Entries)
-                if (e.Day == ledger.Day && e.Reverses == 0 && (e.Category == LedgerCategory.Tickets || e.Category == LedgerCategory.Rentals || e.Category == LedgerCategory.Food || e.Category == LedgerCategory.Parking)) posted++;
+                if (e.Day == on && e.Reverses == 0 && (e.Category == LedgerCategory.Tickets || e.Category == LedgerCategory.Rentals || e.Category == LedgerCategory.Food || e.Category == LedgerCategory.Parking)) posted++;
             return posted == paid ? null : posted + " sales in the ledger, " + paid + " services completed";
         }
     }

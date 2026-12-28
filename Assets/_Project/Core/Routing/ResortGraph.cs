@@ -384,7 +384,8 @@ namespace ChairliftCo.Core.Routing
             return best;
         }
 
-        bool Walks(ResortNode from, ResortNode to)
+        /// <summary>Whether guests walk straight from one place to the other.</summary>
+        public bool Walks(ResortNode from, ResortNode to)
         {
             foreach (var e in _out[from.Index])
                 if (e.Kind == ResortEdgeKind.Walk && e.To == to) return true;

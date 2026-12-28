@@ -15,7 +15,10 @@ and the inherited scenario are unchanged.
 - `Assets/_Project/Scenes/StarterResort.unity` is the start of a new game on the same map (Step 8.2): only the
   Starter Double with First Tracks, Birch Run and Pine Hollow (`Core/Demo/StarterResortPlan.cs`).
 - Turning off **Build On Start** on the builder shows the bare demo map for drawing your own runs.
-- Guests (100 by default) then arrive at the base, choose a lift (Step 6.5), walk — and ski a connector
+- Its first day opens by itself (Step 8.3). Five lifts and 21 runs draw about 600 visitors at $75 a ticket, but the lodge and the
+  lot are the inherited small ones: about 230 get in and the others are lost (measured in the M8 gate). Enlarging
+  the lot and the lodge and building a rental shop and a restaurant are the first things to do there.
+- Guests then arrive at the base, choose a lift (Step 6.5), walk — and ski a connector
   for the lifts too far to walk to (Step 6.5a) — queue, ride, unload and choose runs back to a lift. A board
   behind each lift's bottom station shows its current wait (Step 6.5b). The Summit Express is busiest; guests
   who like variety go round the other lifts, and only beginners ride the Schoolhouse and Meadow Doubles.

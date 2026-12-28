@@ -35,16 +35,19 @@ namespace ChairliftCo.Tests.EditMode
         static FacilityFootprint F(FacilityKind kind, double east) => new FacilityFootprint(FacilityCatalog.Get(kind), new MapPoint(east, 1000), 0.0);
 
         /// <summary>One day: <paramref name="guests"/> skiers get hungry and look for a meal at <paramref name="price"/>.</summary>
-        static Lunch Day(int seed, int guests, int meals, long price = 20, bool second = false)
+        /// <param name="second">A small restaurant beside the lodge, each preparing half.</param>
+        /// <param name="size">A restaurant of this size (1–3) beside the lodge, food shared by seats; 0 for none.</param>
+        static Lunch Day(int seed, int guests, int meals, long price = 20, bool second = false, int size = 0)
         {
             var settings = new GuestRosterSettings();
             settings.Needs.Prices.MealDollars = price;
             var day = new Lunch { Funds = new Funds(1_000_000), Roster = new GuestRoster(seed, settings), Restaurants = new Restaurants() };
             var plan = new FacilityPlan();
             plan.Place(F(FacilityKind.Lodge, 1000));
-            if (second) plan.Place(F(FacilityKind.Restaurant, 1200));
+            if (second || size > 0) plan.Place(F(FacilityKind.Restaurant, 1200));
+            for (int level = 1; level < size; level++) Assert.IsTrue(FacilityUpgrades.TryUpgrade(plan, plan.Sites[1], new Funds(1_000_000)));
             day.Restaurants.Sync(plan);
-            foreach (var r in day.Restaurants.All) r.MealsPerDay = second ? meals / 2 : meals;
+            foreach (var r in day.Restaurants.All) r.MealsPerDay = second ? meals / 2 : meals * r.Seats / day.Restaurants.Seats;
             day.Restaurants.OpenDay(day.Funds);
             var ops = new FacilityOperationsSettings();
             OperatingExpenses.ChargeFacilities(plan, day.Funds, ops, day.Restaurants.Settings, 0.0);
@@ -183,6 +186,30 @@ namespace ChairliftCo.Tests.EditMode
                 Assert.Greater(two.Profit, one.Profit, "the extra meals carry its running cost");
                 Assert.Less(Day(seed, 120, 120, second: true).Profit, Day(seed, 120, 120).Profit, "with seats to spare it only costs");
             }
+        }
+
+        /// <summary>M8 gate, "small versus upgraded restaurant": which size is right depends on how many come to lunch.</summary>
+        [Test]
+        public void TheRightRestaurant_DependsOnTheSizeOfTheResort()
+        {
+            var best = new Dictionary<int, int>();
+            var names = new[] { "lodge only", "small", "medium", "large" };
+            foreach (int guests in new[] { 200, 400, 600, 800, 1000 })
+            {
+                var profit = new double[4];
+                for (int size = 0; size <= 3; size++)
+                {
+                    var days = Seeds.Select(s => Day(s, guests, guests, size: size)).ToList();
+                    profit[size] = days.Average(d => d.Profit);
+                    TestContext.WriteLine($"ROW|{guests} guests|{names[size]}|{days.Average(d => d.Eaten):0} meals|{days.Average(d => d.Hungry):0} hungry|profit {profit[size]:0}");
+                }
+
+                best[guests] = System.Array.IndexOf(profit, profit.Max());
+            }
+
+            TestContext.WriteLine(string.Join(", ", best.Select(b => b.Key + ": " + names[b.Value])));
+            Assert.AreEqual(0, best[200], "a small resort eats in the lodge");
+            Assert.Greater(best[1000], best[400] , "a larger resort fills a larger restaurant");
         }
 
         [Test]

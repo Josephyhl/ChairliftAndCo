@@ -87,9 +87,12 @@ namespace ChairliftCo.Runtime.Demo
         /// Builds every lift, then every trail, of the plan; returns what was built. Needs the demo map shown and the
         /// tools wired to the same terrain. Anything the tools refuse is listed in <see cref="DemoBuildReport.Failures"/>.
         /// </summary>
-        public DemoBuildReport Build()
+        public DemoBuildReport Build() =>
+            Build(layout == ResortLayout.Starter ? StarterResortPlan.Plan : DemoResortPlan.Plan, new Funds(Funds.DefaultStartingCash, unlimited: true));
+
+        /// <summary>Builds <paramref name="plan"/> beside what stands already, paid from <paramref name="funds"/>: the player's own cash builds as the player would.</summary>
+        public DemoBuildReport Build(ResortPlan plan, Funds funds)
         {
-            var plan = layout == ResortLayout.Starter ? StarterResortPlan.Plan : DemoResortPlan.Plan;
             var report = new DemoBuildReport(plan);
             LastReport = report;
             if (terrain == null || lifts == null || trails == null)
@@ -106,11 +109,11 @@ namespace ChairliftCo.Runtime.Demo
                 return report;
             }
 
-            var sandbox = new Funds(Funds.DefaultStartingCash, unlimited: true);
+            long spent = funds.Spent;
             var liftFunds = lifts.Funds;
             var trailFunds = trails.Funds;
-            lifts.Funds = sandbox;
-            trails.Funds = sandbox;
+            lifts.Funds = funds;
+            trails.Funds = funds;
             try
             {
                 BuildLifts(report);
@@ -123,8 +126,8 @@ namespace ChairliftCo.Runtime.Demo
             }
 
             report.Lines.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "{0}/{1} lifts, {2}/{3} trails, {4} worth of construction (sandbox money)",
-                report.Lifts.Count, plan.Lifts.Count, report.Trails.Count, plan.Trails.Count, Funds.Format(sandbox.Spent)));
+                "{0}/{1} lifts, {2}/{3} trails, {4} worth of construction{5}",
+                report.Lifts.Count, plan.Lifts.Count, report.Trails.Count, plan.Trails.Count, Funds.Format(funds.Spent - spent), funds.Unlimited ? " (sandbox money)" : ""));
             return report;
         }
 

@@ -361,7 +361,10 @@ namespace ChairliftCo.Core.Economy
         }
 
         /// <summary>The key of an event that happens at most once a day: "d3:ticket:17".</summary>
-        public string Today(string key) => "d" + Day.ToString(CultureInfo.InvariantCulture) + ":" + key;
+        public string Today(string key) => OnDay(Day, key);
+
+        /// <summary>The same for any day.</summary>
+        public static string OnDay(int day, string key) => "d" + day.ToString(CultureInfo.InvariantCulture) + ":" + key;
 
         public LedgerEntry Find(string key) => key != null && _byKey.TryGetValue(key, out var e) ? e : null;
 

@@ -6,8 +6,9 @@ The player runs a small inherited ski hill from above; every skier is a simulate
 The design baseline is [Chairlift_and_Co.md](Chairlift_and_Co.md). Progress is tracked in
 [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/PROGRESS.md](docs/PROGRESS.md).
 
-> Status: milestone M0 (project foundation). There is no gameplay yet: the project contains the
-> assembly layout, a deterministic simulation clock, a bootstrap scene and verification tooling.
+> Status: milestone M8 (business simulation). The management loop is playable from a small inherited resort: build
+> lifts, trails and buildings, set prices, open the day, read the accounts, borrow and expand. Calendar, weather and
+> speed controls (M9) are still to come: the clock's speed is set in the Inspector for now.
 
 ## Requirements
 
@@ -34,8 +35,10 @@ Windows Build Support is not required until M14.
 4. Select `SimulationRoot` and press Play. The **Diagnostics** section of the Simulation Clock Driver
    inspector shows simulation time and tick count increasing (10 ticks per second at speed 1).
 5. To play a new game, open `Assets/_Project/Scenes/StarterResort.unity` and press Play: an inherited hill with one
-   double chair, three runs, a lodge, a parking lot and $50,000. Time stands still while you plan; set the ticket
-   price in the panel at the top right and press **N** to open the day (**M** hides the panel).
+   double chair, three runs, a lodge, a parking lot and $50,000. Time stands still while you plan; set the prices
+   in the panel at the top right and press **N** to open the day (**M** hides the panel). Its pages show visitors,
+   buildings (close, enlarge, sell), the accounts, the history, and the goal and the bank. A day lasts seven hours
+   of simulated time: raise **Speed** on `SimulationRoot`'s Simulation Clock Driver (up to 100) to see it through in minutes.
 6. For a ready-built ski area, open `Assets/_Project/Scenes/DemoResort.unity` and press Play: five lifts
    and 24 trails (21 runs and 3 connectors between lifts) build themselves on a demo map (see [docs/DEMO_RESORT.md](docs/DEMO_RESORT.md)).
 

@@ -12,19 +12,19 @@ namespace ChairliftCo.Core.Economy
     public sealed class DemandSettings
     {
         /// <summary>Day visitors a day even the smallest open resort draws at the reference prices.</summary>
-        public double BaseVisitors { get; set; } = 40.0;
+        public double BaseVisitors { get; set; } = 15.0;
 
         /// <summary>More for each open lift with a way down.</summary>
-        public double VisitorsPerLift { get; set; } = 15.0;
+        public double VisitorsPerLift { get; set; } = 20.0;
 
         /// <summary>More for each 1,000 riders per hour those lifts carry.</summary>
-        public double VisitorsPerThousandRiders { get; set; } = 20.0;
+        public double VisitorsPerThousandRiders { get; set; } = 25.0;
 
         /// <summary>More for each run skiable from an open lift.</summary>
-        public double VisitorsPerRun { get; set; } = 8.0;
+        public double VisitorsPerRun { get; set; } = 12.0;
 
         /// <summary>More for each level of difficulty among those runs (something for everyone).</summary>
-        public double VisitorsPerDifficulty { get; set; } = 5.0;
+        public double VisitorsPerDifficulty { get; set; } = 6.0;
 
         /// <summary>Visitors change by (price ÷ reference price) to the power of minus this (design default 1.3).</summary>
         public double PriceElasticity { get; set; } = 1.3;
