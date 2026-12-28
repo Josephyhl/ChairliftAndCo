@@ -62,7 +62,7 @@ namespace ChairliftCo.Runtime.Interface
             if (reached)
             {
                 _title.text = "Goal reached!";
-                _note.text = "You did it on day " + business.GoalMetOnDay + ". The mountain is yours: play on as long as you like.";
+                _note.text = "You did it on " + _ui.DateName(business.GoalMetOnDay) + ". The mountain is yours: play on as long as you like.";
                 return;
             }
 

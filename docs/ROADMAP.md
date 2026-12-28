@@ -166,20 +166,22 @@ Milestone status: **Verified 2026-12-28 (batch)** · estimate 8–14 h · owner'
 | 8.9 | Financial reports | Verified (batch) | `git log --grep 'Step 8.9'` |
 | 8.10 | Loans, bankruptcy and progression | Verified (batch) | `git log --grep 'Step 8.10'` |
 
-## M9 · Calendar and weather
+## M9 · Calendar, regional market and weather
 
-Milestone status: **Planned** · estimate 6–12 h · 9.2 done with the interface (M11)
+Milestone status: **In progress** · estimate 6–12 h · scope revised by the owner on 2026-12-28 (D97): a regional market and the
+resort's pull on it join the calendar and the weather, and every step brings its own part of the interface
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
-| 9.1 | Extend the clock with dates | Planned |  |
-| 9.2 | Add pause and speed controls | Verified (batch) | with M11 (D96) |
-| 9.3 | Schedule opening, last rides and close | Planned |  |
-| 9.4 | Apply weekend and holiday demand | Planned |  |
-| 9.5 | Generate seeded weather sequences | Planned |  |
-| 9.6 | Expose temperature, precipitation and wind | Planned |  |
-| 9.7 | Apply weather effects | Planned |  |
-| 9.8 | Present a seven-day forecast | Planned |  |
+| 9.1 | Calendar and winter season | Verified (batch) | `git log --grep 'Step 9.1'` |
+| 9.2 | Time controls with the calendar | In progress (the controls came with M11, D96) |  |
+| 9.3 | Operating hours | Planned |  |
+| 9.4 | Regional market capacity | Planned |  |
+| 9.5 | Weekday and holiday demand | Planned |  |
+| 9.6 | Resort attractiveness and awareness | Planned |  |
+| 9.7 | Weather generation | Planned |  |
+| 9.8 | Weather impact and lift restrictions | Planned |  |
+| 9.9 | Seven-day forecast | Planned |  |
 
 ## M10 · Snow operations
 

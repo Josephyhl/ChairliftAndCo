@@ -89,12 +89,12 @@ namespace ChairliftCo.Runtime.Interface
             if (here == 0)
             {
                 if (!planning) _empty.Say("Nobody is here right now", Ui.Now < Ui.Traffic.Day.CloseSeconds * 0.5 ? "The first cars are on their way." : "Everybody has gone home.");
-                else if (last != null) _empty.Say("Nobody stayed on day " + last.Day, "Look at the day's report to see why.");
+                else if (last != null) _empty.Say("Nobody stayed on " + Ui.DateName(last.Day), "Look at the day's report to see why.");
                 return;
             }
 
             double mood = sum / here;
-            _whose.text = planning ? "How the guests of day " + (last?.Day ?? Ui.Business.Day) + " went home" : Kit.Count(here, "guest") + " here now";
+            _whose.text = planning ? "How the guests of " + Ui.DateName(last?.Day ?? Ui.Business.Day) + " went home" : Kit.Count(here, "guest") + " here now";
             _face.Set(mood / 100.0);
             _score.text = Kit.Number(mood);
             _word.text = mood >= 85.0 ? "Delighted" : mood >= MoodSummary.HappyFrom ? "Happy" : mood >= 62.0 ? "Content" : mood >= MoodSummary.UnhappyBelow ? "So-so" : "Unhappy";
@@ -386,7 +386,7 @@ namespace ChairliftCo.Runtime.Interface
             var guests = Ui.Planning && Ui.Business.LastDay == null ? Array.Empty<Guest>() : Ui.Guests.Roster.Guests;
             var mix = GuestMix.Of(guests);
             var segments = GuestSegments.Of(guests, Ui.Traffic.Departures);
-            _expected.Named(Ui.Planning && Ui.Business.LastDay != null ? "Guests on day " + Ui.Business.LastDay.Day : "Guests today").Set(Kit.Number(mix.Count));
+            _expected.Named(Ui.Planning && Ui.Business.LastDay != null ? "Guests on " + Ui.DateName(Ui.Business.LastDay.Day) : "Guests today").Set(Kit.Number(mix.Count));
             void Part(Tile tile, int n) => tile.Set(Kit.Number(n), mix.Count > 0 ? Kit.Percent(n / (double)mix.Count) + " of them" : null);
             Part(_passes, mix.SeasonPasses);
             Part(_renting, mix.Renting);

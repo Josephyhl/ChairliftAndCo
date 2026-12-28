@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 11.8, and the M11 gate (batch); 11.7 still lacks its snow view, which needs M10
-- **Milestone:** M11 · Management interface — In progress: taken before M9 and M10 at the owner's request, built and checked in batch and in the built player, committed on the owner's word after seeing the pictures; open for the snow view and for the owner's own play (M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Now:** the interface is ready for the owner to play. Next would be M9 · Calendar and weather (its speed control, 9.2, came with the interface); the interface then gets a calendar and the forecast
+- **Last verified step:** 9.1 (batch); 11.7 still lacks its snow view, which needs M10
+- **Milestone:** M9 · Calendar, regional market and weather — In progress, scope revised by the owner on 2026-12-28 (D97): 9.1 to 9.9 one after the other, each with its part of the interface, its tests and its own commit and push; then the gate, and stop (M11 In progress: open for the snow view and the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Now:** 9.2 and 9.3 (the calendar with the clock, operating hours) follow
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
 - **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
@@ -235,6 +235,21 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### Step 9.1 · Calendar and winter season (D97) — Verified (batch)
+
+- **Real dates**: the first winter opens on Thanksgiving, Thu, Nov 26, 2026, and closes on March 31, 2027: 126 days. The next has 128
+  (February 2028 has a 29th). A season is as long as its dates make it; the fixed 60 days and the 30-day month are gone.
+- **Follow the calendar now**: season passes (earned over the days left until March 31, to the cent), the month and season reports, and
+  every day the player reads about ("Sat, Nov 28" instead of "Day 3").
+- **The end of a winter**: no day opens until the player has gone on to the next one. Nothing is charged over the summer; what is built, cash,
+  loans and reputation stay, passes run out. The seven-day goal is as it was.
+- **On the screen**: date and day of the season in the status panel; the *Winter* window (K) with profit, guests, busiest day, mood, cash,
+  passes and a row for each month; the same as a look back when the winter is over, with "On to winter 2027–28". Checked in rendered pictures at
+  1920 × 1080 and 1280 × 720: the camera's buttons were covered by the taller status panel and the accounts' title ran into the
+  periods; both put right.
+- Tests: `SeasonCalendarTests` (7), pass reconciliation over 60, 126 and 128 days, the season's end on the starter resort (EditMode) and
+  through the interface with clicks alone (PlayMode). All pass: 52 EditMode tests of the classes concerned, 14 PlayMode.
 
 ### M11 · The game's interface (owner A13, D96) — Verified (batch and built game) but for the snow view · committed on the owner's word after seeing the pictures · the owner's own play still open
 

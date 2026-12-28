@@ -132,7 +132,7 @@ Lock quoted admission prices for the day. Calculate potential day-ticket demand 
 
 Use a positive price floor and a separate free-entry rule. Start at $75 reference price and 1.3 elasticity. Use neutral multipliers until their systems exist. Generate potential arrivals in time bands, then count actual admission events. Track lost demand by cause. Apply reputation changes the next morning so the current queue cannot create an immediate demand feedback loop.
 
-Season passes produce cash once at purchase. For the game, defer the sale and recognize equal portions over scheduled season days, with a final rounding adjustment. A scan records attendance only. At M8 use a configured season length and day index. At M9 bind those to the calendar.
+Season passes produce cash once at purchase. For the game, defer the sale and recognize equal portions over scheduled season days, with a final rounding adjustment. A scan records attendance only. Its days are those of the calendar: from the day of sale to the last day of the season, 126 in a full winter of 2026–27 and 128 in 2027–28.
 
 ### Ledger and settlement
 
@@ -383,18 +383,21 @@ M0–M8 totals 76 steps and 63–111 hours. Treat all estimates as initial plann
 
 **Gate.** Play seven repeatable days, make a profitable operating change and reconcile the closing balance. Provide a minimal playable dashboard here.
 
-### M9 · Calendar and weather · 6–12 h
+### M9 · Calendar, regional market and weather · 6–12 h
 
-- [ ] **9.1** Extend the clock with dates — cross a month boundary once.
-- [ ] **9.2** Add pause and speed controls — compare results at 1× and 10×.
-- [ ] **9.3** Schedule opening, last rides and close — settle only once.
-- [ ] **9.4** Apply weekend and holiday demand — isolate the calendar effect.
-- [ ] **9.5** Generate seeded weather sequences — reproduce a week.
-- [ ] **9.6** Expose temperature, precipitation and wind — verify units and bounds.
-- [ ] **9.7** Apply weather effects — close exposed lifts and reroute visitors.
-- [ ] **9.8** Present a seven-day forecast — distinguish predicted and observed conditions.
+Revised by the owner on 2026-12-28. Every step brings its own part of the interface.
 
-**Gate.** A storm changes operations, guest decisions and income in the same day.
+- [ ] **9.1** Calendar and winter season — real dates, US Thanksgiving to March 31, on to the next winter.
+- [ ] **9.2** Time controls with the calendar — the same day at every speed, settled once.
+- [ ] **9.3** Operating hours — opening, last admission, last chair, closing, settlement; the clock stops every evening.
+- [ ] **9.4** Regional market capacity — 250 guests a day to start with, 3,000 at the very most.
+- [ ] **9.5** Weekday and holiday demand — a holiday takes the weekday's place.
+- [ ] **9.6** Attractiveness and awareness — growth with diminishing returns, a fifth of the way each day.
+- [ ] **9.7** Weather generation — seeded days of a New England winter.
+- [ ] **9.8** Weather impact — demand, wind limits by lift model, powder days, full closures.
+- [ ] **9.9** Seven-day forecast — less certain the further ahead, clearly apart from what was observed.
+
+**Gate.** A storm changes operations, guest decisions and income in the same day; a whole winter is played from Thanksgiving to March 31 and its books agree.
 
 ### M10 · Snow operations · 8–15 h
 

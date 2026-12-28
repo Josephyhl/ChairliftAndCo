@@ -4,6 +4,7 @@ using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Seasons;
 using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Simulation;
 using NUnit.Framework;
@@ -249,6 +250,45 @@ namespace ChairliftCo.Tests.EditMode
             lift.Operation.Open();
             Assert.Greater(business.Forecast().Expected, 20.0);
             Assert.IsNull(_resort.Funds.Ledger.Check());
+        }
+
+        /// <summary>Step 9.1: a season's last evening stops the days until the player goes on; the resort goes on as it was and the old passes have run out.</summary>
+        [Test]
+        public void TheSeasonsEnd_StopsTheDays_AndTheNextOneGoesOn()
+        {
+            var business = Start();
+            business.Economy.Region.Season = new SeasonSettings { Closes = DateRule.Nth(4, System.DayOfWeek.Thursday, 11).Plus(1) };
+            business.AutoContinue = true;
+            business.Bank.Borrow(10_000);
+            Assert.IsFalse(business.ContinueToNextSeason(), "none has ended");
+            Assert.IsTrue(business.OpenDay());
+            while (!_resort.Traffic.DayOver) _resort.Traffic.AdvanceTicks(3_000);
+            Assert.IsTrue(business.CloseDay());
+            Assert.AreEqual((DayPhase.Open, 2), (business.Phase, business.Day), "days follow by themselves within a season");
+            while (!_resort.Traffic.DayOver) _resort.Traffic.AdvanceTicks(3_000);
+            Assert.IsTrue(business.CloseDay());
+
+            Assert.AreEqual((DayPhase.Planning, 3, 2), (business.Phase, business.Day, business.Season), "but not into the next one");
+            var ended = business.SeasonEnded;
+            Assert.AreEqual((1, 2, 1), (ended.Season, ended.Days.Count, ended.Months.Count));
+            Assert.AreEqual(business.Days.Sum(d => d.Visitors.Admitted), ended.Guests);
+            Assert.AreEqual(business.Days.Sum(d => d.Report.OperatingProfitCents), ended.Report.OperatingProfitCents);
+            Assert.AreEqual(business.Funds.BalanceCents, ended.Report.ClosingCashCents);
+            Assert.AreEqual(10_000_00, ended.DebtCents);
+            Assert.AreEqual(0, business.Funds.Ledger.DeferredPassCents, "every pass is earned to the cent");
+            Assert.IsFalse(business.OpenDay());
+
+            var ledger = business.Funds.Ledger;
+            var (cash, entries, fame) = (ledger.CashCents, ledger.Entries.Count, business.Reputation.Score);
+            Assert.IsTrue(business.ContinueToNextSeason());
+            Assert.IsNull(business.SeasonEnded);
+            Assert.AreEqual((cash, entries, fame), (ledger.CashCents, ledger.Entries.Count, business.Reputation.Score), "the summer costs nothing");
+            Assert.AreEqual(new System.DateTime(2027, 11, 25), business.Calendar.DateOf(business.Day));
+            int before = business.Passes.Holders;
+            Assert.IsTrue(business.OpenDay());
+            Assert.AreEqual(business.Passes.SoldToday, business.Passes.Holders, "last winter's passes have run out");
+            Assert.Less(business.Passes.Holders, before);
+            Assert.IsNull(ledger.Check());
         }
     }
 }

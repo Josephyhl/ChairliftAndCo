@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using ChairliftCo.Core.Economy;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace ChairliftCo.Runtime.Interface
+{
+    /// <summary>The winter: how it has gone so far, and what lies ahead (M9).</summary>
+    public sealed class SeasonWindow : Window
+    {
+        public const int Winter = 0;
+
+        public SeasonWindow(UiContext ui, Action close) : base("calendar", "Winter", Palette.Blue, 1080f, 700f, close, ("So far", new WinterPage(ui)))
+        {
+        }
+    }
+
+    /// <summary>The current winter's figures, month by month.</summary>
+    public sealed class WinterPage : Page
+    {
+        readonly Label _title, _dates, _left;
+        readonly Meter _progress = new Meter(14f);
+        readonly SeasonFigures _figures;
+        readonly EmptyNote _empty;
+        int _shown = -1;
+
+        public WinterPage(UiContext ui) : base(ui)
+        {
+            _title = Kit.Text("", "big");
+            _dates = Kit.Text("", "soft");
+            _left = Kit.Text("", "bold");
+            _figures = new SeasonFigures(ui).Grow();
+            _empty = new EmptyNote("calendar", Palette.Blue, "The winter has only just begun", "Every evening the day is added here.");
+            this.With(Kit.Row(Kit.Column(_title, _dates), Kit.Spring(), _left), _progress.Margin(top: 8f, bottom: 16f), _figures, _empty);
+        }
+
+        public override void Opened() => _shown = -1;
+
+        public override void Refresh()
+        {
+            var b = Ui.Business;
+            var calendar = b.Calendar;
+            // Between two winters the one that ended is still the one to look at.
+            int season = b.SeasonEnded?.Season ?? b.Season, days = calendar.DaysIn(season);
+            int done = b.SeasonEnded != null ? days : calendar.DayOfSeason(b.Day) - (Ui.Planning ? 1 : 0);
+            _title.text = "Winter " + calendar.NameOf(season);
+            _dates.text = calendar.OpeningOf(season).ToString("MMMM d, yyyy", CultureInfo.InvariantCulture) + " to " + calendar.ClosingOf(season).ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
+            _left.text = b.SeasonEnded != null ? "Over" : "Day " + calendar.DayOfSeason(b.Day) + " of " + days + (calendar.IsLastOfSeason(b.Day) ? ", the last one" : ", " + Kit.Count(calendar.DaysLeftAfter(b.Day), "day") + " after it");
+            _progress.Set(done / (double)days, Palette.Blue.Main);
+            if (_shown == b.Days.Count) return;
+            _shown = b.Days.Count;
+            var summary = b.SummaryOf(season);
+            _figures.Show(summary != null);
+            _empty.Show(summary == null);
+            if (summary != null) _figures.Set(summary);
+        }
+    }
+
+    /// <summary>A winter in figures: headline tiles and a row for each month.</summary>
+    public sealed class SeasonFigures : VisualElement
+    {
+        static readonly string[] Heads = { "Month", "Days", "Guests", "A day", "Income", "Costs", "Profit" };
+        static readonly float[] HeadWidths = { 0f, 76f, 118f, 96f, 150f, 150f, 150f };
+
+        readonly UiContext _ui;
+        readonly Tile _profit, _guests, _busiest, _mood, _cash, _passes;
+        readonly VisualElement _rows = Kit.Column();
+
+        public SeasonFigures(UiContext ui)
+        {
+            _ui = ui;
+            pickingMode = PickingMode.Ignore;
+            _profit = new Tile("trend-up", Palette.Green, "Profit");
+            _guests = new Tile("guests", Palette.Green, "Guests");
+            _busiest = new Tile("ski", Palette.Teal, "Busiest day");
+            _mood = new Tile("heart", Palette.Coral, "Mood on the way home");
+            _cash = new Tile("wallet", Palette.Gold, "Cash");
+            _passes = new Tile("pass", Palette.Blue, "Season passes sold");
+            ui.Tips.On(_profit, "Profit", "What the winter's days earned, less what running the resort cost. Building and interest come on top.");
+            var head = Kit.Row().Class("table__head");
+            for (int i = 0; i < Heads.Length; i++) head.Add(i == 0 ? Kit.Text(Heads[i], "soft small").Grow() : Kit.Text(Heads[i], "soft small right").Wide(HeadWidths[i]));
+            this.With(Kit.Row(_profit.Grow(), Kit.Gap(12f), _guests.Grow(), Kit.Gap(12f), _busiest.Grow()),
+                Kit.Row(_mood.Grow(), Kit.Gap(12f), _cash.Grow(), Kit.Gap(12f), _passes.Grow()).Margin(top: 12f),
+                new Plate(PlateLook.Card, 16f).Class("table").With(head, _rows).Margin(top: 16f));
+        }
+
+        public void Set(SeasonSummary s)
+        {
+            var r = s.Report;
+            long profit = r.OperatingProfitCents;
+            _profit.Badged(profit < 0 ? "trend-down" : "trend-up", profit < 0 ? Palette.Red : Palette.Green).Set(Kit.Change(profit), Kit.Dollars(r.RevenueCents) + " earned" + (r.InterestCents > 0 ? ", " + Kit.Dollars(r.InterestCents) + " interest" : ""), profit < 0 ? Palette.Bad : Palette.Good);
+            _guests.Set(Kit.Number(s.Guests), Kit.Number(s.GuestsPerDay) + " a day" + (s.Lost > 0 ? ", " + Kit.Number(s.Lost) + " did not get in" : ""));
+            _busiest.Set(Kit.Number(s.Busiest.Visitors.Admitted), _ui.DateName(s.Busiest.Day));
+            _mood.Set(double.IsNaN(s.Satisfaction) ? "—" : Kit.Number(s.Satisfaction), "reputation " + Kit.Number(s.Reputation));
+            _cash.Set(Kit.Dollars(r.ClosingCashCents), s.DebtCents > 0 ? Kit.Dollars(s.DebtCents) + " owed to the bank" : "no debt", r.ClosingCashCents < 0 ? Palette.Bad : (Color?)null);
+            _passes.Set(Kit.Number(s.PassesSold), Kit.Count(s.Holders, "holder"));
+            _rows.Clear();
+            foreach (var m in s.Months) Row(m.Name, m.Days.Count, m.Guests, m.Report, false);
+            if (s.Months.Count < 2) return;
+            _rows.Add(Kit.Box("table__divider"));
+            Row("The winter", s.Days.Count, s.Guests, r, true);
+        }
+
+        void Row(string name, int days, int guests, FinancialReport r, bool total)
+        {
+            string[] cells = { name, Kit.Number(days), Kit.Number(guests), Kit.Number(guests / (double)Math.Max(1, days)), Kit.Dollars(r.RevenueCents), Kit.Dollars(r.ExpenseCents), Kit.Change(r.OperatingProfitCents) };
+            var row = Kit.Row().Class("table__row").Class(total ? "table__row--total" : null);
+            for (int i = 0; i < cells.Length; i++)
+            {
+                var cell = Kit.Text(cells[i], i == 0 ? "bold" : total || i == cells.Length - 1 ? "bold right" : "right");
+                if (i == 0) cell.Grow();
+                else cell.Wide(HeadWidths[i]);
+                if (i == cells.Length - 1) cell.style.color = r.OperatingProfitCents < 0 ? Palette.Bad : Palette.Good;
+                row.Add(cell);
+            }
+
+            _rows.Add(row);
+        }
+    }
+
+    /// <summary>The look back when a winter is over, and the way into the next one.</summary>
+    public sealed class SeasonReportWindow : Window
+    {
+        readonly UiContext _ui;
+        readonly SeasonFigures _figures;
+        readonly Notes _notes = new Notes();
+        readonly PuffButton _next;
+
+        public SeasonReportWindow(UiContext ui, Action close, Action accounts, Action next) : base("trophy", "The winter is over", Palette.Gold, 1000f, 0f, close)
+        {
+            _ui = ui;
+            _figures = new SeasonFigures(ui);
+            _next = Kit.Push(Palette.Green, "snow", "", next, 58f);
+            ui.Tips.On(_next, "Go on to the next winter", "The resort, its money, its loans and its name stay as they are. The summer costs nothing.");
+            Body.With(_figures, _notes.Margin(top: 14f),
+                Kit.Row(Kit.Push(Palette.Snow, "book", "Accounts", accounts, 50f), Kit.Gap(10f), ui.Tips.On(Kit.Push(Palette.Snow, "wrench", "Look around first", close, 50f), "Look around first", "Build and plan as long as you like."), Kit.Spring(), _next).Margin(top: 18f));
+        }
+
+        /// <summary>Tells about the winter that has ended.</summary>
+        public void Tell()
+        {
+            var s = _ui.Business.SeasonEnded;
+            if (s == null) return;
+            var calendar = _ui.Business.Calendar;
+            Title = "Winter " + s.Name + " is over";
+            _figures.Set(s);
+            _next.Say("On to winter " + calendar.NameOf(s.Season + 1));
+            _notes.Begin();
+            _notes.Say(NoteKind.Info, "The next winter opens on " + _ui.DateName(calendar.FirstDayOf(s.Season + 1)) + ". Nothing is charged over the summer, and loans cost no interest until then.");
+            if (s.Holders > 0) _notes.Say(NoteKind.Info, "The passes of " + Kit.Count(s.Holders, "holder") + " have run out. About " + Kit.Number(_ui.Business.PassForecast().Sales) + " will be bought on the opening day.");
+            _notes.End();
+        }
+    }
+}

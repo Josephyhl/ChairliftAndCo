@@ -21,6 +21,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly Label _last, _readTitle, _readText;
         readonly Plate _readout;
         readonly Func<int, (string Title, string Text)> _tell;
+        readonly Func<int, bool, string> _name;
         bool _columns;
         Func<double, string> _axis = Kit.Number;
         Color _up = Palette.Blue.Dark, _down = Palette.Red.Main;
@@ -28,9 +29,11 @@ namespace ChairliftCo.Runtime.Interface
         int _over = -1;
 
         /// <param name="tell">What to say about a day, by its number.</param>
-        public DayChart(Func<int, (string Title, string Text)> tell, Action<int> choose)
+        /// <param name="name">What to write under a day; the flag tells whether there is room for more than a word.</param>
+        public DayChart(Func<int, (string Title, string Text)> tell, Func<int, bool, string> name, Action<int> choose)
         {
             _tell = tell;
+            _name = name;
             this.Class("daychart");
             pickingMode = PickingMode.Position;
             generateVisualContent += Draw;
@@ -164,7 +167,7 @@ namespace ChairliftCo.Runtime.Interface
             {
                 if ((_points.Count - 1 - i) % every != 0) continue;
                 var label = Text(_days, n++, "soft daychart__day");
-                label.text = every == 1 && Slot > 64f ? "Day " + _points[i].Day : _points[i].Day.ToString();
+                label.text = _name(_points[i].Day, every == 1 && Slot > 84f);
                 label.style.left = X(i) - 40f;
                 label.style.top = layout.height - Bottom + 5f;
             }

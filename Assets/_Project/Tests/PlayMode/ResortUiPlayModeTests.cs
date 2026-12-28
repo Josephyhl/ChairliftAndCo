@@ -6,6 +6,7 @@ using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Overview;
 using ChairliftCo.Core.Routing;
+using ChairliftCo.Core.Seasons;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Interface;
@@ -30,10 +31,14 @@ namespace ChairliftCo.Tests.PlayMode
 
         ResortBusiness Business => _ui.Business;
 
-        IEnumerator Load()
+        /// <param name="before">What to change in the scene before its first frame.</param>
+        IEnumerator Load(System.Action<ResortBusiness> before = null)
         {
+            void Loaded(Scene scene, LoadSceneMode mode) => before?.Invoke(Object.FindAnyObjectByType<ResortBusiness>());
+            SceneManager.sceneLoaded += Loaded;
             SceneManager.LoadScene(ScenePath); // in the build's scene list
             yield return null;
+            SceneManager.sceneLoaded -= Loaded;
             for (int frame = 0; frame < 120; frame++)
             {
                 _ui = Object.FindAnyObjectByType<ResortUi>();
@@ -112,7 +117,7 @@ namespace ChairliftCo.Tests.PlayMode
         {
             yield return Load();
             yield return Refreshed();
-            Assert.AreEqual(("$50,000", "Open day 1"), (Text("status__cash"), Text("status__open")));
+            Assert.AreEqual(("$50,000", "Open the resort"), (Text("status__cash"), Text("status__open")));
             Assert.IsFalse(_ui.InspectionPanel.enabled || _ui.BusinessPanel.enabled, "no readouts for development in a player's game");
             _ui.OpenAt(MainPanel.Guests, 2);
             yield return Refreshed();
@@ -121,7 +126,7 @@ namespace ChairliftCo.Tests.PlayMode
             yield return null;
 
             Business.SetTicketPrice(45); // a cheap day, so that lines form
-            Click(ButtonSaying("Open day 1"));
+            Click(ButtonSaying("Open the resort"));
             Assert.AreEqual(DayPhase.Open, Business.Phase, "the large button opens the day");
             _ui.Traffic.Clock.Pause(); // the figures hold still while they are compared
             for (int hour = 1; hour <= 3; hour++)
@@ -314,7 +319,7 @@ namespace ChairliftCo.Tests.PlayMode
         public IEnumerator Accounts_EveryLineOpensToThePostingsThatMakeIt()
         {
             yield return Load();
-            Click(ButtonSaying("Open day 1"));
+            Click(ButtonSaying("Open the resort"));
             _ui.Traffic.Clock.Pause();
             ListRow[] Lines() => Root.Query<ListRow>(className: "listrow--account").Build().Where(r => Showing(r) && r.Q<Meter>() != null).ToArray();
             ListRow LineOf(LedgerCategory category) => Lines().Single(r => r.Q<Label>().text == AccountsPage.NameOf(category));
@@ -380,7 +385,7 @@ namespace ChairliftCo.Tests.PlayMode
             for (int day = 0; day < 2; day++) Business.Solvency.EndDay(funds.BalanceCents, Business.WithinReach, funds.Settings.Financing);
             Assert.AreEqual(SolvencyState.MustSettle, Business.Solvency.State);
             yield return Refreshed();
-            var open = (PuffButton)ButtonSaying("Open day 1");
+            var open = (PuffButton)ButtonSaying("Open the resort");
             Assert.IsNotNull(open.Blocked);
             Assert.AreEqual((Business.CashWarning(), "Pay the bills first"), (open.Blocked, Text("status__opentext")));
             Click(open);
@@ -440,14 +445,59 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Leave();
         }
 
+        /// <summary>Step 9.1: after a winter's last day no day opens until the player has looked back on it and goes on; the next winter keeps what the resort is.</summary>
+        [UnityTest, Timeout(300_000)]
+        public IEnumerator TheWinterEnds_WithALookBack_AndGoesOnToTheNext()
+        {
+            // Thanksgiving weekend of 2026 is all of this short winter.
+            yield return Load(b => b.Funds.Settings.Region.Season = new SeasonSettings { Closes = DateRule.Nth(4, System.DayOfWeek.Thursday, 11).Plus(1) });
+            yield return Refreshed();
+            Assert.AreEqual(("Thu, Nov 26", "Day 1 of 2"), (Text("status__date"), Text("status__season")));
+            Business.Bank.Borrow(5_000);
+            Click(ButtonSaying("Open the resort"));
+            yield return RunTheDay();
+            Assert.IsNull(Business.SeasonEnded);
+            Click(ButtonSaying("Open Fri, Nov 27"));
+            yield return Refreshed();
+            Assert.AreEqual(("Fri, Nov 27", "Day 2 of 2"), (Text("status__date"), Text("status__season")));
+            yield return RunTheDay();
+
+            var winter = Business.SeasonEnded;
+            Assert.AreEqual((2, Business.Days.Sum(d => d.Visitors.Admitted)), (winter.Days.Count, winter.Guests));
+            Assert.AreEqual(("Fri, Nov 27", "Winter 2026 is over"), (Text("status__date"), Text("status__season")));
+            Assert.IsFalse(Business.OpenDay(), "the winter is over");
+            Click(ButtonSaying("How the winter went"));
+            yield return Refreshed();
+            Assert.AreEqual("Winter 2026 is over", Texts("window__title").Single(), "the evening's report made way");
+            CollectionAssert.Contains(Texts("tile__value"), Kit.Change(winter.Report.OperatingProfitCents));
+            CollectionAssert.Contains(Texts("tile__value"), Kit.Number(winter.Guests));
+
+            var (cash, debt, fame, lifts, trails, buildings) = (Business.Funds.BalanceCents, Business.Funds.Ledger.DebtCents, Business.Reputation.Score,
+                _ui.Context.Lifts.Lifts.Lifts.Count, _ui.Context.Trails.BuiltTrails.Count, _ui.Context.Buildings.Plan.Sites.Count);
+            Click(ButtonSaying("Look around first"));
+            yield return Refreshed();
+            Assert.AreEqual((0, "The winter is over"), (Texts("window__title").Length, Text("status__open")), "building goes on in between");
+            Click(ButtonSaying("The winter is over"));
+            yield return Refreshed();
+            Click(ButtonSaying("On to winter 2027"));
+            yield return Refreshed();
+            Assert.IsNull(Business.SeasonEnded);
+            Assert.AreEqual(("Thu, Nov 25", "Day 1 of 2", "Open the resort"), (Text("status__date"), Text("status__season"), Text("status__open")));
+            Assert.AreEqual((cash, debt, fame, lifts, trails, buildings), (Business.Funds.BalanceCents, Business.Funds.Ledger.DebtCents, Business.Reputation.Score,
+                _ui.Context.Lifts.Lifts.Lifts.Count, _ui.Context.Trails.BuiltTrails.Count, _ui.Context.Buildings.Plan.Sites.Count), "the summer changes nothing");
+            Click(ButtonSaying("Open the resort"));
+            Assert.AreEqual((DayPhase.Open, 3), (Business.Phase, Business.Day));
+            yield return Leave();
+        }
+
         /// <summary>The gate of M11: a bottleneck is found, something is done about it, and the next evening shows that it worked, with what the player sees and clicks alone.</summary>
         [UnityTest, Timeout(300_000)]
         public IEnumerator Bottleneck_IsSeenInTheEvening_PutRightFromItsAlert_AndGoneTheNextEvening()
         {
             yield return Load();
-            Click(ButtonSaying("Open day 1"));
+            Click(ButtonSaying("Open the resort"));
             yield return RunTheDay();
-            Assert.AreEqual("Day 1 is over", Texts("window__title").Single());
+            Assert.AreEqual("Thu, Nov 26 is over", Texts("window__title").Single());
             Assert.IsTrue(Texts("note__text").Any(t => t.Contains("wanted a meal and got none")), "the report tells it: " + string.Join(" | ", Texts("note__text")));
             long first = Business.LastDay.Report.OperatingProfitCents;
 
@@ -467,9 +517,9 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Refreshed();
             Assert.IsFalse(Texts("alert__title").Any(t => t.Contains("stayed hungry")), "enough was done about it");
 
-            Click(ButtonSaying("Open day 2"));
+            Click(ButtonSaying("Open the resort"));
             yield return RunTheDay();
-            Assert.AreEqual("Day 2 is over", Texts("window__title").Single());
+            Assert.AreEqual("Fri, Nov 27 is over", Texts("window__title").Single());
             Assert.IsFalse(Texts("note__text").Any(t => t.Contains("wanted a meal and got none")), string.Join(" | ", Texts("note__text")));
             Assert.IsFalse(Texts("alert__title").Any(t => t.Contains("stayed hungry")));
             Assert.AreEqual(0, kitchen.LeftHungry);

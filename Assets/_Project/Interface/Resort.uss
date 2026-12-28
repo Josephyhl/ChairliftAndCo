@@ -473,6 +473,20 @@
     -unity-font-style: bold;
 }
 
+.status__datewell {
+    height: 42px;
+    padding: 0 15px 0 12px;
+}
+
+.status__date {
+    font-size: 20px;
+    -unity-font-style: bold;
+}
+
+.status__season {
+    font-size: 16px;
+}
+
 .status__time {
     margin-top: 14px;
 }
@@ -501,7 +515,7 @@
 .camera-place {
     position: absolute;
     right: 26px;
-    bottom: 294px;
+    bottom: 348px;
 }
 
 .goal-place {

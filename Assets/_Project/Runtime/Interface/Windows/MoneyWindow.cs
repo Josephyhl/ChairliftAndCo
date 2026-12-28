@@ -32,6 +32,13 @@ namespace ChairliftCo.Runtime.Interface
             _accounts.Choose(day);
             Turn(Accounts);
         }
+
+        /// <summary>Opens the accounts of the winter so far (or just over).</summary>
+        public void ShowSeason()
+        {
+            _accounts.ChooseSeason();
+            Turn(Accounts);
+        }
     }
 
     /// <summary>The figures that matter most and how the days went, as a chart or a table; a day opens its accounts.</summary>
@@ -87,7 +94,7 @@ namespace ChairliftCo.Runtime.Interface
             _measure = new Pills(i => Draw(), Names()).Set(0);
             _form = new Pills(i => Draw(), "Chart", "Table").Set(0);
             _about = Kit.Text("", "soft");
-            _chart = new DayChart(Tell, Go).Grow();
+            _chart = new DayChart(Tell, (day, roomy) => roomy ? ui.Business.Calendar.Describe(day) : ui.Business.Calendar.DateOf(day).ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture), Go).Grow();
             _chartCard = new Plate(PlateLook.Card, 16f).Class("chartcard").With(_about, _chart).Grow();
             var head = Kit.Row().Class("table__head").Margin(left: 14f, bottom: 2f);
             for (int i = 0; i < Heads.Length; i++) head.Add(Kit.Text(Heads[i], i == 0 ? "soft small" : "soft small right").Wide(HeadWidths[i]));
@@ -98,7 +105,7 @@ namespace ChairliftCo.Runtime.Interface
         }
 
         static readonly string[] Heads = { "Day", "Guests", "Mood", "Income", "Costs", "Profit", "Invested", "Cash", "" };
-        static readonly float[] HeadWidths = { 70f, 88f, 84f, 128f, 128f, 128f, 128f, 144f, 60f };
+        static readonly float[] HeadWidths = { 140f, 78f, 70f, 118f, 118f, 118f, 118f, 138f, 60f };
 
         static string[] Names()
         {
@@ -122,8 +129,8 @@ namespace ChairliftCo.Runtime.Interface
         (string, string) Tell(int day)
         {
             var d = Find(day);
-            if (d == null) return ("Day " + day, "");
-            return ("Day " + day, "Profit  " + Kit.Change(d.Report.OperatingProfitCents) + "\nIncome  " + Kit.Dollars(d.Report.RevenueCents) + "\nCosts  " + Kit.Dollars(d.Report.ExpenseCents) + "\nCash  " + Kit.Dollars(d.Report.ClosingCashCents)
+            if (d == null) return (Ui.DateName(day), "");
+            return (Ui.DateName(day), "Profit  " + Kit.Change(d.Report.OperatingProfitCents) + "\nIncome  " + Kit.Dollars(d.Report.RevenueCents) + "\nCosts  " + Kit.Dollars(d.Report.ExpenseCents) + "\nCash  " + Kit.Dollars(d.Report.ClosingCashCents)
                 + "\nGuests  " + Kit.Number(d.Visitors.Admitted) + (double.IsNaN(d.Visitors.AverageSatisfaction) ? "" : ", mood " + Kit.Number(d.Visitors.AverageSatisfaction)) + "\nClick for the accounts");
         }
 
@@ -135,7 +142,7 @@ namespace ChairliftCo.Runtime.Interface
             _cash.Set(Kit.Dollars(funds.BalanceCents), funds.Unlimited ? "sandbox: no limit" : null, funds.BalanceCents < 0 && !funds.Unlimited ? Palette.Bad : (Color?)null);
             bool planning = Ui.Planning && last != null;
             long result = planning ? last.Report.OperatingProfitCents : today?.OperatingProfitCents ?? 0;
-            _today.Named(planning ? "Profit of day " + last.Day : "Profit today, so far").Badged(result < 0 ? "trend-down" : "trend-up", result < 0 ? Palette.Red : Palette.Green);
+            _today.Named(planning ? "Profit of " + Ui.DateName(last.Day) : "Profit today, so far").Badged(result < 0 ? "trend-down" : "trend-up", result < 0 ? Palette.Red : Palette.Green);
             _today.Set(Kit.Change(result), null, result < 0 ? Palette.Bad : result > 0 ? Palette.Good : (Color?)null);
             _worth.Set(Kit.Dollars(funds.Ledger.AssetsCents));
             _debt.Set(Kit.Dollars(funds.Ledger.DebtCents), funds.Ledger.DebtCents > 0 ? Money.Format(Ui.Business.Bank.InterestCents) + " interest a day" : null);
@@ -175,7 +182,7 @@ namespace ChairliftCo.Runtime.Interface
             {
                 var d = days[i];
                 var r = d.Report;
-                string[] cells = { "Day " + d.Day, Kit.Number(d.Visitors.Admitted), double.IsNaN(d.Visitors.AverageSatisfaction) ? "–" : Kit.Number(d.Visitors.AverageSatisfaction), Kit.Dollars(r.RevenueCents), Kit.Dollars(r.ExpenseCents), Kit.Change(r.OperatingProfitCents), r.CapitalCents == 0 ? "–" : Kit.Dollars(r.CapitalCents), Kit.Dollars(r.ClosingCashCents) };
+                string[] cells = { Ui.DateName(d.Day), Kit.Number(d.Visitors.Admitted), double.IsNaN(d.Visitors.AverageSatisfaction) ? "–" : Kit.Number(d.Visitors.AverageSatisfaction), Kit.Dollars(r.RevenueCents), Kit.Dollars(r.ExpenseCents), Kit.Change(r.OperatingProfitCents), r.CapitalCents == 0 ? "–" : Kit.Dollars(r.CapitalCents), Kit.Dollars(r.ClosingCashCents) };
                 var row = new ListRow(() => Go(d.Day)).Class("listrow--plain");
                 for (int c = 0; c < cells.Length; c++)
                 {
@@ -248,13 +255,13 @@ namespace ChairliftCo.Runtime.Interface
         {
             var b = Ui.Business;
             bool planning = Ui.Planning;
-            _when.text = planning ? "These prices are posted when you open day " + b.Day + ". The mark on each bar is what guests are used to." : "Today's prices stay as they are. What you set here counts from tomorrow. The mark on each bar is what guests are used to.";
+            _when.text = planning ? "These prices are posted when you open on " + Ui.DateName(b.Day) + ". The mark on each bar is what guests are used to." : "Today's prices stay as they are. What you set here counts from tomorrow. The mark on each bar is what guests are used to.";
             foreach (var card in _cards) card.Refresh();
             var f = b.Forecast();
             var p = b.PassForecast();
             double all = f.Expected + p.Visits;
             _guests.text = "About " + Kit.Count((long)Math.Round(all), "guest");
-            _holders.text = f.Offer.Skiable ? planning ? "on day " + b.Day + ", with what is open now" : "tomorrow, with what is open now" : "Nobody comes before there is something to ski.";
+            _holders.text = f.Offer.Skiable ? planning ? "on " + Ui.DateName(b.Day) + ", with what is open now" : "tomorrow, with what is open now" : "Nobody comes before there is something to ski.";
             _draw.Set(Kit.Number(f.Draw));
             _offer.text = Kit.Count(f.Offer.Lifts, "lift") + ", " + Kit.Count(f.Offer.Runs, "run") + " of " + Kit.Count(f.Offer.Difficulties, "difficulty", "difficulties");
             double priced = f.Draw * (f.PriceFactor * f.ExtrasFactor - 1.0), put = f.Expected - f.Draw * f.PriceFactor * f.ExtrasFactor;
@@ -423,6 +430,15 @@ namespace ChairliftCo.Runtime.Interface
             Read(true);
         }
 
+        /// <summary>Shows the winter of the last finished day.</summary>
+        public void ChooseSeason()
+        {
+            _day = 0;
+            _period.Set((int)ReportPeriod.Season);
+            Close();
+            Read(true);
+        }
+
         public override void Opened() => Read(true);
 
         public override void Refresh() => Read(false);
@@ -443,7 +459,7 @@ namespace ChairliftCo.Runtime.Interface
             _verdict.Show(report != null);
             if (report == null) return;
             long profit = report.OperatingProfitCents;
-            _title.text = report.FromDay == report.ToDay ? "Day " + report.FromDay + (report.FromDay == Ui.Business.Day ? ", so far" : "") : "Days " + report.FromDay + " to " + report.ToDay;
+            _title.text = report.FromDay == report.ToDay ? Ui.DateName(report.FromDay) + (report.FromDay == Ui.Business.Day ? ", so far" : "") : Ui.DateRange(report.FromDay, report.ToDay);
             _verdict.text = profit < 0 ? "Loss" : "Profit";
             _profit.text = Kit.Dollars(Math.Abs(profit));
             _profit.style.color = profit < 0 ? Palette.Bad : Palette.Good;
@@ -691,7 +707,7 @@ namespace ChairliftCo.Runtime.Interface
 
             public void Set(LedgerEntry e)
             {
-                _time.text = "Day " + e.Day + ", " + _ui.Traffic.Day.TimeOfDay(e.Seconds);
+                _time.text = _ui.DateName(e.Day) + ", " + _ui.Traffic.Day.TimeOfDay(e.Seconds);
                 // "Ticket: Base Lodge" over "Base Lodge" would say it twice.
                 string what = e.Description, who = e.Source.Name;
                 if (who.Length > 0 && what.EndsWith(": " + who, StringComparison.Ordinal)) what = what.Substring(0, what.Length - who.Length - 2);

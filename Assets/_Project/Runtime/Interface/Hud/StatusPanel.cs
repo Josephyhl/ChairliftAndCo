@@ -11,7 +11,7 @@ namespace ChairliftCo.Runtime.Interface
     public sealed class StatusPanel : VisualElement
     {
         readonly UiContext _ui;
-        readonly Label _cash, _today, _guests, _mood, _reputation, _day, _clock, _openTitle, _openText;
+        readonly Label _cash, _today, _guests, _mood, _reputation, _date, _season, _day, _clock, _openTitle, _openText;
         readonly Icon _todayIcon;
         readonly VisualElement _todayPill, _running, _planning;
         readonly MoodFace _face;
@@ -20,7 +20,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly PuffButton[] _speeds = new PuffButton[GameSpeeds.All.Count];
         MoodSummary _summary;
 
-        public StatusPanel(UiContext ui, Action openMoney, Action openGuests, Action openPrices)
+        public StatusPanel(UiContext ui, Action openMoney, Action openGuests, Action openPrices, Action openSeason, Action seasonOver)
         {
             _ui = ui;
             this.Class("status-place");
@@ -53,6 +53,13 @@ namespace ChairliftCo.Runtime.Interface
             reputation.RegisterCallback<ClickEvent>(e => openPrices());
             var wells = Kit.Row(guests.Grow(), Kit.Gap(10f), mood.Grow(), Kit.Gap(10f), reputation.Grow()).Margin(top: 12f);
 
+            // The date and how much of the winter is left.
+            _date = Kit.Text("", "night status__date");
+            _season = Kit.Text("", "night-soft status__season");
+            var date = new Plate(PlateLook.Well, 14f).Class("row status__datewell").With(new Icon("calendar", 28f, Palette.Hex(0x8FC7FF)), _date.Margin(left: 11f), Kit.Spring(), _season);
+            ui.Tips.On(date, () => ("Winter " + _ui.Business.Calendar.NameOf(_ui.Business.SeasonEnded?.Season ?? _ui.Business.Season), SeasonTip()), "K");
+            date.RegisterCallback<ClickEvent>(e => openSeason());
+
             // The day while it runs.
             _day = Kit.Text("", "night-soft status__day");
             _clock = Kit.Text("", "night status__clock");
@@ -72,12 +79,16 @@ namespace ChairliftCo.Runtime.Interface
             // Between days.
             _openTitle = Kit.Text("", "puff__text status__open");
             _openText = Kit.Text("", "puff__text status__opentext");
-            _open = new PuffButton(Palette.Green, OpenDay, 18f, 6f).Tall(78f);
+            _open = new PuffButton(Palette.Green, () =>
+            {
+                if (_ui.Business.SeasonEnded != null) seasonOver();
+                else OpenDay();
+            }, 18f, 6f).Tall(78f);
             _open.Holding(new Icon("sun", 46f), Kit.Column(_openTitle, _openText).Margin(left: 12f));
-            ui.Tips.On(_open, () => ("Open the resort", OpenTip()), "N");
+            ui.Tips.On(_open, () => _ui.Business.SeasonEnded != null ? ("The winter is over", "Look back on it, then go on to the next one.") : ("Open the resort", OpenTip()), "N");
             _planning = Kit.Column(_open).Class("status__time");
 
-            plate.With(money, wells, _running, _planning);
+            plate.With(money, wells, date.Margin(top: 10f), _running, _planning);
         }
 
         static VisualElement Well(VisualElement icon, Label value) => new Plate(PlateLook.Well, 14f).Class("row status__well").With(icon, Kit.Spring(), value, Kit.Spring());
@@ -104,7 +115,7 @@ namespace ChairliftCo.Runtime.Interface
             string blocker = OpenBlocker(_ui);
             if (blocker == null && !_ui.Business.OpenDay()) blocker = OpenBlocker(_ui) ?? "The day cannot open now."; // the bills were looked at once more
             if (blocker != null) _ui.Say(blocker, ToastKind.Bad);
-            else _ui.Say("Day " + _ui.Business.Day + " is open. Good morning!", ToastKind.Good);
+            else _ui.Say("Open: " + _ui.DateName(_ui.Business.Day) + ". Good morning!", ToastKind.Good);
             Refresh();
         }
 
@@ -112,6 +123,7 @@ namespace ChairliftCo.Runtime.Interface
         public static string OpenBlocker(UiContext ui)
         {
             var business = ui.Business;
+            if (business.SeasonEnded != null) return "The winter is over: go on to the next one first.";
             if (!ui.Funds.Unlimited)
             {
                 if (business.Bankrupt) return "The resort is bankrupt: go on in the sandbox or start over from the menu.";
@@ -150,19 +162,24 @@ namespace ChairliftCo.Runtime.Interface
             _face.Set(mood / 100.0);
             _reputation.text = Kit.Number(business.Reputation.Score);
 
+            var calendar = business.Calendar;
+            bool over = business.SeasonEnded != null;
+            int shown = over ? business.Day - 1 : business.Day;
+            _date.text = calendar.Describe(shown);
+            _season.text = over ? "Winter " + business.SeasonEnded.Name + " is over" : "Day " + calendar.DayOfSeason(shown) + " of " + calendar.DaysIn(calendar.SeasonOf(shown));
             _running.Show(!planning);
             _planning.Show(planning);
             if (planning)
             {
-                _openTitle.text = "Open day " + business.Day;
-                string blocker = OpenBlocker(_ui);
+                _openTitle.text = over ? "The winter is over" : "Open the resort";
+                string blocker = over ? null : OpenBlocker(_ui);
                 _open.Blocked = blocker;
-                _openText.text = blocker != null ? MustPay(_ui) ? "Pay the bills first" : "Not ready yet" : "About " + Kit.Count((long)Math.Round(business.Forecast().Expected + business.PassForecast().Visits), "guest") + " will come";
+                _openText.text = over ? "See how it went" : blocker != null ? MustPay(_ui) ? "Pay the bills first" : "Not ready yet" : "About " + Kit.Count((long)Math.Round(business.Forecast().Expected + business.PassForecast().Visits), "guest") + " will come";
             }
             else
             {
                 double now = _ui.Now;
-                _day.text = "Day " + business.Day;
+                _day.text = "Open until " + _ui.Traffic.Day.TimeOfDay(_ui.Traffic.Day.CloseSeconds);
                 _clock.text = _ui.Traffic.Day.TimeOfDay(now);
                 _track.Set(now / _ui.Traffic.Day.CloseSeconds);
                 bool paused = _ui.Clock.IsPaused;
@@ -217,7 +234,7 @@ namespace ChairliftCo.Runtime.Interface
             if (_summary.Guests == 0)
             {
                 var last = _ui.Business.LastDay;
-                return last == null || double.IsNaN(last.Visitors.AverageSatisfaction) ? "Nobody has told you yet." : "How the guests of day " + last.Day + " went home.";
+                return last == null || double.IsNaN(last.Visitors.AverageSatisfaction) ? "Nobody has told you yet." : "How the guests of " + _ui.DateName(last.Day) + " went home.";
             }
 
             string text = Kit.Number(_summary.Happy) + " happy, " + Kit.Number(_summary.Content) + " content, " + Kit.Number(_summary.Unhappy) + " unhappy.";
@@ -230,6 +247,15 @@ namespace ChairliftCo.Runtime.Interface
             string text = "What people say about the resort. The better it is, the more of them come.";
             if (Math.Abs(r.LastChange) >= 0.05) text += Kit.Of("\n{0}{1:0.0} after the last day.", r.LastChange > 0 ? "+" : "−", Math.Abs(r.LastChange));
             return text;
+        }
+
+        string SeasonTip()
+        {
+            var b = _ui.Business;
+            var calendar = b.Calendar;
+            if (b.SeasonEnded != null) return "Over. The next one opens on " + _ui.DateName(b.Day) + ".";
+            int left = calendar.DaysLeftAfter(b.Day);
+            return (left > 0 ? Kit.Count(left, "day") + " to go after this one" : "The last day") + ". The lifts close for the summer on " + calendar.ClosingOf(b.Season).ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture) + ".";
         }
 
         string OpenTip()

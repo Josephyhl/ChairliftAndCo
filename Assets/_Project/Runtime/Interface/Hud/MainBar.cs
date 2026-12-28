@@ -15,6 +15,7 @@ namespace ChairliftCo.Runtime.Interface
         Resort,
         Money,
         MapViews,
+        Season,
         Menu,
     }
 
@@ -48,6 +49,7 @@ namespace ChairliftCo.Runtime.Interface
                 Tile(MainPanel.Resort, Palette.Teal, "resort", "Resort", "O", "Every lift, trail and building in one list."),
                 Tile(MainPanel.Money, Palette.Gold, "money", "Money", "M", "Prices, accounts and the bank."),
                 Tile(MainPanel.MapViews, Palette.Purple, "map", "Map", "V", "See slopes, difficulty and waiting times on the mountain."),
+                Tile(MainPanel.Season, Palette.Blue, "calendar", "Winter", "K", "How the winter has gone and what lies ahead."),
                 Divider(),
                 Tile(MainPanel.Menu, Palette.Slate, "menu", "Menu", "Esc", "Options, keys, sandbox and starting over."));
         }

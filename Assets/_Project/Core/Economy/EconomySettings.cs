@@ -1,6 +1,7 @@
 using System;
 using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Seasons;
 using ChairliftCo.Core.Trails;
 
 namespace ChairliftCo.Core.Economy
@@ -159,7 +160,10 @@ namespace ChairliftCo.Core.Economy
         /// <summary>How many visitors come, by what is open, the price and the reputation (Step 8.3).</summary>
         public DemandSettings Demand { get; set; } = new DemandSettings();
 
-        /// <summary>The season, how passes sell and how often their holders come (Step 8.4).</summary>
+        /// <summary>Where the map is and when its ski season runs (M9).</summary>
+        public ResortRegion Region { get; set; } = new ResortRegion();
+
+        /// <summary>How passes sell and how often their holders come (Step 8.4).</summary>
         public SeasonPassSettings Passes { get; set; } = new SeasonPassSettings();
 
         /// <summary>What the bank lends and what happens when cash runs out (Step 8.10).</summary>
@@ -189,10 +193,7 @@ namespace ChairliftCo.Core.Economy
         /// <summary>The resort's own fixed costs each day (Step 8.8): administration, insurance, the access road.</summary>
         public long OverheadDollars { get; set; } = 2_500;
 
-        /// <summary>Operating days a report calls a month (Step 8.9); the calendar comes with M9.</summary>
-        public int DaysPerMonth { get; set; } = 30;
-
-        /// <summary>Operating days over which a lift, a trail or a facility built by the player loses its price (Step 8.8); a season has 60.</summary>
+        /// <summary>Operating days over which a lift, a trail or a facility built by the player loses its price (Step 8.8); a winter has about 126.</summary>
         public int LiftLifeDays { get; set; } = 600;
 
         public int TrailLifeDays { get; set; } = 900;
@@ -242,6 +243,8 @@ namespace ChairliftCo.Core.Economy
             if (Demand == null) throw new ArgumentException("Demand settings are needed.");
             Demand.Validate();
             if (ReferencePrices.PassDollars == 0) throw new ArgumentException("The reference pass price must be positive: pass sales compare prices with it.");
+            if (Region == null) throw new ArgumentException("A region is needed.");
+            Region.Validate();
             if (Passes == null) throw new ArgumentException("Season pass settings are needed.");
             Passes.Validate();
             if (Financing == null || Goal == null) throw new ArgumentException("Financing and goal settings are needed.");
@@ -255,7 +258,6 @@ namespace ChairliftCo.Core.Economy
             Trails.Validate();
             if (Facilities == null || Facilities.Length != FacilityCatalog.Count) throw new ArgumentException("A cost is needed for each of the " + FacilityCatalog.Count + " facility kinds.");
             if (OverheadDollars < 0) throw new ArgumentException("Overhead must not be negative.");
-            if (DaysPerMonth < 1) throw new ArgumentException("A month has at least one day.");
             if (LiftLifeDays < 1 || TrailLifeDays < 1 || FacilityLifeDays < 1) throw new ArgumentException("A useful life is at least one day.");
             if (WageDollars < 0) throw new ArgumentException("Wages must not be negative.");
             for (int i = 0; i < Facilities.Length; i++)

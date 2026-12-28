@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Seasons;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Guests;
@@ -31,7 +32,7 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>The last seven finished days.</summary>
         Week,
 
-        /// <summary>The month the last finished day is in, so far.</summary>
+        /// <summary>The calendar month the last finished day is in, so far.</summary>
         Month,
 
         /// <summary>The season the last finished day is in, so far.</summary>
@@ -69,6 +70,7 @@ namespace ChairliftCo.Runtime.Simulation
         readonly Solvency _solvency = new Solvency();
         Bank _bank;
         bool _sandboxUsed;
+        SeasonCalendar _calendar;
 
         public SimulationClockDriver Clock { get => clock; set => clock = value; }
         public ResortGuests Guests { get => guests; set => guests = value; }
@@ -95,7 +97,33 @@ namespace ChairliftCo.Runtime.Simulation
         public Reputation Reputation => _reputation ??= new Reputation(Economy.Demand);
 
         /// <summary>Season passes: who holds one, what they cost and what they have earned (Step 8.4).</summary>
-        public SeasonPasses Passes => _passes ??= new SeasonPasses(Economy.Passes, guests.Seed);
+        public SeasonPasses Passes => _passes ??= new SeasonPasses(Economy.Passes, guests.Seed, Calendar);
+
+        /// <summary>Which date each operating day is, and when the winters begin and end (Step 9.1).</summary>
+        public SeasonCalendar Calendar => _calendar ??= new SeasonCalendar(Economy.Region.Season);
+
+        /// <summary>The winter the day being planned or run is in, from 1.</summary>
+        public int Season => Calendar.SeasonOf(Day);
+
+        /// <summary>
+        /// The winter that has just ended, until the player goes on to the next one (<see cref="ContinueToNextSeason"/>); else null.
+        /// Until then no day opens. The summer in between is skipped: nothing is earned, charged or owed for it, interest included.
+        /// </summary>
+        public SeasonSummary SeasonEnded { get; private set; }
+
+        /// <summary>The finished season <paramref name="season"/> (or the current one so far) in figures; null before its first day is over.</summary>
+        public SeasonSummary SummaryOf(int season) => SeasonSummary.Of(Calendar, season, _days, Funds.Ledger);
+
+        /// <summary>
+        /// Goes on to the next winter (Step 9.1): the resort, the cash, the loans, the reputation and everything built stay as they
+        /// are; last winter's passes have run out. False when no season has just ended.
+        /// </summary>
+        public bool ContinueToNextSeason()
+        {
+            if (SeasonEnded == null) return false;
+            SeasonEnded = null;
+            return true;
+        }
 
         /// <summary>What the player built and what it is still worth (Step 8.8).</summary>
         public AssetRegister Assets => _assets;
@@ -204,11 +232,12 @@ namespace ChairliftCo.Runtime.Simulation
 
         /// <summary>
         /// Opens the day: locks the planned prices, draws the day's visitors from the demand they make and starts the clock at
-        /// opening. False while a day is running, while bills are overdue, or after a bankruptcy (Step 8.10).
+        /// opening. False while a day is running, while bills are overdue, after a bankruptcy (Step 8.10), or between two winters
+        /// until the player goes on (Step 9.1).
         /// </summary>
         public bool OpenDay()
         {
-            if (Phase == DayPhase.Open || traffic == null || guests == null || Funds == null) return false;
+            if (Phase == DayPhase.Open || SeasonEnded != null || traffic == null || guests == null || Funds == null) return false;
             _sandboxUsed |= Funds.Unlimited;
             if (!Funds.Unlimited && !_solvency.MayOpen(Funds.BalanceCents, WithinReach)) return false;
             _held = true;
@@ -258,9 +287,10 @@ namespace ChairliftCo.Runtime.Simulation
             _sandboxUsed |= Funds.Unlimited;
             if (!Funds.Unlimited) _solvency.EndDay(Funds.BalanceCents, WithinReach, Economy.Financing);
             if (GoalMetOnDay == 0 && GoalCounts && Goal.Met) GoalMetOnDay = Day;
+            if (Calendar.IsLastOfSeason(Day)) SeasonEnded = SummaryOf(Calendar.SeasonOf(Day));
             Funds.Ledger.StartDay(Day + 1);
             PhaseChanged?.Invoke(this);
-            if (autoContinue && (Funds.Unlimited || _solvency.State == SolvencyState.Sound)) OpenDay(); // short of cash: the player decides
+            if (autoContinue && SeasonEnded == null && (Funds.Unlimited || _solvency.State == SolvencyState.Sound)) OpenDay(); // short of cash: the player decides
             return true;
         }
 
@@ -271,13 +301,12 @@ namespace ChairliftCo.Runtime.Simulation
             if (period == ReportPeriod.Today) return FinancialReport.Of(ledger, Day, Day);
             if (LastDay == null) return null;
             int last = LastDay.Day;
-            int Start(int days) => (last - 1) / days * days + 1;
             return FinancialReport.Of(ledger, period switch
             {
                 ReportPeriod.LastDay => last,
                 ReportPeriod.Week => Math.Max(1, last - 6),
-                ReportPeriod.Month => Start(Economy.DaysPerMonth),
-                ReportPeriod.Season => Start(Economy.Passes.SeasonDays),
+                ReportPeriod.Month => Calendar.FirstOfMonth(last),
+                ReportPeriod.Season => Calendar.FirstDayOf(Calendar.SeasonOf(last)),
                 _ => 1,
             }, last);
         }
@@ -305,11 +334,12 @@ namespace ChairliftCo.Runtime.Simulation
             OperatingExpenses.ChargeUpkeep(Lifts, Trails, Funds, seconds);
         }
 
-        /// <summary>Runs one whole day at once without the clock (tests and simulations); returns it.</summary>
+        /// <summary>Runs one whole day at once without the clock (tests and simulations), going on to the next winter when one has ended; returns it.</summary>
         public BusinessDay RunDay(long ticksPerStep = 3000)
         {
             bool auto = autoContinue;
             autoContinue = false;
+            ContinueToNextSeason();
             if (Phase == DayPhase.Planning && !OpenDay()) throw new InvalidOperationException("The day cannot be opened.");
             while (!traffic.DayOver) traffic.AdvanceTicks(ticksPerStep);
             CloseDay();

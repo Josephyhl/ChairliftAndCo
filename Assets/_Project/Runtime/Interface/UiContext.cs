@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
@@ -56,6 +57,17 @@ namespace ChairliftCo.Runtime.Interface
 
         /// <summary>Seconds since the lifts opened.</summary>
         public double Now => Traffic.LiftSeconds;
+
+        /// <summary>"Sat, Nov 28": what the player calls an operating day; with the year when it is not of the winter being played.</summary>
+        public string DateName(int day) => Business.Calendar.Describe(day, Business.Calendar.SeasonOf(day) != (Business.SeasonEnded?.Season ?? Business.Season));
+
+        /// <summary>"Nov 26 – Dec 1", with the years when it is more than one winter.</summary>
+        public string DateRange(int from, int to)
+        {
+            var calendar = Business.Calendar;
+            string format = calendar.SeasonOf(from) == calendar.SeasonOf(to) ? "MMM d" : "MMM d, yyyy";
+            return calendar.DateOf(from).ToString(format, CultureInfo.InvariantCulture) + " – " + calendar.DateOf(to).ToString(format, CultureInfo.InvariantCulture);
+        }
 
         public string NameOf(Guest guest) => GuestNames.Of(Guests.Seed, guest.Id);
 

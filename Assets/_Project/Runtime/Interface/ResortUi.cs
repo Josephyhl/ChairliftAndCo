@@ -55,6 +55,7 @@ namespace ChairliftCo.Runtime.Interface
         Dictionary<MainPanel, Window> _windows;
         MoneyWindow _money;
         DayReportWindow _report;
+        SeasonReportWindow _winter;
         WelcomeWindow _welcome;
         UiOptions _options;
         UIDocument _document;
@@ -95,7 +96,7 @@ namespace ChairliftCo.Runtime.Interface
             _options.Step(pixels.width, pixels.height);
             Welcome();
             UiFocus.IsAsking = _question.IsOpen;
-            bool reading = _report.IsOpen || _welcome.IsOpen; // before a key puts it away
+            bool reading = _report.IsOpen || _winter.IsOpen || _welcome.IsOpen; // before a key puts it away
             Keys();
             if (reading && ToolActive) UiFocus.IsAsking = true; // no key goes through the report to what is drawn behind it
             _ui.Moves.Step(Time.unscaledDeltaTime);
@@ -153,7 +154,7 @@ namespace ChairliftCo.Runtime.Interface
             _picker = new WorldPicker(ui);
             _picker.Clicked += ui.Selection.Select;
             _bar = new MainBar(ui.Tips, Open);
-            _status = new StatusPanel(ui, () => OpenAt(MainPanel.Money, MoneyWindow.Overview), () => Open(MainPanel.Guests), () => OpenAt(MainPanel.Money, MoneyWindow.Prices));
+            _status = new StatusPanel(ui, () => OpenAt(MainPanel.Money, MoneyWindow.Overview), () => Open(MainPanel.Guests), () => OpenAt(MainPanel.Money, MoneyWindow.Prices), () => OpenAt(MainPanel.Season, SeasonWindow.Winter), ShowWinter);
             _goal = new GoalCard(ui);
             _sign = new ResortSign(ui);
             _alerts = new AlertFeed(ui, ShowAlert);
@@ -169,13 +170,15 @@ namespace ChairliftCo.Runtime.Interface
                 [MainPanel.Guests] = new GuestsWindow(ui, () => Shut(MainPanel.Guests)),
                 [MainPanel.Resort] = new ResortWindow(ui, () => Shut(MainPanel.Resort)),
                 [MainPanel.Money] = _money,
+                [MainPanel.Season] = new SeasonWindow(ui, () => Shut(MainPanel.Season)),
                 [MainPanel.Menu] = new MenuWindow(ui, _options, ShowWelcome, () => Shut(MainPanel.Menu)),
             };
-            _report = new DayReportWindow(ui, () => _report.Close(), () => _status.OpenDay(), ShowAccounts);
+            _report = new DayReportWindow(ui, () => _report.Close(), NextDay, ShowAccounts);
+            _winter = new SeasonReportWindow(ui, () => _winter.Close(), () => ShowAccounts(0), NextWinter);
             _welcome = new WelcomeWindow(ui, EndWelcome);
             hud.With(_cursor, _hover, _sign, _alerts, _goal, _draft).With(_cards).With(_bar, new CameraButtons(ui), _status).With(_builders).With(_map);
             foreach (var window in _windows.Values) hud.Add(window);
-            hud.With(_report, _welcome, _toasts, _question);
+            hud.With(_report, _winter, _welcome, _toasts, _question);
             _root.With(_marks, hud, tips);
             // The keys that move the camera would also walk into the text fields of the panels, and the letters after them be typed there.
             _root.panel.visualTree.RegisterCallback<NavigationMoveEvent>(e => _root.focusController?.IgnoreEvent(e), TrickleDown.TrickleDown);
@@ -277,11 +280,12 @@ namespace ChairliftCo.Runtime.Interface
                     if (keyboard[Key.Digit1 + i].wasPressedThisFrame && !_ui.Planning) _status.SetSpeed(i);
             }
 
-            if (keyboard.nKey.wasPressedThisFrame && _ui.Planning) _status.OpenDay();
+            if (keyboard.nKey.wasPressedThisFrame && _ui.Planning) NextDay();
             if (keyboard.gKey.wasPressedThisFrame) Open(MainPanel.Guests);
             if (keyboard.oKey.wasPressedThisFrame) Open(MainPanel.Resort);
             if (keyboard.mKey.wasPressedThisFrame) Open(MainPanel.Money);
             if (keyboard.vKey.wasPressedThisFrame) Open(MainPanel.MapViews);
+            if (keyboard.kKey.wasPressedThisFrame) Open(MainPanel.Season);
         }
 
         /// <summary>Esc: puts away the nearest thing; with nothing open it opens the menu.</summary>
@@ -289,6 +293,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             if (_welcome.IsOpen) EndWelcome();
             else if (_report.IsOpen) _report.Close();
+            else if (_winter.IsOpen) _winter.Close();
             else if (ToolActive)
             {
                 // With something drawn the tool itself takes Esc and clears it.
@@ -333,11 +338,38 @@ namespace ChairliftCo.Runtime.Interface
             if (_panel != panel) Open(panel);
         }
 
+        /// <summary>The accounts of a day, or with 0 of the winter.</summary>
         void ShowAccounts(int day)
         {
             _report.Close();
-            _money.ShowDay(day);
+            _winter.Close();
+            if (day > 0) _money.ShowDay(day);
+            else _money.ShowSeason();
             if (_panel != MainPanel.Money) Open(MainPanel.Money);
+        }
+
+        /// <summary>Opens the next day; after a winter's last one its look back comes first.</summary>
+        void NextDay()
+        {
+            if (business.SeasonEnded != null) ShowWinter();
+            else _status.OpenDay();
+        }
+
+        void ShowWinter()
+        {
+            if (business.SeasonEnded == null || _winter.IsOpen) return;
+            Shut(_panel);
+            _report.Close();
+            _winter.Tell();
+            _winter.Open();
+        }
+
+        void NextWinter()
+        {
+            if (!business.ContinueToNextSeason()) return;
+            _winter.Close();
+            _ui.Say("Winter " + business.Calendar.NameOf(business.Season) + ": " + _ui.DateName(business.Day) + ". Plan it, then open the resort.", ToastKind.Good);
+            Refresh();
         }
 
         /// <summary>Shows what belongs to the panel that is open: that of the tool that is on, however it was turned on, or the one chosen.</summary>
@@ -352,6 +384,7 @@ namespace ChairliftCo.Runtime.Interface
             if (_panel != MainPanel.None)
             {
                 _report.Close();
+                _winter.Close();
                 EndWelcome();
             }
 
@@ -391,6 +424,7 @@ namespace ChairliftCo.Runtime.Interface
             if (b.Phase == DayPhase.Open)
             {
                 _report.Close();
+                _winter.Close();
                 EndWelcome();
                 Shut(MainPanel.Menu); // there time stands still
                 return;
@@ -399,10 +433,10 @@ namespace ChairliftCo.Runtime.Interface
             var day = b.LastDay;
             if (day == null) return;
             _ui.Selection.Clear();
-            if (b.AutoContinue && (b.Funds.Unlimited || b.Solvency.State == SolvencyState.Sound))
+            if (b.AutoContinue && b.SeasonEnded == null && (b.Funds.Unlimited || b.Solvency.State == SolvencyState.Sound))
             {
                 long profit = day.Report.OperatingProfitCents;
-                _ui.Say("Day " + day.Day + ": " + Kit.Change(profit) + ", " + Kit.Count(day.Visitors.Admitted, "guest") + (double.IsNaN(day.Visitors.AverageSatisfaction) ? "" : ", mood " + Kit.Number(day.Visitors.AverageSatisfaction)) + ".", profit < 0 ? ToastKind.Bad : ToastKind.Good);
+                _ui.Say(_ui.DateName(day.Day) + ": " + Kit.Change(profit) + ", " + Kit.Count(day.Visitors.Admitted, "guest") + (double.IsNaN(day.Visitors.AverageSatisfaction) ? "" : ", mood " + Kit.Number(day.Visitors.AverageSatisfaction)) + ".", profit < 0 ? ToastKind.Bad : ToastKind.Good);
                 return;
             }
 
@@ -432,6 +466,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             Shut(_panel);
             _report.Close();
+            _winter.Close();
             _welcome.Tell();
             _welcome.Open();
         }
@@ -457,6 +492,7 @@ namespace ChairliftCo.Runtime.Interface
             if (target == null) return;
             if (_windows.ContainsKey(_panel)) Shut(_panel);
             _report.Close();
+            _winter.Close();
             _ui.Selection.Select(target);
             if (target is Guest guest) _ui.Moves.Follow(() => _ui.Places.Of(guest), Places.GuestDistance);
             else if (_ui.Places.View(target) is (Vector3, double) view) _ui.Moves.GoTo(view.Item1, view.Item2);

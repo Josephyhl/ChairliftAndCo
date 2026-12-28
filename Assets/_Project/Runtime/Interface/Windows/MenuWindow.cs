@@ -83,7 +83,7 @@ namespace ChairliftCo.Runtime.Interface
             _readouts.Set(_options.Readouts);
             _sandbox.Blocked = Ui.Funds.Unlimited ? "You are in the sandbox already." : null;
             _over.Blocked = Ui.Business.CanStartOver ? null : "This map cannot be loaded again from here.";
-            _note.text = "Chairlift & Co. " + Application.version + " · day " + Ui.Business.Day;
+            _note.text = "Chairlift & Co. " + Application.version + " · " + Ui.DateName(Ui.Business.Day);
         }
     }
 

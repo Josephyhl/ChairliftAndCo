@@ -37,13 +37,15 @@ namespace ChairliftCo.Core.Economy
             return each > 0 ? (int)Math.Ceiling(FixedCents(day.Report) / (double)each) : 0;
         }
 
-        public static List<string> Of(BusinessDay day, BusinessDay before = null)
+        /// <param name="name">What to call a day by its number; "day 3" unless given.</param>
+        public static List<string> Of(BusinessDay day, BusinessDay before = null, Func<int, string> name = null)
         {
+            string Name(int number, bool first) => name != null ? name(number) : (first ? "Day " : "day ") + N(number);
             var r = day.Report ?? throw new ArgumentException("The day has no report.", nameof(day));
             var v = day.Visitors;
             var lines = new List<string>();
             long profit = r.OperatingProfitCents;
-            lines.Add(string.Format(CultureInfo.InvariantCulture, "Day {0} {1} {2}: {3} earned, {4} spent on running the resort.", day.Day, profit < 0 ? "lost" : "made", M(profit), M(r.RevenueCents), M(r.ExpenseCents)));
+            lines.Add(string.Format(CultureInfo.InvariantCulture, "{0} {1} {2}: {3} earned, {4} spent on running the resort.", Name(day.Day, true), profit < 0 ? "lost" : "made", M(profit), M(r.RevenueCents), M(r.ExpenseCents)));
 
             if (before?.Report != null)
             {
@@ -62,7 +64,7 @@ namespace ChairliftCo.Core.Economy
                 for (int i = 0; i < changes.Count && i < 4; i++) parts.Add(changes[i].name + " " + Signed(changes[i].cents));
                 long moved = profit - before.Report.OperatingProfitCents;
                 int guests = v.Admitted - before.Visitors.Admitted;
-                lines.Add(string.Format(CultureInfo.InvariantCulture, "Profit {0} against day {1}, with {2}{3}.", Signed(moved), before.Day,
+                lines.Add(string.Format(CultureInfo.InvariantCulture, "Profit {0} against {1}, with {2}{3}.", Signed(moved), Name(before.Day, false),
                     guests == 0 ? "as many guests" : N(Math.Abs(guests)) + (guests > 0 ? " more guests" : " fewer guests"), parts.Count > 0 ? ": " + string.Join(", ", parts) : ""));
             }
 

@@ -51,14 +51,14 @@ namespace ChairliftCo.Runtime.Interface
             if (day == null) return;
             var before = b.Days.Count > 1 ? b.Days[b.Days.Count - 2] : null;
             var r = day.Report;
-            Title = "Day " + day.Day + " is over";
+            Title = _ui.DateName(day.Day) + " is over";
             long profit = r.OperatingProfitCents;
             _verdict.text = profit < 0 ? "The resort lost" : "The resort earned";
             _result.text = Kit.Dollars(Math.Abs(profit));
             _result.style.color = profit < 0 ? Palette.Bad : Palette.Good;
             _cash.text = Kit.Dollars(r.ClosingCashCents) + " in cash";
             var v = day.Visitors;
-            _guests.Set(Kit.Number(v.Admitted), before == null ? v.LostTotal > 0 ? Kit.Count(v.LostTotal, "more", "more") + " did not stay" : null : Than(v.Admitted - before.Visitors.Admitted, before.Day));
+            _guests.Set(Kit.Number(v.Admitted), before == null ? v.LostTotal > 0 ? Kit.Count(v.LostTotal, "more", "more") + " did not stay" : null : Than(v.Admitted - before.Visitors.Admitted));
             bool mood = !double.IsNaN(v.AverageSatisfaction);
             _face.Set(mood ? v.AverageSatisfaction / 100.0 : double.NaN);
             _moodValue.text = mood ? Kit.Number(v.AverageSatisfaction) : "—";
@@ -68,7 +68,7 @@ namespace ChairliftCo.Runtime.Interface
 
             _notes.Begin();
             int said = 0;
-            foreach (string line in DayReview.Of(day, before))
+            foreach (string line in DayReview.Of(day, before, _ui.DateName))
             {
                 // The first line repeats the result that stands above in large.
                 if (said++ == 0 || said > Most + 1) continue;
@@ -87,18 +87,19 @@ namespace ChairliftCo.Runtime.Interface
                 var goal = b.Goal;
                 bool reached = b.GoalMetOnDay > 0;
                 int met = (goal.EnoughDays ? 1 : 0) + (goal.Days > 0 && goal.ProfitMet ? 1 : 0) + (goal.CashMet ? 1 : 0) + (goal.SatisfactionMet ? 1 : 0);
-                _goalText.text = reached ? b.GoalMetOnDay == day.Day ? "Goal reached: a good week! The mountain is yours." : "Goal reached on day " + b.GoalMetOnDay + ". Play on as long as you like."
+                _goalText.text = reached ? b.GoalMetOnDay == day.Day ? "Goal reached: a good week! The mountain is yours." : "Goal reached on " + _ui.DateName(b.GoalMetOnDay) + ". Play on as long as you like."
                     : !goal.EnoughDays ? "A good week: day " + goal.Days + " of " + goal.Settings.Days : "A good week: " + met + " of 4 parts done";
                 _goalMeter.Set(reached ? 1.0 : !goal.EnoughDays ? goal.Days / (double)goal.Settings.Days : met / 4.0, reached ? Palette.Green.Main : Palette.Gold.Main);
             }
         }
 
-        static string Than(int more, int day) => more == 0 ? "as many as on day " + day : Kit.Number(Math.Abs(more)) + (more > 0 ? " more" : " fewer") + " than on day " + day;
+        static string Than(int more) => more == 0 ? "as many as the day before" : Kit.Number(Math.Abs(more)) + (more > 0 ? " more" : " fewer") + " than the day before";
 
         public override void Refresh()
         {
-            _next.Say("Open day " + _ui.Business.Day);
-            _next.Blocked = StatusPanel.OpenBlocker(_ui);
+            bool over = _ui.Business.SeasonEnded != null;
+            _next.Say(over ? "How the winter went" : "Open " + _ui.DateName(_ui.Business.Day));
+            _next.Blocked = over ? null : StatusPanel.OpenBlocker(_ui);
         }
     }
 }

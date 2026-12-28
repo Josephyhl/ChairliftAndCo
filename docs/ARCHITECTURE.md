@@ -1360,10 +1360,27 @@ reference; every model, palette and interface stays original (design doc §1). R
 
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
-- **Season**: 60 operating days (`SeasonPassSettings.SeasonDays`), the next follows at once until the calendar exists (M9). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.
+- **Season**: that of the calendar (Step 9.1). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.
 - **Sales**: 3 a day at the start of a season × price × reputation × share of the season left. The price is weighed against the day ticket: a pass is fair at six tickets ($450 at $75), elasticity 1.5. Cheap day tickets sell fewer passes, free entry none; tickets that keep visitors away cost pass sales too, so raising both prices without end does not pay.
 - **Holders**: a new game starts with 40, whose passes were paid for before the player came (no cash, nothing to earn). 35 % come on a day. Their pass is scanned at the ticket window and never charged; they pay for food, rental gear and parking like anyone else.
 - The ticket price now stops at $220, where the design's price factor reaches its floor of 0.25: beyond it a dearer ticket would lose nobody.
+
+### Calendar and winters (Step 9.1: `Core/Seasons`, `Core/Economy/SeasonSummary.cs`, `Interface/Windows/SeasonWindow.cs`)
+- **A day's date is worked out, never stored** (D97). `SeasonCalendar` turns the number of an operating day into a date and back.
+  Operating days count on from 1 through every winter; the day after a season's last is the next one's first. A season's length is
+  whatever its dates give: 2026–27 has 126 days, 2027–28 has 128 (a leap year).
+- **Dates are rules** (`DateRule`): a fixed date, the n-th weekday of a month, or so many days from one, asked for by year.
+  `SeasonSettings` has the first winter's year (2026), the opening (4th Thursday of November) and the closing (March 31, included).
+  They belong to the map: `EconomySettings.Region` (`ResortRegion`, "New Hampshire").
+- **The end of a winter**: closing its last day sets `ResortBusiness.SeasonEnded`. From then on no day opens, not even with days that
+  follow by themselves, until the player goes on (`ContinueToNextSeason`). In between the player can build, borrow and set prices.
+- **Summer policy**: it takes no time and costs nothing: no daily cost, interest, wear or income. Everything stays as it is: what is built,
+  cash, loans, reputation, how well the resort is known. Only the passes run out; 60 % of the holders buy again on the opening
+  day (Step 8.4), at that day's price.
+- **`SeasonSummary`** adds up a season's finished days and the ledger's entries, month by month, and keeps nothing of its own.
+- **On the screen**: a line with the date and the day of the season in the status panel, the *Winter* window (K) with the season so
+  far, the look back when it is over with "On to winter 2027–28". Days have dates everywhere instead of numbers
+  (`UiContext.DateName`); the year is added only for another winter than the one being played.
 
 ### Food and beverage (Step 8.5: `Core/Buildings/Restaurants.cs`, `Core/Guests/GuestNeeds.cs`)
 - **What the player sets**: one meal price for the resort ($20 to start, posted at opening like the ticket) and each restaurant's meals per day (about one a seat to start: lodge 100, restaurant 60). Kitchens, seats, lines, sharing between restaurants and the lunch peak are as before (7.4, 7.8, D82).
@@ -1445,9 +1462,8 @@ reference; every model, palette and interface stays original (design doc §1). R
 
 ### Financial reports (Step 8.9: `Core/Economy/FinancialReport.cs`, `DayReview.cs`, `Runtime/Inspection/BusinessPanel.cs`)
 - **One source** (D92): `FinancialReport.Of(ledger, from, to)` adds up the ledger's entries of one or more days and keeps nothing of its
-  own. A closed day keeps its report (`BusinessDay.Report`); the running day, the last seven days, the month (30 operating days,
-  `EconomySettings.DaysPerMonth`), the season (60, `SeasonPassSettings.SeasonDays`) and everything so far are read when shown
-  (`ResortBusiness.Report`). Calendar months follow with M9.
+  own. A closed day keeps its report (`BusinessDay.Report`); the running day, the last seven days, the calendar month and the season
+  (Step 9.1) and everything so far are read when shown (`ResortBusiness.Report`).
 - **Three views that must agree** (`Check()`): revenue − expenses by category = operating profit; the results of the parts add up to
   the same profit; and "from profit to cash" (+ depreciation, ± food in stock, + passes sold − passes earned, − interest, − building
   and enlarging, ± loans) ends at the change of cash. Interest is shown below the operating profit, investments only in the cash.
@@ -1603,7 +1619,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | IMGUI terrain inspection and business panels, hidden behind the menu's "Developer readouts" switch since D96 | — (the interface took their place for players) | Kept for development |
 | Flat terrain (`HeightField.Flat`) | Generated mountain, in mesh tests only | Kept as a test fixture; no longer shown in the scene since Step 1.3 |
 | Terrain visible only in Play Mode | Edit-mode terrain preview | When an editing tool needs it (inspection works in Play Mode) |
-| Days are numbered from 1, with no dates, weekends or holidays; the calendar and weather factors of demand stay at 1 | Dates, weekends, business hours | M9 (calendar and weather) |
+| The calendar and weather factors of demand stay at 1 | Weekends, holidays, weather | M9 (9.5, 9.8) |
 | Guest roster of a set size generated up front, still used by scenes and tests without `ResortBusiness` | The day's demand (`DemandModel`, 8.3) | Kept for tests of single systems |
 | The ledger is not saved | Saved games | M10 (saving) |
 | Trail removal keeps the clearing and refunds nothing | Regrowth or replanting, salvage | If playtests ask for it |
@@ -1621,7 +1637,6 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Rest requests stay pending (meals served and paid since 7.4, tickets since 7.5, rentals since 7.6) | Resting in the lodge | Playtests |
 | Rental desks (7.6): lodge 60 and rental shop 120 sets; no sizes or kinds of gear; a set is returned the moment its guest departs (no line to return) and tuned at once for a flat $5 (8.6), it never wears out | Gear by size, sets to replace | If playtests ask for it |
 | Ticket windows (7.5): no opening hours; a passholder is scanned at once (only holders of a valid pass come, 8.4) | Gates, sharing and fraud | If playtests ask for it |
-| A season is 60 operating days in a row (8.4) | Dates, a closed summer | M9 (calendar) |
 | Operations (7.8, D81, D82): 45 s a sale, 120 s a fitting, 60 s to plate a meal, patience ranges, lunchtimes, staff ratios, all provisional; a guest that went without a meal does not look for one again that day; staff are counts by role; guests in a ticket or rental line are not drawn; the restaurant line moves on the tick (0.1 s), not at the exact second a station frees | Balanced service times, figures standing in line | Playtests, art polish |
 | Facilities are built (7.3) with gameplay costs, seats and limits; no grading; a larger one looks the same (8.7); walking paths are straight and not part of the guests' graph; selling a building brings half of its worth (8.10), lifts and trails cannot be sold | Larger models | Art polish |
 | Restaurants (7.4): ingredients $7, 30 min at the table, 5–20 min in line at most (by guest, since 7.8), 100 and 60 meals by default, all provisional; one day (opens at the first tick, closes at 16:00); guests reach a restaurant at once and are not drawn while there (the walk there and back is added to the meal) | Balanced prices and costs, a menu, days that repeat, figures walking the paths and sitting at their seats | M8 (economy), M9 (calendar), art polish |
@@ -1720,6 +1735,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D88 | 2026-12-28 | Food is an expense when a meal is handed over or thrown away, not when bought (Step 8.5); guests have a limit of their own for a meal, and visitors bring lunch money | The design's settlement table. A limit per guest makes the price a choice with an optimum above the usual price and a cost in satisfaction; without lunch money most could not pay more than $20 after ticket and gear, and the price would have had no room at all |
 | D89 | 2026-12-28 | The rental price moves only visitors who need gear, and a parking fee is noticed little when small and nearly in full when large (Step 8.6) | With one flat price for everyone, a dearer set would also keep away people with their own skis. A fee weighed in full never pays against the ticket price and one weighed by half always does; a rising weight leaves a sensible fee to find, and free parking as a fair choice |
 | D90 | 2026-12-28 | Facilities grow in three sizes that add to their starting figures; wages are inside one daily cost per building (Step 8.7, owner's M8 brief). New lots open 200 of their 400 marked spaces | One place per figure and one entry per building and day: nothing to staff, no wage counted twice. A lot of 400 never filled at M8's visitor numbers, so its size would have been no decision |
+| D97 | 2026-12-28 | M9 with the owner's revised scope. Its calendar: operating days keep their running number, dates are calculated from rules that belong to the map, a season is as long as its dates make it. Summers are skipped and free of cost, and the player says when the next winter begins | The ledger, the random streams and the passes already count by day number; a date worked out from it cannot disagree with them. Free summers need no made-up policy for upkeep and interest in months nobody plays, and leave the winter's result as it was |
 | D96 | 2026-12-28 | The player's interface: M11 taken before M9 and M10 (owner's request A13), laid out like Two Point Hospital, drawn in this game's own look, every function a button. UI Toolkit with vector-drawn panels; it reads the simulation and calls the same tools, and keeps no state of its own. A new game starts at 10×, with buttons for pause and 1, 10, 30, 100×. The developer readouts are hidden behind a switch in the menu; the − and = keys no longer change meals, since they also zoom. The built game starts in full screen; the menu's switch puts it into a window of four fifths of the screen, which can be resized | The owner found the game ready to show but not the panels. Buttons that call the tested tools cannot make a second set of rules. At speed 1 a day lasts seven hours, so the speed had to be in the player's hands (this delivers 9.2). Vector drawing is sharp on every screen and needs no outside art |
 | D95 | 2026-12-28 | A restaurant with a walking path to the base serves guests at every lift whose bottom station is at the base, by the walk from its door (M8 gate) | The gate's restaurant comparison: a $60,000 restaurant 100 m from the starter chair sold nothing all day while a hundred guests went hungry, because skiers come back to the chair, not to the middle of the base. The guests' map already joins those places on foot |
 | D94 | 2026-12-28 | Demand counts only lifts guests can get to from the base, and most of the draw comes from what is built: 15 for the resort itself instead of 40, more per lift, run and capacity; the starter resort still draws 113 (M8 gate) | The gate's lift comparison showed a quad nobody could reach raising demand. With 40 visitors for nothing, what the player adds counted for too little of the draw; the new weights reward building without changing the start |

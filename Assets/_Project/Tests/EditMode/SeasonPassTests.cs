@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Seasons;
 using NUnit.Framework;
 
 namespace ChairliftCo.Tests.EditMode
@@ -22,14 +23,18 @@ namespace ChairliftCo.Tests.EditMode
 
         static PriceList Prices(long ticket = 75, long pass = 450) => new PriceList { TicketDollars = ticket, PassDollars = pass };
 
-        [Test]
-        public void APass_IsCashOnce_AndEarnedInEqualParts_ToTheLastCent()
+        static SeasonCalendar Days(int length) => new SeasonCalendar(SeasonSettings.OfLength(length));
+
+        [TestCase(60)]
+        [TestCase(126)]
+        [TestCase(128)]
+        public void APass_IsCashOnce_AndEarnedInEqualParts_ToTheLastCent(int length)
         {
             var economy = Economy();
-            var passes = new SeasonPasses(economy.Passes, 11);
+            var passes = new SeasonPasses(economy.Passes, 11, Days(length));
             var ledger = new Ledger(1_000_00);
             long sold = 0;
-            for (int day = 1; day <= 60; day++)
+            for (int day = 1; day <= length; day++)
             {
                 if (day > 1) ledger.StartDay(day);
                 long cash = ledger.CashCents;
@@ -60,8 +65,8 @@ namespace ChairliftCo.Tests.EditMode
         [Test]
         public void OnePass_EarnsTheSameEveryDay_ButForTheRounding()
         {
-            var economy = Economy(p => { p.SeasonDays = 7; p.SalesPerDay = 1.0; p.InheritedHolders = 0; });
-            var passes = new SeasonPasses(economy.Passes, 3);
+            var economy = Economy(p => { p.SalesPerDay = 1.0; p.InheritedHolders = 0; });
+            var passes = new SeasonPasses(economy.Passes, 3, Days(7));
             var ledger = new Ledger();
             passes.OpenDay(1, Starter, Prices(75, 100), 75, economy, ledger);
             int first = passes.SoldToday;
@@ -88,7 +93,7 @@ namespace ChairliftCo.Tests.EditMode
         {
             var economy = Economy();
             double Sales(long ticket = 75, long pass = 450, double reputation = 75, int day = 1, ResortOffer? offer = null) =>
-                new SeasonPasses(economy.Passes, 1).Forecast(day, offer ?? Starter, Prices(ticket, pass), reputation, economy).Sales;
+                new SeasonPasses(economy.Passes, 1, Days(60)).Forecast(day, offer ?? Starter, Prices(ticket, pass), reputation, economy).Sales;
 
             Assert.AreEqual(3.0, Sales(), 1e-9);
             Assert.Less(Sales(pass: 600), Sales());
@@ -126,8 +131,8 @@ namespace ChairliftCo.Tests.EditMode
         [Test]
         public void ANewSeason_EndsOldPasses_AndSomeHoldersBuyAgain()
         {
-            var economy = Economy(p => { p.SeasonDays = 5; p.SalesPerDay = 0.0; p.InheritedHolders = 100; });
-            var passes = new SeasonPasses(economy.Passes, 5);
+            var economy = Economy(p => { p.SalesPerDay = 0.0; p.InheritedHolders = 100; });
+            var passes = new SeasonPasses(economy.Passes, 5, Days(5));
             var ledger = new Ledger();
             for (int day = 1; day <= 5; day++)
             {
@@ -137,7 +142,6 @@ namespace ChairliftCo.Tests.EditMode
             }
 
             Assert.AreEqual((100, 0), (passes.Holders, passes.Sold));
-            Assert.AreEqual((1, 5, 2, 1), (passes.SeasonOf(5), passes.DayOfSeason(5), passes.SeasonOf(6), passes.DayOfSeason(6)));
             ledger.StartDay(6);
             Assert.AreEqual(60.0, passes.Forecast(6, Starter, Prices(), 75, economy).Sales, 1e-9);
             passes.OpenDay(6, Starter, Prices(), 75, economy, ledger);
@@ -147,7 +151,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsNull(ledger.Check());
 
             // At a price nobody likes, most stay away.
-            var dear = new SeasonPasses(economy.Passes, 5);
+            var dear = new SeasonPasses(economy.Passes, 5, Days(5));
             for (int day = 1; day <= 5; day++) dear.OpenDay(day, Starter, Prices(), 75, economy, new Ledger());
             Assert.Less(dear.Forecast(6, Starter, Prices(75, 1_200), 75, economy).Sales, 20.0);
         }
