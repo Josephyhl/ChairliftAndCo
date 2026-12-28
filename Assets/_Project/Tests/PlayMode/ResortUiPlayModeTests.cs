@@ -445,6 +445,65 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Leave();
         }
 
+        /// <summary>Steps 9.2 and 9.3: the status says what part of the day it is; the camera and the panels work while time stands still; and the menu does not undo a pause of the player's.</summary>
+        [UnityTest, Timeout(300_000)]
+        public IEnumerator TheDaysStages_AreShown_AndAPauseOfThePlayersStays()
+        {
+            yield return Load();
+            Click(ButtonSaying("Open the resort"));
+            var clock = _ui.Traffic.Clock;
+            var times = Find<VisualElement>("status__time").Query<PuffButton>().Build().ToList(); // pause, then the four speeds
+            Assert.AreEqual(5, times.Count);
+            yield return Refreshed();
+            Assert.AreEqual("Open until 16:00", Text("status__day"));
+            Click(times[4]);
+            Assert.AreEqual((100.0, false), (clock.Speed, clock.IsPaused));
+            Click(times[0]);
+            Assert.IsTrue(clock.IsPaused);
+
+            // While time stands still the camera moves and the panels open; the resort does not go on.
+            double at = _ui.Traffic.LiftSeconds;
+            long cash = Business.Funds.BalanceCents;
+            _ui.Context.Selection.Select(_ui.Context.Lifts.Lifts.Lifts[0]);
+            _ui.Open(MainPanel.Season);
+            for (int i = 0; i < 4; i++) yield return Refreshed();
+            Assert.AreEqual((at, cash, MainPanel.Season), (_ui.Traffic.LiftSeconds, Business.Funds.BalanceCents, _ui.Current));
+            Business.SetTicketPrice(70);
+            Assert.AreEqual(70, Business.Prices.TicketDollars);
+
+            // The menu stops the clock and lets it go on, but what the player does to it meanwhile stays.
+            Click(times[1]);
+            Assert.IsFalse(clock.IsPaused);
+            _ui.Open(MainPanel.Menu);
+            Assert.IsTrue(clock.IsPaused);
+            _ui.Open(MainPanel.Menu);
+            Assert.IsFalse(clock.IsPaused, "the menu's own pause ends with it");
+            _ui.Open(MainPanel.Menu);
+            Click(times[1]);
+            Assert.IsFalse(clock.IsPaused);
+            Click(times[0]);
+            _ui.Open(MainPanel.Menu);
+            Assert.IsTrue(clock.IsPaused, "the player's pause does not");
+
+            void Until(double hour) => _ui.Traffic.AdvanceTicks((long)System.Math.Round(((hour - 9.0) * 3_600.0 - _ui.Traffic.LiftSeconds) * 10.0));
+            Until(12.0);
+            yield return null;
+            Until(15.1);
+            yield return Refreshed();
+            Assert.AreEqual("Ticket sales over", Text("status__day"));
+            Until(15.6);
+            yield return Refreshed();
+            Assert.AreEqual("Last chair at 16:00", Text("status__day"));
+            Until(16.02);
+            yield return Refreshed();
+            StringAssert.StartsWith("Closed, ", Text("status__day"));
+            StringAssert.EndsWith(" leaving", Text("status__day"));
+            yield return RunTheDay();
+            Assert.IsTrue(clock.IsPaused, "the clock stops every evening");
+            Assert.AreEqual("Thu, Nov 26 is over", Texts("window__title").Single());
+            yield return Leave();
+        }
+
         /// <summary>Step 9.1: after a winter's last day no day opens until the player has looked back on it and goes on; the next winter keeps what the resort is.</summary>
         [UnityTest, Timeout(300_000)]
         public IEnumerator TheWinterEnds_WithALookBack_AndGoesOnToTheNext()

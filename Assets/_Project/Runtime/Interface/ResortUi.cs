@@ -155,6 +155,7 @@ namespace ChairliftCo.Runtime.Interface
             _picker.Clicked += ui.Selection.Select;
             _bar = new MainBar(ui.Tips, Open);
             _status = new StatusPanel(ui, () => OpenAt(MainPanel.Money, MoneyWindow.Overview), () => Open(MainPanel.Guests), () => OpenAt(MainPanel.Money, MoneyWindow.Prices), () => OpenAt(MainPanel.Season, SeasonWindow.Winter), ShowWinter);
+            _status.TimeChosen += () => _pausedByMenu = false; // what the player sets stays as it is when the menu goes
             _goal = new GoalCard(ui);
             _sign = new ResortSign(ui);
             _alerts = new AlertFeed(ui, ShowAlert);

@@ -174,8 +174,8 @@ resort's pull on it join the calendar and the weather, and every step brings its
 | Step | Title | Status | Commit |
 |---|---|---|---|
 | 9.1 | Calendar and winter season | Verified (batch) | `git log --grep 'Step 9.1'` |
-| 9.2 | Time controls with the calendar | In progress (the controls came with M11, D96) |  |
-| 9.3 | Operating hours | Planned |  |
+| 9.2 | Time controls with the calendar | Verified (batch) | with M11 (D96); checked and one fault put right in `git log --grep 'Step 9.3'` |
+| 9.3 | Operating hours | Verified (batch) | `git log --grep 'Step 9.3'` |
 | 9.4 | Regional market capacity | Planned |  |
 | 9.5 | Weekday and holiday demand | Planned |  |
 | 9.6 | Resort attractiveness and awareness | Planned |  |

@@ -533,6 +533,9 @@ namespace ChairliftCo.Runtime.Guests
         /// </summary>
         public bool DayOver { get; private set; }
 
+        /// <summary>The part of its day the resort is in (Step 9.3).</summary>
+        public OperatingStage Stage => DayEnded ? OperatingStage.Planning : Day.StageAt(LiftSeconds);
+
         /// <summary>Holds everything between two days (the planning period): no guests, no time passing.</summary>
         public void EndDay()
         {
@@ -1283,7 +1286,7 @@ namespace ChairliftCo.Runtime.Guests
             {
                 var guest = _arrivalOrder[_nextArrival++];
                 if (guest.State != GuestState.Expected || guest.Needs.Arrived) continue;
-                string refused = seconds >= Day.CloseSeconds ? "came after the day ended" : null;
+                string refused = Day.TooLate(seconds);
                 var parking = Parking;
                 if (refused == null && parking != null && !parking.HasSpace)
                 {

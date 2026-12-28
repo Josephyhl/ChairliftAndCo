@@ -69,9 +69,28 @@ namespace ChairliftCo.Core.Guests
         }
     }
 
+    /// <summary>What part of its day the resort is in (Step 9.3).</summary>
+    public enum OperatingStage
+    {
+        /// <summary>Between two days: the player plans; no time passes.</summary>
+        Planning,
+
+        /// <summary>The lifts run and guests are let in.</summary>
+        Open,
+
+        /// <summary>The lifts run, but whoever comes now is too late for a day on the snow.</summary>
+        NoMoreAdmissions,
+
+        /// <summary>The last half hour of the lifts.</summary>
+        LastChair,
+
+        /// <summary>The lifts take nobody new; those in line still ride, then everybody hands back their gear and goes home.</summary>
+        Closing,
+    }
+
     /// <summary>
-    /// The operating day and when guests leave (Step 6.8, D70). The simulation clock starts when the lifts open; the
-    /// times here are fixtures until the calendar (M9). A starting set.
+    /// The operating day and when guests leave (Steps 6.8 and 9.3, D70). The simulation clock starts when the lifts open.
+    /// Night skiing would be later hours here; nothing else counts on 16:00.
     /// </summary>
     public sealed class ResortDaySettings
     {
@@ -80,6 +99,12 @@ namespace ChairliftCo.Core.Guests
 
         /// <summary>Hour of day the day ends: guests head home from the next place they would choose a lift.</summary>
         public double ClosesAtHour { get; set; } = 16.0;
+
+        /// <summary>How long before closing the last guests are let in (Step 9.3).</summary>
+        public double LastAdmissionMinutes { get; set; } = 60.0;
+
+        /// <summary>How long before closing the last chair is called (Step 9.3).</summary>
+        public double LastChairMinutes { get; set; } = 30.0;
 
         /// <summary>Hour of day by which staff bring home whoever is still on the mountain (Step 8.3: a lift left stopped, say).</summary>
         public double NightAtHour { get; set; } = 19.0;
@@ -102,10 +127,28 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Seconds after opening when the day ends.</summary>
         public double CloseSeconds => (ClosesAtHour - OpensAtHour) * 3600.0;
 
+        /// <summary>Seconds after opening from which nobody is let in any more (Step 9.3).</summary>
+        public double LastAdmissionSeconds => Math.Max(0.0, CloseSeconds - LastAdmissionMinutes * 60.0);
+
+        /// <summary>Seconds after opening from which the last chair is called (Step 9.3).</summary>
+        public double LastChairSeconds => Math.Max(0.0, CloseSeconds - LastChairMinutes * 60.0);
+
+        /// <summary>The part of a running day at <paramref name="seconds"/> after opening (Step 9.3).</summary>
+        public OperatingStage StageAt(double seconds) =>
+            seconds >= CloseSeconds ? OperatingStage.Closing
+            : seconds >= LastChairSeconds ? OperatingStage.LastChair
+            : seconds >= LastAdmissionSeconds ? OperatingStage.NoMoreAdmissions
+            : OperatingStage.Open;
+
+        /// <summary>Why somebody who comes at <paramref name="seconds"/> is too late to be let in, or null (Step 9.3).</summary>
+        public string TooLate(double seconds) => seconds < LastAdmissionSeconds ? null : "came after the last admission (" + TimeOfDay(LastAdmissionSeconds) + ")";
+
         public void Validate()
         {
             if (!(OpensAtHour >= 0.0 && ClosesAtHour > OpensAtHour && ClosesAtHour <= 24.0)) throw new ArgumentException("The day needs 0 ≤ open < close ≤ 24 h.");
             if (!(NightAtHour >= ClosesAtHour && NightAtHour <= 24.0)) throw new ArgumentException("Night needs close ≤ night ≤ 24 h.");
+            if (!(LastAdmissionMinutes >= LastChairMinutes && LastChairMinutes >= 0.0) || double.IsInfinity(LastAdmissionMinutes))
+                throw new ArgumentException("The last admission comes before the last chair, and both before closing.");
             if (!(ExhaustedEnergy >= 0.0 && ExhaustedEnergy < 1.0)) throw new ArgumentException("The exhausted energy must be in [0, 1).");
             if (!(LeaveBelowSatisfaction >= 0.0 && LeaveBelowSatisfaction <= 100.0)) throw new ArgumentException("The leaving satisfaction must be in 0–100.");
             if (!(ClosurePoints >= 0.0) || !(RecoveryPoints >= 0.0)) throw new ArgumentException("Points must not be negative.");

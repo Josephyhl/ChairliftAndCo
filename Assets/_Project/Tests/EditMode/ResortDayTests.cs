@@ -84,6 +84,28 @@ namespace ChairliftCo.Tests.EditMode
             Assert.Throws<ArgumentException>(() => new ResortDaySettings { ClosesAtHour = 8 }.Validate());
         }
 
+        /// <summary>Step 9.3: let in until 15:00, last chair called at 15:30, closing at 16:00; other hours move them along.</summary>
+        [Test]
+        public void TheDay_HasItsStages()
+        {
+            var day = new ResortDaySettings();
+            day.Validate();
+            Assert.AreEqual(OperatingStage.Open, day.StageAt(0.0));
+            Assert.AreEqual(OperatingStage.Open, day.StageAt(6 * 3600.0 - 0.1));
+            Assert.AreEqual(OperatingStage.NoMoreAdmissions, day.StageAt(6 * 3600.0));
+            Assert.AreEqual(OperatingStage.LastChair, day.StageAt(6.5 * 3600.0));
+            Assert.AreEqual(OperatingStage.Closing, day.StageAt(7 * 3600.0));
+            Assert.IsNull(day.TooLate(6 * 3600.0 - 0.1));
+            Assert.AreEqual("came after the last admission (15:00)", day.TooLate(6 * 3600.0));
+
+            var evening = new ResortDaySettings { ClosesAtHour = 21.0, NightAtHour = 23.0 };
+            evening.Validate();
+            Assert.AreEqual(("20:00", "20:30"), (evening.TimeOfDay(evening.LastAdmissionSeconds), evening.TimeOfDay(evening.LastChairSeconds)));
+            Assert.AreEqual(OperatingStage.Open, evening.StageAt(8 * 3600.0));
+            Assert.Throws<ArgumentException>(() => new ResortDaySettings { LastAdmissionMinutes = 10 }.Validate());
+            Assert.Throws<ArgumentException>(() => new ResortDaySettings { LastChairMinutes = -1 }.Validate());
+        }
+
         [Test]
         public void Departures_RecordTheDay_AndTheAccountCountsEveryGuestOnce()
         {

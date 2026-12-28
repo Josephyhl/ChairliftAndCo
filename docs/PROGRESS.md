@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 9.1 (batch); 11.7 still lacks its snow view, which needs M10
+- **Last verified step:** 9.3 (batch); 11.7 still lacks its snow view, which needs M10
 - **Milestone:** M9 · Calendar, regional market and weather — In progress, scope revised by the owner on 2026-12-28 (D97): 9.1 to 9.9 one after the other, each with its part of the interface, its tests and its own commit and push; then the gate, and stop (M11 In progress: open for the snow view and the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Now:** 9.2 and 9.3 (the calendar with the clock, operating hours) follow
+- **Now:** 9.4 (regional market capacity) follows
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
 - **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
@@ -235,6 +235,20 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### Steps 9.2 and 9.3 · Time controls with the calendar, operating hours (D98) — Verified (batch)
+
+- **9.2 was there already** (M11): pause, 1×, 10×, 30× and 100×. Checked against the calendar, not written again: the same day at each of the
+  four speeds, in uneven frames and with a pause now and then, ends with the same guests, satisfaction, cash, profit and number of
+  postings; while paused neither time nor money moves, and the camera, the panels and the prices still work.
+- **One fault put right**: with the menu open, a pause the player set at the status panel was undone when the menu closed. What the
+  player does to the clock now stays.
+- **The day has stages** (`OperatingStage`): open from 9:00; nobody new is let in from 15:00 (an hour before closing); last chair called at
+  15:30; at 16:00 the lifts take nobody new, those in line still ride, and everybody hands back their gear and goes home. The day is settled
+  once, when the last guest has gone, and the clock stops. In the test day 97 guests were inside at 16:00 and the last left at 16:13.
+- **On the screen**: "Open until 16:00", "Ticket sales over", "Last chair at 16:00", "Closed, 34 leaving" above the clock, in amber and coral for
+  the last two, a warm stretch at the end of the sun's bar, and the hours in the tips of the clock and of "Open the resort".
+- Tests: `OperatingHoursTests` (2), `ResortDayTests` (+1), one PlayMode test for the stages, the pause and the menu. 18 EditMode tests of the classes concerned and all 8 PlayMode interface tests passed.
 
 ### Step 9.1 · Calendar and winter season (D97) — Verified (batch)
 

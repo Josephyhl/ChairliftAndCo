@@ -2,6 +2,7 @@ using System;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Simulation;
+using ChairliftCo.Runtime.Guests;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -19,6 +20,9 @@ namespace ChairliftCo.Runtime.Interface
         readonly PuffButton _pause, _open;
         readonly PuffButton[] _speeds = new PuffButton[GameSpeeds.All.Count];
         MoodSummary _summary;
+
+        /// <summary>The player has set the clock going or stopped it.</summary>
+        public event Action TimeChosen;
 
         public StatusPanel(UiContext ui, Action openMoney, Action openGuests, Action openPrices, Action openSeason, Action seasonOver)
         {
@@ -74,7 +78,10 @@ namespace ChairliftCo.Runtime.Interface
             }
 
             _track = new DayTrack().Margin(top: 12f);
-            _running = Kit.Column(Kit.Row(Kit.Column(_day, _clock), Kit.Spring(), speeds), _track).Class("status__time");
+            var hours = Kit.Column(_day, _clock);
+            hours.pickingMode = PickingMode.Position;
+            ui.Tips.On(hours, () => ("Opening hours", DayTip()));
+            _running = Kit.Column(Kit.Row(hours, Kit.Spring(), speeds), _track).Class("status__time");
 
             // Between days.
             _openTitle = Kit.Text("", "puff__text status__open");
@@ -100,6 +107,7 @@ namespace ChairliftCo.Runtime.Interface
             if (_ui.Planning) return;
             if (_ui.Clock.IsPaused) _ui.Clock.Resume();
             else _ui.Clock.Pause();
+            TimeChosen?.Invoke();
             Refresh();
         }
 
@@ -107,6 +115,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             _ui.Clock.SetSpeed(GameSpeeds.All[index]);
             if (_ui.Clock.IsPaused && !_ui.Planning) _ui.Clock.Resume();
+            TimeChosen?.Invoke();
             Refresh();
         }
 
@@ -179,9 +188,11 @@ namespace ChairliftCo.Runtime.Interface
             else
             {
                 double now = _ui.Now;
-                _day.text = "Open until " + _ui.Traffic.Day.TimeOfDay(_ui.Traffic.Day.CloseSeconds);
+                var stage = _ui.Traffic.Stage;
+                _day.text = StageText(_ui.Traffic, stage);
+                _day.style.color = stage == OperatingStage.LastChair ? Palette.Hex(0xFFC75A) : stage == OperatingStage.Closing ? Palette.Hex(0xFF9E8A) : new StyleColor(StyleKeyword.Null);
                 _clock.text = _ui.Traffic.Day.TimeOfDay(now);
-                _track.Set(now / _ui.Traffic.Day.CloseSeconds);
+                _track.Set(now / _ui.Traffic.Day.CloseSeconds, _ui.Traffic.Day.LastChairSeconds / _ui.Traffic.Day.CloseSeconds);
                 bool paused = _ui.Clock.IsPaused;
                 _pause.Selected = paused;
                 int speed = GameSpeeds.IndexOf(_ui.Clock.Speed);
@@ -193,6 +204,33 @@ namespace ChairliftCo.Runtime.Interface
 
                 _pause.Tone = paused ? Palette.Amber : Palette.Night;
             }
+        }
+
+        /// <summary>"Last chair at 16:00": what part of its day the resort is in.</summary>
+        static string StageText(GuestTraffic traffic, OperatingStage stage)
+        {
+            var day = traffic.Day;
+            string close = day.TimeOfDay(day.CloseSeconds);
+            return stage switch
+            {
+                OperatingStage.NoMoreAdmissions => "Ticket sales over",
+                OperatingStage.LastChair => "Last chair at " + close,
+                OperatingStage.Closing => "Closed, " + Kit.Number(traffic.Guests.Roster.Present) + " leaving",
+                _ => "Open until " + close,
+            };
+        }
+
+        string DayTip()
+        {
+            var day = _ui.Traffic.Day;
+            string close = day.TimeOfDay(day.CloseSeconds);
+            return _ui.Traffic.Stage switch
+            {
+                OperatingStage.NoMoreAdmissions => "Nobody new has been let in since " + day.TimeOfDay(day.LastAdmissionSeconds) + ". The lifts run until " + close + ".",
+                OperatingStage.LastChair => "Whoever stands in line at " + close + " still gets a ride. After that everybody goes home.",
+                OperatingStage.Closing => "The lifts take nobody new. The day is settled when the last guest has handed back their gear and gone home; the clock stops by itself.",
+                _ => "The lifts run until " + close + ". The last guests are let in at " + day.TimeOfDay(day.LastAdmissionSeconds) + ", and the last chair is called at " + day.TimeOfDay(day.LastChairSeconds) + ".",
+            };
         }
 
         string CashTip()
@@ -263,7 +301,8 @@ namespace ChairliftCo.Runtime.Interface
             if (OpenBlocker(_ui) != null) return "";
             var f = _ui.Business.Forecast();
             var prices = _ui.Business.Prices;
-            string text = "Day ticket " + Funds.Format(prices.TicketDollars) + ". Prices stay as they are until evening.";
+            var day = _ui.Traffic.Day;
+            string text = "The lifts run from " + day.TimeOfDay(0.0) + " to " + day.TimeOfDay(day.CloseSeconds) + ". Day ticket " + Funds.Format(prices.TicketDollars) + ". Prices stay as they are until evening.";
             if (f.PricedOut >= 1.0) text += "\n" + Kit.Count((long)Math.Round(f.PricedOut), "guest stays", "guests stay") + " away because of the prices.";
             if (f.PutOff >= 1.0) text += "\n" + Kit.Count((long)Math.Round(f.PutOff), "guest stays", "guests stay") + " away because of the reputation.";
             return text;
@@ -272,7 +311,7 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>The sun on its way over the skiing day.</summary>
         sealed class DayTrack : VisualElement
         {
-            float _share = -1f;
+            float _share = -1f, _last = 1f;
 
             public DayTrack()
             {
@@ -281,8 +320,10 @@ namespace ChairliftCo.Runtime.Interface
                 generateVisualContent += Draw;
             }
 
-            public void Set(double share)
+            /// <param name="last">The share of the day after which the last chair is called.</param>
+            public void Set(double share, double last)
             {
+                _last = Mathf.Clamp01((float)last);
                 float s = Mathf.Clamp01((float)share);
                 if (Mathf.Abs(s - _share) < 0.001f) return;
                 _share = s;
@@ -297,6 +338,7 @@ namespace ChairliftCo.Runtime.Interface
                 var bar = new Rect(11f, h * 0.5f - 4f, w - 22f, 8f);
                 Paint.Fill(p, new Rect(0f, bar.y, w, bar.height), 4f, Palette.NightWell);
                 float x = bar.x + bar.width * Mathf.Max(0f, _share);
+                Paint.Fill(p, new Rect(bar.x + bar.width * _last, bar.y, bar.width * (1f - _last) + 11f, bar.height), 4f, new Color(1f, 0.72f, 0.28f, 0.45f));
                 p.fillGradient = FillGradient.MakeLinearGradient(Palette.Hex(0x6FC3FF), Palette.Hex(0xFFB648), new Vector2(0f, 0f), new Vector2(w, 0f));
                 Paint.Round(p, new Rect(0f, bar.y, Mathf.Max(8f, x), bar.height), 4f);
                 p.Fill();
