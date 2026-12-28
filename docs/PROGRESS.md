@@ -258,6 +258,7 @@ Newest first. Logs referenced below live in `Logs/Verification/` of the machine 
   of a stopped lift sprang back; "Cost a day" counted power for closed lifts.
 - **Developer readouts** (the IMGUI panels) are hidden; a switch in the menu shows them. The − and = keys no longer change meals: they zoom.
 - **Kept out on purpose** (owner's decisions): no hiring, staff or payroll screen.
+- **README** shows the interface in seven pictures (`docs/images/`), chosen on the owner's word from those they had been shown.
 - Tests: `ResortUiPlayModeTests` (6), `GuestOverviewTests` (3), `AlertBoardTests` (3), `TrailCrowdsTests` (2), `GameSpeedsTests` (2),
   `GuestNamesTests` (2), `UiOptionsTests` (2), `WordsTests` (7), `FacilityPlacementToolTests` (+1), the interface in `BootstrapSceneSetupTests` (+1).
   Full EditMode on three copies: 833 passed, 0 failed (the 33 explicit ones not run); PlayMode: 13 passed; setup run again changes nothing;
