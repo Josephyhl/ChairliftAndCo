@@ -45,6 +45,9 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>The seed of each day's guests (Step 8.3): affects who comes after the first day.</summary>
         public const ulong Days = 16;
+
+        /// <summary>Rounding of each day's pass sales and passholder visits (Step 8.4).</summary>
+        public const ulong SeasonPasses = 17;
     }
 
     /// <summary>

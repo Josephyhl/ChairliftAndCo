@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using ChairliftCo.Core.Randomness;
+
+namespace ChairliftCo.Core.Economy
+{
+    /// <summary>How season passes sell and how often their holders come (Step 8.4). Gameplay defaults, all configurable.</summary>
+    public sealed class SeasonPassSettings
+    {
+        /// <summary>Operating days in a season; the next one follows at once until the calendar comes (M9).</summary>
+        public int SeasonDays { get; set; } = 60;
+
+        /// <summary>Holders a new game starts with: their passes were sold, and paid for, before the player came.</summary>
+        public int InheritedHolders { get; set; } = 40;
+
+        /// <summary>Passes sold on a season's first day at the reference prices and a neutral reputation; fewer as the season runs out.</summary>
+        public double SalesPerDay { get; set; } = 3.0;
+
+        /// <summary>How strongly sales fall as a pass gets dearer: sales × (price ÷ fair price)^−elasticity.</summary>
+        public double PriceElasticity { get; set; } = 1.5;
+
+        /// <summary>Share of the holders who buy again when a new season starts, at a fair price and a neutral reputation.</summary>
+        public double RenewalShare { get; set; } = 0.6;
+
+        /// <summary>Share of the holders who come on a day.</summary>
+        public double VisitShare { get; set; } = 0.35;
+
+        public void Validate()
+        {
+            if (SeasonDays < 1) throw new ArgumentException("A season needs at least one day.");
+            if (InheritedHolders < 0) throw new ArgumentException("Passholders cannot be fewer than none.");
+            foreach (double v in new[] { SalesPerDay, PriceElasticity })
+                if (!(v >= 0.0) || double.IsInfinity(v)) throw new ArgumentException("Season pass settings must be finite and not negative.");
+            foreach (double v in new[] { RenewalShare, VisitShare })
+                if (!(v >= 0.0 && v <= 1.0)) throw new ArgumentException("Season pass shares are between 0 and 1.");
+        }
+    }
+
+    /// <summary>What a day's pass price does (Step 8.4).</summary>
+    public readonly struct PassForecast
+    {
+        public PassForecast(double sales, double visits, int holders, int dayOfSeason, int seasonDays, double daysToPayBack)
+        {
+            Sales = sales;
+            Visits = visits;
+            Holders = holders;
+            DayOfSeason = dayOfSeason;
+            SeasonDays = seasonDays;
+            DaysToPayBack = daysToPayBack;
+        }
+
+        /// <summary>Passes expected to sell that morning (renewals included on a season's first day).</summary>
+        public double Sales { get; }
+
+        /// <summary>Holders expected to come that day.</summary>
+        public double Visits { get; }
+
+        /// <summary>Holders now.</summary>
+        public int Holders { get; }
+
+        public int DayOfSeason { get; }
+        public int SeasonDays { get; }
+
+        /// <summary>Days of skiing after which a pass is cheaper than day tickets (infinite when tickets are free).</summary>
+        public double DaysToPayBack { get; }
+
+        public string Describe() => string.Format(CultureInfo.InvariantCulture, "{0} holders · {1:0.0} expected to sell · {2:0} expected to ski · pays off after {3} · day {4} of {5}",
+            Holders, Sales, Visits, double.IsInfinity(DaysToPayBack) ? "never" : DaysToPayBack.ToString("0.#", CultureInfo.InvariantCulture) + " days", DayOfSeason, SeasonDays);
+    }
+
+    /// <summary>
+    /// The resort's season passes (Step 8.4, D87). A pass is paid once, when it is bought, and that cash is owed to its holder until
+    /// earned: each day of the season that is left when it is sold earns an equal part, the last day whatever rounding left over
+    /// (<see cref="LedgerCategory.PassSales"/>, then <see cref="LedgerCategory.PassRevenue"/>). Holders come as often as they like
+    /// and never pay for admission again. Passes end with their season; part of the holders buy the next one. How many sell
+    /// follows the pass price against the day ticket, the reputation and the days left.
+    /// </summary>
+    public sealed class SeasonPasses
+    {
+        /// <summary>Passes sold on one day at one price.</summary>
+        sealed class Batch
+        {
+            public int Count, FirstDay, LastDay;
+            public long PriceCents;
+
+            /// <summary>What one pass has earned by the end of <paramref name="day"/>: equal parts, and all of it on the last day.</summary>
+            public long EarnedBy(int day)
+            {
+                if (day < FirstDay) return 0;
+                if (day >= LastDay) return PriceCents;
+                return PriceCents * (day - FirstDay + 1) / (LastDay - FirstDay + 1);
+            }
+        }
+
+        readonly List<Batch> _batches = new List<Batch>();
+        readonly int _seed;
+        int _soldNumber, _openedDay, _closedDay;
+
+        public SeasonPasses(SeasonPassSettings settings, int seed)
+        {
+            Settings = settings ?? throw new ArgumentNullException(nameof(settings));
+            settings.Validate();
+            _seed = seed;
+            Holders = settings.InheritedHolders;
+        }
+
+        public SeasonPassSettings Settings { get; }
+
+        /// <summary>People with a valid pass.</summary>
+        public int Holders { get; private set; }
+
+        /// <summary>Passes sold since the game began.</summary>
+        public int Sold => _soldNumber;
+
+        /// <summary>Passes sold on the last day opened, renewals included.</summary>
+        public int SoldToday { get; private set; }
+
+        /// <summary>The season <paramref name="day"/> falls in, from 1.</summary>
+        public int SeasonOf(int day) => (day - 1) / Settings.SeasonDays + 1;
+
+        /// <summary>The day's place in its season, from 1.</summary>
+        public int DayOfSeason(int day) => (day - 1) % Settings.SeasonDays + 1;
+
+        int LastDayOfSeason(int day) => SeasonOf(day) * Settings.SeasonDays;
+
+        /// <summary>Whether <paramref name="day"/> starts a season after the first: last season's passes have run out.</summary>
+        bool Renews(int day) => day > 1 && DayOfSeason(day) == 1;
+
+        /// <summary>What to expect on <paramref name="day"/> at these prices and this reputation.</summary>
+        public PassForecast Forecast(int day, ResortOffer offer, PriceList prices, double reputation, EconomySettings economy, DemandModifiers? modifiers = null)
+        {
+            double interest = Interest(offer, prices, reputation, economy);
+            double left = (LastDayOfSeason(day) - day + 1) / (double)Settings.SeasonDays;
+            bool renews = Renews(day) && _openedDay < day;
+            double sales = Settings.SalesPerDay * interest * left + (renews ? Math.Min(Holders, Holders * Settings.RenewalShare * interest) : 0.0);
+            double holders = renews ? sales : Holders + (_openedDay < day ? sales : 0.0);
+            double visits = offer.Skiable ? holders * Settings.VisitShare * (modifiers ?? DemandModifiers.Neutral).Factor : 0.0;
+            return new PassForecast(sales, visits, Holders, DayOfSeason(day), Settings.SeasonDays, prices.TicketDollars > 0 ? prices.PassDollars / (double)prices.TicketDollars : double.PositiveInfinity);
+        }
+
+        /// <summary>
+        /// How much a pass appeals, 1 at the reference prices and a neutral reputation. Its price is weighed against the day ticket:
+        /// a fair pass costs as many tickets as at the reference prices, and free entry sells none. Passes sell to people who come, so
+        /// tickets that keep visitors away cost pass sales too.
+        /// </summary>
+        double Interest(ResortOffer offer, PriceList prices, double reputation, EconomySettings economy)
+        {
+            if (!offer.Skiable || prices.TicketDollars <= 0) return 0.0;
+            var reference = economy.ReferencePrices;
+            double fair = reference.PassDollars * (double)prices.TicketDollars / reference.TicketDollars;
+            return DemandModel.PriceFactor(prices.PassDollars, fair, Settings.PriceElasticity, economy.Demand)
+                * Math.Min(1.0, DemandModel.PriceFactor(prices.TicketDollars, reference.TicketDollars, economy.Demand))
+                * DemandModel.ReputationFactor(reputation, economy.Demand);
+        }
+
+        /// <summary>
+        /// Opens <paramref name="day"/>: a new season ends the old passes, the morning's passes are sold and their cash posted, one
+        /// entry each. Returns how many holders come. Each day opens once.
+        /// </summary>
+        public int OpenDay(int day, ResortOffer offer, PriceList prices, double reputation, EconomySettings economy, Ledger ledger, DemandModifiers? modifiers = null)
+        {
+            if (day <= _openedDay) throw new InvalidOperationException("Day " + day.ToString(CultureInfo.InvariantCulture) + " has been opened for passes already.");
+            var random = DeterministicRandom.ForItem(_seed, RandomStreams.SeasonPasses, (ulong)day);
+            double soldDraw = random.NextDouble(), visitDraw = random.NextDouble();
+            var forecast = Forecast(day, offer, prices, reputation, economy, modifiers);
+            if (Renews(day)) Holders = 0;
+            _openedDay = day;
+            SoldToday = Whole(forecast.Sales, soldDraw);
+            if (SoldToday > 0)
+            {
+                long cents = Money.Cents(prices.PassDollars);
+                for (int i = 0; i < SoldToday; i++)
+                {
+                    string number = (++_soldNumber).ToString(CultureInfo.InvariantCulture);
+                    ledger.Post(LedgerCategory.PassSales, cents, LedgerSource.Passes, "Season pass " + number + " sold", "pass:" + number, 0.0);
+                }
+
+                _batches.Add(new Batch { Count = SoldToday, FirstDay = day, LastDay = LastDayOfSeason(day), PriceCents = cents });
+                Holders += SoldToday;
+            }
+
+            if (!offer.Skiable) return 0;
+            return Math.Min(Holders, Whole(Holders * Settings.VisitShare * (modifiers ?? DemandModifiers.Neutral).Factor, visitDraw));
+        }
+
+        /// <summary>Ends <paramref name="day"/>: every pass earns its part of that day, one entry in the ledger. Returns it in cents; a second close earns nothing.</summary>
+        public long CloseDay(int day, Ledger ledger)
+        {
+            if (day <= _closedDay) return 0;
+            _closedDay = day;
+            long earned = 0;
+            foreach (var b in _batches) earned += b.Count * (b.EarnedBy(day) - b.EarnedBy(day - 1));
+            ledger.Post(LedgerCategory.PassRevenue, earned, LedgerSource.Passes, "Season passes, day " + DayOfSeason(day).ToString(CultureInfo.InvariantCulture) + " of " + Settings.SeasonDays.ToString(CultureInfo.InvariantCulture), "passes earned:d" + day.ToString(CultureInfo.InvariantCulture));
+            _batches.RemoveAll(b => b.LastDay <= day);
+            return earned;
+        }
+
+        /// <summary>A whole number that averages <paramref name="expected"/>.</summary>
+        static int Whole(double expected, double draw)
+        {
+            int whole = (int)Math.Floor(expected);
+            return draw < expected - whole ? whole + 1 : whole;
+        }
+    }
+}

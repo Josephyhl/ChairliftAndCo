@@ -25,6 +25,9 @@ namespace ChairliftCo.Runtime.Inspection
         /// <summary>One press of − or + on the ticket price.</summary>
         public const long TicketStep = 5;
 
+        /// <summary>One press of − or + on the season pass.</summary>
+        public const long PassStep = 25;
+
         GUIStyle _style;
         Vector2 _scroll;
 
@@ -68,6 +71,9 @@ namespace ChairliftCo.Runtime.Inspection
             lines.Add("Visitors  " + next.Describe());
             if (next.PricedOut >= 0.5) lines.Add(string.Format(CultureInfo.InvariantCulture, "          {0:0} stay away because of the price", next.PricedOut));
             if (next.PutOff >= 0.5) lines.Add(string.Format(CultureInfo.InvariantCulture, "          {0:0} stay away because of the reputation", next.PutOff));
+            lines.Add("Passes    " + business.PassForecast().Describe());
+            long owed = business.Funds.Ledger.DeferredPassCents;
+            if (owed > 0) lines.Add("          " + Money.Format(owed) + " paid for passes is still to be earned, a part each day of the season");
             var r = business.Reputation;
             lines.Add(string.Format(CultureInfo.InvariantCulture, "Reputation {0:0} of 100{1}", r.Score, r.LastChange != 0.0 ? string.Format(CultureInfo.InvariantCulture, " ({0}{1:0.0} last night)", r.LastChange > 0 ? "+" : "−", System.Math.Abs(r.LastChange)) : ""));
             if (business.LastDay != null) lines.Add(business.LastDay.Describe());
@@ -99,6 +105,7 @@ namespace ChairliftCo.Runtime.Inspection
             _scroll = GUILayout.BeginScrollView(_scroll);
             GUILayout.Label(business.Phase == DayPhase.Open ? "Prices for tomorrow (today's are posted)" : "Prices for today", _style);
             PriceRow("Day ticket", business.Prices.TicketDollars, business.Posted?.TicketDollars, TicketStep, business.SetTicketPrice);
+            PriceRow("Season pass", business.Prices.PassDollars, business.Posted?.PassDollars, PassStep, business.SetPassPrice);
             foreach (string line in DemandLines()) GUILayout.Label(line, _style);
             GUILayout.EndScrollView();
             GUILayout.EndArea();

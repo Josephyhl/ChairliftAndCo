@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Last verified step:** 8.3 — Ticket pricing and demand (batch)
+- **Last verified step:** 8.4 — Season passes (batch)
 - **Milestone:** M7 · Facilities — Verified 2026-12-28 (batch), gate met, committed on the owner's word after the balancing pass (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Now:** M8 · Business simulation, all steps on the owner's brief of 2026-12-28 (each step committed and pushed; stop after the M8 gate)
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -128,6 +128,19 @@ tools), 60 guests, one simulated hour.
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
 
+### 8.4 · Season passes — Verified (batch)
+
+- The player sets the **pass price** beside the ticket price. Passes sell each morning by their price against the day ticket,
+  the reputation and the days left in the 60-day season.
+- **Cash once** at the sale; **revenue in equal parts** on every remaining day, exact to the last cent on the last one. The
+  panel shows what has been paid and is still to be earned.
+- Holders (40 inherited, plus those sold) come on 35 % of days, are scanned at the window and never charged for admission;
+  meals, gear and parking they pay for. The fixed 14 pass visitors of 8.3 are gone.
+- New season: old passes end, about three in five holders buy again.
+- The highest ticket price is now $220 instead of $300 (the demand formula loses nobody beyond it, which would have been
+  a loophole).
+- Tests: `SeasonPassTests` (5), passes in the two-day run of `ResortBusinessTests`. Full EditMode: 777/777 (214 s on three clones).
+
 ### 8.3 · Ticket pricing and demand — Verified (batch)
 
 - The resort now runs **day by day**: planning (time stands still), open, closed, next day. The player sets the ticket price
@@ -142,7 +155,7 @@ Newest first. Logs referenced below live in `Logs/Verification/` of the machine 
 - **Simulation 2.6 times faster**: a starter day took 45 s, now 17 s, with every guest in exactly the same place (hash of
   6.9 million guest ticks and the day's cash unchanged).
 - Tests: `DemandTests` (6), `ResortBusinessTests` (3), scene links. Full EditMode: 772/772 (256 s on three clones).
-- Not done here: passes are still 14 visitors a day for free (8.4); rental and meal prices fixed (8.5, 8.6).
+- Not done here: passes (8.4); rental and meal prices fixed (8.5, 8.6).
 
 ### 8.2 · Starting economy — Verified (batch)
 - **A new game** (`StarterResort.unity`, D85): $50,000, the Starter Double running, three runs (First Tracks green, Birch Run

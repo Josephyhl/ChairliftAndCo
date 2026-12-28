@@ -14,6 +14,9 @@ namespace ChairliftCo.Core.Economy
         /// <summary>A day ticket (the design's reference price).</summary>
         public long TicketDollars { get; set; } = 75;
 
+        /// <summary>A season pass: six day tickets at the reference prices.</summary>
+        public long PassDollars { get; set; } = 450;
+
         /// <summary>A day's ski or board set.</summary>
         public long RentalDollars { get; set; } = 40;
 
@@ -24,7 +27,7 @@ namespace ChairliftCo.Core.Economy
 
         public void Validate()
         {
-            if (TicketDollars < 0 || RentalDollars < 0 || MealDollars < 0) throw new ArgumentException("Prices must not be negative.");
+            if (TicketDollars < 0 || PassDollars < 0 || RentalDollars < 0 || MealDollars < 0) throw new ArgumentException("Prices must not be negative.");
         }
     }
 
@@ -58,11 +61,17 @@ namespace ChairliftCo.Core.Economy
         /// <summary>The reference prices: what a new game charges, and what demand compares the player's prices with.</summary>
         public PriceList ReferencePrices { get; set; } = new PriceList();
 
-        /// <summary>The most the player can ask (the least is 0: free).</summary>
-        public PriceList HighestPrices { get; set; } = new PriceList { TicketDollars = 300, RentalDollars = 150, MealDollars = 80 };
+        /// <summary>
+        /// The most the player can ask (the least is 0: free). A ticket stops where its price factor reaches the least it can be:
+        /// beyond that a dearer ticket would lose nobody.
+        /// </summary>
+        public PriceList HighestPrices { get; set; } = new PriceList { TicketDollars = 220, PassDollars = 1_500, RentalDollars = 150, MealDollars = 80 };
 
         /// <summary>How many visitors come, by what is open, the price and the reputation (Step 8.3).</summary>
         public DemandSettings Demand { get; set; } = new DemandSettings();
+
+        /// <summary>The season, how passes sell and how often their holders come (Step 8.4).</summary>
+        public SeasonPassSettings Passes { get; set; } = new SeasonPassSettings();
 
         /// <summary>Ingredients of one prepared meal.</summary>
         public long IngredientDollars { get; set; } = 7;
@@ -96,6 +105,9 @@ namespace ChairliftCo.Core.Economy
             if (ReferencePrices.TicketDollars == 0) throw new ArgumentException("The reference ticket price must be positive: demand compares prices with it.");
             if (Demand == null) throw new ArgumentException("Demand settings are needed.");
             Demand.Validate();
+            if (ReferencePrices.PassDollars == 0) throw new ArgumentException("The reference pass price must be positive: pass sales compare prices with it.");
+            if (Passes == null) throw new ArgumentException("Season pass settings are needed.");
+            Passes.Validate();
             if (IngredientDollars < 0) throw new ArgumentException("Ingredients must not cost less than nothing.");
             if (Lifts == null || Trails == null) throw new ArgumentException("Lift and trail costs are needed.");
             Lifts.Validate();

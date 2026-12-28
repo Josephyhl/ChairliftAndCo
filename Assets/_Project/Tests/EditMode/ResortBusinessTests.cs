@@ -43,7 +43,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsFalse(business.CloseDay(), "no day to close");
 
             Assert.AreEqual(90, business.SetTicketPrice(90));
-            Assert.AreEqual(300, business.SetTicketPrice(9_999));
+            Assert.AreEqual(220, business.SetTicketPrice(9_999));
             Assert.AreEqual(0, business.SetTicketPrice(-5));
             business.SetTicketPrice(90);
             var forecast = business.Forecast();
@@ -91,6 +91,16 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsTrue(tickets.All(e => e.Cents == Money.Cents(price)), "at the posted price");
             Assert.AreEqual(traffic.TicketWindows.PassesScanned, day.Visitors.PassVisits);
             Assert.AreEqual(traffic.TicketWindows.Records.Count, day.Visitors.Admitted);
+
+            // Step 8.4: passes sold that morning are cash, a day of each is earned, and holders pay for everything but admission.
+            var passSales = ledger.Entries.Where(e => e.Day == day.Day && e.Category == LedgerCategory.PassSales).ToList();
+            Assert.AreEqual(day.PassesSold, passSales.Count);
+            Assert.AreEqual(1, ledger.Entries.Count(e => e.Day == day.Day && e.Category == LedgerCategory.PassRevenue), "earned once a day");
+            var holders = new HashSet<int>(roster.Guests.Where(g => g.Admission == GuestAdmission.SeasonPass).Select(g => g.Id));
+            Assert.LessOrEqual(holders.Count, day.Passholders);
+            Assert.AreEqual(0, traffic.CompletedServices.Count(c => c.Kind == ServiceKind.DayTicket && holders.Contains(c.GuestId)), "no passholder buys a ticket");
+            Assert.AreEqual(0L, traffic.CompletedServices.Where(c => c.Kind == ServiceKind.PassScan && holders.Contains(c.GuestId)).Sum(c => c.Dollars));
+            Assert.Greater(traffic.CompletedServices.Where(c => c.Kind == ServiceKind.Meal && holders.Contains(c.GuestId)).Sum(c => c.Dollars), 0L, "but they pay for lunch");
 
             // Only this day in the figures, nothing left over.
             Assert.AreEqual((0, 0, 0), (traffic.Parking.Used, traffic.Rentals.Out, traffic.Restaurants.InUse));

@@ -51,9 +51,6 @@ namespace ChairliftCo.Core.Economy
         /// <summary>A day varies by up to this share either way (seeded, the same for the same day whatever the price).</summary>
         public double DailyVariation { get; set; } = 0.08;
 
-        /// <summary>Passholders who come on a day, whatever a ticket costs (until passes are sold, Step 8.4).</summary>
-        public int PassVisitors { get; set; } = 14;
-
 
         public void Validate()
         {
@@ -65,7 +62,6 @@ namespace ChairliftCo.Core.Economy
                 if (!(r >= 0.0 && r <= 100.0)) throw new ArgumentException("Reputation is in 0–100.");
             if (!(ReputationShare >= 0.0 && ReputationShare <= 1.0)) throw new ArgumentException("The reputation share is between 0 and 1.");
             if (!(DailyVariation >= 0.0 && DailyVariation < 1.0)) throw new ArgumentException("The daily variation is in [0, 1).");
-            if (PassVisitors < 0) throw new ArgumentException("Passholders cannot be fewer than none.");
         }
     }
 
@@ -172,11 +168,14 @@ namespace ChairliftCo.Core.Economy
             : s.BaseVisitors + s.VisitorsPerLift * offer.Lifts + s.VisitorsPerThousandRiders * offer.RidersPerHour / 1000.0 + s.VisitorsPerRun * offer.Runs + s.VisitorsPerDifficulty * offer.Difficulties;
 
         /// <summary>How a price scales visitors against <paramref name="referenceDollars"/>; free entry has the most.</summary>
-        public static double PriceFactor(double dollars, double referenceDollars, DemandSettings s)
+        public static double PriceFactor(double dollars, double referenceDollars, DemandSettings s) => PriceFactor(dollars, referenceDollars, s.PriceElasticity, s);
+
+        /// <summary>The same with an <paramref name="elasticity"/> of its own, within the same bounds.</summary>
+        public static double PriceFactor(double dollars, double referenceDollars, double elasticity, DemandSettings s)
         {
             if (!(referenceDollars > 0.0)) throw new ArgumentOutOfRangeException(nameof(referenceDollars), referenceDollars, "The reference price must be positive.");
             if (!(dollars > 0.0)) return s.MaxPriceFactor;
-            return Math.Clamp(Math.Pow(dollars / referenceDollars, -s.PriceElasticity), s.MinPriceFactor, s.MaxPriceFactor);
+            return Math.Clamp(Math.Pow(dollars / referenceDollars, -elasticity), s.MinPriceFactor, s.MaxPriceFactor);
         }
 
         public static double ReputationFactor(double reputation, DemandSettings s) =>

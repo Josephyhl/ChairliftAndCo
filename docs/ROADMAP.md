@@ -158,7 +158,7 @@ Milestone status: **In progress** · estimate 8–14 h · owner's brief 2026-12-
 | 8.1 | Financial ledger | Verified (batch) | `git log --grep 'Step 8.1'` |
 | 8.2 | Starting economy: inherited scenario and construction budgets | Verified (batch) | `git log --grep 'Step 8.2'` |
 | 8.3 | Ticket pricing and demand (with the operating day: open, close, next day) | Verified (batch) | `git log --grep 'Step 8.3'` |
-| 8.4 | Season passes | Planned |  |
+| 8.4 | Season passes | Verified (batch) | `git log --grep 'Step 8.4'` |
 | 8.5 | Food and beverage | Planned |  |
 | 8.6 | Rental and parking | Planned |  |
 | 8.7 | Facility upgrades and automatic costs (owner, 2026-12-28; was "Pay staff") | Planned |  |

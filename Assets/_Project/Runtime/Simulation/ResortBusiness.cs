@@ -22,7 +22,7 @@ namespace ChairliftCo.Runtime.Simulation
     /// Runs the resort day by day (Step 8.3, D86): the player plans while time stands still, opens the day, guests come by the
     /// demand of that morning's prices and reputation, and once the last has gone home the day is closed and the next one
     /// planned. Prices are locked for the day when it opens. It only puts the parts together: how many come is
-    /// <see cref="DemandModel"/>, what they do <see cref="GuestTraffic"/>, what it earns the ledger.
+    /// <see cref="DemandModel"/> and <see cref="SeasonPasses"/>, what they do <see cref="GuestTraffic"/>, what it earns the ledger.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(60)] // after GuestTraffic ran the frame's ticks
@@ -40,6 +40,7 @@ namespace ChairliftCo.Runtime.Simulation
         readonly List<BusinessDay> _days = new List<BusinessDay>();
         PriceList _prices;
         Reputation _reputation;
+        SeasonPasses _passes;
         bool _held;
 
         public SimulationClockDriver Clock { get => clock; set => clock = value; }
@@ -66,6 +67,9 @@ namespace ChairliftCo.Runtime.Simulation
 
         public Reputation Reputation => _reputation ??= new Reputation(Economy.Demand);
 
+        /// <summary>Season passes: who holds one, what they cost and what they have earned (Step 8.4).</summary>
+        public SeasonPasses Passes => _passes ??= new SeasonPasses(Economy.Passes, guests.Seed);
+
         /// <summary>What the calendar and the weather do to demand: neutral until M9.</summary>
         public DemandModifiers Modifiers { get; set; } = DemandModifiers.Neutral;
 
@@ -85,6 +89,12 @@ namespace ChairliftCo.Runtime.Simulation
 
         /// <summary>Sets the next day's ticket price, whole dollars from 0 (a free day) to the highest allowed; returns the price set.</summary>
         public long SetTicketPrice(long dollars) => Prices.TicketDollars = Math.Clamp(dollars, 0, Economy.HighestPrices.TicketDollars);
+
+        /// <summary>Sets the price of a season pass from the next day on; passes sold already keep theirs. Returns the price set.</summary>
+        public long SetPassPrice(long dollars) => Prices.PassDollars = Math.Clamp(dollars, 0, Economy.HighestPrices.PassDollars);
+
+        /// <summary>The pass sales and passholder visits to expect at the planned prices.</summary>
+        public PassForecast PassForecast() => Passes.Forecast(Phase == DayPhase.Open ? Day + 1 : Day, traffic.Offer(), Prices, Reputation.Score, Economy, Modifiers);
 
         /// <summary>Holds the resort in its planning period until the first day is opened.</summary>
         public void Hold()
@@ -110,7 +120,7 @@ namespace ChairliftCo.Runtime.Simulation
             TodaysForecast = DemandModel.Forecast(traffic.Offer(), Posted, Reputation.Score, economy, Modifiers);
             int day = Day;
             int visitors = DemandModel.Visitors(TodaysForecast, guests.Seed, day, economy.Demand);
-            int passholders = TodaysForecast.Offer.Skiable ? economy.Demand.PassVisitors : 0;
+            int passholders = Passes.OpenDay(day, TodaysForecast.Offer, Posted, Reputation.Score, economy, Funds.Ledger, Modifiers);
             guests.StartDay(day, new VisitorDay(visitors, passholders, Posted.TicketDollars, Posted.RentalDollars, economy.ReferencePrices.TicketDollars));
             traffic.StartDay();
             Phase = DayPhase.Open;
@@ -132,8 +142,9 @@ namespace ChairliftCo.Runtime.Simulation
         {
             if (Phase != DayPhase.Open || !traffic.DayOver) return false;
             var visitors = traffic.Visitors();
+            Passes.CloseDay(Day, Funds.Ledger);
             Reputation.EndDay(visitors.Opinions);
-            _days.Add(new BusinessDay(Day, Posted, TodaysForecast, visitors, Reputation.Score));
+            _days.Add(new BusinessDay(Day, Posted, TodaysForecast, visitors, Reputation.Score, Passes.SoldToday, Passes.Holders));
             traffic.EndDay();
             Phase = DayPhase.Planning;
             if (clock != null) clock.Pause();
