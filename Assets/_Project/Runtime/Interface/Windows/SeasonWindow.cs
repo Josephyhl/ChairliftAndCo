@@ -10,9 +10,9 @@ namespace ChairliftCo.Runtime.Interface
     /// <summary>The winter: how it has gone so far, and what lies ahead (M9).</summary>
     public sealed class SeasonWindow : Window
     {
-        public const int Winter = 0;
+        public const int Winter = 0, Market = 1;
 
-        public SeasonWindow(UiContext ui, Action close) : base("calendar", "Winter", Palette.Blue, 1080f, 700f, close, ("So far", new WinterPage(ui)))
+        public SeasonWindow(UiContext ui, Action close) : base("calendar", "Winter", Palette.Blue, 1080f, 700f, close, ("So far", new WinterPage(ui)), ("Market", new MarketPage(ui)))
         {
         }
     }

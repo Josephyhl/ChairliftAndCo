@@ -20,7 +20,7 @@ namespace ChairliftCo.Tests.EditMode
     {
         /// <summary>Quiet days keep the test short and start at a loss; ordinary weeks run by name (<see cref="M8WeekOfTheGate"/>).</summary>
         [Test]
-        public void SevenDays_WithALoanBuildingAndNewPrices_ReconcileToTheCent() => Week(8, 0.35);
+        public void SevenDays_WithALoanBuildingAndNewPrices_ReconcileToTheCent() => Week(8, 0.18); // 45 guests a day, as many as 0.35 brought before the regional market (9.4)
 
         /// <summary>A lift counts for demand once guests can get to it, not when it merely stands and has a run.</summary>
         [Test]

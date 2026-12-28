@@ -6,25 +6,29 @@ using ChairliftCo.Core.Randomness;
 namespace ChairliftCo.Core.Economy
 {
     /// <summary>
-    /// How many people come and why (Step 8.3, D86). Gameplay defaults, every one can be changed: what the resort offers draws
-    /// visitors, the price scales them by a constant elasticity, and reputation scales them by how past guests liked it.
+    /// How many people come and why (Steps 8.3 and 9.4, D86, D99). Gameplay defaults, every one can be changed: what the resort offers makes
+    /// it more or less attractive, the region's market turns that into guests a day, the price scales them by a constant
+    /// elasticity, and reputation scales them by how past guests liked it.
     /// </summary>
     public sealed class DemandSettings
     {
-        /// <summary>Day visitors a day even the smallest open resort draws at the reference prices.</summary>
-        public double BaseVisitors { get; set; } = 15.0;
+        /// <summary>Points of attraction even the smallest open resort has.</summary>
+        public double BasePoints { get; set; } = 15.0;
 
         /// <summary>More for each open lift with a way down.</summary>
-        public double VisitorsPerLift { get; set; } = 20.0;
+        public double PointsPerLift { get; set; } = 20.0;
 
         /// <summary>More for each 1,000 riders per hour those lifts carry.</summary>
-        public double VisitorsPerThousandRiders { get; set; } = 25.0;
+        public double PointsPerThousandRiders { get; set; } = 25.0;
 
         /// <summary>More for each run skiable from an open lift.</summary>
-        public double VisitorsPerRun { get; set; } = 12.0;
+        public double PointsPerRun { get; set; } = 12.0;
 
         /// <summary>More for each level of difficulty among those runs (something for everyone).</summary>
-        public double VisitorsPerDifficulty { get; set; } = 6.0;
+        public double PointsPerDifficulty { get; set; } = 6.0;
+
+        /// <summary>The points of the resort the player takes over: they stand for the region's starting demand.</summary>
+        public double StartingPoints { get; set; } = 113.0;
 
         /// <summary>Visitors change by (price ÷ reference price) to the power of minus this (design default 1.3).</summary>
         public double PriceElasticity { get; set; } = 1.3;
@@ -58,13 +62,13 @@ namespace ChairliftCo.Core.Economy
         public double ParkingNotice { get; set; } = 10.0;
 
         /// <summary>A day varies by up to this share either way (seeded, the same for the same day whatever the price).</summary>
-        public double DailyVariation { get; set; } = 0.08;
-
+        public double DailyVariation { get; set; } = 0.05;
 
         public void Validate()
         {
-            foreach (double v in new[] { BaseVisitors, VisitorsPerLift, VisitorsPerThousandRiders, VisitorsPerRun, VisitorsPerDifficulty, PriceElasticity, ReputationPerPoint })
+            foreach (double v in new[] { BasePoints, PointsPerLift, PointsPerThousandRiders, PointsPerRun, PointsPerDifficulty, PriceElasticity, ReputationPerPoint })
                 if (!(v >= 0.0) || double.IsInfinity(v)) throw new ArgumentException("Demand settings must be finite and not negative.");
+            if (!(StartingPoints > 0.0) || double.IsInfinity(StartingPoints)) throw new ArgumentException("The starting resort needs points of attraction.");
             if (!(MinPriceFactor >= 0.0) || !(MaxPriceFactor >= MinPriceFactor) || double.IsInfinity(MaxPriceFactor)) throw new ArgumentException("The price factor needs 0 ≤ least ≤ most.");
             if (!(MinReputationFactor >= 0.0) || !(MaxReputationFactor >= MinReputationFactor) || double.IsInfinity(MaxReputationFactor)) throw new ArgumentException("The reputation factor needs 0 ≤ least ≤ most.");
             foreach (double r in new[] { StartReputation, NeutralReputation })
@@ -122,13 +126,20 @@ namespace ChairliftCo.Core.Economy
         public double Factor => Calendar * Weather;
     }
 
-    /// <summary>One day's expected day visitors, factor by factor, so the player can see what moves it (Step 8.3).</summary>
+    /// <summary>
+    /// One day's demand, factor by factor, so the player can see what moves it (Steps 8.3 and 9.4): from what the region wants on an
+    /// ordinary day (<see cref="Baseline"/>) to who is expected on this one (<see cref="Total"/>). Passholders come out of the same
+    /// region, so the more of them there are, the fewer day guests are left; ticket prices only move the day guests.
+    /// </summary>
     public sealed class DemandForecast
     {
-        internal DemandForecast(ResortOffer offer, double draw, long priceDollars, double priceFactor, double renterFactor, double extrasFactor, double reputation, double reputationFactor, DemandModifiers modifiers)
+        internal DemandForecast(ResortOffer offer, double baseline, double passBaseline, double passVisits, int cap, long priceDollars, double priceFactor, double renterFactor, double extrasFactor, double reputation, double reputationFactor, DemandModifiers modifiers)
         {
             Offer = offer;
-            Draw = draw;
+            Baseline = baseline;
+            PassBaseline = Math.Min(baseline, passBaseline);
+            PassVisits = passVisits;
+            Cap = cap;
             PriceDollars = priceDollars;
             PriceFactor = priceFactor;
             RenterFactor = renterFactor;
@@ -140,8 +151,23 @@ namespace ChairliftCo.Core.Economy
 
         public ResortOffer Offer { get; }
 
-        /// <summary>Visitors what is open would draw at the reference price and a neutral reputation.</summary>
-        public double Draw { get; }
+        /// <summary>Guests a day, passholders included, who want to come on an ordinary day at the reference prices and a neutral reputation (Step 9.4).</summary>
+        public double Baseline { get; }
+
+        /// <summary>The passholders among them.</summary>
+        public double PassBaseline { get; }
+
+        /// <summary>And the day guests.</summary>
+        public double Draw => Baseline - PassBaseline;
+
+        /// <summary>Passholders expected this day.</summary>
+        public double PassVisits { get; }
+
+        /// <summary>The most people the region sends on any day.</summary>
+        public int Cap { get; }
+
+        /// <summary>Everybody expected this day: day guests and passholders, never more than <see cref="Cap"/>.</summary>
+        public double Total => Math.Min(Cap, Expected + PassVisits);
 
         /// <summary>The price visitors weigh: a day ticket.</summary>
         public long PriceDollars { get; }
@@ -158,7 +184,7 @@ namespace ChairliftCo.Core.Economy
         public double ReputationFactor { get; }
         public DemandModifiers Modifiers { get; }
 
-        /// <summary>Day visitors expected, before the day's own variation.</summary>
+        /// <summary>Day guests expected, before the day's own variation.</summary>
         public double Expected => Draw * PriceFactor * ExtrasFactor * ReputationFactor * Modifiers.Factor;
 
         /// <summary>Visitors who stay away because of the prices of ticket, gear and parking (0 at or below the reference prices).</summary>
@@ -170,7 +196,7 @@ namespace ChairliftCo.Core.Economy
         /// <summary>"112 expected: 113 drawn × 1.00 price ($75) × 0.99 reputation (74)".</summary>
         public string Describe()
         {
-            string line = string.Format(CultureInfo.InvariantCulture, "{0:0} expected: {1:0} drawn × {2:0.00} price ({3}) × {4:0.00} reputation ({5:0})",
+            string line = string.Format(CultureInfo.InvariantCulture, "{0:0} day guests expected: {1:0} on an ordinary day × {2:0.00} price ({3}) × {4:0.00} reputation ({5:0})",
                 Expected, Draw, PriceFactor, Funds.Format(PriceDollars), ReputationFactor, Reputation);
             if (ExtrasFactor != 1.0) line += string.Format(CultureInfo.InvariantCulture, " × {0:0.00} gear and parking", ExtrasFactor);
             return Modifiers.Factor != 1.0 ? line + string.Format(CultureInfo.InvariantCulture, " × {0:0.00} calendar and weather", Modifiers.Factor) : line;
@@ -178,15 +204,18 @@ namespace ChairliftCo.Core.Economy
     }
 
     /// <summary>
-    /// Day-visitor demand (Step 8.3, D86): draw × price × reputation × calendar × weather. The draw adds up what is open; the
-    /// price factor is clamp((price ÷ reference)^−elasticity); the last two are neutral until M9. A pure calculation: the same
-    /// inputs give the same visitors.
+    /// Demand (Steps 8.3 and 9.4, D86, D99). What is open gives points of attraction, the region's market turns them into the guests of an
+    /// ordinary day, passholders included. The day guests among them × price × reputation × calendar × weather are who is expected;
+    /// the price factor is clamp((price ÷ reference)^−elasticity). A pure calculation: the same inputs give the same visitors.
     /// </summary>
     public static class DemandModel
     {
-        /// <summary>Visitors drawn by what is open, at the reference price and a neutral reputation.</summary>
-        public static double Draw(ResortOffer offer, DemandSettings s) => !offer.Skiable ? 0.0
-            : s.BaseVisitors + s.VisitorsPerLift * offer.Lifts + s.VisitorsPerThousandRiders * offer.RidersPerHour / 1000.0 + s.VisitorsPerRun * offer.Runs + s.VisitorsPerDifficulty * offer.Difficulties;
+        /// <summary>Points of attraction of what is open.</summary>
+        public static double Points(ResortOffer offer, DemandSettings s) => !offer.Skiable ? 0.0
+            : s.BasePoints + s.PointsPerLift * offer.Lifts + s.PointsPerThousandRiders * offer.RidersPerHour / 1000.0 + s.PointsPerRun * offer.Runs + s.PointsPerDifficulty * offer.Difficulties;
+
+        /// <summary>Guests a day, passholders included, on an ordinary day at the reference prices and a neutral reputation (Step 9.4).</summary>
+        public static double Baseline(ResortOffer offer, EconomySettings economy) => economy.Region.Market.DemandAt(Points(offer, economy.Demand) / economy.Demand.StartingPoints);
 
         /// <summary>How a price scales visitors against <paramref name="referenceDollars"/>; free entry has the most.</summary>
         public static double PriceFactor(double dollars, double referenceDollars, DemandSettings s) => PriceFactor(dollars, referenceDollars, s.PriceElasticity, s);
@@ -213,26 +242,36 @@ namespace ChairliftCo.Core.Economy
         public static double ReputationFactor(double reputation, DemandSettings s) =>
             Math.Clamp(1.0 + s.ReputationPerPoint * (reputation - s.NeutralReputation), s.MinReputationFactor, s.MaxReputationFactor);
 
-        /// <summary>The visitors to expect with these prices, this reputation and what is open.</summary>
-        public static DemandForecast Forecast(ResortOffer offer, PriceList prices, double reputation, EconomySettings economy, DemandModifiers? modifiers = null)
+        /// <summary>Who to expect with these prices, this reputation and what is open.</summary>
+        /// <param name="passes">The passholders of that day; none unless given.</param>
+        public static DemandForecast Forecast(ResortOffer offer, PriceList prices, double reputation, EconomySettings economy, DemandModifiers? modifiers = null, PassForecast passes = default)
         {
             var s = economy.Demand;
             var reference = economy.ReferencePrices;
             double renters = RenterFactor(prices.RentalDollars, reference, s);
             double extras = (1.0 - s.RenterShare + s.RenterShare * renters) * ParkingFactor(prices.ParkingDollars, reference, s);
-            return new DemandForecast(offer, Draw(offer, s), prices.TicketDollars, PriceFactor(prices.TicketDollars, reference.TicketDollars, s), renters, extras,
+            return new DemandForecast(offer, Baseline(offer, economy), passes.OrdinaryVisits, passes.Visits, economy.Region.Market.DailyCap, prices.TicketDollars, PriceFactor(prices.TicketDollars, reference.TicketDollars, s), renters, extras,
                 reputation, ReputationFactor(reputation, s), modifiers ?? DemandModifiers.Neutral);
         }
 
         /// <summary>
-        /// The day visitors who set out on <paramref name="day"/>: the forecast with that day's own variation, a whole number. The
-        /// variation depends on the seed and the day alone, so two prices on the same day are compared like for like.
+        /// How busy <paramref name="day"/> is against what was expected, for day guests and passholders alike: within the daily
+        /// variation of 1. It depends on the seed and the day alone, so two prices on the same day are compared like for like.
         /// </summary>
-        public static int Visitors(DemandForecast forecast, int seed, int day, DemandSettings s)
+        public static double Swing(int seed, int day, DemandSettings s)
         {
             var random = DeterministicRandom.ForItem(seed, RandomStreams.Demand, (ulong)day);
-            double swing = random.NextDouble() + random.NextDouble() - 1.0; // −1 to 1, mostly near 0
-            return Math.Max(0, (int)Math.Round(forecast.Expected * (1.0 + s.DailyVariation * swing), MidpointRounding.AwayFromZero));
+            return 1.0 + s.DailyVariation * (random.NextDouble() + random.NextDouble() - 1.0); // mostly near 1
+        }
+
+        /// <summary>
+        /// The day guests who set out on <paramref name="day"/>: the forecast with that day's own variation, a whole number, and with
+        /// the <paramref name="passVisits"/> who set out as well never more than the region sends (Step 9.4).
+        /// </summary>
+        public static int Visitors(DemandForecast forecast, int seed, int day, DemandSettings s, int passVisits = 0)
+        {
+            int wanted = (int)Math.Round(forecast.Expected * Swing(seed, day, s), MidpointRounding.AwayFromZero);
+            return Math.Clamp(wanted, 0, Math.Max(0, forecast.Cap - passVisits));
         }
     }
 

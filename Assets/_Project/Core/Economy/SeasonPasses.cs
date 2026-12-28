@@ -37,10 +37,11 @@ namespace ChairliftCo.Core.Economy
     /// <summary>What a day's pass price does (Step 8.4).</summary>
     public readonly struct PassForecast
     {
-        public PassForecast(double sales, double visits, int holders, int dayOfSeason, int seasonDays, double daysToPayBack)
+        public PassForecast(double sales, double visits, double ordinaryVisits, int holders, int dayOfSeason, int seasonDays, double daysToPayBack)
         {
             Sales = sales;
             Visits = visits;
+            OrdinaryVisits = ordinaryVisits;
             Holders = holders;
             DayOfSeason = dayOfSeason;
             SeasonDays = seasonDays;
@@ -52,6 +53,9 @@ namespace ChairliftCo.Core.Economy
 
         /// <summary>Holders expected to come that day.</summary>
         public double Visits { get; }
+
+        /// <summary>Holders who would come on an ordinary day without a parking fee (Step 9.4): their part of the region's demand.</summary>
+        public double OrdinaryVisits { get; }
 
         /// <summary>Holders now.</summary>
         public int Holders { get; }
@@ -121,16 +125,17 @@ namespace ChairliftCo.Core.Economy
         bool Renews(int day) => day > 1 && _calendar.DayOfSeason(day) == 1;
 
         /// <summary>What to expect on <paramref name="day"/> at these prices and this reputation.</summary>
-        public PassForecast Forecast(int day, ResortOffer offer, PriceList prices, double reputation, EconomySettings economy, DemandModifiers? modifiers = null)
+        /// <param name="crowd">The resort's ordinary demand against that of the resort the player took over (Step 9.4): the more people come, the more passes sell.</param>
+        public PassForecast Forecast(int day, ResortOffer offer, PriceList prices, double reputation, EconomySettings economy, DemandModifiers? modifiers = null, double crowd = 1.0)
         {
             double interest = Interest(offer, prices, reputation, economy);
             int length = _calendar.DaysIn(_calendar.SeasonOf(day));
             double left = (_calendar.DaysLeftAfter(day) + 1) / (double)length;
             bool renews = Renews(day) && _openedDay < day;
-            double sales = Settings.SalesPerDay * interest * left + (renews ? Math.Min(Holders, Holders * Settings.RenewalShare * interest) : 0.0);
+            double sales = Settings.SalesPerDay * crowd * interest * left + (renews ? Math.Min(Holders, Holders * Settings.RenewalShare * interest) : 0.0);
             double holders = renews ? sales : Holders + (_openedDay < day ? sales : 0.0);
             double visits = offer.Skiable ? holders * VisitShare(prices, economy, modifiers) : 0.0;
-            return new PassForecast(sales, visits, Holders, _calendar.DayOfSeason(day), length, prices.TicketDollars > 0 ? prices.PassDollars / (double)prices.TicketDollars : double.PositiveInfinity);
+            return new PassForecast(sales, visits, offer.Skiable ? holders * Settings.VisitShare : 0.0, Holders, _calendar.DayOfSeason(day), length, prices.TicketDollars > 0 ? prices.PassDollars / (double)prices.TicketDollars : double.PositiveInfinity);
         }
 
         /// <summary>The share of holders who come on a day: a parking fee keeps some of them away (Step 8.6), the ticket price none.</summary>
@@ -156,12 +161,13 @@ namespace ChairliftCo.Core.Economy
         /// Opens <paramref name="day"/>: a new season ends the old passes, the morning's passes are sold and their cash posted, one
         /// entry each. Returns how many holders come. Each day opens once.
         /// </summary>
-        public int OpenDay(int day, ResortOffer offer, PriceList prices, double reputation, EconomySettings economy, Ledger ledger, DemandModifiers? modifiers = null)
+        /// <param name="swing">How busy the day is against what was expected (<see cref="DemandModel.Swing"/>).</param>
+        public int OpenDay(int day, ResortOffer offer, PriceList prices, double reputation, EconomySettings economy, Ledger ledger, DemandModifiers? modifiers = null, double crowd = 1.0, double swing = 1.0)
         {
             if (day <= _openedDay) throw new InvalidOperationException("Day " + day.ToString(CultureInfo.InvariantCulture) + " has been opened for passes already.");
             var random = DeterministicRandom.ForItem(_seed, RandomStreams.SeasonPasses, (ulong)day);
             double soldDraw = random.NextDouble(), visitDraw = random.NextDouble();
-            var forecast = Forecast(day, offer, prices, reputation, economy, modifiers);
+            var forecast = Forecast(day, offer, prices, reputation, economy, modifiers, crowd);
             if (Renews(day)) Holders = 0;
             _openedDay = day;
             SoldToday = Whole(forecast.Sales, soldDraw);
@@ -179,7 +185,7 @@ namespace ChairliftCo.Core.Economy
             }
 
             if (!offer.Skiable) return 0;
-            return Math.Min(Holders, Whole(Holders * VisitShare(prices, economy, modifiers), visitDraw));
+            return Math.Min(Math.Min(Holders, economy.Region.Market.DailyCap), Whole(Holders * VisitShare(prices, economy, modifiers) * swing, visitDraw));
         }
 
         /// <summary>Ends <paramref name="day"/>: every pass earns its part of that day, one entry in the ledger. Returns it in cents; a second close earns nothing.</summary>

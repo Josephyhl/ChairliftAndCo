@@ -183,7 +183,7 @@ namespace ChairliftCo.Runtime.Interface
                 _openTitle.text = over ? "The winter is over" : "Open the resort";
                 string blocker = over ? null : OpenBlocker(_ui);
                 _open.Blocked = blocker;
-                _openText.text = over ? "See how it went" : blocker != null ? MustPay(_ui) ? "Pay the bills first" : "Not ready yet" : "About " + Kit.Count((long)Math.Round(business.Forecast().Expected + business.PassForecast().Visits), "guest") + " will come";
+                _openText.text = over ? "See how it went" : blocker != null ? MustPay(_ui) ? "Pay the bills first" : "Not ready yet" : "About " + Kit.Count((long)Math.Round(business.Forecast().Total), "guest") + " will come";
             }
             else
             {
@@ -257,7 +257,7 @@ namespace ChairliftCo.Runtime.Interface
             if (_ui.Planning)
             {
                 var f = _ui.Business.Forecast();
-                return f.Offer.Skiable ? "Nobody is here before you open. About " + Kit.Number(f.Expected + _ui.Business.PassForecast().Visits) + " are expected." : "Build a lift and a trail, and they will come.";
+                return f.Offer.Skiable ? "Nobody is here before you open. About " + Kit.Number(f.Total) + " are expected." : "Build a lift and a trail, and they will come.";
             }
 
             var a = _ui.Traffic.Account();

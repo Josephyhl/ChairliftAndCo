@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 9.3 (batch); 11.7 still lacks its snow view, which needs M10
+- **Last verified step:** 9.4 (batch); 11.7 still lacks its snow view, which needs M10
 - **Milestone:** M9 · Calendar, regional market and weather — In progress, scope revised by the owner on 2026-12-28 (D97): 9.1 to 9.9 one after the other, each with its part of the interface, its tests and its own commit and push; then the gate, and stop (M11 In progress: open for the snow view and the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Now:** 9.4 (regional market capacity) follows
+- **Now:** 9.5 (weekday and holiday demand) follows
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
 - **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
@@ -235,6 +235,23 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### Step 9.4 · Regional market capacity (D99) — Verified (batch)
+
+- **A region with an end to it** in place of a fixed number of visitors for everything built: 250 guests on an ordinary day at the resort the
+  player takes over, 1,500 at the best resort there could be, never more than 3,000 whatever comes together. Each doubling brings less than the
+  one before (250, 458, 777, 1,151). One set of figures per map (`ResortRegion.Market`).
+- **Passholders are part of it.** The 250 are day guests and passholders together, and more passes mean fewer day tickets. Prices and
+  reputation move the day guests alone. The day's own variation is ±5 % for both (it was ±8 % for day guests only).
+- **Wanting is not getting in.** Region, ordinary day, expected, set out, admitted and lost are separate figures. At 250 the inherited resort
+  lets about 200 in: its 60 rental sets are too few for the 135 who need one, and that is the player's first problem to solve. Parking (200
+  spaces) and the ticket line hold at 250; both give way at 460, when 239 of 460 went home. The inherited resort itself is unchanged.
+- **What it does to the money**: an ordinary day earns about $9,500–11,000 instead of the $5,400 of M8, because more guests come through the
+  same fixed costs. Judged again at the gate, with weekdays, weather and a whole winter in it.
+- **On the screen**: a *Market* page in the Winter window: from the region down to this day on the left, who got in and why others did not on
+  the right, each reason with what would help and a click to where that is done. The forecasts on the Open button, the prices page and the
+  guests' tip now count passholders within the region.
+- Tests: `RegionalMarketTests` (7), `DemandTests` on the new figures, one PlayMode test of the page. 61 EditMode tests of the classes concerned and all 11 PlayMode tests of the interface and the scenes passed; two tests that counted on the smaller crowds of M8 now say how many guests they need.
 
 ### Steps 9.2 and 9.3 · Time controls with the calendar, operating hours (D98) — Verified (batch)
 

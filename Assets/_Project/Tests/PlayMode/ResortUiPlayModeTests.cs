@@ -187,7 +187,7 @@ namespace ChairliftCo.Tests.PlayMode
             foreach (var (name, panel) in new[]
             {
                 ("Lifts", MainPanel.Lifts), ("Trails", MainPanel.Trails), ("Buildings", MainPanel.Buildings), ("Guests", MainPanel.Guests),
-                ("Resort", MainPanel.Resort), ("Money", MainPanel.Money), ("Map", MainPanel.MapViews), ("Menu", MainPanel.Menu),
+                ("Resort", MainPanel.Resort), ("Money", MainPanel.Money), ("Map", MainPanel.MapViews), ("Winter", MainPanel.Season), ("Menu", MainPanel.Menu),
             })
             {
                 var button = Root.Query<Label>(className: "tile__name").Build().Where(l => l.text == name).Select(l => Up<Button>(l)).Single();
@@ -549,6 +549,36 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Leave();
         }
 
+        [UnityTest]
+        public IEnumerator TheMarket_KeepsWantingToCome_ApartFromGettingIn()
+        {
+            yield return Load();
+            yield return Refreshed();
+            Click(ButtonSaying("Winter"));
+            yield return Refreshed();
+            Click(ButtonSaying("Market"));
+            yield return Refreshed();
+            var forecast = Business.Forecast();
+            CollectionAssert.AreEqual(new[] { "1,500 a day", "250 a day", Kit.Number(forecast.Total) }, Texts("market__value"), "the region, an ordinary day and this one");
+            CollectionAssert.Contains(Root.Query<Label>().Build().Where(Showing).Select(l => l.text).ToArray(), "Nobody has come yet");
+
+            Business.OpenDay();
+            _ui.Traffic.Clock.Pause();
+            _ui.Traffic.AdvanceTicks(72_000);
+            yield return Refreshed();
+            var visitors = _ui.Traffic.Visitors();
+            int waiting = _ui.Traffic.Account().Expected, admitted = _ui.Traffic.TicketWindows.Records.Count;
+            Assert.Greater(waiting, 0, "more are on their way");
+            Assert.Greater(visitors.LostTotal, 0, "sixty sets are not enough for a day like this");
+            Assert.AreEqual(Kit.Count(admitted, "guest") + " got in", Text("forecast__guests"));
+            CollectionAssert.Contains(Root.Query<Label>().Build().Where(Showing).Select(l => l.text).ToArray(), "of " + Kit.Number(visitors.Visitors - waiting) + " who came, " + Kit.Number(waiting) + " still on their way");
+            TestContext.WriteLine(visitors.Describe());
+            Click(ButtonSaying("No rental gear left"));
+            yield return Refreshed();
+            Assert.AreEqual(MainPanel.Buildings, _ui.Current, "a reason leads to where it can be helped");
+            yield return Leave();
+        }
+
         /// <summary>The gate of M11: a bottleneck is found, something is done about it, and the next evening shows that it worked, with what the player sees and clicks alone.</summary>
         [UnityTest, Timeout(300_000)]
         public IEnumerator Bottleneck_IsSeenInTheEvening_PutRightFromItsAlert_AndGoneTheNextEvening()
@@ -570,8 +600,9 @@ namespace ChairliftCo.Tests.PlayMode
             var kitchen = _ui.Context.Buildings.Restaurants.Of(lodge.Id);
             int before = kitchen.MealsPerDay, hungry = kitchen.LeftHungry;
             Assert.Greater(hungry, 0);
-            for (int i = 0; i < 5; i++) Click(Root.Query<Stepper>().Build().Where(Showing).First().More);
-            Assert.AreEqual(before + 50, kitchen.MealsPerDay, "five clicks on +");
+            int clicks = hungry / 10 + 2; // ten meals a click, and some to spare: no two days are the same
+            for (int i = 0; i < clicks; i++) Click(Root.Query<Stepper>().Build().Where(Showing).First().More);
+            Assert.AreEqual(before + 10 * clicks, kitchen.MealsPerDay, clicks + " clicks on +");
             yield return new WaitForSecondsRealtime(3.4f);
             yield return Refreshed();
             Assert.IsFalse(Texts("alert__title").Any(t => t.Contains("stayed hungry")), "enough was done about it");

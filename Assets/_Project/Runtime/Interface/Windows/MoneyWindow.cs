@@ -229,7 +229,7 @@ namespace ChairliftCo.Runtime.Interface
             _guests = Kit.Text("", "forecast__guests");
             _holders = Kit.Text("", "soft wrap");
             _offer = Kit.Text("", "wrap soft small").Margin(top: 2f);
-            _draw = new Line("Your mountain draws");
+            _draw = new Line("Day guests on an ordinary day");
             _priced = new Line("Prices");
             _put = new Line("Reputation");
             _passes = new Line("Passholders");
@@ -242,7 +242,7 @@ namespace ChairliftCo.Runtime.Interface
             _sales = new Tile("pass", Palette.Blue, "Season passes");
             _owed = new Tile("clock", Palette.Slate, "Still to be earned");
             ui.Tips.On(_owed, "Passes still to be earned", "Paid already, and earned a part each day until the season ends.");
-            ui.Tips.On(_draw, "What draws guests", "Lifts they can use, what those carry, the runs and how many difficulties there are.");
+            ui.Tips.On(_draw, "What draws guests", "Lifts they can use, what those carry, the runs and how many difficulties there are. More under Winter, Market.");
             ui.Tips.On(_priced, "Prices", "The dearer it is against what guests are used to, the fewer come. Cheaper brings more.");
             ui.Tips.On(_put, "Reputation", "What people say about the resort after every day.");
             var right = Kit.Column(Heading("WHAT TO EXPECT"), forecast, Kit.Row(_sales.Grow(), Kit.Gap(12f), _owed.Grow()).Margin(top: 14f), _notes.Margin(top: 14f)).Grow().Margin(left: 26f);
@@ -259,8 +259,7 @@ namespace ChairliftCo.Runtime.Interface
             foreach (var card in _cards) card.Refresh();
             var f = b.Forecast();
             var p = b.PassForecast();
-            double all = f.Expected + p.Visits;
-            _guests.text = "About " + Kit.Count((long)Math.Round(all), "guest");
+            _guests.text = "About " + Kit.Count((long)Math.Round(f.Total), "guest");
             _holders.text = f.Offer.Skiable ? planning ? "on " + Ui.DateName(b.Day) + ", with what is open now" : "tomorrow, with what is open now" : "Nobody comes before there is something to ski.";
             _draw.Set(Kit.Number(f.Draw));
             _offer.text = Kit.Count(f.Offer.Lifts, "lift") + ", " + Kit.Count(f.Offer.Runs, "run") + " of " + Kit.Count(f.Offer.Difficulties, "difficulty", "difficulties");

@@ -200,7 +200,7 @@ namespace ChairliftCo.Runtime.Simulation
         public event Action<ResortBusiness> PhaseChanged;
 
         /// <summary>The visitors to expect at the planned prices with what is open now.</summary>
-        public DemandForecast Forecast() => DemandModel.Forecast(traffic.Offer(), Prices, Reputation.Score, Economy, Modifiers);
+        public DemandForecast Forecast() => DemandModel.Forecast(traffic.Offer(), Prices, Reputation.Score, Economy, Modifiers, PassForecast());
 
         /// <summary>Sets the next day's ticket price, whole dollars from 0 (a free day) to the highest allowed; returns the price set.</summary>
         public long SetTicketPrice(long dollars) => Prices.TicketDollars = Math.Clamp(dollars, 0, Economy.HighestPrices.TicketDollars);
@@ -218,7 +218,14 @@ namespace ChairliftCo.Runtime.Simulation
         public long SetParkingFee(long dollars) => Prices.ParkingDollars = Math.Clamp(dollars, 0, Economy.HighestPrices.ParkingDollars);
 
         /// <summary>The pass sales and passholder visits to expect at the planned prices.</summary>
-        public PassForecast PassForecast() => Passes.Forecast(Phase == DayPhase.Open ? Day + 1 : Day, traffic.Offer(), Prices, Reputation.Score, Economy, Modifiers);
+        public PassForecast PassForecast()
+        {
+            var offer = traffic.Offer();
+            return Passes.Forecast(Phase == DayPhase.Open ? Day + 1 : Day, offer, Prices, Reputation.Score, Economy, Modifiers, Crowd(offer));
+        }
+
+        /// <summary>The resort's ordinary demand against that of the one the player took over (Step 9.4).</summary>
+        double Crowd(ResortOffer offer) => DemandModel.Baseline(offer, Economy) / Economy.Region.Market.StartingDemand;
 
         /// <summary>Holds the resort in its planning period until the first day is opened.</summary>
         public void Hold()
@@ -246,10 +253,10 @@ namespace ChairliftCo.Runtime.Simulation
             Posted = Prices.Copy();
             guests.Settings.Needs.Prices = Posted;
             guests.Settings.Needs.ReferencePrices = economy.ReferencePrices;
-            TodaysForecast = DemandModel.Forecast(traffic.Offer(), Posted, Reputation.Score, economy, Modifiers);
             int day = Day;
-            int visitors = DemandModel.Visitors(TodaysForecast, guests.Seed, day, economy.Demand);
-            int passholders = Passes.OpenDay(day, TodaysForecast.Offer, Posted, Reputation.Score, economy, Funds.Ledger, Modifiers);
+            TodaysForecast = Forecast();
+            int passholders = Passes.OpenDay(day, TodaysForecast.Offer, Posted, Reputation.Score, economy, Funds.Ledger, Modifiers, Crowd(TodaysForecast.Offer), DemandModel.Swing(guests.Seed, day, economy.Demand));
+            int visitors = DemandModel.Visitors(TodaysForecast, guests.Seed, day, economy.Demand, passholders);
             guests.StartDay(day, new VisitorDay(visitors, passholders, Posted.TicketDollars, Posted.RentalDollars, economy.ReferencePrices.TicketDollars, economy.LunchMoneyDollars, TodaysForecast.RenterFactor));
             traffic.StartDay();
             ChargeTheDay(0.0);

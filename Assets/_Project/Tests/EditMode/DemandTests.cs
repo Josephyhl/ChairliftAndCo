@@ -47,7 +47,7 @@ namespace ChairliftCo.Tests.EditMode
         public void MoreToSki_AndABetterReputation_BringMoreVisitors()
         {
             double starter = At(75).Expected;
-            Assert.That(starter, Is.InRange(100.0, 130.0), "a starting resort fills its lodge, not its parking lot");
+            Assert.AreEqual(250.0, starter, 1e-9, "what the region wants of the resort the player takes over");
             Assert.Greater(At(75, offer: new ResortOffer(1, 1_200, 4, 2)).Expected, starter, "a new run");
             Assert.Greater(At(75, offer: new ResortOffer(2, 2_400, 4, 2)).Expected, At(75, offer: new ResortOffer(1, 1_200, 4, 2)).Expected, "a second lift");
             Assert.Greater(At(75, offer: new ResortOffer(1, 2_400, 3, 2)).Expected, starter, "a faster lift");
@@ -70,7 +70,7 @@ namespace ChairliftCo.Tests.EditMode
             CollectionAssert.AreEqual(days, Enumerable.Range(1, 60).Select(d => DemandModel.Visitors(forecast, 1234, d, Economy.Demand)), "the same every time");
             Assert.Greater(days.Distinct().Count(), 5);
             Assert.That(days.Average(), Is.EqualTo(forecast.Expected).Within(0.02 * forecast.Expected));
-            Assert.IsTrue(days.All(n => Math.Abs(n - forecast.Expected) <= 0.08 * forecast.Expected + 0.5));
+            Assert.IsTrue(days.All(n => Math.Abs(n - forecast.Expected) <= 0.05 * forecast.Expected + 0.5));
             for (int d = 1; d <= 20; d++)
             {
                 double swing = DemandModel.Visitors(forecast, 7, d, Economy.Demand) / forecast.Expected;
