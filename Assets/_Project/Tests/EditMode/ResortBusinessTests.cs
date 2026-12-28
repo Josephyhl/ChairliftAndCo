@@ -65,6 +65,14 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(first.Reputation, business.Reputation.Score);
             var firstGuests = _resort.Guests.Roster.Guests.Select(g => (g.Profile, g.Budget, g.ArrivalSeconds)).ToList();
 
+            // Step 8.7: a larger lodge from the second day on, for its price and a higher daily cost.
+            var lodge = _resort.Facilities.Plan.Sites.First();
+            var quote = _resort.Facilities.UpgradeOf(lodge);
+            long cash = _resort.Funds.Balance;
+            Assert.IsTrue(_resort.Facilities.TryUpgrade(lodge), _resort.Facilities.LastMessage);
+            Assert.AreEqual(quote.CostDollars, cash - _resort.Funds.Balance);
+            Assert.AreEqual(quote.CapacityNext.RentalSets, traffic.Rentals.Of(lodge.Id).Sets);
+
             var second = business.RunDay();
             CheckDay(second, 60);
             Assert.Greater(second.Visitors.Visitors, first.Visitors.Visitors, "a lower price brings more");
@@ -125,6 +133,10 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(traffic.Rentals.RentedToday, ledger.Entries.Count(e => e.Day == day.Day && e.Category == LedgerCategory.Rentals));
             Assert.AreEqual(traffic.Rentals.Returned * Money.Cents(_resort.Funds.Settings.RentalUpkeepDollars), Posted(LedgerCategory.RentalMaintenance));
             Assert.AreEqual(day.Prices.ParkingDollars > 0 ? traffic.Parking.ParkedToday : 0, traffic.CompletedServices.Count(c => c.Kind == ServiceKind.Parking));
+
+            // Step 8.7: each building's day charged once, at its size.
+            Assert.AreEqual(Money.Cents(_resort.Facilities.Plan.Sites.Sum(s => _resort.Facilities.DayCostOf(s).Open)), Posted(LedgerCategory.FacilityOperations));
+            Assert.AreEqual(_resort.Facilities.Plan.Count, ledger.Entries.Count(e => e.Day == day.Day && e.Category == LedgerCategory.FacilityOperations));
             Assert.That(traffic.LiftSeconds, Is.InRange(traffic.Day.CloseSeconds, traffic.Day.NightSeconds));
             Assert.IsTrue(ledger.Entries.Where(e => e.Day == day.Day).All(e => e.Seconds >= 0.0 && e.Seconds <= traffic.LiftSeconds + 0.1));
             foreach (var lift in _resort.Lifts.Lifts.Lifts)

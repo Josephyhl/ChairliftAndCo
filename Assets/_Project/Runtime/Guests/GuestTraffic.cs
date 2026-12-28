@@ -2197,8 +2197,8 @@ namespace ChairliftCo.Runtime.Guests
         {
             var restaurants = Restaurants;
             if (restaurants == null || restaurants.All.Count == 0) return null;
-            return string.Format(CultureInfo.InvariantCulture, "Meals     {0} served · {1} to another restaurant · {2} left hungry · {3} · profit {4}",
-                MealsServed, SentToAnotherRestaurant, LeftHungry, restaurants.Describe(), Funds.Format(restaurants.Profit));
+            return string.Format(CultureInfo.InvariantCulture, "Meals     {0} served · {1} to another restaurant · {2} left hungry · {3} · food earned {4}",
+                MealsServed, SentToAnotherRestaurant, LeftHungry, restaurants.Describe(), Funds.Format(restaurants.FoodResult));
         }
 
         /// <summary>

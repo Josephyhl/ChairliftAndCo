@@ -63,26 +63,26 @@ namespace ChairliftCo.Tests.EditMode
             var parking = new Parking();
             parking.Sync(Plan(FacilityKind.ParkingLot, FacilityKind.ParkingLot));
             var funds = new Funds(0);
-            for (int id = 1; id <= 450; id++) Assert.IsNotNull(parking.Park(id, 8, funds, id));
-            Assert.AreEqual((400 * 8L, 50 * 8L), (parking.Lots[0].Revenue, parking.Lots[1].Revenue), "at the lot that took the car");
-            Assert.AreEqual(450 * 8_00, funds.Ledger.CashCents);
-            Assert.AreEqual(450, funds.Entries.Count(e => e.Category == LedgerCategory.Parking));
+            for (int id = 1; id <= 250; id++) Assert.IsNotNull(parking.Park(id, 8, funds, id));
+            Assert.AreEqual((200 * 8L, 50 * 8L), (parking.Lots[0].Revenue, parking.Lots[1].Revenue), "at the lot that took the car");
+            Assert.AreEqual(250 * 8_00, funds.Ledger.CashCents);
+            Assert.AreEqual(250, funds.Entries.Count(e => e.Category == LedgerCategory.Parking));
             Assert.Throws<InvalidOperationException>(() => parking.Park(7, 8, funds, 500.0));
-            for (int id = 1; id <= 450; id++) parking.Leave(id);
-            Assert.AreEqual(450 * 8_00, funds.Ledger.CashCents, "driving off is free");
+            for (int id = 1; id <= 250; id++) parking.Leave(id);
+            Assert.AreEqual(250 * 8_00, funds.Ledger.CashCents, "driving off is free");
 
             parking.StartDay();
             Assert.AreEqual(0L, parking.Revenue);
             funds.Ledger.StartDay(2);
             parking.Park(1, 0, funds, 0.0);
-            Assert.AreEqual(450, funds.Entries.Count, "free parking leaves no entry");
+            Assert.AreEqual(250, funds.Entries.Count, "free parking leaves no entry");
             parking.Park(2, 8, funds, 0.0);
-            Assert.AreEqual(451 * 8_00, funds.Ledger.CashCents, "a car that comes back another day pays again");
+            Assert.AreEqual(251 * 8_00, funds.Ledger.CashCents, "a car that comes back another day pays again");
 
             // A full resort: no space, no fee.
-            for (int id = 3; id <= 800; id++) parking.Park(id, 8, funds, 0.0);
+            for (int id = 3; id <= 400; id++) parking.Park(id, 8, funds, 0.0);
             long before = funds.Ledger.CashCents;
-            Assert.IsNull(parking.Park(801, 8, funds, 0.0));
+            Assert.IsNull(parking.Park(401, 8, funds, 0.0));
             Assert.AreEqual(before, funds.Ledger.CashCents);
             Assert.IsNull(funds.Ledger.Check());
         }

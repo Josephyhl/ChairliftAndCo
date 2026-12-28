@@ -34,19 +34,51 @@ namespace ChairliftCo.Core.Economy
         }
     }
 
-    /// <summary>What a kind of facility costs to build and to run for a day, whole dollars.</summary>
+    /// <summary>
+    /// One size of a kind of facility (Step 8.7): what it costs to reach, what it adds, and its day. The wages of its automatic
+    /// staff come on top by head count (<see cref="EconomySettings.WageDollars"/>), always as part of the facility's daily cost.
+    /// </summary>
+    public sealed class FacilityLevel
+    {
+        public FacilityLevel(string name, long upgradeDollars, long fixedDollars, long runningDollars, FacilityCapacity adds = default)
+        {
+            Name = name;
+            UpgradeDollars = upgradeDollars;
+            FixedDollars = fixedDollars;
+            RunningDollars = runningDollars;
+            Adds = adds;
+        }
+
+        /// <summary>"Small", "Medium", "Large".</summary>
+        public string Name { get; set; }
+
+        /// <summary>Paid once to enlarge the facility from the size before; 0 for the first size (it is built).</summary>
+        public long UpgradeDollars { get; set; }
+
+        /// <summary>Upkeep, insurance and heating for a day, open or closed.</summary>
+        public long FixedDollars { get; set; }
+
+        /// <summary>Energy and supplies of a day open.</summary>
+        public long RunningDollars { get; set; }
+
+        /// <summary>Capacity on top of the size before; nothing for the first size (its figures are the kind's own).</summary>
+        public FacilityCapacity Adds { get; set; }
+    }
+
+    /// <summary>What a kind of facility costs to build, and its sizes from small to large (Step 8.7).</summary>
     public sealed class FacilityCost
     {
-        public FacilityCost(long buildDollars, long dailyDollars = 0)
+        public FacilityCost(long buildDollars, params FacilityLevel[] levels)
         {
             BuildDollars = buildDollars;
-            DailyDollars = dailyDollars;
+            Levels = levels;
         }
 
         public long BuildDollars { get; set; }
+        public FacilityLevel[] Levels { get; set; }
 
-        /// <summary>A day open: wages and energy together (wages are never a separate cost, owner 2026-12-28).</summary>
-        public long DailyDollars { get; set; }
+        /// <summary>Size <paramref name="level"/>, from 1.</summary>
+        public FacilityLevel At(int level) => Levels[level - 1];
     }
 
     /// <summary>
@@ -94,14 +126,32 @@ namespace ChairliftCo.Core.Economy
         /// <summary>Trail construction and upkeep.</summary>
         public TrailCostSettings Trails { get; set; } = new TrailCostSettings();
 
-        /// <summary>Costs by <see cref="FacilityKind"/> (lodge, ticket office, rental shop, restaurant, parking lot).</summary>
+        /// <summary>One employee's day (Step 8.7). Staff come with each facility's size and are paid through its daily cost: nobody is hired and there is no payroll.</summary>
+        public long WageDollars { get; set; } = 120;
+
+        /// <summary>Costs and sizes by <see cref="FacilityKind"/> (lodge, ticket office, rental shop, restaurant, parking lot).</summary>
         public FacilityCost[] Facilities { get; set; } =
         {
-            new FacilityCost(150_000, 400),
-            new FacilityCost(15_000),
-            new FacilityCost(35_000),
-            new FacilityCost(60_000, 250),
-            new FacilityCost(20_000),
+            new FacilityCost(150_000,
+                new FacilityLevel("Small", 0, 250, 250),
+                new FacilityLevel("Medium", 30_000, 330, 350, new FacilityCapacity(seats: 48, kitchenStations: 2, ticketServers: 1, rentalCounters: 1, rentalSets: 30)),
+                new FacilityLevel("Large", 45_000, 420, 450, new FacilityCapacity(seats: 48, kitchenStations: 2, ticketServers: 1, rentalCounters: 1, rentalSets: 30))),
+            new FacilityCost(15_000,
+                new FacilityLevel("Small", 0, 40, 60),
+                new FacilityLevel("Medium", 8_000, 50, 90, new FacilityCapacity(ticketServers: 4)),
+                new FacilityLevel("Large", 12_000, 60, 120, new FacilityCapacity(ticketServers: 4))),
+            new FacilityCost(35_000,
+                new FacilityLevel("Small", 0, 80, 60),
+                new FacilityLevel("Medium", 20_000, 110, 90, new FacilityCapacity(rentalCounters: 2, rentalSets: 80)),
+                new FacilityLevel("Large", 28_000, 140, 120, new FacilityCapacity(rentalCounters: 2, rentalSets: 100))),
+            new FacilityCost(60_000,
+                new FacilityLevel("Small", 0, 100, 120),
+                new FacilityLevel("Medium", 25_000, 130, 170, new FacilityCapacity(seats: 32, kitchenStations: 2)),
+                new FacilityLevel("Large", 30_000, 160, 220, new FacilityCapacity(seats: 32, kitchenStations: 2))),
+            new FacilityCost(20_000,
+                new FacilityLevel("Small", 0, 60, 40),
+                new FacilityLevel("Medium", 10_000, 80, 60, new FacilityCapacity(parkingSpaces: 100)),
+                new FacilityLevel("Large", 10_000, 100, 80, new FacilityCapacity(parkingSpaces: 100))),
         };
 
         public FacilityCost Of(FacilityKind kind) => Facilities[(int)kind];
@@ -127,9 +177,20 @@ namespace ChairliftCo.Core.Economy
             Lifts.Validate();
             Trails.Validate();
             if (Facilities == null || Facilities.Length != FacilityCatalog.Count) throw new ArgumentException("A cost is needed for each of the " + FacilityCatalog.Count + " facility kinds.");
+            if (WageDollars < 0) throw new ArgumentException("Wages must not be negative.");
             for (int i = 0; i < Facilities.Length; i++)
-                if (Facilities[i] == null || Facilities[i].BuildDollars < 0 || Facilities[i].DailyDollars < 0)
-                    throw new ArgumentException("The " + FacilityCatalog.Get((FacilityKind)i).Name.ToLowerInvariant() + " needs costs that are not negative.");
+            {
+                string name = "The " + FacilityCatalog.Get((FacilityKind)i).Name.ToLowerInvariant();
+                var f = Facilities[i];
+                if (f == null || f.BuildDollars < 0) throw new ArgumentException(name + " needs costs that are not negative.");
+                if (f.Levels == null || f.Levels.Length == 0) throw new ArgumentException(name + " needs a first size.");
+                for (int k = 0; k < f.Levels.Length; k++)
+                {
+                    var l = f.Levels[k];
+                    if (l == null || string.IsNullOrWhiteSpace(l.Name) || l.UpgradeDollars < 0 || l.FixedDollars < 0 || l.RunningDollars < 0 || l.Adds.IsNegative)
+                        throw new ArgumentException(name + "'s size " + (k + 1) + " needs a name, and costs and capacity that are not negative.");
+                }
+            }
         }
     }
 }

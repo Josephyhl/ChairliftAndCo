@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace ChairliftCo.Tests.EditMode
 {
     /// <summary>
-    /// Step 7.7 in Core: every parking lot has 400 spaces; a car parks at the lot nearest the base with a free space, goes on to
+    /// Step 7.7 in Core: a new parking lot has 200 spaces; a car parks at the lot nearest the base with a free space, goes on to
     /// another lot when that one is full, and finds no place when all are full; leaving frees the space.
     /// </summary>
     public class ParkingTests
@@ -27,31 +27,31 @@ namespace ChairliftCo.Tests.EditMode
             var parking = new Parking();
             parking.Sync(plan, Base);
             CollectionAssert.AreEqual(new[] { "Base Lot", far.Name }, parking.Lots.Select(l => l.Name).ToArray(), "nearest the base first; only lots park cars");
-            Assert.AreEqual(800, parking.Spaces);
+            Assert.AreEqual(400, parking.Spaces);
             var baseLot = parking.Of(near.Id);
             var other = parking.Of(far.Id);
 
-            for (int id = 1; id <= 400; id++) Assert.AreSame(baseLot, parking.Park(id));
+            for (int id = 1; id <= 200; id++) Assert.AreSame(baseLot, parking.Park(id));
             Assert.IsTrue(baseLot.IsFull);
             Assert.AreEqual(0, parking.SentToAnotherLot);
             Assert.Throws<InvalidOperationException>(() => parking.Park(5), "one car per guest");
 
-            Assert.AreSame(other, parking.Park(401), "the Base Lot is full: on to the other lot");
+            Assert.AreSame(other, parking.Park(201), "the Base Lot is full: on to the other lot");
             Assert.AreEqual(1, parking.SentToAnotherLot);
             Assert.AreEqual(1, baseLot.SentElsewhere);
-            for (int id = 402; id <= 800; id++) parking.Park(id);
+            for (int id = 202; id <= 400; id++) parking.Park(id);
             Assert.IsFalse(parking.HasSpace);
-            Assert.IsNull(parking.Park(801), "every lot is full");
-            Assert.AreEqual(800, parking.ParkedToday, "a car that found no place did not park");
-            Assert.IsNull(parking.CarOf(801));
+            Assert.IsNull(parking.Park(401), "every lot is full");
+            Assert.AreEqual(400, parking.ParkedToday, "a car that found no place did not park");
+            Assert.IsNull(parking.CarOf(401));
 
             Assert.AreSame(baseLot, parking.Leave(17), "leaving frees the space");
             Assert.IsNull(parking.Leave(17));
             Assert.AreEqual(1, parking.Free);
-            Assert.AreSame(baseLot, parking.Park(802), "and the next car takes it");
+            Assert.AreSame(baseLot, parking.Park(402), "and the next car takes it");
             Assert.AreEqual(parking.Used, parking.Lots.Sum(l => l.Used));
             foreach (var l in parking.Lots) Assert.AreEqual(l.Spaces, l.Used + l.Free);
-            StringAssert.StartsWith("801 parked · 400 to another lot · 0 turned away (full) · 0 of 800 spaces free · Base Lot 0/400", parking.Describe());
+            StringAssert.StartsWith("401 parked · 200 to another lot · 0 turned away (full) · 0 of 400 spaces free · Base Lot 0/200", parking.Describe());
         }
 
         [Test]
@@ -71,7 +71,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsNotNull(parking.Leave(1));
             Assert.AreEqual(0, parking.Lots.Count);
             Assert.AreEqual("no parking lot", parking.Describe());
-            Assert.AreEqual(400, Parking.SpacesOf(FacilityCatalog.Get(FacilityKind.ParkingLot)));
+            Assert.AreEqual(200, Parking.SpacesOf(FacilityCatalog.Get(FacilityKind.ParkingLot)));
         }
     }
 }

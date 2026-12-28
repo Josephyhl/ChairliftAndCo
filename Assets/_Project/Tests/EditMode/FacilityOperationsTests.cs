@@ -178,9 +178,11 @@ namespace ChairliftCo.Tests.EditMode
             var plan = new FacilityPlan();
             plan.PlaceStarter(F(FacilityKind.Lodge, 1000, 1000), "Base Lodge");
             var office = plan.Place(F(FacilityKind.TicketOffice, 1100, 1000));
+            ops ??= new FacilityOperationsSettings();
+            ops.DefaultTicketMachines = machines;
             var windows = new TicketWindows(ops);
             windows.Sync(plan);
-            Assert.AreEqual(machines, windows.SetMachines(windows.PointOf(office.Id), machines));
+            Assert.AreEqual(machines, windows.PointOf(office.Id).Machines);
             var funds = new Funds(0);
             var run = new TicketRun();
             int id = 1;
@@ -254,21 +256,15 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
-        public void MachinesStayWithinLimits_TheLodgeWindowIsFixed_AndARemovedOfficeSendsItsLineToTheLodge()
+        public void ARemovedOfficeSendsItsLineToTheLodge()
         {
             var plan = new FacilityPlan();
             plan.PlaceStarter(F(FacilityKind.Lodge, 1000, 1000), "Base Lodge");
             var office = plan.Place(F(FacilityKind.TicketOffice, 1100, 1000));
-            var windows = new TicketWindows();
+            var windows = new TicketWindows(new FacilityOperationsSettings { DefaultTicketMachines = 1 });
             windows.Sync(plan);
-            var lodge = windows.Points[0];
             var point = windows.PointOf(office.Id);
-            Assert.AreEqual(1, lodge.Machines);
-            Assert.AreEqual(windows.Operations.DefaultTicketMachines, point.Machines);
-            Assert.AreEqual(1, windows.SetMachines(point, 0));
-            Assert.AreEqual(windows.Operations.MaxTicketMachines, windows.SetMachines(point, 99));
-            Assert.AreEqual(1, windows.SetMachines(lodge, 5), "the lodge window is staffed, not set");
-            windows.SetMachines(point, 1);
+            Assert.AreEqual((1, 1), (windows.Points[0].Machines, point.Machines));
 
             var funds = new Funds(0);
             for (int id = 1; id <= 6; id++) windows.Join(id, 0.0, 75);

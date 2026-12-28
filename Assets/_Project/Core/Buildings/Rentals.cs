@@ -17,7 +17,8 @@ namespace ChairliftCo.Core.Buildings
             Sets = sets;
             Available = sets;
             ops = ops ?? new FacilityOperationsSettings();
-            Queue = new ServiceQueue(Math.Max(1, counters), ops.RentalSeconds, ops.RentalMaxWaitSeconds);
+            _counters = Math.Max(1, counters);
+            Queue = new ServiceQueue(_counters, ops.RentalSeconds, ops.RentalMaxWaitSeconds);
         }
 
         /// <summary>The line at its counters (Step 7.8): one server per counter, a fitting takes <see cref="FacilityOperationsSettings.RentalSeconds"/>.</summary>
@@ -30,7 +31,25 @@ namespace ChairliftCo.Core.Buildings
         public string Name => Site.Name;
 
         /// <summary>Sets the desk owns.</summary>
-        public int Sets { get; }
+        public int Sets { get; private set; }
+
+        /// <summary>A larger desk (Step 8.7): new sets go on the racks, new counters open at once; sets out and the line stay as they are.</summary>
+        internal void Enlarge(int sets, int counters)
+        {
+            if (sets > Sets)
+            {
+                Available += sets - Sets;
+                Sets = sets;
+            }
+
+            if (counters > _counters)
+            {
+                Queue.Servers += counters - _counters;
+                _counters = counters;
+            }
+        }
+
+        int _counters;
 
         /// <summary>Sets on the racks, ready to rent.</summary>
         public int Available { get; private set; }
@@ -122,7 +141,7 @@ namespace ChairliftCo.Core.Buildings
                     return d;
             return null;
         }
-        /// <summary>Sets a desk owns by building (provisional: lodge 60, rental shop 120).</summary>
+        /// <summary>Sets a new desk owns by building (lodge 60, rental shop 120); upgrades add to them.</summary>
         public static int SetsOf(FacilitySpec spec) => spec.Kind == FacilityKind.Lodge ? 60 : spec.Kind == FacilityKind.RentalShop ? 120 : 0;
 
         readonly List<RentalDesk> _desks = new List<RentalDesk>();
@@ -186,7 +205,11 @@ namespace ChairliftCo.Core.Buildings
                     foreach (var d in _desks)
                         if (ReferenceEquals(d.Site, site))
                             desk = d;
-                    open.Add(desk ?? new RentalDesk(site, sets, CountersOf(site.Spec), Operations));
+                    int counters = CountersOf(site.Spec) + site.Added.RentalCounters;
+                    sets += site.Added.RentalSets;
+                    desk ??= new RentalDesk(site, sets, counters, Operations);
+                    desk.Enlarge(sets, counters);
+                    open.Add(desk);
                 }
             }
 

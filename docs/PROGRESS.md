@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Last verified step:** 8.6 — Rental and parking (batch)
+- **Last verified step:** 8.7 — Facility upgrades and automatic costs (batch)
 - **Milestone:** M7 · Facilities — Verified 2026-12-28 (batch), gate met, committed on the owner's word after the balancing pass (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Now:** M8 · Business simulation, all steps on the owner's brief of 2026-12-28 (each step committed and pushed; stop after the M8 gate)
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -127,6 +127,17 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 8.7 · Facility upgrades and automatic costs — Verified (batch)
+
+- Every facility has **three sizes**. Enlarging costs once, adds seats, kitchen stations, ticket windows or machines, rental
+  counters and sets, or parking spaces at once, and raises the daily cost; the panel shows what changes before paying.
+- **Daily cost** per building in one amount: fixed upkeep, the automatic staff's wages and running costs. The starter lodge
+  costs $1,700 a day, the Base Lot $100. No payroll, no staff screen; a ticket office always has one administrator.
+- Guests, lines, sets out, cars and meals under way stay as they were through an upgrade.
+- Changed with it: a ticket office's machines come with its size instead of the − = keys (4, 8, 12); a new parking lot opens
+  200 of its 400 marked spaces, the upgrades open the rest.
+- Tests: `FacilityUpgradeTests` (5) and an upgrade between the two days of `ResortBusinessTests`. Full EditMode: 791 passed, 0 failed.
 
 ### 8.6 · Rental and parking — Verified (batch)
 

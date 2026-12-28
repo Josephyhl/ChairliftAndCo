@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Runtime.Simulation;
 using UnityEngine;
@@ -120,6 +121,7 @@ namespace ChairliftCo.Runtime.Inspection
             foreach (string line in DemandLines()) GUILayout.Label(line, _style);
             Restaurants();
             foreach (string line in ServiceLines()) GUILayout.Label(line, _style);
+            Facilities();
             GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
@@ -142,6 +144,40 @@ namespace ChairliftCo.Runtime.Inspection
                 GUILayout.EndHorizontal();
                 if (r.Prepared > 0) GUILayout.Label("          " + r.DescribeResult(), _style);
             }
+        }
+
+        /// <summary>Each building with its size and daily cost, and what the next size would change, with its price on a button (Step 8.7).</summary>
+        void Facilities()
+        {
+            var tool = business.Traffic.FacilityTool;
+            if (tool == null || tool.Plan.Count == 0) return;
+            GUILayout.Space(6f);
+            foreach (var site in tool.Plan.Sites)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(FacilityLine(site), _style);
+                GUILayout.FlexibleSpace();
+                var quote = tool.UpgradeOf(site);
+                if (quote != null)
+                {
+                    GUI.enabled = tool.Funds.CanAfford(quote.CostDollars);
+                    if (GUILayout.Button("Enlarge " + Funds.Format(quote.CostDollars), GUILayout.Width(130))) tool.TryUpgrade(site);
+                    GUI.enabled = true;
+                }
+
+                GUILayout.EndHorizontal();
+                if (quote != null) GUILayout.Label("          " + quote.Describe(), _style);
+            }
+        }
+
+        /// <summary>"Base Lodge, small: $1,700 a day, 10 staff · 1 ticket window · …".</summary>
+        public string FacilityLine(FacilitySite site)
+        {
+            var tool = business.Traffic.FacilityTool;
+            var ops = tool.TicketWindows.Operations;
+            var food = tool.Restaurants.Settings;
+            return string.Format(CultureInfo.InvariantCulture, "{0}, {1}: {2} a day, {3} staff · {4}", site.Name, tool.Funds.Settings.Of(site.Kind).At(site.Level).Name.ToLowerInvariant(),
+                Funds.Format(tool.DayCostOf(site).Open), FacilityStaffing.Of(site, ops, food).Total, FacilityLevels.Of(site, ops, food).Describe(site.Kind));
         }
 
         /// <summary>Each rental desk and parking lot: how much of it was used, and what the day (or the last one) brought.</summary>

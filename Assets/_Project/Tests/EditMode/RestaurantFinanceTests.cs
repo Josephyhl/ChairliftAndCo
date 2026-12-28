@@ -23,7 +23,10 @@ namespace ChairliftCo.Tests.EditMode
             public Funds Funds;
             public GuestRoster Roster;
             public int Eaten, TooDear;
-            public long Profit => Restaurants.Profit;
+            public long Costs;
+
+            /// <summary>What the food earned less the buildings' day, wages included.</summary>
+            public long Profit => Restaurants.FoodResult - Costs;
             public int Hungry => Restaurants.LeftHungry;
         }
 
@@ -43,6 +46,9 @@ namespace ChairliftCo.Tests.EditMode
             day.Restaurants.Sync(plan);
             foreach (var r in day.Restaurants.All) r.MealsPerDay = second ? meals / 2 : meals;
             day.Restaurants.OpenDay(day.Funds);
+            var ops = new FacilityOperationsSettings();
+            OperatingExpenses.ChargeFacilities(plan, day.Funds, ops, day.Restaurants.Settings, 0.0);
+            day.Costs = plan.Sites.Sum(s => FacilityUpgrades.DayCost(s, day.Funds.Settings, ops, day.Restaurants.Settings).Open);
             day.Roster.Generate(new VisitorDay(guests, 0, 75, 40, 75, day.Funds.Settings.LunchMoneyDollars));
             var choices = day.Restaurants.All.Select((r, i) => new RestaurantChoice(r, 30.0 + 40.0 * i)).ToList();
             var asked = new HashSet<int>();
@@ -98,23 +104,22 @@ namespace ChairliftCo.Tests.EditMode
             lodge.MealsPerDay = 10;
             restaurants.OpenDay(funds);
             var ledger = funds.Ledger;
-            long daily = Money.Cents(lodge.OperatingCost);
             Assert.AreEqual(70_00, ledger.FoodStockCents, "ten meals' ingredients are in the larder");
-            Assert.AreEqual(-daily, ledger.ProfitCents, "and not an expense yet");
+            Assert.AreEqual(0, ledger.ProfitCents, "and not an expense yet");
 
             var here = new List<RestaurantChoice> { new RestaurantChoice(lodge, 10.0) };
             for (int id = 1; id <= 3; id++) restaurants.Visit(id, here, 100.0, dollars: 24);
-            Assert.AreEqual(-daily, ledger.ProfitCents, "nor when ordered");
+            Assert.AreEqual(0, ledger.ProfitCents, "nor when ordered");
             restaurants.Advance(200.0);
             restaurants.Advance(200.0);
-            Assert.AreEqual(3 * (24_00 - 7_00) - daily, ledger.ProfitCents, "a meal handed over earns its price less its ingredients, once");
+            Assert.AreEqual(3 * (24_00 - 7_00), ledger.ProfitCents, "a meal handed over earns its price less its ingredients, once");
             Assert.AreEqual(49_00, ledger.FoodStockCents);
 
             restaurants.CloseDay(5_000.0);
             restaurants.CloseDay(5_100.0);
-            Assert.AreEqual(3 * 24_00 - 70_00 - daily, ledger.ProfitCents, "the other seven are wasted at closing, once");
+            Assert.AreEqual(3 * 24_00 - 70_00, ledger.ProfitCents, "the other seven are wasted at closing, once");
             Assert.AreEqual(0, ledger.FoodStockCents);
-            Assert.AreEqual(Money.Cents(lodge.Profit), ledger.ProfitCents);
+            Assert.AreEqual(Money.Cents(lodge.FoodResult), ledger.ProfitCents);
             Assert.AreEqual(ledger.OpeningCents + ledger.ProfitCents, ledger.CashCents, "with nothing in stock, cash moved as much as profit");
             Assert.IsTrue(ledger.Entries.All(e => e.Source.Equals(LedgerSource.Of(site))), "all of it belongs to this restaurant");
             Assert.AreEqual(0, ledger.DuplicatesRefused);

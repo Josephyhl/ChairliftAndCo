@@ -14,21 +14,31 @@ namespace ChairliftCo.Core.Buildings
         /// <summary>Seats keep this far inside the walls.</summary>
         public const double WallMarginMeters = 2.0;
 
-        readonly int[] _guestAt;
+        int[] _guestAt;
         readonly Dictionary<int, int> _seatOf = new Dictionary<int, int>();
-        readonly MapPoint[] _points;
+        MapPoint[] _points;
 
         public DiningRoom(FacilitySite site)
         {
             Site = site ?? throw new ArgumentNullException(nameof(site));
             if (!site.Spec.HasDiningRoom) throw new ArgumentException(site.Name + " has no dining room.", nameof(site));
-            Seats = site.Spec.Seats;
+            Seats = site.Spec.Seats + site.Added.Seats;
             _guestAt = new int[Seats];
             _points = Layout(site.Footprint, Seats);
         }
 
+        /// <summary>More seats in the same room (Step 8.7), closer together; everyone seated keeps the seat they have.</summary>
+        internal void Enlarge(int seats)
+        {
+            if (seats <= Seats) return;
+            Array.Resize(ref _guestAt, seats);
+            _points = Layout(Site.Footprint, seats);
+            Seats = seats;
+            Version++;
+        }
+
         public FacilitySite Site { get; }
-        public int Seats { get; }
+        public int Seats { get; private set; }
         public int InUse => _seatOf.Count;
         public int Free => Seats - InUse;
         public bool IsFull => InUse >= Seats;
@@ -147,7 +157,9 @@ namespace ChairliftCo.Core.Buildings
                     foreach (var r in _rooms)
                         if (ReferenceEquals(r.Site, site))
                             room = r;
-                    keep.Add(room ?? new DiningRoom(site));
+                    room ??= new DiningRoom(site);
+                    room.Enlarge(site.Spec.Seats + site.Added.Seats);
+                    keep.Add(room);
                 }
             }
 

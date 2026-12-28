@@ -13,11 +13,8 @@ namespace ChairliftCo.Core.Buildings
         /// <summary>Simulated seconds to sell one day ticket, at a lodge window or a ticket machine.</summary>
         public double TicketSeconds { get; set; } = 45.0;
 
-        /// <summary>Ticket machines a new ticket office gets (the owner may change each office's count).</summary>
+        /// <summary>Ticket machines a new ticket office gets; upgrades add more (Step 8.7).</summary>
         public int DefaultTicketMachines { get; set; } = 4;
-
-        /// <summary>The most machines one office can hold.</summary>
-        public int MaxTicketMachines { get; set; } = 12;
 
         /// <summary>Staffed ticket windows in the base lodge.</summary>
         public int LodgeTicketWindows { get; set; } = 1;
@@ -52,8 +49,7 @@ namespace ChairliftCo.Core.Buildings
             if (!(TicketMinWaitSeconds > 0.0) || !(TicketMaxWaitSeconds >= TicketMinWaitSeconds) || !(RentalMinWaitSeconds > 0.0) || !(RentalMaxWaitSeconds >= RentalMinWaitSeconds)
                 || double.IsInfinity(TicketMaxWaitSeconds) || double.IsInfinity(RentalMaxWaitSeconds))
                 throw new ArgumentException("Waits need 0 < shortest ≤ longest.");
-            if (DefaultTicketMachines < 1 || MaxTicketMachines < DefaultTicketMachines) throw new ArgumentException("An office needs 1 ≤ default ≤ most machines.");
-            if (LodgeTicketWindows < 1 || LodgeRentalCounters < 1 || ShopRentalCounters < 1) throw new ArgumentException("Every service point needs a server.");
+            if (DefaultTicketMachines < 1 || LodgeTicketWindows < 1 || LodgeRentalCounters < 1 || ShopRentalCounters < 1) throw new ArgumentException("Every service point needs a server.");
             if (SeatsPerFloorStaff < 1) throw new ArgumentException("Seats per floor attendant must be positive.");
         }
     }
@@ -344,7 +340,7 @@ namespace ChairliftCo.Core.Buildings
         }
     }
 
-    /// <summary>The automatic staff of one facility (Step 7.8, D81): counts by role, from its configuration; no wages yet (M8).</summary>
+    /// <summary>The automatic staff of one facility (Step 7.8, D81): counts by role, from its configuration; their wages are in its daily cost (Step 8.7).</summary>
     public readonly struct FacilityStaff
     {
         public FacilityStaff(int administrators, int ticketClerks, int rentalAttendants, int kitchenStaff, int floorStaff)
@@ -381,30 +377,25 @@ namespace ChairliftCo.Core.Buildings
     /// scheduled or managed by the player. A ticket office has exactly one administrator (its machines sell the tickets); the
     /// lodge has a clerk per ticket window, an attendant per rental counter, a cook per kitchen station and floor staff for its
     /// seats; a restaurant has cooks and floor staff; a rental shop an attendant per counter; a parking lot is automated. Lifts
-    /// keep their own operation. The counts are kept for wages in M8.
+    /// keep their own operation. A larger facility has more of them (Step 8.7) but never a second administrator.
     /// </summary>
     public static class FacilityStaffing
     {
+        /// <summary>The staff of a facility at its present size.</summary>
         public static FacilityStaff Of(FacilitySite site, FacilityOperationsSettings ops, RestaurantSettings food)
         {
             if (site == null) throw new ArgumentNullException(nameof(site));
             ops ??= new FacilityOperationsSettings();
-            food ??= new RestaurantSettings();
-            int floor = site.Spec.Seats > 0 ? (site.Spec.Seats + ops.SeatsPerFloorStaff - 1) / ops.SeatsPerFloorStaff : 0;
-            switch (site.Kind)
-            {
-                case FacilityKind.Lodge:
-                    return new FacilityStaff(0, ops.LodgeTicketWindows, ops.LodgeRentalCounters, food.KitchenStationsOf(site.Spec), floor);
-                case FacilityKind.Restaurant:
-                    return new FacilityStaff(0, 0, 0, food.KitchenStationsOf(site.Spec), floor);
-                case FacilityKind.TicketOffice:
-                    return new FacilityStaff(1, 0, 0, 0, 0);
-                case FacilityKind.RentalShop:
-                    return new FacilityStaff(0, 0, ops.ShopRentalCounters, 0, 0);
-                default:
-                    return new FacilityStaff(0, 0, 0, 0, 0);
-            }
+            return For(site.Kind, FacilityLevels.Of(site, ops, food), ops);
         }
+
+        /// <summary>The staff a facility of this kind needs for this capacity.</summary>
+        public static FacilityStaff For(FacilityKind kind, FacilityCapacity capacity, FacilityOperationsSettings ops) => new FacilityStaff(
+            kind == FacilityKind.TicketOffice ? 1 : 0,
+            kind == FacilityKind.Lodge ? capacity.TicketServers : 0,
+            capacity.RentalCounters,
+            capacity.KitchenStations,
+            (capacity.Seats + ops.SeatsPerFloorStaff - 1) / ops.SeatsPerFloorStaff);
 
         /// <summary>Every facility's staff in plan order, and the total.</summary>
         public static int Total(FacilityPlan plan, FacilityOperationsSettings ops, RestaurantSettings food)

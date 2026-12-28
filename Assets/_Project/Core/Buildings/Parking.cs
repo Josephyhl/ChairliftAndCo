@@ -19,7 +19,10 @@ namespace ChairliftCo.Core.Buildings
 
         public FacilitySite Site { get; }
         public string Name => Site.Name;
-        public int Spaces { get; }
+        public int Spaces { get; private set; }
+
+        /// <summary>More of the lot opened (Step 8.7); the cars in it stay where they are.</summary>
+        internal void Enlarge(int spaces) => Spaces = Math.Max(Spaces, spaces);
 
         /// <summary>Cars parked now.</summary>
         public int Used => _cars.Count;
@@ -70,8 +73,8 @@ namespace ChairliftCo.Core.Buildings
     /// </summary>
     public sealed class Parking
     {
-        /// <summary>Spaces a lot holds (the 80 × 180 m lot of D75 has 400 marked places).</summary>
-        public static int SpacesOf(FacilitySpec spec) => spec.Kind == FacilityKind.ParkingLot ? 400 : 0;
+        /// <summary>Spaces a new lot has open: half of the 400 marked on its 80 × 180 m (D75); its two upgrades open the rest (Step 8.7).</summary>
+        public static int SpacesOf(FacilitySpec spec) => spec.Kind == FacilityKind.ParkingLot ? 200 : 0;
 
         readonly List<ParkingLotSpaces> _lots = new List<ParkingLotSpaces>();
         readonly Dictionary<int, ParkingLotSpaces> _carOf = new Dictionary<int, ParkingLotSpaces>();
@@ -153,7 +156,10 @@ namespace ChairliftCo.Core.Buildings
                     foreach (var l in _lots)
                         if (ReferenceEquals(l.Site, site))
                             lot = l;
-                    open.Add(lot ?? new ParkingLotSpaces(site, spaces));
+                    spaces += site.Added.ParkingSpaces;
+                    lot ??= new ParkingLotSpaces(site, spaces);
+                    lot.Enlarge(spaces);
+                    open.Add(lot);
                 }
             }
 

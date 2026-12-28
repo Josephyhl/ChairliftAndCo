@@ -41,7 +41,10 @@ namespace ChairliftCo.Tests.EditMode
             Refused(e => e.ReferencePrices = null);
             Refused(e => e.IngredientDollars = -1);
             Refused(e => e.Facilities = new FacilityCost[2]);
-            Refused(e => e.Of(FacilityKind.Restaurant).DailyDollars = -1);
+            Refused(e => e.Of(FacilityKind.Restaurant).BuildDollars = -1);
+            Refused(e => e.Of(FacilityKind.Restaurant).At(2).RunningDollars = -1);
+            Refused(e => e.Of(FacilityKind.Lodge).Levels = new FacilityLevel[0]);
+            Refused(e => e.WageDollars = -1);
             Refused(e => e.Lifts.RopePerMeterDollars = double.NaN);
             Refused(e => e.Trails.GradingPerSquareMeter = -0.1);
         }
@@ -57,7 +60,9 @@ namespace ChairliftCo.Tests.EditMode
         public void AChangedFigure_IsWhatEveryServiceCharges()
         {
             var e = new EconomySettings { IngredientDollars = 9 };
-            e.Of(FacilityKind.Lodge).DailyDollars = 1_000;
+            e.WageDollars = 90;
+            e.Of(FacilityKind.Lodge).At(1).FixedDollars = 100;
+            e.Of(FacilityKind.Lodge).At(1).RunningDollars = 200;
             var funds = new Funds(10_000, false, e);
             var plan = new FacilityPlan();
             plan.PlaceStarter(new FacilityFootprint(FacilityCatalog.Get(FacilityKind.Lodge), new MapPoint(1000, 1000), 180), "Base Lodge");
@@ -65,7 +70,10 @@ namespace ChairliftCo.Tests.EditMode
             food.Sync(plan);
             food.All[0].MealsPerDay = 10;
             food.OpenDay(funds);
-            Assert.AreEqual(10_000 - 10 * 9 - 1_000, funds.Balance);
+            Assert.AreEqual(10_000 - 10 * 9, funds.Balance);
+            var ops = new FacilityOperationsSettings();
+            OperatingExpenses.ChargeFacilities(plan, funds, ops, food.Settings, 0.0);
+            Assert.AreEqual(10_000 - 10 * 9 - 300 - 90 * FacilityStaffing.Total(plan, ops, food.Settings), funds.Balance, "the lodge's day: fixed, running and ten people's wages");
 
             // The guest pays the price it was quoted, whatever the reference is.
             food.Visit(1, new List<RestaurantChoice> { new RestaurantChoice(food.All[0], 0.0) }, 0.0, double.NaN, 26);

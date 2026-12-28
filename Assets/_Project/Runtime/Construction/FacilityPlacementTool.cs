@@ -38,7 +38,7 @@ namespace ChairliftCo.Runtime.Construction
         [SerializeField] Material markerMaterial;
         [SerializeField, Min(0f)] float clickSlopPixels = 6f;
 
-        public const string HintLine = "          click build · [C] facility · [ ] turn 15° · − = meals (machines on a ticket office) · Backspace demolish last · Esc or B exit";
+        public const string HintLine = "          click build · [C] facility · [ ] turn 15° · − = meals · Backspace demolish last · Esc or B exit";
 
         [Tooltip("The resort's cash; building spends from it (optional: the tool keeps its own otherwise).")]
         [SerializeField] ResortFunds funds;
@@ -196,29 +196,37 @@ namespace ChairliftCo.Runtime.Construction
             }
         }
 
+        /// <summary>The next size of a building and what it changes (Step 8.7); null at the largest.</summary>
+        public FacilityUpgradeQuote UpgradeOf(FacilitySite site) => site == null ? null : FacilityUpgrades.Preview(site, Funds.Settings, TicketWindows.Operations, Restaurants.Settings);
+
+        /// <summary>What a day of a building costs at its present size, wages included (Step 8.7).</summary>
+        public FacilityDayCost DayCostOf(FacilitySite site) => FacilityUpgrades.DayCost(site, Funds.Settings, TicketWindows.Operations, Restaurants.Settings);
+
         /// <summary>
-        /// The owner sets a ticket office's automated machines (Step 7.8, D81): by <paramref name="delta"/>, from 1 to the most
-        /// allowed; its one administrator stays. Returns the new count (0 when the site is not a ticket office).
+        /// Enlarges a building by one size (Step 8.7): paid once, its guests, lines and stock untouched. False, with
+        /// <see cref="LastMessage"/> saying why, at the largest size or without the cash.
         /// </summary>
-        public int AdjustMachines(FacilitySite office, int delta)
+        public bool TryUpgrade(FacilitySite site)
         {
-            var point = office != null ? TicketWindows.PointOf(office.Id) : null;
-            if (point == null || !point.IsOffice) return 0;
-            int machines = TicketWindows.SetMachines(point, point.Machines + delta);
-            LastMessage = string.Format(CultureInfo.InvariantCulture, "{0} runs {1} ticket machine{2}", office.Name, machines, machines == 1 ? "" : "s");
-            return machines;
-        }
+            var quote = UpgradeOf(site);
+            if (quote == null)
+            {
+                LastMessage = site == null ? "Nothing to enlarge" : site.Name + " is as large as it gets";
+                return false;
+            }
 
-        /// <summary>− and = on a ticket office change its machines; anywhere else the nearest restaurant's meals.</summary>
-        void Adjust(int sign)
-        {
-            var site = OpsTarget;
-            if (site != null && site.Kind == FacilityKind.TicketOffice) AdjustMachines(site, sign);
-            else AdjustMeals(FoodTarget, sign * MealsStep);
+            if (!FacilityUpgrades.TryUpgrade(Plan, site, Funds))
+            {
+                LastMessage = site.Name + " can't be enlarged: needs " + Funds.Format(quote.CostDollars) + ", have " + Funds.Format(Funds.Balance);
+                return false;
+            }
+
+            LastMessage = site.Name + " is now " + quote.Next.Name.ToLowerInvariant() + " for " + Funds.Format(quote.CostDollars);
+            return true;
         }
 
         /// <summary>
-        /// "Ops       Ticket office 1 · staff 1 administrator · 4 machines · 2 serving · 3 waiting · next wait 1 min · …" (Step 7.8):
+        /// "Ops       Ticket office 1 · staff 1 (1 administrator) · 4 machines · 2 serving · 3 waiting · next wait 1 min · …" (Step 7.8):
         /// the automatic staff and the lines of the building under the pointer at simulation time <paramref name="now"/>; empty
         /// when the pointer is on none.
         /// </summary>
@@ -229,7 +237,7 @@ namespace ChairliftCo.Runtime.Construction
             var staff = FacilityStaffing.Of(site, TicketWindows.Operations, Restaurants.Settings);
             var parts = new System.Collections.Generic.List<string> { site.Name, staff.Total > 0 ? "staff " + staff.Describe() : "automated, no staff" };
             var point = TicketWindows.PointOf(site.Id);
-            if (point != null) parts.Add((point.IsOffice ? "tickets (− =) " : "tickets ") + point.Describe(now));
+            if (point != null) parts.Add("tickets " + point.Describe(now));
             var desk = Rentals.Of(site.Id);
             if (desk != null && desk.IsOpen) parts.Add("rentals " + desk.DescribeLine(now) + " · " + desk.Available + "/" + desk.Sets + " sets");
             var food = Restaurants.Of(site.Id);
@@ -239,12 +247,13 @@ namespace ChairliftCo.Runtime.Construction
             return "Ops       " + string.Join(" · ", parts);
         }
 
-        /// <summary>"Staff     automatic 10 (1 ticket clerk, 2 rental, 4 kitchen, 3 floor) · wages from M8" (Step 7.8): every building's automatic staff.</summary>
+        /// <summary>"Staff     automatic 10 (1 ticket clerk, 2 rental, 4 kitchen, 3 floor) · buildings cost $1,800 a day, wages included" (Steps 7.8, 8.7): every building's automatic staff and daily cost.</summary>
         public string StaffLine()
         {
             var ops = TicketWindows.Operations;
             var food = Restaurants.Settings;
             int a = 0, t = 0, r = 0, k = 0, f = 0;
+            long day = 0;
             foreach (var site in Plan.Sites)
             {
                 var s = FacilityStaffing.Of(site, ops, food);
@@ -253,10 +262,11 @@ namespace ChairliftCo.Runtime.Construction
                 r += s.RentalAttendants;
                 k += s.KitchenStaff;
                 f += s.FloorStaff;
+                day += DayCostOf(site).Open;
             }
 
             var all = new FacilityStaff(a, t, r, k, f);
-            return all.Total == 0 ? "" : "Staff     automatic " + all.Describe() + " · wages from M8";
+            return all.Total == 0 ? "" : "Staff     automatic " + all.Describe() + " · buildings cost " + Funds.Format(day) + " a day, wages included";
         }
 
         /// <summary>"Food      Base Lodge 60 meals/day (− =) · 60 meals · 12 sold · 48 left · 96 seats, 9 in use"; empty without a restaurant.</summary>
@@ -397,8 +407,8 @@ namespace ChairliftCo.Runtime.Construction
             if (IsActive)
             {
                 if (keys && keyboard.cKey.wasPressedThisFrame) CycleKind(keyboard.shiftKey.isPressed ? -1 : 1);
-                if (keys && keyboard.minusKey.wasPressedThisFrame) Adjust(-1);
-                if (keys && keyboard.equalsKey.wasPressedThisFrame) Adjust(1);
+                if (keys && keyboard.minusKey.wasPressedThisFrame) AdjustMeals(FoodTarget, -MealsStep);
+                if (keys && keyboard.equalsKey.wasPressedThisFrame) AdjustMeals(FoodTarget, MealsStep);
                 Step(PointerInput.Read(ActiveCamera, panel));
             }
 
@@ -670,12 +680,14 @@ namespace ChairliftCo.Runtime.Construction
                 s.Name, s.WidthMeters, s.DepthMeters, s.EntranceWidthMeters, s.Services, FacilityFootprint.Compass(facing), facing);
         }
 
-        /// <summary>"Build     $60,000 · 64 seats · have $1,000,000"; empty while inactive.</summary>
+        /// <summary>"Build     $60,000 · 3 kitchen stations · 64 seats · $820 a day · have $1,000,000"; empty while inactive.</summary>
         public string CostLine()
         {
             if (!IsActive) return "";
             var s = Draft.Spec;
-            return "Build     " + Funds.Format(BuildDollars(s.Kind)) + (s.HasDiningRoom ? " · " + s.Seats + " seats" : "") + " · have " + Funds.Format(Funds.Balance);
+            var capacity = FacilityLevels.Base(s, TicketWindows.Operations, Restaurants.Settings);
+            var day = FacilityUpgrades.DayCost(s, Funds.Settings, TicketWindows.Operations, Restaurants.Settings);
+            return "Build     " + Funds.Format(BuildDollars(s.Kind)) + " · " + capacity.Describe(s.Kind) + " · " + Funds.Format(day.Open) + " a day · have " + Funds.Format(Funds.Balance);
         }
 
         /// <summary>"Walk      Base 23 m · Lift 1 bottom station 41 m" for the candidate; empty without one.</summary>

@@ -44,7 +44,7 @@ namespace ChairliftCo.Tests.EditMode
 
             TestContext.WriteLine(traffic.MealsLine());
             TestContext.WriteLine(traffic.NeedsLine());
-            foreach (var r in restaurants.All) TestContext.WriteLine(r.Name + ": " + r.Describe() + " · profit " + r.Profit);
+            foreach (var r in restaurants.All) TestContext.WriteLine(r.Name + ": " + r.Describe() + " · food earned " + r.FoodResult);
             return most;
         }
 

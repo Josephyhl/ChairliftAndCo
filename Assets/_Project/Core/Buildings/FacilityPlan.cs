@@ -29,6 +29,18 @@ namespace ChairliftCo.Core.Buildings
         /// <summary>Inherited with the resort: free and kept.</summary>
         public bool Starter { get; }
 
+        /// <summary>Its size, from 1 (Step 8.7); <see cref="FacilityUpgrades"/> raises it.</summary>
+        public int Level { get; private set; } = 1;
+
+        /// <summary>Capacity its upgrades added to what its kind starts with.</summary>
+        public FacilityCapacity Added { get; private set; }
+
+        internal void Enlarge(FacilityCapacity adds)
+        {
+            Level++;
+            Added += adds;
+        }
+
         /// <summary>The tree clearing of facility <paramref name="id"/>: "Facility 3 site".</summary>
         public static string ClearingName(int id) => "Facility " + id + " site";
 
@@ -51,7 +63,7 @@ namespace ChairliftCo.Core.Buildings
         public IReadOnlyList<FacilitySite> Sites => _sites;
         public int Count => _sites.Count;
 
-        /// <summary>Changes whenever a footprint is placed or removed.</summary>
+        /// <summary>Changes whenever a footprint is placed or removed, or a facility enlarged.</summary>
         public int Version { get; private set; }
 
         /// <summary>The id the next facility placed will get.</summary>
@@ -115,6 +127,16 @@ namespace ChairliftCo.Core.Buildings
                 if (_sites[i].Footprint.Contains(point))
                     return _sites[i];
             return null;
+        }
+
+        /// <summary>Raises a facility by one size (Step 8.7): it stands where it stood, with <paramref name="adds"/> more capacity. Returns it.</summary>
+        internal FacilitySite Enlarge(FacilitySite site, FacilityCapacity adds)
+        {
+            if (!ReferenceEquals(Find(site.Id), site)) throw new ArgumentException(site.Name + " is not in this plan.", nameof(site));
+            if (adds.IsNegative) throw new ArgumentOutOfRangeException(nameof(adds), "An upgrade takes nothing away.");
+            site.Enlarge(adds);
+            Version++;
+            return site;
         }
 
         /// <summary>Removes the facility with this id; false if there is none or it is a starter facility.</summary>

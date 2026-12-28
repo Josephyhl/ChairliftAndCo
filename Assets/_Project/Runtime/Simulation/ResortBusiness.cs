@@ -133,6 +133,7 @@ namespace ChairliftCo.Runtime.Simulation
             int passholders = Passes.OpenDay(day, TodaysForecast.Offer, Posted, Reputation.Score, economy, Funds.Ledger, Modifiers);
             guests.StartDay(day, new VisitorDay(visitors, passholders, Posted.TicketDollars, Posted.RentalDollars, economy.ReferencePrices.TicketDollars, economy.LunchMoneyDollars, TodaysForecast.RenterFactor));
             traffic.StartDay();
+            ChargeTheDay(0.0);
             Phase = DayPhase.Open;
             if (clock != null)
             {
@@ -152,6 +153,7 @@ namespace ChairliftCo.Runtime.Simulation
         {
             if (Phase != DayPhase.Open || !traffic.DayOver) return false;
             var visitors = traffic.Visitors();
+            ChargeTheDay(traffic.ServiceSeconds);
             Passes.CloseDay(Day, Funds.Ledger);
             Reputation.EndDay(visitors.Opinions);
             _days.Add(new BusinessDay(Day, Posted, TodaysForecast, visitors, Reputation.Score, Passes.SoldToday, Passes.Holders));
@@ -162,6 +164,13 @@ namespace ChairliftCo.Runtime.Simulation
             PhaseChanged?.Invoke(this);
             if (autoContinue) OpenDay();
             return true;
+        }
+
+        /// <summary>The day's running costs (Step 8.7): all of them at opening, and at closing what was built or enlarged meanwhile.</summary>
+        void ChargeTheDay(double seconds)
+        {
+            var tool = traffic.FacilityTool;
+            OperatingExpenses.ChargeFacilities(tool.Plan, Funds, tool.TicketWindows.Operations, tool.Restaurants.Settings, seconds);
         }
 
         /// <summary>Runs one whole day at once without the clock (tests and simulations); returns it.</summary>

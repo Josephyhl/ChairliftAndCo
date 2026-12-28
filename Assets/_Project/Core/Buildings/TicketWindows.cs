@@ -65,6 +65,7 @@ namespace ChairliftCo.Core.Buildings
         internal TicketPoint(FacilitySite site, int servers, FacilityOperationsSettings ops)
         {
             Site = site;
+            _servers = servers;
             Queue = new ServiceQueue(servers, ops.TicketSeconds, ops.TicketMaxWaitSeconds);
         }
 
@@ -72,7 +73,17 @@ namespace ChairliftCo.Core.Buildings
         public string Name => Site.Name;
         public ServiceQueue Queue { get; }
 
-        /// <summary>A ticket office's machines (or the lodge's windows): the servers of its line.</summary>
+        int _servers;
+
+        /// <summary>A larger building (Step 8.7): the new windows or machines sell at once, sales under way and the line go on.</summary>
+        internal void Enlarge(int servers)
+        {
+            if (servers <= _servers) return;
+            Queue.Servers += servers - _servers;
+            _servers = servers;
+        }
+
+        /// <summary>A ticket office's machines (or the lodge's windows): the servers of its line, by the building's size.</summary>
         public int Machines => Queue.Servers;
 
         public bool IsOffice => Site.Kind == FacilityKind.TicketOffice;
@@ -143,14 +154,6 @@ namespace ChairliftCo.Core.Buildings
             return null;
         }
 
-        /// <summary>Sets an office's machine count (the owner's setting, 1 to the most allowed); the lodge's windows are fixed. Returns the count.</summary>
-        public int SetMachines(TicketPoint point, int machines)
-        {
-            if (point == null || !point.IsOffice) return point?.Machines ?? 0;
-            point.Queue.Servers = Math.Max(1, Math.Min(Operations.MaxTicketMachines, machines));
-            return point.Machines;
-        }
-
         /// <summary>Buildings with a ticket window, in plan order.</summary>
         public IReadOnlyList<FacilitySite> Windows => _windows;
 
@@ -190,8 +193,9 @@ namespace ChairliftCo.Core.Buildings
             var open = new List<TicketPoint>();
             foreach (var site in _windows)
             {
-                var point = _points.Find(p => ReferenceEquals(p.Site, site))
-                            ?? new TicketPoint(site, site.Kind == FacilityKind.Lodge ? Operations.LodgeTicketWindows : Operations.DefaultTicketMachines, Operations);
+                int servers = (site.Kind == FacilityKind.Lodge ? Operations.LodgeTicketWindows : Operations.DefaultTicketMachines) + site.Added.TicketServers;
+                var point = _points.Find(p => ReferenceEquals(p.Site, site)) ?? new TicketPoint(site, servers, Operations);
+                point.Enlarge(servers);
                 point.IsOpen = true;
                 open.Add(point);
             }
@@ -320,7 +324,7 @@ namespace ChairliftCo.Core.Buildings
             return record;
         }
 
-        /// <summary>A new operating day (Step 8.3): no admissions yet, empty lines, the day's figures at zero; machines stay as set.</summary>
+        /// <summary>A new operating day (Step 8.3): no admissions yet, empty lines, the day's figures at zero.</summary>
         public void StartDay()
         {
             foreach (var p in _points)

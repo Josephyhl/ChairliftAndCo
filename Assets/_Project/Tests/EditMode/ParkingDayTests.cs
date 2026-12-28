@@ -44,7 +44,7 @@ namespace ChairliftCo.Tests.EditMode
             var parking = traffic.Parking;
             var baseLot = parking.Lots.Single();
             Assert.AreEqual(StarterFacilities.LotName, baseLot.Name);
-            Assert.AreEqual(400, baseLot.Spaces);
+            Assert.AreEqual(200, baseLot.Spaces);
             int most = 0;
             RunDay(check: () =>
             {
@@ -78,7 +78,7 @@ namespace ChairliftCo.Tests.EditMode
 
             RunDay(chunk: 600);
 
-            Assert.GreaterOrEqual(baseLot.ParkedToday - 400, 6, "the Base Lot took the six freed spaces first");
+            Assert.GreaterOrEqual(baseLot.ParkedToday - baseLot.Spaces, 6, "the Base Lot took the six freed spaces first");
             Assert.Greater(second.ParkedToday - (second.Spaces - 12), 0, "guests went on to the second lot");
             Assert.Greater(parking.SentToAnotherLot, 0);
             Assert.Greater(baseLot.SentElsewhere, 0);

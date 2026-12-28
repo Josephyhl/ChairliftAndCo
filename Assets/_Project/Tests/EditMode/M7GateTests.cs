@@ -176,7 +176,7 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
-        public void ATicketOffice_HasOneAdministratorAndTheOwnersMachines_AndShareTheRush()
+        public void ATicketOffice_HasOneAdministratorAndItsSizesMachines_AndShareTheRush()
         {
             _demo = new DemoResortFixture(guests: 100, timed: true, restaurants: true);
             var tool = _demo.Facilities;
@@ -186,8 +186,9 @@ namespace ChairliftCo.Tests.EditMode
             var windows = _demo.Traffic.TicketWindows;
             var point = windows.PointOf(office.Id);
             Assert.AreEqual(windows.Operations.DefaultTicketMachines, point.Machines, "four machines to start");
-            Assert.AreEqual(6, tool.AdjustMachines(office, 2), "the owner adds machines");
-            Assert.AreEqual(0, tool.AdjustMachines(lodge, 1), "the lodge window is not a machine setting");
+            Assert.IsTrue(tool.TryUpgrade(office), tool.LastMessage);
+            Assert.AreSame(point, windows.PointOf(office.Id));
+            Assert.AreEqual(8, _demo.Traffic.TicketWindows.PointOf(office.Id).Machines, "a larger office has more machines (Step 8.7)");
             StringAssert.Contains("1 administrator", tool.StaffLine());
             Assert.AreEqual(1, FacilityStaffing.Of(office, windows.Operations, _demo.Traffic.Restaurants.Settings).Total, "machines need no staff of their own");
 

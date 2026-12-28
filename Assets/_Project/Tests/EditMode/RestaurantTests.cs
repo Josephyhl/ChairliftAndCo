@@ -53,11 +53,10 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(60, _small.MealsPerDay);
             Assert.IsFalse(_restaurants.DayOpen);
             Assert.Throws<ArgumentOutOfRangeException>(() => _lodge.MealsPerDay = -1);
-            Assert.Greater(_restaurants.Economy.Of(FacilityKind.Lodge).DailyDollars, _restaurants.Economy.Of(FacilityKind.Restaurant).DailyDollars);
         }
 
         [Test]
-        public void OpeningPaysFoodAndStaff_MealsAreSoldToSeatedGuests_TheRestIsWastedAtClosing()
+        public void OpeningPaysTheFood_MealsAreSoldToSeatedGuests_TheRestIsWastedAtClosing()
         {
             _lodge.MealsPerDay = 10;
             _small.MealsPerDay = 0;
@@ -66,8 +65,8 @@ namespace ChairliftCo.Tests.EditMode
             var e0 = _restaurants.Economy;
             Assert.AreSame(_funds.Settings, e0, "prices and costs come with the cash (Step 8.0)");
             long mealPrice = e0.ReferencePrices.MealDollars;
-            long opening = 10 * e0.IngredientDollars + e0.Of(FacilityKind.Lodge).DailyDollars + e0.Of(FacilityKind.Restaurant).DailyDollars;
-            Assert.AreEqual(10_000 - opening, _funds.Balance, "ingredients and a day's staff and energy are paid at opening");
+            long opening = 10 * e0.IngredientDollars;
+            Assert.AreEqual(10_000 - opening, _funds.Balance, "ingredients are paid at opening; the building's day is the facility's cost (Step 8.7)");
             Assert.AreEqual(10, _lodge.Prepared);
             Assert.AreEqual(10, _lodge.Left);
 
@@ -92,7 +91,7 @@ namespace ChairliftCo.Tests.EditMode
             _restaurants.CloseDay(5000.0);
             Assert.AreEqual(6, _lodge.Wasted, "what was not sold is wasted at closing");
             Assert.AreEqual(_lodge.Prepared, _lodge.Sold + _lodge.Wasted);
-            Assert.AreEqual(4 * mealPrice - 10 * e0.IngredientDollars - e0.Of(FacilityKind.Lodge).DailyDollars, _lodge.Profit);
+            Assert.AreEqual(4 * mealPrice - 10 * e0.IngredientDollars, _lodge.FoodResult);
             Assert.AreEqual(0, _lodge.Left);
             StringAssert.Contains("6 wasted", _lodge.Describe());
         }
@@ -181,7 +180,7 @@ namespace ChairliftCo.Tests.EditMode
             var added = _restaurants.Of(site.Id);
             Assert.IsTrue(added.IsOpen, "built while the day is open: it opens at once");
             Assert.AreEqual(added.MealsPerDay, added.Prepared);
-            Assert.AreEqual(before - added.FoodBought - added.OperatingCost, _funds.Balance);
+            Assert.AreEqual(before - added.FoodBought, _funds.Balance);
             Assert.AreEqual(0, added.IngredientCost, "nothing eaten or wasted yet");
 
             var only = new List<RestaurantChoice> { new RestaurantChoice(added, 5.0) };

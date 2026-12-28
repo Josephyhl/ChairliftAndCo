@@ -1150,16 +1150,16 @@ reference; every model, palette and interface stays original (design doc §1). R
 ### Parking (Step 7.7: `Core/Buildings/Parking.cs`)
 - The inherited resort has the **Base Lot** (`StarterFacilities.Lot`), a parking lot on the place reserved for it
   beside the base (D75), gate toward the lodge, added with the Base Lodge and never removed (the design's "basic lot").
-- `Parking` (`FacilityPlacementTool.Parking`, synced with the plan) keeps every lot's spaces (400 each, the marked places
-  of D75), open lots ordered by the walk from their gate to the base pad's center. `Park(guest)` puts one car per guest
+- `Parking` (`FacilityPlacementTool.Parking`, synced with the plan) keeps every lot's spaces (200 each when built, up to
+  the 400 marked places of D75 with its size, 8.7), open lots ordered by the walk from their gate to the base pad's center. `Park(guest)` puts one car per guest
   in the nearest lot with a free space; every full lot nearer the base counts as having sent it elsewhere; null when
   all are full. `Leave(guest)` frees the space. A removed lot takes no new cars and goes once its last car has left.
 - `GuestTraffic` (timed arrivals, facility tool linked): parking is the first check on arrival. When every lot is full,
   the guest is turned away "every parking lot was full", counted (`TurnedAwayFull`) and leaves a bad review
   (`SatisfactionDriver.Parking`, −15, so its departure's main deduction is parking); with no lot at all, "no parking
   lot". An admitted guest parks before buying its ticket and renting; departing frees its space.
-- Panel, with the guests: "Parking   87 parked · 0 to another lot · 0 turned away (full) · 400 of 400 spaces free ·
-  Base Lot 400/400".
+- Panel, with the guests: "Parking   87 parked · 0 to another lot · 0 turned away (full) · 200 of 200 spaces free ·
+  Base Lot 200/200".
 
 ### Ticket windows (Step 7.5: `Core/Buildings/TicketWindows.cs`)
 - `TicketWindows` (`FacilityPlacementTool.TicketWindows`, synced with the plan) has a window in the base lodge and in
@@ -1225,9 +1225,9 @@ reference; every model, palette and interface stays original (design doc §1). R
   derives each building's staff from its configuration: a ticket office has exactly 1 administrator (its automated
   machines sell); the base lodge has 1 ticket clerk per window, 1 rental attendant per counter (2), 1 cook per kitchen
   station (4) and 1 floor attendant per 32 seats; a restaurant 3 cooks plus floor staff; a rental shop 4 attendants;
-  parking lots and other buildings none. `FacilityStaff` holds the counts by role; no wages yet (M8 will cost them).
+  parking lots and other buildings none. `FacilityStaff` holds the counts by role; their wages are part of the building's daily cost (8.7).
 - **Settings** (`FacilityOperationsSettings`, validated; one instance shared by tickets and rentals): 45 s per ticket sale,
-  4 machines per new ticket office (1–12, the owner's setting), 1 lodge window, 120 s per rental fitting, 2 lodge and 4
+  4 machines per new ticket office (more with its size, 8.7), 1 lodge window, 120 s per rental fitting, 2 lodge and 4
   shop counters, 32 seats per floor attendant. Kitchens (`RestaurantSettings`): 4 stations in the lodge, 3 in a
   restaurant, 60 s to plate an order.
 - **Patience by facility** (7.8 balancing, D82): how long a guest waits before giving up depends on the facility and on
@@ -1248,7 +1248,7 @@ reference; every model, palette and interface stays original (design doc §1). R
   takes the payment when a sale completes; a guest whose patience runs out leaves unpaid. Capacity is servers × 80 sales
   an hour (45 s each): 400 for the lodge window and 4 machines, 720 with 8. A removed office finishes the sale in
   progress; its line moves to the other points keeping the time each guest joined, or is told the window closed.
-  `SetMachines` keeps an office's machines within 1–12; the lodge's window is fixed.
+  A larger building has more windows or machines (8.7).
 - **Rental counters** (`RentalDesk.Queue`): a guest joins the desk with sets and the shortest expected wait; a set leaves
   the rack when a counter starts fitting the guest (so a set is never promised twice and available + out = sets
   throughout) and is paid when the fitting ends. A guest who reaches a counter with no set left moves once to another desk
@@ -1285,10 +1285,10 @@ reference; every model, palette and interface stays original (design doc §1). R
   32 runs · meal Base Lodge · returned Base Lodge · departed …"); "Now" reads "in line for a ticket at Base Lodge (3
   waiting)", "being fitted at Base Lodge", "eating at Base Lodge".
 - Panel: with the facility tool on, the building under the pointer: "Ops       Ticket office 1 · staff 1 (1 administrator)
-  · tickets (− =) 6 machines · 0 serving · 0 waiting · next wait 0 s · 7 served · avg wait 0 s"; for the lodge also its
-  rental counters and "kitchen 2/4 stations busy · 36 served · 9/96 seats"; − and = over a ticket office change its
-  machines (elsewhere the nearest restaurant's meals). "Staff     automatic 10 (1 ticket clerk, 2 rental, 4 kitchen, 3
-  floor) · wages from M8". Tickets and Rentals lines add "N in line" and "N gave up waiting".
+  · tickets 8 machines · 0 serving · 0 waiting · next wait 0 s · 7 served · avg wait 0 s"; for the lodge also its
+  rental counters and "kitchen 2/4 stations busy · 36 served · 9/96 seats"; − and = change the nearest restaurant's
+  meals. "Staff     automatic 10 (1 ticket clerk, 2 rental, 4 kitchen, 3 floor) · buildings cost $1,800 a day, wages
+  included". Tickets and Rentals lines add "N in line" and "N gave up waiting".
 
 ### Economy settings and model (Step 8.0: `Core/Economy/EconomySettings.cs`; owner's M8 brief, 2026-12-28)
 - **Audit of M3–M7.** What moved or named money before M8, and what became of it:
@@ -1388,6 +1388,34 @@ reference; every model, palette and interface stays original (design doc §1). R
   - *Parking*: everyone drives, passholders too. A fee is noticed as fee² ÷ (fee + 10): $5 as $1.67, $30 as $22.50, added to the $75 day. For the starter resort a fee of about $5 gains most ($230 a day), $15 already costs more than it brings.
 - Raising a price is right when the thing itself is short: 60 rental sets run out at about the reference prices, so until there are more the rental price decides who gets one.
 
+### Facility upgrades and daily costs (Step 8.7: `Core/Buildings/FacilityLevels.cs`, `Core/Economy/OperatingExpenses.cs`, `EconomySettings.Facilities`)
+- **Three sizes** of every facility: small (as built), medium, large. A size has its upgrade cost, its capacity and its day
+  (`FacilityLevel`). The kind's starting figures stay where they were (`FacilitySpec`, `FacilityOperationsSettings`,
+  `RestaurantSettings`, `Rentals.SetsOf`, `Parking.SpacesOf`); a size only *adds* (`FacilitySite.Level`, `Added`), so no capacity
+  is kept twice. A machine count is no longer the player's own setting (D81): it comes with the office's size.
+
+| Facility | Small (built for) | Medium | Large |
+|---|---|---|---|
+| Lodge | 96 seats, 4 stations, 1 window, 2 counters, 60 sets · $150,000 · $1,700 a day | 144, 6, 2, 3, 90 · $30,000 · $2,600 | 192, 8, 3, 4, 120 · $45,000 · $3,390 |
+| Restaurant | 64 seats, 3 stations · $60,000 · $820 | 96, 5 · $25,000 · $1,260 | 128, 7 · $30,000 · $1,700 |
+| Rental shop | 120 sets, 4 counters · $35,000 · $620 | 200, 6 · $20,000 · $920 | 300, 8 · $28,000 · $1,220 |
+| Ticket office | 4 machines · $15,000 · $220 | 8 · $8,000 · $260 | 12 · $12,000 · $300 |
+| Parking lot | 200 spaces · $20,000 · $100 | 300 · $10,000 · $140 | 400 (all that are marked) · $10,000 · $180 |
+
+- **The day's cost** (`FacilityUpgrades.DayCost`) = fixed (upkeep, insurance, heating) + wages (automatic staff × $120) + running
+  (energy, supplies): one ledger entry per building and day, category "Facility operations (wages included)". There is no wage
+  entry, payroll or staff screen; a restaurant no longer charges a day of its own. `OperatingExpenses.ChargeFacilities` runs at
+  opening and again at closing, when only a building put up or enlarged meanwhile still owes something (its day, or the
+  difference); keys "operations:id:level" make a second call harmless.
+- **Enlarging** (`FacilityUpgrades.TryUpgrade`) goes through `Funds.TryInvest`: paid once ("upgrade:facility:id:level", an
+  investment) or nothing happens. The plan's version moves on and each service takes the new capacity when it next syncs:
+  seats, stations, windows, counters, sets and spaces are added at once; whoever sits, waits, is served, has a set out or a car
+  parked stays exactly as they were. A restaurant at its usual number of meals prepares the new usual number from the next
+  opening; one the owner set stays as set.
+- **Preview** (`FacilityUpgrades.Preview` → `FacilityUpgradeQuote`): "Medium for $30,000: 1 → 2 ticket windows · … · staff 10 → 16 ·
+  a day $1,700 → $2,600". The business panel lists every building with it and an Enlarge button; the facility tool's Build line
+  shows capacity and daily cost before building.
+
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
   since the art pass (owner A5, D53): capsule limbs, ellipsoid hips, body, boots and gloves, round helmet,
@@ -1475,7 +1503,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | `MapFrame.Default` and `MountainSettings` defaults in code; seed on `TerrainView` | An authored map configuration asset | When the map size or seed must be chosen outside code (new-game setup) |
 | Development loop (`TimedArrivals` off, used by the older demo tests): guests appear at the base one at a time (spacing ÷ open lifts) and never leave | Timed arrivals and departures (the default since 6.8) | Kept for tests of lift and run choice |
 | Operating day 9:00–16:00 fixed, the clock's 0 at opening; arrival bands a starting set | Calendar, opening hours the player sets | M9 (calendar), M11 (hours) |
-| Parking (7.7): one car per guest (no parties), 400 spaces a lot, the lot nearest the base first; cars are not drawn arriving or leaving and the drawn cars do not follow the count; guests start at the base, not at their lot | Parties sharing a car, cars on the roads and in the drawn places, walks from the lot | M8 (attendance), art polish |
+| Parking (7.7): one car per guest (no parties), 200 to 400 spaces a lot by size (all 400 are drawn), the lot nearest the base first; cars are not drawn arriving or leaving and the drawn cars do not follow the count; guests start at the base, not at their lot | Parties sharing a car, cars on the roads and in the drawn places, walks from the lot | M8 (attendance), art polish |
 | Guests leave exhausted at energy 15 % or below satisfaction 40; nowhere to rest | Resting in the lodge before deciding | M7 |
 | Staff recovery is instant (logged with where it happened) | Staff and vehicles that take time | M11–M12 (staff) |
 | Walks between lifts as straight lines through the base pad's center and station centers, drawn as the skiing figure at 1.3 m/s; base walks reach lift bottoms within 100 m of the pad | Walking paths and a walking pose | M7 (7.3 walking paths), art polish (D29) |
@@ -1486,9 +1514,9 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Rental desks (7.6): lodge 60 and rental shop 120 sets; no sizes or kinds of gear; a set is returned the moment its guest departs (no line to return) and tuned at once for a flat $5 (8.6), it never wears out | Gear by size, sets to replace | If playtests ask for it |
 | Ticket windows (7.5): no opening hours; a passholder is scanned at once (only holders of a valid pass come, 8.4) | Gates, sharing and fraud | If playtests ask for it |
 | A season is 60 operating days in a row (8.4) | Dates, a closed summer | M9 (calendar) |
-| Operations (7.8, D81, D82): 45 s a sale, 120 s a fitting, 60 s to plate a meal, patience ranges, lunchtimes, staff ratios, all provisional; a guest that went without a meal does not look for one again that day; staff are counts by role with no wages; guests in a ticket or rental line are not drawn; the restaurant line moves on the tick (0.1 s), not at the exact second a station frees | Wages, balanced service times, figures standing in line | M8 (economy), playtests, art polish |
-| Facilities are built (7.3) with provisional costs, seats and limits; no grading; only restaurants pay a daily cost; walking paths are straight and not part of the guests' graph; demolishing refunds nothing | Balanced costs, staff wages | M8 |
-| Restaurants (7.4): ingredients $7, 30 min at the table, 5–20 min in line at most (by guest, since 7.8), lodge $400 and restaurant $250 a day, 100 and 60 meals by default, all provisional; one day (opens at the first tick, closes at 16:00); guests reach a restaurant at once and are not drawn while there (the walk there and back is added to the meal) | Balanced prices and costs, a menu, days that repeat, figures walking the paths and sitting at their seats | M8 (economy), M9 (calendar), art polish |
+| Operations (7.8, D81, D82): 45 s a sale, 120 s a fitting, 60 s to plate a meal, patience ranges, lunchtimes, staff ratios, all provisional; a guest that went without a meal does not look for one again that day; staff are counts by role; guests in a ticket or rental line are not drawn; the restaurant line moves on the tick (0.1 s), not at the exact second a station frees | Balanced service times, figures standing in line | Playtests, art polish |
+| Facilities are built (7.3) with gameplay costs, seats and limits; no grading; a larger one looks the same (8.7); walking paths are straight and not part of the guests' graph; demolishing refunds nothing | Larger models | Art polish |
+| Restaurants (7.4): ingredients $7, 30 min at the table, 5–20 min in line at most (by guest, since 7.8), 100 and 60 meals by default, all provisional; one day (opens at the first tick, closes at 16:00); guests reach a restaurant at once and are not drawn while there (the walk there and back is added to the meal) | Balanced prices and costs, a menu, days that repeat, figures walking the paths and sitting at their seats | M8 (economy), M9 (calendar), art polish |
 | Need rates and thresholds (D68) a starting set, timed from the clock's start | Tuned rates over an operating day | 6.8 (operating day), playtests |
 | Satisfaction points (D69) a starting set; every guest starts at 70 | Tuned weights; reputation from departing satisfaction | Playtests, M8–M9 (reputation) |
 | Riders drawn as the lift's placeholder rider meshes | Each guest's own seated figure and jacket | Art polish (D29) |
@@ -1583,6 +1611,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D87 | 2026-12-28 | Season passes (Step 8.4) earn equal parts over the days left in the season, not by visits; their price is weighed against the day ticket; a new game inherits 40 holders with nothing owed to them | Equal parts are the design's rule and need no guess of how often each holder comes. Tying the pass to the ticket makes the two prices one decision. The inherited holders keep the starting visitor numbers of 8.3 without giving the player revenue for sales they never made |
 | D88 | 2026-12-28 | Food is an expense when a meal is handed over or thrown away, not when bought (Step 8.5); guests have a limit of their own for a meal, and visitors bring lunch money | The design's settlement table. A limit per guest makes the price a choice with an optimum above the usual price and a cost in satisfaction; without lunch money most could not pay more than $20 after ticket and gear, and the price would have had no room at all |
 | D89 | 2026-12-28 | The rental price moves only visitors who need gear, and a parking fee is noticed little when small and nearly in full when large (Step 8.6) | With one flat price for everyone, a dearer set would also keep away people with their own skis. A fee weighed in full never pays against the ticket price and one weighed by half always does; a rising weight leaves a sensible fee to find, and free parking as a fair choice |
+| D90 | 2026-12-28 | Facilities grow in three sizes that add to their starting figures; wages are inside one daily cost per building (Step 8.7, owner's M8 brief). New lots open 200 of their 400 marked spaces | One place per figure and one entry per building and day: nothing to staff, no wage counted twice. A lot of 400 never filled at M8's visitor numbers, so its size would have been no decision |
 | D79 | 2026-12-28 | Rental desks (Step 7.6): the lodge's desk (60 sets) and each rental shop (120) own sets; a guest without gear rents one on admission at the desk with most left, paying once, and returns it to the same desk when it departs, free; with no set left guests who need one are turned away before buying a ticket; a demolished shop still takes its sets back | The design asks to conserve available, rented and returned sets, and 8.6 that a return makes no second sale; counting each set in exactly one place makes both checks hold by construction. Renting at admission, after the other checks, keeps a turned-away guest from paying for anything. Returning to the same desk keeps each desk's stock its own when there are several; a desk with the most left spreads guests without lines, which arrive in 7.8 |
 | D82 | 2026-12-28 | Balancing before the M7 commit (owner 2026-12-28): each guest has its own lunchtime around noon (kept to 11:00–14:00) from which a little hunger is enough to want a meal, and hungry guests ski toward a restaurant they can reach; waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20) from the guest's own patience; giving up on a restaurant sends the guest to another one or back to skiing, never home | The owner asked for a natural lunch peak without fixed quotas, and patience that fits each facility. A drawn lunchtime per guest gives the peak and keeps variation and determinism; hunger alone spread meals evenly from noon to closing. Reusing the guest's patience keeps one attribute meaning "patient" everywhere. A restaurant line is a small matter in a day of skiing, so it costs a review, not the visit |
 | D81 | 2026-12-28 | **Automatic staffing** and service lines (Step 7.8, approved by the owner 2026-12-28): staff is derived from each building's configuration (ticket office 1 administrator and its machines; lodge 1 window clerk, 2 rental attendants, 4 cooks and 1 floor attendant per 32 seats; restaurant 3 cooks plus floor; rental shop 4 attendants; parking automated), with no hiring, scheduling, individual employees or staff screen. Tickets, rentals and meals go through first-in, first-out lines with several servers at once (`ServiceQueue`), exact event times, a 20 min longest wait, payment at completion, and redirects once at most | The owner decided that the player manages infrastructure, capacity, guest experience and profit, and that staffing is automatic. The design's 7.8 acceptance ("show how an extra server changes throughput") then becomes "an extra machine": machines are the ticket office's servers, the one setting the owner has, and the throughput test shows it. Exact event times make the result independent of tick size, as lift queues are. Taking the set at the start of a fitting and the station at the start of an order makes a double promise impossible; paying at completion follows the design's service rule ("charge once at fulfillment; a guest who abandons pays nothing"). Kitchens are fixed by building size so restaurants stay simple (owner 2026-12-27). Counts by role prepare M8's wages without designing them |

@@ -477,7 +477,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsFalse(_tool.CandidateBuildable);
             Assert.AreEqual(FacilityFootprintView.ErrorColor.r, _tool.View.CandidateColor.r, 1e-4);
             StringAssert.StartsWith("Facility  Lodge needs $150,000, have $50,000", _tool.StatusLine());
-            Assert.AreEqual("Build     $150,000 · 96 seats · have $50,000", _tool.CostLine());
+            Assert.AreEqual("Build     $150,000 · 1 ticket window · 2 rental counters · 60 rental sets · 4 kitchen stations · 96 seats · $1,700 a day · have $50,000", _tool.CostLine());
             Click(_spot);
             Assert.AreEqual(2, _tool.Plan.Count);
             Assert.AreEqual("Lodge can't be built: needs $150,000, have $50,000", _tool.LastMessage);
