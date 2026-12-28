@@ -57,7 +57,7 @@ namespace ChairliftCo.Tests.EditMode
             serialized.ApplyModifiedPropertiesWithoutUndo();
             _forest.Terrain = _view;
             _view.Generate();
-            _models = new FacilityModels(_terrainObject.transform, _material, _view, _forest);
+            _models = new FacilityModels(_terrainObject.transform, _material, _view);
         }
 
         static IEnumerable<Mesh> All(FacilityMeshes.Parts parts) => new[] { parts.Solid, parts.Detail, parts.Yard }.Where(m => m != null);
@@ -166,18 +166,16 @@ namespace ChairliftCo.Tests.EditMode
         // On the map
 
         [Test]
-        public void Placed_StandsAtItsEntrance_SharesItsMeshes_PacksTheSnow_ClearsTheTrees_AndGivesBothBack()
+        public void Placed_StandsAtItsEntrance_SharesItsMeshes_PacksTheSnow_AndGivesItBack()
         {
             Map();
             var plan = new FacilityPlan();
             var query = _view.Query;
-            // In the forest beside the base, where trees stand.
-            var trees = _forest.Trees;
+            // Beside the base, on natural ground.
             var pad = _forest.StarterSites.Base.Pad;
-            var tree = trees.Where(t => Math.Abs(t.Position.North - pad.MaxNorth) < 120 && t.Position.East < pad.MinEast - 60).OrderBy(t => t.Position.East).Skip(40).First().Position;
-            int before = trees.Count;
-            var first = plan.Place(At(FacilityKind.Restaurant, tree, 30));
-            var second = plan.Place(At(FacilityKind.Restaurant, new MapPoint(tree.East - 60, tree.North), 180));
+            var spot = new MapPoint(pad.MinEast - 90, pad.MaxNorth + 60);
+            var first = plan.Place(At(FacilityKind.Restaurant, spot, 30));
+            var second = plan.Place(At(FacilityKind.Restaurant, new MapPoint(spot.East - 60, spot.North), 180));
             _models.ShowPlaced(plan.Sites, query);
             Assert.AreEqual(2, _models.PlacedCount);
 
@@ -190,25 +188,20 @@ namespace ChairliftCo.Tests.EditMode
             Assert.GreaterOrEqual(a.transform.position.y, (float)ground.Y - 0.01f, "never below its doorstep");
             Assert.AreEqual((float)MapFrame.Default.MapToWorld(first.Footprint.Center, FacilityModels.LevelOf(first.Footprint, query)).Y, a.transform.position.y, 0.01f);
 
-            Assert.Less(_forest.Trees.Count, before, "trees are cleared where it stands");
-            Assert.IsFalse(_forest.Trees.Any(t => first.Footprint.Contains(t.Position)));
             CollectionAssert.IsSubsetOf(plan.Sites.Select(FacilityModels.ZoneName), _view.Groomed.Names, "packed snow around it");
             _view.Groomed.Refresh();
             Assert.Greater(_view.Groomed.Map.InsideAt(first.Footprint.ApproachPoint), 2.0, "and in front of the door");
 
             // Showing the same plan again changes nothing.
-            int trees2 = _forest.Trees.Count;
             _models.ShowPlaced(plan.Sites, query);
             Assert.AreSame(a, _models.BuildingOf(first));
-            Assert.AreEqual(trees2, _forest.Trees.Count);
 
             var names = plan.Sites.Select(FacilityModels.ZoneName).ToList();
             plan.RemoveLast();
             plan.RemoveLast();
             _models.ShowPlaced(plan.Sites, query);
             Assert.AreEqual(0, _models.PlacedCount);
-            Assert.AreEqual(before, _forest.Trees.Count, "the trees are back");
-            Assert.IsEmpty(names.Intersect(_view.Groomed.Names), "and the loose snow");
+            Assert.IsEmpty(names.Intersect(_view.Groomed.Names), "the loose snow is back");
         }
 
         [Test]
@@ -329,6 +322,40 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsTrue(now.All(p => p.y >= 0f && p.y < 8f && p.magnitude < 12f), "it stays over the chimney");
             CollectionAssert.AreNotEqual(now, Where(12.8), "it moves");
             CollectionAssert.AreEqual(now, Where(12.3));
+        }
+
+        [Test]
+        public void TheBaseLodge_StandsAsABuildingFromTheStart_WithTheToolOff()
+        {
+            Map();
+            var cameraObject = new GameObject("Camera (facility model test)");
+            try
+            {
+                var tool = _terrainObject.AddComponent<FacilityPlacementTool>();
+                tool.Terrain = _view;
+                tool.ViewCamera = cameraObject.AddComponent<Camera>();
+                tool.UpdateVisuals();
+                Assert.IsFalse(tool.IsActive);
+                Assert.AreEqual(1, tool.Models.PlacedCount);
+                var lodge = tool.Models.BuildingOf(tool.Plan.Sites[0]);
+                Assert.AreEqual(StarterFacilities.LodgeName, lodge.name);
+                Assert.AreEqual("Lodge", lodge.transform.Find("Building").GetComponent<MeshFilter>().sharedMesh.name);
+                var level = _forest.StarterSites.Base.PadElevationMeters;
+                Assert.AreEqual(MapFrame.Default.MapToWorld(tool.Plan.Sites[0].Footprint.Center, level).Y, lodge.transform.position.y, 0.01, "on the level pad");
+                Assert.AreEqual(0, tool.View.PlacedShown, "no outline round a finished building");
+
+                // A new map gets a lodge of its own.
+                _view.Generate();
+                tool.UpdateVisuals();
+                Assert.IsTrue(lodge == null, "the old one is gone");
+                Assert.AreEqual(1, tool.Models.PlacedCount);
+                CollectionAssert.Contains(_view.Groomed.Names, FacilityModels.ZoneName(tool.Plan.Sites[0]));
+                tool.DestroyVisuals();
+            }
+            finally
+            {
+                Object.DestroyImmediate(cameraObject);
+            }
         }
 
         [Test]

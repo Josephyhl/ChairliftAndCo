@@ -1100,10 +1100,50 @@ reference; every model, palette and interface stays original (design doc §1). R
 - On uneven ground `Lay` gives the lot, and the yard of a building, a copy of their own whose points go up or down with
   the snow (2 m grid; flags, racks and trees move as one piece). Moving the lot's preview costs about 3 ms per new place
   (Mono, M1 Pro), the others under 0.7 ms.
-- A placed facility packs the snow around it (`GroomedSurfaceMap.SetArea`, "facility <id>") and clears the trees under
-  body and approach; removing it gives both back. Chimney smoke is ten puffs placed by the time alone.
+- A placed facility packs the snow around it (`GroomedSurfaceMap.SetArea`, "facility <id>") until it is removed; its trees
+  are cleared by the placement tool (Step 7.3, below). The inherited Base Lodge stands as a building from the start.
+  Chimney smoke is ten puffs placed by the time alone.
 - Cosmetic only: no colliders, nothing is read by checks or the simulation. The cars in the lot (108, always the same)
   stand for guests' cars until parking is simulated (Step 7.7).
+
+### Base lodge, building and walking paths (Step 7.3: `Core/Buildings/FacilityPaths.cs`, `DiningRoom.cs`, `FacilityObstacles.cs`)
+- The inherited resort starts with the **Base Lodge** (`StarterFacilities`): a lodge on the base pad's reserved lodge
+  place, entrance facing south onto the pad, already paid for. `FacilityPlan.PlaceStarter` adds it under its own name
+  (player lodges are still "Lodge 1", "Lodge 2"); `Remove` and `RemoveLast` never take it. The facility tool adds it
+  whenever the map (terrain and base pad) changes, so both scenes, the demo and the tests have it from the start.
+- Placing a facility **builds** it: `FacilitySpec.BuildDollars` is spent from the resort's funds (refused with
+  "needs $60,000, have $50,000" when short; the candidate is red), and the trees under its body and approach
+  (`FacilitySite.Clearing`, a turned strip named "Facility 3 site") and along its walking paths (3 m) are cleared.
+  Backspace demolishes the latest building, gives its ground back to the forest and refunds nothing; the Base Lodge stays.
+
+  | Facility | Build cost | Seats |
+  |---|---:|---:|
+  | Lodge | $150,000 | 96 |
+  | Ticket office | $15,000 | — |
+  | Rental shop | $35,000 | — |
+  | Restaurant | $60,000 | 64 |
+  | Parking lot | $20,000 | — |
+
+  Provisional; M8 balances them and adds the daily cost (design §4, restaurants kept simple).
+- **Walking paths** (`FacilityPaths.For`): from the approach's far end straight to the base pad's center when the
+  approach is within 100 m of the pad, and to every lift station (bottom or top) within 80 m, base first, then lifts by
+  id. `FacilityPlacementCheck` lists them for the candidate (`Report.Paths`, panel "Paths     Lift 4 top station 49 m")
+  and warns `no-path` when the base is known and none reaches it. The tool keeps every building's paths
+  (`FacilityPlacementTool.Paths`, recomputed when the plan or the lifts change) and draws them as packed-snow lines.
+  Paths are not yet edges of `ResortGraph`: guests start walking them with meals (7.4).
+- **Seats** (`DiningRoom`): a facility with seats has a dining room — the seat count, a seat point for each (rows over
+  the room 2 m inside the walls, the front row by the entrance) and who sits where. `Take(guest)` gives the first free
+  seat (or the one held), −1 when full; `Release(guest)` gives it back; taken plus free always equals the seats.
+  `DiningRoomSet.Sync(plan)` keeps one room per facility with seats, keeping guests in rooms that stay. Seats are the
+  restaurant's real limit (owner, 2026-12-27); the tool exposes `DiningRooms` for 7.4.
+- **Buildings stand in the way** (`FacilityObstacles`): the trail tool refuses a trail whose surface (half its width
+  either side) covers a building ("can't build: it runs into Base Lodge"; crossing an approach is allowed), and the lift
+  tool adds errors for a terminal on a building (`facility`) or a line within 8 m of one (`facility-line`).
+- Panel while placing: status ("building Restaurant — click to build"), kind, "Build     $60,000 · 64 seats · have
+  $1,000,000", ground, access, paths, issues; always: "Built     Base Lodge (starter), Restaurant 1 · 160 seats · 3
+  paths". Setup links the tool to the resort's funds.
+- Demo resort: Birch Run's last stretch moved about 12 m east so it reaches the starter lift's station clear of the
+  Base Lodge (650 m; construction $690,368 with the base ground of D75).
 
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
@@ -1198,7 +1238,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Guest inspector as IMGUI text beside the panel; the selected figure is not highlighted | Inspector in the game UI with a marker on the guest | M11 (management interface) |
 | Run and lift choices weigh difficulty, novelty, length, walks and waits, not needs | Choices by hunger, fatigue and spending intent | M7 (somewhere to eat and rest) |
 | Guest requests (ticket, rental, meal, rest) stay pending; nothing fulfils or charges them | Ticket window, rental shop and lodge that serve and charge once | M7 |
-| Facility footprints are only recorded: checked (7.2) but no cost, no grading, trees stay, no building or service; check limits are provisional | The base lodge with walking paths and seating (7.3), services (7.4–7.8), balanced limits and costs (M8) | M7 |
+| Facilities are built (7.3) with provisional costs, seats and limits; no grading, no daily cost, no service; walking paths are straight and not yet part of the guests' graph; demolishing refunds nothing | Meals with seats and paths (7.4), tickets, rentals, parking and staffing (7.5–7.8), balanced costs and daily costs (M8) | M7 |
 | Ticket $75, rental $40 and meal $20 as fixed prices guests plan with | Prices the player sets | M8 (pricing) |
 | Need rates and thresholds (D68) a starting set, timed from the clock's start | Tuned rates over an operating day | 6.8 (operating day), playtests |
 | Satisfaction points (D69) a starting set; every guest starts at 70 | Tuned weights; reputation from departing satisfaction | Playtests, M8–M9 (reputation) |
@@ -1284,6 +1324,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D73 | 2026-12-27 | Lift models to choose from (owner A11): two presets added, Express six (6 seats, 5.0 m/s, 6 s, 3,600/h) and Gondola (cabins of 8, 6.0 m/s, 10 s, 2,880/h); each preset has a carrier (chair or cabin) and a role (lower mountain, mid-mountain, base to summit) that advises and never refuses; cards with a picture of every model while the lift tool is on; chairs of detachable lifts and guests entering cabins are drawn at walking pace in the stations; the demo's Summit Express is a gondola | The owner set the roles and asked for a picture per model so the player can choose. The simulation stays one even line at one speed: a slower station would change spacing, capacity and every timing test, so slowing down (`LiftDisplayPace`) and walking onto the deck and into the cabin (`CabinBoarding`) only change where things are drawn, and meet the simulation at the load and unload points. Pictures are rendered in the game from the real models, so they cannot go out of date and no image files are stored. The cards are a canvas because IMGUI shows pictures washed out in linear color; it stays owned by the inspection panel until M11. Role as advice, not a rule, keeps the choice the player's. Cabin costs are placeholders like the others (terminals ×3, towers ×1.25) until M8 balances them |
 | D74 | 2026-12-27 | Facility placement check (Step 7.2): one Core check lists every reason a footprint cannot go somewhere — off the map, ground under it varying by more than 4 m, an approach steeper than 15 %, over another facility or its approach, an entrance opening into a facility or a lift terminal, on a lift terminal or within 8 m of its line, on a built trail, on protected land or corridors (the base pad excepted) or the starter lift's reserved station — with warnings above 2 m and 8 %, and for an entrance onto a trail; the tool draws errors red, lists them and refuses the click with the first | The step asks to reject obstructed entries; 7.1 left one entrance and an approach strip per facility for this. Listing every reason, as the lift check does, lets the owner see what to move instead of guessing. Ground is refused rather than graded because nothing grades yet; 4 m is about one storey under a 20–40 m building, and 15 % is a steep ramp for guests in ski boots. 8 m from a lift line is the same reach the lift check uses for lines. Trees do not refuse: building clears them, as trails and lifts do. The base pad is protected from trees and trails, not from the base buildings it was levelled for |
 | D75 | 2026-12-27 | Buildings for the five facilities (owner A12, outside the numbered steps), built in code from one kit like the lifts, shown as soon as a footprint is placed; the parking lot grows from 60 × 40 m to 180 × 80 m with 400 places, on level ground of its own below the base pad (generator v5); a lot placed there takes the reserved place exactly; cars are only for show until 7.7 | The owner asked for modeled buildings in the game's style, finer than placeholders, and for a very large lot at the foot of the mountain by the base lodge. One kit keeps them one family and lets later buildings be added cheaply; a color per kind keeps them apart from afar. The lot could not go on the pad: a larger pad moved its center, which guests walk to and lifts are measured from, and ran into the demo's lifts, so the pad stays and the lot gets ground beside it, a clearing and not protected land, so runs and lifts can still end there. The whole base stands 3.5 m lower on the default seed, because level ground this wide takes the height at its middle. Seats, costs and use of the buildings stay with 7.3–7.7 |
+| D76 | 2026-12-27 | Base lodge and building (Step 7.3): the inherited resort starts with the Base Lodge on the pad's reserved lodge place, free and never removed; placing a facility builds it — it spends a provisional build cost, clears the trees under it and along its walking paths, and later trails and lifts may not run into it; walking paths go straight from the approach to the base (within 100 m of the pad) and to lift stations within 80 m; lodges and restaurants have dining rooms whose seats are taken and given back one guest each; demolishing refunds nothing | The design starts the player with "a small lodge … already paid for", and the owner said the base lodge is the largest building and holds ticket window, rental desk and a restaurant whose real limit is seats. Building on placement, as trails and lifts do, keeps one way of spending; a cost that cannot be undone by Backspace keeps placement a decision. Paths reach only what is close because guests walk short distances (D66); straight lines are enough until guests walk them (7.4). Making buildings obstacles for trails and lifts is the other half of 7.2. (D75 is left to the building models, owner A12, in progress in another session) |
 
 ## Package dependencies
 

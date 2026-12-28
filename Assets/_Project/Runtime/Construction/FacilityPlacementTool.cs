@@ -1,10 +1,12 @@
 using System.Globalization;
 using System.Text;
 using ChairliftCo.Core.Buildings;
+using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Viewing;
 using ChairliftCo.Runtime.Inspection;
+using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Terrain;
 using ChairliftCo.Runtime.Vegetation;
 using UnityEngine;
@@ -36,13 +38,23 @@ namespace ChairliftCo.Runtime.Construction
         [SerializeField] Material markerMaterial;
         [SerializeField, Min(0f)] float clickSlopPixels = 6f;
 
-        public const string HintLine = "          click place · [C] facility · [ ] turn 15° · Backspace remove last · Esc or B exit";
+        public const string HintLine = "          click build · [C] facility · [ ] turn 15° · Backspace demolish last · Esc or B exit";
+
+        [Tooltip("The resort's cash; building spends from it (optional: the tool keeps its own otherwise).")]
+        [SerializeField] ResortFunds funds;
+        Funds _ownFunds;
+        Funds _fundsOverride;
+        readonly FacilityPlan _plan = new FacilityPlan();
+        readonly DiningRoomSet _dining = new DiningRoomSet();
+        System.Collections.Generic.List<FacilityPath> _paths = new System.Collections.Generic.List<FacilityPath>();
+        (int plan, int lifts, TerrainQuery query) _pathsKey = (-1, -1, null);
 
         readonly HoverTracker _hover = new HoverTracker();
         ClickTracker _click;
         bool _pickingWasEnabled;
         TerrainQuery _query;
         TerrainQuery _planQuery;
+        MapRect? _planPad;
         ForestView _forest;
         FacilityFootprintView _view;
         FacilityModels _models;
@@ -57,14 +69,69 @@ namespace ChairliftCo.Runtime.Construction
         public TerrainInspectionPanel Panel { get => panel; set => panel = value; }
         public TerrainPickingMode Picking { get => picking; set => picking = value; }
         public Material MarkerMaterial { get => markerMaterial; set => markerMaterial = value; }
+        public ResortFunds FundsSource { get => funds; set => funds = value; }
+
+        /// <summary>The cash building spends: a value set here (tests), else the linked <see cref="ResortFunds"/>, else the tool's own.</summary>
+        public Funds Funds
+        {
+            get => _fundsOverride ?? (funds != null ? funds.Funds : _ownFunds ??= new Funds());
+            set => _fundsOverride = value;
+        }
 
         public bool IsActive { get; private set; }
 
         /// <summary>The facility and facing the next click places; kept between placements and activations.</summary>
         public FacilityDraft Draft { get; } = new FacilityDraft();
 
-        /// <summary>The footprints placed so far.</summary>
-        public FacilityPlan Plan { get; } = new FacilityPlan();
+        /// <summary>The built facilities: the starter lodge (when the map has a base) and what was built since (Step 7.3).</summary>
+        public FacilityPlan Plan
+        {
+            get
+            {
+                SyncTerrain();
+                return _plan;
+            }
+        }
+
+        /// <summary>The seats of every built dining room (Step 7.3), kept in step with <see cref="Plan"/>.</summary>
+        public DiningRoomSet DiningRooms
+        {
+            get
+            {
+                _dining.Sync(Plan);
+                return _dining;
+            }
+        }
+
+        /// <summary>The walking paths of every built facility (Step 7.3): to the base and to nearby lift stations.</summary>
+        public System.Collections.Generic.IReadOnlyList<FacilityPath> Paths
+        {
+            get
+            {
+                var plan = Plan;
+                var lifts = LiftNetwork;
+                var key = (plan.Version, lifts?.Count ?? 0, _query);
+                if (!key.Equals(_pathsKey))
+                {
+                    _paths = new System.Collections.Generic.List<FacilityPath>();
+                    var pad = _forest != null && _forest.StarterSites != null ? _forest.StarterSites.Base.Pad : (MapRect?)null;
+                    foreach (var site in plan.Sites) _paths.AddRange(FacilityPaths.For(site.Footprint, pad, lifts, _settings));
+                    _pathsKey = key;
+                }
+
+                return _paths;
+            }
+        }
+
+        /// <summary>The walking paths of one built facility.</summary>
+        public System.Collections.Generic.List<FacilityPath> PathsOf(FacilitySite site)
+        {
+            var pad = _forest != null && _forest.StarterSites != null ? _forest.StarterSites.Base.Pad : (MapRect?)null;
+            return FacilityPaths.For(site.Footprint, pad, LiftNetwork, _settings);
+        }
+
+        /// <summary>Whether the cash covers the draft's build cost.</summary>
+        public bool DraftAffordable => Funds.CanAfford(Draft.Spec.BuildDollars);
 
         /// <summary>What the last placement attempt said ("Placed Lodge 1 facing S", or why not); null before any.</summary>
         public string LastMessage { get; private set; }
@@ -82,6 +149,9 @@ namespace ChairliftCo.Runtime.Construction
 
         /// <summary>Whether the candidate may be placed: checked with no errors (Step 7.2).</summary>
         public bool CandidateFits => Report is FacilityPlacementReport r && !r.HasErrors;
+
+        /// <summary>Whether a click would build the candidate: it fits and the cash covers it (Step 7.3).</summary>
+        public bool CandidateBuildable => CandidateFits && DraftAffordable;
 
         public FacilityPlacementSettings Settings => _settings;
 
@@ -127,7 +197,7 @@ namespace ChairliftCo.Runtime.Construction
                 _forest != null ? _forest.Exclusions : null, _forest != null ? _forest.StarterSites : null, _settings);
         }
 
-        ChairliftCo.Core.Lifts.LiftNetwork LiftNetwork
+        internal ChairliftCo.Core.Lifts.LiftNetwork LiftNetwork
         {
             get
             {
@@ -227,11 +297,7 @@ namespace ChairliftCo.Runtime.Construction
                 return;
             }
 
-            if (frame.Undo)
-            {
-                var removed = Plan.RemoveLast();
-                LastMessage = removed != null ? "Removed " + removed.Name : "Nothing to remove";
-            }
+            if (frame.Undo) DemolishLast();
 
             if (frame.WidthStep != 0) Rotate(frame.WidthStep);
 
@@ -259,26 +325,68 @@ namespace ChairliftCo.Runtime.Construction
                 return null;
             }
 
-            var site = Plan.Place(footprint);
-            LastMessage = string.Format(CultureInfo.InvariantCulture, "Placed {0} facing {1} ({2:0}°)", site.Name, footprint.FacingCompass, footprint.FacingDegrees);
+            long cost = footprint.Spec.BuildDollars;
+            if (!Funds.TrySpend(cost, "Facility: " + footprint.Spec.Name))
+            {
+                LastMessage = footprint.Spec.Name + " can't be built: needs " + Funds.Format(cost) + ", have " + Funds.Format(Funds.Balance);
+                return null;
+            }
+
+            var site = _plan.Place(footprint);
+            int cleared = 0;
+            if (_forest != null)
+            {
+                cleared += _forest.ClearTrees(site.Clearing);
+                foreach (var path in PathsOf(site)) cleared += _forest.ClearTrees(FacilityPaths.Clearing(site, path)); // walking paths through the trees
+            }
+            LastMessage = string.Format(CultureInfo.InvariantCulture, "Built {0} facing {1} ({2:0}°) for {3}{4}", site.Name, footprint.FacingCompass, footprint.FacingDegrees,
+                Funds.Format(cost), cleared > 0 ? string.Format(CultureInfo.InvariantCulture, ", {0} tree{1} cleared", cleared, cleared == 1 ? "" : "s") : "");
             return site;
+        }
+
+        /// <summary>Demolishes the latest facility built (no refund) and gives its ground back to the forest; the starter lodge stays.</summary>
+        public FacilitySite DemolishLast()
+        {
+            var plan = Plan;
+            var removed = plan.RemoveLast();
+            if (removed != null)
+            {
+                _forest?.RemoveClearing(removed.Clearing.Name);
+                LastMessage = "Demolished " + removed.Name + " (no refund)";
+            }
+            else
+            {
+                LastMessage = plan.Count > 0 ? plan.Sites[0].Name + " came with the resort and stays" : "Nothing to demolish";
+            }
+
+            return removed;
         }
 
         void SyncTerrain()
         {
             var query = terrain != null ? terrain.Query : null;
-            if (ReferenceEquals(query, _query)) return;
-            _click.Cancel();
-            _query = query;
-            _forest = terrain != null ? terrain.GetComponent<ForestView>() : null;
-            _hover.Invalidate();
-            if (query != null && _planQuery != null && !ReferenceEquals(query, _planQuery))
+            if (!ReferenceEquals(query, _query))
             {
-                // A rebuilt terrain: footprints placed on the old ground are gone.
-                while (Plan.RemoveLast() != null) { }
+                _click.Cancel();
+                _query = query;
+                _forest = terrain != null ? terrain.GetComponent<ForestView>() : null;
+                _hover.Invalidate();
             }
 
-            if (query != null) _planQuery = query;
+            // Keyed on the terrain and the base pad (the forest may plan its starter sites after the terrain changes).
+            var pad = _forest != null && _forest.StarterSites != null ? _forest.StarterSites.Base.Pad : (MapRect?)null;
+            if (query != null && (!ReferenceEquals(query, _planQuery) || !Equals(pad, _planPad)))
+            {
+                // A new map: what was built on the old ground is gone; the inherited lodge stands on the new base pad.
+                if (_forest != null)
+                    foreach (var site in _plan.Sites)
+                        if (!site.Starter)
+                            _forest.RemoveClearing(site.Clearing.Name);
+                _plan.Clear();
+                if (_forest != null && _forest.StarterSites != null) StarterFacilities.AddTo(_plan, _forest.StarterSites);
+                _planQuery = query;
+                _planPad = pad;
+            }
         }
 
         /// <summary>Draws the buildings on the placed footprints and, while active, the outlines and the candidate.</summary>
@@ -287,7 +395,7 @@ namespace ChairliftCo.Runtime.Construction
             if (!enabled || !gameObject.activeInHierarchy) return;
             var query = terrain != null ? terrain.Query : null;
             if (!IsActive && Plan.Count == 0 && _view == null) return;
-            if (query != null && _planQuery != null && !ReferenceEquals(query, _planQuery) && !IsActive) SyncTerrain();
+            if (!IsActive) SyncTerrain();
             if (_view == null)
             {
                 var material = MaterialResolved;
@@ -297,12 +405,13 @@ namespace ChairliftCo.Runtime.Construction
 
             var camera = ActiveCamera;
             _view.ShowPlaced(IsActive ? Plan.Sites : null, query, camera); // finished buildings need no outline
+            _view.ShowPaths(Paths, query, camera);
             var candidate = Candidate;
-            _view.ShowCandidate(candidate, CandidateFits, candidate.HasValue ? Access : null, query, camera);
+            _view.ShowCandidate(candidate, CandidateBuildable, candidate.HasValue ? Access : null, query, camera);
             if (query == null || BuildingMaterial == null) return;
-            _models ??= new FacilityModels(transform, BuildingMaterial, terrain, terrain.GetComponent<ForestView>());
+            _models ??= new FacilityModels(transform, BuildingMaterial, terrain);
             _models.ShowPlaced(Plan.Sites, query);
-            _models.ShowCandidate(candidate, CandidateFits, query);
+            _models.ShowCandidate(candidate, CandidateBuildable, query);
             _models.Animate(Time.timeAsDouble);
         }
 
@@ -362,10 +471,12 @@ namespace ChairliftCo.Runtime.Construction
         public string StatusLine()
         {
             if (!IsActive)
-                return Plan.Count == 0 ? "Facility  mode off  [B]" : string.Format(CultureInfo.InvariantCulture, "Facility  mode off  [B] · {0} footprint{1} placed", Plan.Count, Plan.Count == 1 ? "" : "s");
+                return Plan.Count == 0 ? "Facility  mode off  [B]" : string.Format(CultureInfo.InvariantCulture, "Facility  mode off  [B] · {0} building{1}", Plan.Count, Plan.Count == 1 ? "" : "s");
             string state = Candidate is FacilityFootprint f
-                ? CandidateFits ? "placing " + f.Spec.Name + " — click to place" : f.Spec.Name + " can't go here — " + Report.FirstError
-                : "point at the terrain to place a " + Draft.Spec.Name.ToLowerInvariant();
+                ? !CandidateFits ? f.Spec.Name + " can't go here — " + Report.FirstError
+                : !DraftAffordable ? f.Spec.Name + " needs " + Funds.Format(f.Spec.BuildDollars) + ", have " + Funds.Format(Funds.Balance)
+                : "building " + f.Spec.Name + " — click to build"
+                : "point at the terrain to build a " + Draft.Spec.Name.ToLowerInvariant();
             return "Facility  " + state + (LastMessage != null ? " · " + LastMessage : "");
         }
 
@@ -377,6 +488,21 @@ namespace ChairliftCo.Runtime.Construction
             double facing = Candidate?.FacingDegrees ?? Draft.FacingDegrees;
             return string.Format(CultureInfo.InvariantCulture, "Kind      {0} {1:0} × {2:0} m · entrance {3:0} m · {4} · facing {5} ({6:0}°)",
                 s.Name, s.WidthMeters, s.DepthMeters, s.EntranceWidthMeters, s.Services, FacilityFootprint.Compass(facing), facing);
+        }
+
+        /// <summary>"Build     $60,000 · 64 seats · have $1,000,000"; empty while inactive.</summary>
+        public string CostLine()
+        {
+            if (!IsActive) return "";
+            var s = Draft.Spec;
+            return "Build     " + Funds.Format(s.BuildDollars) + (s.HasDiningRoom ? " · " + s.Seats + " seats" : "") + " · have " + Funds.Format(Funds.Balance);
+        }
+
+        /// <summary>"Paths     Base 23 m · Lift 1 bottom station 41 m" for the candidate; empty without one.</summary>
+        public string PathsLine()
+        {
+            var r = IsActive ? Report : null;
+            return r != null && r.Paths.Count > 0 ? "Paths     " + FacilityPaths.Describe(r.Paths) : "";
         }
 
         /// <summary>"Access    entrance … · Base 140 m away, …"; empty without a candidate.</summary>
@@ -414,13 +540,14 @@ namespace ChairliftCo.Runtime.Construction
             return lines;
         }
 
-        /// <summary>"Placed    Lodge 1, Restaurant 1 (2 footprints; checks and buildings come later)"; empty when none.</summary>
+        /// <summary>"Built     Base Lodge (starter), Restaurant 1 · 160 seats · 3 paths"; empty when none.</summary>
         public string PlacedLine()
         {
-            if (Plan.Count == 0) return "";
-            var sb = new StringBuilder("Placed    ");
+            var plan = Plan;
+            if (plan.Count == 0) return "";
+            var sb = new StringBuilder("Built     ");
             int shown = 0;
-            foreach (var site in Plan.Sites)
+            foreach (var site in plan.Sites)
             {
                 if (shown == 6)
                 {
@@ -430,9 +557,13 @@ namespace ChairliftCo.Runtime.Construction
 
                 if (shown++ > 0) sb.Append(", ");
                 sb.Append(site.Name);
+                if (site.Starter) sb.Append(" (starter)");
             }
 
-            sb.AppendFormat(CultureInfo.InvariantCulture, " ({0} {1})", Plan.Count, Plan.Count == 1 ? "facility" : "facilities");
+            int seats = DiningRooms.Seats;
+            if (seats > 0) sb.Append(" · ").Append(seats).Append(" seats");
+            int paths = Paths.Count;
+            sb.Append(" · ").Append(paths).Append(paths == 1 ? " path" : " paths");
             return sb.ToString();
         }
     }

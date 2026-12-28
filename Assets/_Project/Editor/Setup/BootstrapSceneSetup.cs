@@ -611,7 +611,7 @@ namespace ChairliftCo.Editor.Setup
 
         /// <summary>
         /// Adds the facility placement tool (Step 7.1) to the terrain object and links it to the terrain, camera, inspection
-        /// panel, picking mode and marker material; links the panel back.
+        /// panel, picking mode, marker material and (Step 7.3) the resort's funds; links the panel back.
         /// </summary>
         static void EnsureFacilityTool(Scene scene, BootstrapSetupResult result)
         {
@@ -628,6 +628,8 @@ namespace ChairliftCo.Editor.Setup
             linked |= LinkIfEmpty(serialized, "picking", terrainObject.GetComponent<TerrainPickingMode>());
             if (serialized.FindProperty("markerMaterial").objectReferenceValue == null)
                 linked |= LinkIfEmpty(serialized, "markerMaterial", EnsurePickMarkerMaterial(result));
+            var simulationRoot = EnsureObject(scene, SimulationRootId, SimulationRootName, result, out _);
+            linked |= LinkIfEmpty(serialized, "funds", simulationRoot.GetComponent<ResortFunds>()); // Step 7.3: building spends the resort's cash
             if (linked) serialized.ApplyModifiedPropertiesWithoutUndo();
 
             var panel = terrainObject.GetComponent<TerrainInspectionPanel>();

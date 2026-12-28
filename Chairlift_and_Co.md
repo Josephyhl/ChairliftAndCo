@@ -12,7 +12,7 @@ Single-player ski resort management simulation · Desktop · English
 
 The player runs a struggling ski area. From a rotating overhead camera, they can see chairs moving uphill, skiers carving turns through the trees and a lunch queue spilling out of the lodge. Every visible guest has a destination. Every sale has a customer. Every operating decision leaves a trace in the daily report.
 
-A successful first session should tell a story. On Saturday morning the double chair looks crowded. An upgrade seems obvious. At noon the player follows a family and discovers they spent longer waiting for lunch than riding the lift. On Sunday the player opens a second serving counter. With the same ticket price and attendance, more meals are sold, fewer visitors leave hungry and the extra shift pays for itself. The player can verify all three effects.
+A successful first session should tell a story. On Saturday morning the double chair looks crowded. An upgrade seems obvious. At noon the player follows a family and discovers they spent longer waiting for lunch than riding the lift. On Sunday the player builds a second restaurant and prepares more food. With the same ticket price and attendance, more meals are sold, fewer visitors leave hungry and the new restaurant's daily cost pays for itself. The player can verify all three effects.
 
 ### Design commitments
 
@@ -43,9 +43,9 @@ Use a separate sandbox with unlimited construction for testing. All prices, hour
 
 | Time | Player decisions | Feedback |
 |---|---|---|
-| Before opening | Set admission, schedule counters, inspect routes and commit maintenance | Forecast demand, wages, projected cash and blocked connections |
+| Before opening | Set admission, set each restaurant's food for the day, schedule counters, inspect routes and commit maintenance | Forecast demand, wages, projected cash and blocked connections |
 | 09:00–11:30 | Open lifts, watch queues, inspect guest choices | Arrivals, admissions, chair occupancy and wait times |
-| 11:30–14:00 | Respond to the lunch rush and adjust staffing | Orders, abandoned queues, seats and meal margin |
+| 11:30–14:00 | Watch the lunch rush: full dining rooms, queues and guests moving on to another restaurant | Meals sold, seats in use, queues, food left and meal margin |
 | 14:00–16:00 | Monitor fatigue, close underused capacity and protect return routes | Departures, last rides and unresolved guests |
 | After close | Settle the day, repair equipment and plan tomorrow | Profit, cash bridge, complaints and comparisons |
 
@@ -111,12 +111,13 @@ Keep queue, riding, skiing, walking, service and departed states mutually exclus
 |---|---|---|
 | Parking | Spaces, arrivals and turnover | Expand lot, adjust fee |
 | Ticket window | Staff and transaction time | Open another window, change next day's price |
-| Lodge kitchen | Staff, inventory, meals per hour | Schedule a shift, order food, change menu price |
-| Dining room | Seats and table turnover | Add seating or offer takeaway |
+| Restaurant (in the lodge or standalone) | Seats, set by its size, and the food prepared for the day | Set the day's food; build another restaurant |
 | Rental shop | Available sets and return time | Buy equipment or expand staffing |
 | Lift | Dispatch, seats and downtime | Hours, maintenance and upgrades |
 
-The starter lodge combines several services. Implement service points independently so a combined lodge and a later standalone restaurant use the same queue and sales logic.
+The base lodge is the largest building and combines the ticket window, the rental desk and a restaurant. Implement service points independently so a combined lodge and a later standalone restaurant use the same queue and sales logic.
+
+**Restaurants (owner, 2026-12-27).** Keep them simple. A restaurant has a build cost, a fixed daily operating cost (staff and energy included) and a number of seats set by its size. Each day the owner sets how many meals to prepare. Ingredients are bought for that many meals, and whatever is left at closing is wasted. A meal sells for $20 and its ingredients cost $7; the price is fixed for now. With too few guests, the daily cost and the unsold food make a loss. With about the right number, the restaurant makes a profit. With more guests than seats or food, guests go unserved and leave bad reviews. When a dining room is full, a hungry guest usually goes to another restaurant they can reach, and only queues for a seat if there is none. A guest who waits too long, or finds the food sold out, leaves hungry and complains. Seats are the real limit. The only way to add capacity is to build another restaurant; there are no extra counters or shifts.
 
 ### Attendance and pricing
 
@@ -166,7 +167,7 @@ Operating profit equals recognized sales less ingredient use, wages, utilities, 
 
 Assume inventory is replenished for exactly $840, all current bills are paid, and no loans or construction occur. Cash receipts are $17,100 and cash costs are $10,540. Opening cash of $50,000 closes at **$56,560**. The $100 difference between profit and cash growth is $600 of deferred revenue released less $500 of depreciation.
 
-**Lunch experiment.** With $20 meals, $7 variable food cost and a $156 extra shift, 12 extra meals cover the shift. The 13th adds $13 of contribution after shift cost. Run the same seed with and without that shift. If seats prevent extra orders, the report should identify seating as the bottleneck.
+**Lunch experiment.** Run the same seed with one restaurant and three food settings: too little (it sells out and hungry guests complain), about right, and too much (food is wasted). With $20 meals, $7 of ingredients and a fixed daily cost, profit should be highest at the middle setting. Then, on a crowded day, build a second restaurant. If the first dining room was full, more meals are sold, fewer guests leave hungry and the report names seats or food as the limit.
 
 **Failure and recovery.** Reject unaffordable discretionary construction before changing the world. Mandatory payments can trigger a cash shortfall. Show the amount due, available credit and remedies. Allow one planning period to obtain financing or sell eligible assets. End the scenario only if required payments still cannot be met. Avoid automatic borrowing.
 
@@ -350,7 +351,7 @@ M0–M8 totals 76 steps and 63–111 hours. Treat all estimates as initial plann
 - [ ] **7.1** Place footprints — preview rotation and access.
 - [ ] **7.2** Validate grounding and overlap — reject obstructed entries.
 - [ ] **7.3** Create the base lodge — connect walking paths and seating.
-- [ ] **7.4** Serve meals — verify inventory use and order counts.
+- [ ] **7.4** Serve meals — verify food prepared, sold and wasted, seat use, and guests leaving a full dining room for another restaurant.
 - [ ] **7.5** Process ticket requests — issue one admission record per paid visit fixture.
 - [ ] **7.6** Rent equipment — conserve available, rented and returned sets.
 - [ ] **7.7** Handle parking — record arrivals rejected by a full lot.
@@ -541,7 +542,7 @@ Use the same seed for three comparison runs. Hold all other controls fixed and r
 | Experiment | Hypothesis | Evidence that would change the design |
 |---|---|---|
 | Increase admission from $75 to $90 | Fewer day visitors, potentially shorter queues | Attendance never changes or the ledger charges existing passholders |
-| Open a second lunch counter | More sales if the kitchen is the limiting resource | Seating or inventory remains binding and the UI cannot explain why |
+| Build a second restaurant | More meals sold if the first dining room was full | Guests still leave hungry and the UI cannot say whether seats or food ran out |
 | Add lift capacity | More runs per visitor until another bottleneck appears | Ticket receipts increase merely because the same guests ride more often |
 
 Keep a feature only if it helps the player understand a decision, act on it or enjoy watching the consequences. The first playable build succeeds when the owner can explain why yesterday lost money and test a different plan today.

@@ -5,27 +5,42 @@ using ChairliftCo.Core.Terrain;
 
 namespace ChairliftCo.Core.Buildings
 {
-    /// <summary>A placed facility footprint (Step 7.1): a stable id, a name ("Restaurant 2") and where it stands.</summary>
+    /// <summary>
+    /// A built facility (Step 7.1 placed, 7.3 built): a stable id, a name ("Restaurant 2"), where it stands, and whether
+    /// it came with the inherited resort (the starter lodge: already paid for, never removed).
+    /// </summary>
     public sealed class FacilitySite
     {
-        public FacilitySite(int id, string name, FacilityFootprint footprint)
+        public FacilitySite(int id, string name, FacilityFootprint footprint, bool starter = false)
         {
             if (id <= 0) throw new ArgumentOutOfRangeException(nameof(id), "Ids start at 1.");
             Id = id;
             Name = name ?? throw new ArgumentNullException(nameof(name));
             Footprint = footprint;
+            Starter = starter;
         }
 
         public int Id { get; }
         public string Name { get; }
         public FacilityFootprint Footprint { get; }
         public FacilityKind Kind => Footprint.Kind;
+        public FacilitySpec Spec => Footprint.Spec;
+
+        /// <summary>Inherited with the resort: free and kept.</summary>
+        public bool Starter { get; }
+
+        /// <summary>The tree clearing of facility <paramref name="id"/>: "Facility 3 site".</summary>
+        public static string ClearingName(int id) => "Facility " + id + " site";
+
+        /// <summary>The ground cleared for it: the body and its approach, as one turned strip.</summary>
+        public ExclusionZone Clearing => ExclusionZone.Corridor(ClearingName(Id),
+            ExclusionKind.Clearing, Footprint.Body.BackCenter, Footprint.ApproachPoint, Footprint.Spec.WidthMeters, 0.0);
     }
 
     /// <summary>
-    /// The facility footprints placed so far (Step 7.1), in placing order. Ids are never reused; names count each kind
-    /// ("Lodge 1", "Lodge 2") and are not reused either. Placing only records the footprint: checks of ground, overlap
-    /// and entrances come with Step 7.2, buildings and services with 7.3 onwards.
+    /// The facilities so far (Step 7.1), in placing order. Ids are never reused; names count each kind ("Lodge 1",
+    /// "Lodge 2") and are not reused either. Since Step 7.3 a site is a built facility; the starter lodge, if any, comes
+    /// first under its own name and is never removed.
     /// </summary>
     public sealed class FacilityPlan
     {
@@ -49,6 +64,36 @@ namespace ChairliftCo.Core.Buildings
             return site;
         }
 
+        /// <summary>Adds an inherited facility under <paramref name="name"/> (Step 7.3): not counted in the kind's names, never removed.</summary>
+        public FacilitySite PlaceStarter(FacilityFootprint footprint, string name)
+        {
+            if (footprint.Spec == null) throw new ArgumentException("The footprint has no facility.", nameof(footprint));
+            if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A starter facility needs a name.", nameof(name));
+            var site = new FacilitySite(_nextId++, name, footprint, starter: true);
+            _sites.Add(site);
+            Version++;
+            return site;
+        }
+
+        /// <summary>Removes every facility, starter ones included (a new map).</summary>
+        public void Clear()
+        {
+            if (_sites.Count == 0) return;
+            _sites.Clear();
+            Version++;
+        }
+
+        /// <summary>The facilities with a dining room, in placing order.</summary>
+        public IEnumerable<FacilitySite> DiningRooms
+        {
+            get
+            {
+                foreach (var s in _sites)
+                    if (s.Spec.HasDiningRoom)
+                        yield return s;
+            }
+        }
+
         public FacilitySite Find(int id)
         {
             foreach (var s in _sites)
@@ -66,11 +111,13 @@ namespace ChairliftCo.Core.Buildings
             return null;
         }
 
+        /// <summary>Removes the facility with this id; false if there is none or it is a starter facility.</summary>
         public bool Remove(int id)
         {
             for (int i = 0; i < _sites.Count; i++)
             {
                 if (_sites[i].Id != id) continue;
+                if (_sites[i].Starter) return false;
                 _sites.RemoveAt(i);
                 Version++;
                 return true;
@@ -79,10 +126,10 @@ namespace ChairliftCo.Core.Buildings
             return false;
         }
 
-        /// <summary>Removes the latest placed footprint and returns it; null when there is none.</summary>
+        /// <summary>Removes the latest placed facility and returns it; null when there is none or only starter ones are left.</summary>
         public FacilitySite RemoveLast()
         {
-            if (_sites.Count == 0) return null;
+            if (_sites.Count == 0 || _sites[_sites.Count - 1].Starter) return null;
             var last = _sites[_sites.Count - 1];
             _sites.RemoveAt(_sites.Count - 1);
             Version++;

@@ -3,7 +3,6 @@ using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Runtime.Terrain;
-using ChairliftCo.Runtime.Vegetation;
 using UnityEngine;
 
 namespace ChairliftCo.Runtime.Construction
@@ -11,8 +10,9 @@ namespace ChairliftCo.Runtime.Construction
     /// <summary>
     /// Shows a building on every placed facility footprint, and the one under the pointer while placing (D75, owner A12).
     /// Buildings of a kind share their meshes (<see cref="FacilityMeshes"/>); where the ground is uneven, a parking lot and
-    /// what stands around a building get a copy of their own laid on it. A placed facility packs the snow around it and clears the trees it stands on; both come back when it is
-    /// removed. Only for show: no colliders, and nothing here is read by placement checks or the simulation.
+    /// what stands around a building get a copy of their own laid on it. A placed facility packs the snow around it until it
+    /// is removed; the trees are the placement tool's business (Step 7.3). Only for show: no colliders, and nothing here is
+    /// read by placement checks or the simulation.
     /// </summary>
     public sealed class FacilityModels
     {
@@ -22,7 +22,7 @@ namespace ChairliftCo.Runtime.Construction
         /// <summary>How far a building may stand sunk into rising ground behind it before it is lifted onto a higher foot.</summary>
         public const double SunkMeters = 0.6;
 
-        const double PackedMarginMeters = 5.0, PackedCornerMeters = 8.0, ClearMarginMeters = 2.5;
+        const double PackedMarginMeters = 5.0, PackedCornerMeters = 8.0;
 
         /// <summary>Colors a building under the pointer is multiplied with: a touch brighter, or red where it cannot stand.</summary>
         static readonly Color PreviewTint = new Color(1.12f, 1.14f, 1.18f, 1f), ErrorTint = new Color(2.1f, 0.42f, 0.36f, 1f);
@@ -46,7 +46,6 @@ namespace ChairliftCo.Runtime.Construction
         readonly Transform _parent;
         readonly Material _material;
         readonly TerrainView _terrain;
-        readonly ForestView _forest;
         readonly MaterialPropertyBlock _properties = new MaterialPropertyBlock();
         readonly Dictionary<FacilityKind, FacilityMeshes.Parts> _meshes = new Dictionary<FacilityKind, FacilityMeshes.Parts>();
         /// <summary>The points of meshes that are laid on the ground, as built, and room to move them in.</summary>
@@ -57,11 +56,10 @@ namespace ChairliftCo.Runtime.Construction
         Building _candidate;
         Color _candidateTint;
 
-        public FacilityModels(Transform parent, Material material, TerrainView terrain, ForestView forest)
+        public FacilityModels(Transform parent, Material material, TerrainView terrain)
         {
             _material = material;
             _terrain = terrain;
-            _forest = forest;
             Root = new GameObject("Facilities") { hideFlags = HideFlags.DontSave };
             Root.transform.SetParent(parent, false);
             _parent = Root.transform;
@@ -84,7 +82,7 @@ namespace ChairliftCo.Runtime.Construction
         /// <summary>The building under the pointer; null while there is none.</summary>
         public GameObject Candidate => _candidate != null && _candidate.Root.activeSelf ? _candidate.Root : null;
 
-        /// <summary>The name under which a facility packs its snow and clears its trees.</summary>
+        /// <summary>The name under which a facility packs its snow.</summary>
         public static string ZoneName(FacilitySite site) => "facility " + site.Id;
 
         /// <summary>
@@ -110,7 +108,6 @@ namespace ChairliftCo.Runtime.Construction
                 if (stands) continue;
                 string zone = "facility " + _placed[i].Id;
                 _terrain.Groomed?.Remove(zone);
-                if (_forest != null) _forest.RemoveClearing(zone);
                 Release(_placed[i]);
                 _placed.RemoveAt(i);
             }
@@ -390,7 +387,7 @@ namespace ChairliftCo.Runtime.Construction
             filter.sharedMesh = own;
         }
 
-        /// <summary>Packs the snow around a placed facility and clears the trees it stands on.</summary>
+        /// <summary>Packs the snow around a placed facility.</summary>
         void Prepare(FacilitySite site)
         {
             var f = site.Footprint;
@@ -398,19 +395,6 @@ namespace ChairliftCo.Runtime.Construction
             // The packed area runs from behind the building to the end of its approach.
             _terrain.Groomed?.SetArea(ZoneName(site), f.Body.At(reach / 2.0, 0.0), f.FacingEast, f.FacingNorth,
                 deep + reach + 2.0 * PackedMarginMeters, wide + 2.0 * PackedMarginMeters, PackedCornerMeters);
-            if (_forest == null) return;
-            foreach (var zone in _forest.Clearings)
-                if (zone.Name == ZoneName(site)) return; // cleared before; the building was only shown again
-
-            // A corridor along the longer side whose round ends still cover the corners.
-            bool across = wide >= deep;
-            double half = (across ? deep : wide) / 2.0 + ClearMarginMeters, along = (across ? wide : deep) / 2.0;
-            double corner = (across ? deep : wide) / 2.0;
-            double end = System.Math.Max(0.1, along - System.Math.Sqrt(half * half - corner * corner) + 1.0);
-            _forest.ClearTrees(across
-                ? ExclusionZone.Corridor(ZoneName(site), ExclusionKind.Clearing, f.Body.At(0.0, -end), f.Body.At(0.0, end), 2.0 * half, 0.0)
-                : ExclusionZone.Corridor(ZoneName(site), ExclusionKind.Clearing, f.Body.At(-end, 0.0), f.Body.At(end, 0.0), 2.0 * half, 0.0));
-            _forest.ClearTrees(ExclusionZone.Corridor(ZoneName(site), ExclusionKind.Clearing, f.Entrance, f.ApproachPoint, f.Spec.EntranceWidthMeters + 2.0 * FacilityFootprint.ApproachSideMeters, 0.0));
         }
 
         static bool Same(FacilityFootprint a, FacilityFootprint b) => a.Spec == b.Spec && a.Center.Equals(b.Center) && a.FacingDegrees == b.FacingDegrees;

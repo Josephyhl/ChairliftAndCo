@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
@@ -498,6 +499,9 @@ namespace ChairliftCo.Runtime.Construction
             if (metrics.VerticalDropMeters <= 0.0) return "it ends higher than it starts — draw it downhill";
             var site = TrailSiteCheck.Check(path.Points, _forest != null ? _forest.Exclusions : null);
             if (site.Blocker != null) return "it " + site.Blocker;
+            var facilities = GetComponent<FacilityPlacementTool>();
+            string building = FacilityObstacles.TrailBlocker(path.Points, Draft.WidthMeters, facilities != null ? facilities.Plan : null);
+            if (building != null) return "it " + building; // Step 7.3: buildings stand in the way
             var from = DraftEnd(true);
             var to = DraftEnd(false);
             if (from.HasValue && to.HasValue && from.Value.Kind == TrailEndKind.Lift && !from.Value.IsUpperStation

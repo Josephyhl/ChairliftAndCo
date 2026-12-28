@@ -140,7 +140,7 @@ namespace ChairliftCo.Core.Demo
             new DemoTrail("Birch Run", DifficultyLevel.Blue, 24, DemoEnd.Lift("Starter Double"), DemoEnd.Lift("Starter Double"), Points(
                 1226, 992, 1225.6, 963.5, 1224, 939.4, 1215.7, 912.3, 1192, 887.7, 1172, 859.8, 1152, 831.9, 1132, 804,
                 1122, 784, 1112, 764, 1112, 740, 1125.3, 713.3, 1138.7, 686.7, 1152, 660, 1167, 633, 1184, 616, 1196, 592,
-                1208, 568, 1220, 544, 1220, 508, 1220, 472, 1220, 436, 1228, 421)),
+                1208, 568, 1220, 544, 1226, 508, 1232, 472, 1238, 440, 1240, 421)), // Step 7.3: ends clear of the Base Lodge
             new DemoTrail("Pine Hollow", DifficultyLevel.Blue, 20, DemoEnd.Lift("Starter Double"), DemoEnd.Lift("Starter Double"), Points(
                 1254, 992, 1260, 960, 1260, 936, 1273.3, 909.3, 1286.7, 882.7, 1300, 856, 1304, 840, 1318.7, 809.3,
                 1333.3, 778.7, 1348, 748, 1332, 715.3, 1316, 682.7, 1300, 650, 1300, 616.5, 1300, 583, 1300, 549.5, 1300, 516,

@@ -26,6 +26,9 @@ namespace ChairliftCo.Tests.EditMode
         public TerrainView View { get; }
         public TrailDrawingTool Trails { get; }
         public LiftPlacementTool Lifts { get; }
+
+        /// <summary>The facility tool (Step 7.3): the Base Lodge stands on the pad while the demo is built, as in the scene.</summary>
+        public FacilityPlacementTool Facilities { get; }
         public SimulationClockDriver Clock { get; }
         public ResortGuests Guests { get; }
         public GuestTraffic Traffic { get; private set; }
@@ -61,6 +64,10 @@ namespace ChairliftCo.Tests.EditMode
             Lifts.TrailTool = Trails;
             Lifts.Funds = funds;
             Lifts.Clock = Clock;
+            Facilities = _terrainObject.AddComponent<FacilityPlacementTool>();
+            Facilities.Terrain = View;
+            Facilities.ViewCamera = camera;
+            Facilities.Funds = funds;
             var builder = _terrainObject.AddComponent<DemoResortBuilder>();
             builder.Terrain = View;
             builder.LiftTool = Lifts;
