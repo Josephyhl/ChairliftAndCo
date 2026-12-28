@@ -48,6 +48,15 @@ namespace ChairliftCo.Core.Economy
         /// <summary>How far one day's guests move the reputation toward what they thought of it (0–1).</summary>
         public double ReputationShare { get; set; } = 0.25;
 
+        /// <summary>Share of day visitors who need rental gear (that of the guest profiles): only they mind its price (Step 8.6).</summary>
+        public double RenterShare { get; set; } = 0.55;
+
+        /// <summary>
+        /// A parking fee this high is weighed at half its amount when deciding to come, a small one hardly at all and a large one
+        /// nearly in full: fee² ÷ (fee + this).
+        /// </summary>
+        public double ParkingNotice { get; set; } = 10.0;
+
         /// <summary>A day varies by up to this share either way (seeded, the same for the same day whatever the price).</summary>
         public double DailyVariation { get; set; } = 0.08;
 
@@ -61,6 +70,8 @@ namespace ChairliftCo.Core.Economy
             foreach (double r in new[] { StartReputation, NeutralReputation })
                 if (!(r >= 0.0 && r <= 100.0)) throw new ArgumentException("Reputation is in 0–100.");
             if (!(ReputationShare >= 0.0 && ReputationShare <= 1.0)) throw new ArgumentException("The reputation share is between 0 and 1.");
+            if (!(RenterShare >= 0.0 && RenterShare <= 1.0)) throw new ArgumentException("The renters' share is between 0 and 1.");
+            if (!(ParkingNotice >= 0.0) || double.IsInfinity(ParkingNotice)) throw new ArgumentException("The parking notice must be finite and not negative.");
             if (!(DailyVariation >= 0.0 && DailyVariation < 1.0)) throw new ArgumentException("The daily variation is in [0, 1).");
         }
     }
@@ -114,12 +125,14 @@ namespace ChairliftCo.Core.Economy
     /// <summary>One day's expected day visitors, factor by factor, so the player can see what moves it (Step 8.3).</summary>
     public sealed class DemandForecast
     {
-        internal DemandForecast(ResortOffer offer, double draw, long priceDollars, double priceFactor, double reputation, double reputationFactor, DemandModifiers modifiers)
+        internal DemandForecast(ResortOffer offer, double draw, long priceDollars, double priceFactor, double renterFactor, double extrasFactor, double reputation, double reputationFactor, DemandModifiers modifiers)
         {
             Offer = offer;
             Draw = draw;
             PriceDollars = priceDollars;
             PriceFactor = priceFactor;
+            RenterFactor = renterFactor;
+            ExtrasFactor = extrasFactor;
             Reputation = reputation;
             ReputationFactor = reputationFactor;
             Modifiers = modifiers;
@@ -133,25 +146,33 @@ namespace ChairliftCo.Core.Economy
         /// <summary>The price visitors weigh: a day ticket.</summary>
         public long PriceDollars { get; }
 
+        /// <summary>What the ticket price does to visitors.</summary>
         public double PriceFactor { get; }
+
+        /// <summary>What the rental price does to those who need gear (Step 8.6).</summary>
+        public double RenterFactor { get; }
+
+        /// <summary>What the rental price and the parking fee do to visitors together (Step 8.6): 1 at the reference prices.</summary>
+        public double ExtrasFactor { get; }
         public double Reputation { get; }
         public double ReputationFactor { get; }
         public DemandModifiers Modifiers { get; }
 
         /// <summary>Day visitors expected, before the day's own variation.</summary>
-        public double Expected => Draw * PriceFactor * ReputationFactor * Modifiers.Factor;
+        public double Expected => Draw * PriceFactor * ExtrasFactor * ReputationFactor * Modifiers.Factor;
 
-        /// <summary>Visitors who stay away because of the price (0 at or below the reference price).</summary>
-        public double PricedOut => Math.Max(0.0, 1.0 - PriceFactor) * Draw * ReputationFactor * Modifiers.Factor;
+        /// <summary>Visitors who stay away because of the prices of ticket, gear and parking (0 at or below the reference prices).</summary>
+        public double PricedOut => Math.Max(0.0, 1.0 - PriceFactor * ExtrasFactor) * Draw * ReputationFactor * Modifiers.Factor;
 
         /// <summary>Visitors who stay away because of the reputation (0 at or above neutral).</summary>
-        public double PutOff => Math.Max(0.0, 1.0 - ReputationFactor) * Draw * PriceFactor * Modifiers.Factor;
+        public double PutOff => Math.Max(0.0, 1.0 - ReputationFactor) * Draw * PriceFactor * ExtrasFactor * Modifiers.Factor;
 
         /// <summary>"112 expected: 113 drawn × 1.00 price ($75) × 0.99 reputation (74)".</summary>
         public string Describe()
         {
             string line = string.Format(CultureInfo.InvariantCulture, "{0:0} expected: {1:0} drawn × {2:0.00} price ({3}) × {4:0.00} reputation ({5:0})",
                 Expected, Draw, PriceFactor, Funds.Format(PriceDollars), ReputationFactor, Reputation);
+            if (ExtrasFactor != 1.0) line += string.Format(CultureInfo.InvariantCulture, " × {0:0.00} gear and parking", ExtrasFactor);
             return Modifiers.Factor != 1.0 ? line + string.Format(CultureInfo.InvariantCulture, " × {0:0.00} calendar and weather", Modifiers.Factor) : line;
         }
     }
@@ -178,6 +199,17 @@ namespace ChairliftCo.Core.Economy
             return Math.Clamp(Math.Pow(dollars / referenceDollars, -elasticity), s.MinPriceFactor, s.MaxPriceFactor);
         }
 
+        /// <summary>
+        /// What the rental price does to visitors who need gear (Step 8.6): they weigh it with the reference ticket, so $60 instead
+        /// of $40 is $135 instead of $115 for the day.
+        /// </summary>
+        public static double RenterFactor(double rentalDollars, PriceList reference, DemandSettings s) =>
+            PriceFactor(reference.TicketDollars + rentalDollars, reference.TicketDollars + reference.RentalDollars, s);
+
+        /// <summary>What a parking fee does to everyone who comes by car, passholders too (Step 8.6): it adds to the day's price as far as it is noticed.</summary>
+        public static double ParkingFactor(double feeDollars, PriceList reference, DemandSettings s) =>
+            feeDollars > 0.0 ? PriceFactor(reference.TicketDollars + feeDollars * feeDollars / (feeDollars + s.ParkingNotice), reference.TicketDollars, s) : 1.0;
+
         public static double ReputationFactor(double reputation, DemandSettings s) =>
             Math.Clamp(1.0 + s.ReputationPerPoint * (reputation - s.NeutralReputation), s.MinReputationFactor, s.MaxReputationFactor);
 
@@ -185,7 +217,10 @@ namespace ChairliftCo.Core.Economy
         public static DemandForecast Forecast(ResortOffer offer, PriceList prices, double reputation, EconomySettings economy, DemandModifiers? modifiers = null)
         {
             var s = economy.Demand;
-            return new DemandForecast(offer, Draw(offer, s), prices.TicketDollars, PriceFactor(prices.TicketDollars, economy.ReferencePrices.TicketDollars, s),
+            var reference = economy.ReferencePrices;
+            double renters = RenterFactor(prices.RentalDollars, reference, s);
+            double extras = (1.0 - s.RenterShare + s.RenterShare * renters) * ParkingFactor(prices.ParkingDollars, reference, s);
+            return new DemandForecast(offer, Draw(offer, s), prices.TicketDollars, PriceFactor(prices.TicketDollars, reference.TicketDollars, s), renters, extras,
                 reputation, ReputationFactor(reputation, s), modifiers ?? DemandModifiers.Neutral);
         }
 

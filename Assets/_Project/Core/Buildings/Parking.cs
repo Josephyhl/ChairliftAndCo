@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Spatial;
 
 namespace ChairliftCo.Core.Buildings
@@ -29,6 +30,9 @@ namespace ChairliftCo.Core.Buildings
         /// <summary>Cars that parked here today.</summary>
         public int ParkedToday { get; private set; }
 
+        /// <summary>Fees paid here today, whole dollars (Step 8.6).</summary>
+        public long Revenue { get; internal set; }
+
         /// <summary>Cars that came here first, found it full and went on to another lot.</summary>
         public int SentElsewhere { get; internal set; }
 
@@ -39,6 +43,7 @@ namespace ChairliftCo.Core.Buildings
         {
             ParkedToday = 0;
             SentElsewhere = 0;
+            Revenue = 0;
         }
 
         internal bool Holds(int guestId) => _cars.Contains(guestId);
@@ -99,6 +104,9 @@ namespace ChairliftCo.Core.Buildings
 
         /// <summary>Cars parked today.</summary>
         public int ParkedToday { get; private set; }
+
+        /// <summary>Parking fees paid today, whole dollars.</summary>
+        public long Revenue { get; private set; }
 
         /// <summary>Cars that found their first lot full and parked at another.</summary>
         public int SentToAnotherLot { get; private set; }
@@ -178,10 +186,12 @@ namespace ChairliftCo.Core.Buildings
 
         /// <summary>
         /// Parks <paramref name="guestId"/>'s car at the open lot nearest the base with a free space; every full lot nearer the base
-        /// counts as having sent it elsewhere. Returns the lot, or null when every lot is full (nothing changes then).
+        /// counts as having sent it elsewhere. Returns the lot, or null when every lot is full (nothing changes then). The day's fee
+        /// (Step 8.6; 0 is free) is paid into <paramref name="funds"/> once, as the car takes its space; driving off is free.
         /// </summary>
-        public ParkingLotSpaces Park(int guestId)
+        public ParkingLotSpaces Park(int guestId, long feeDollars = 0, Funds funds = null, double seconds = 0.0)
         {
+            if (feeDollars < 0) throw new ArgumentOutOfRangeException(nameof(feeDollars), feeDollars, "A fee cannot be negative.");
             if (guestId <= 0) throw new ArgumentOutOfRangeException(nameof(guestId), guestId, "Guest ids start at 1.");
             if (_carOf.ContainsKey(guestId)) throw new InvalidOperationException("Guest " + guestId + " has already parked.");
             var passed = new List<ParkingLotSpaces>();
@@ -199,6 +209,12 @@ namespace ChairliftCo.Core.Buildings
                 ParkedToday++;
                 if (passed.Count > 0) SentToAnotherLot++;
                 foreach (var p in passed) p.SentElsewhere++;
+                if (feeDollars > 0 && ServiceLedger.Post(funds, ServiceKind.Parking, guestId, l.Site, feeDollars, seconds))
+                {
+                    l.Revenue += feeDollars;
+                    Revenue += feeDollars;
+                }
+
                 return l;
             }
 
@@ -211,6 +227,7 @@ namespace ChairliftCo.Core.Buildings
             if (Used > 0) throw new InvalidOperationException(Used + " cars are still parked.");
             foreach (var l in _lots) l.StartDay();
             ParkedToday = SentToAnotherLot = TurnedAwayFull = 0;
+            Revenue = 0;
         }
 
         /// <summary>Notes an arrival turned away because every lot was full.</summary>
@@ -235,6 +252,7 @@ namespace ChairliftCo.Core.Buildings
                 string.Format(CultureInfo.InvariantCulture, "{0} parked · {1} to another lot · {2} turned away (full) · {3} of {4} spaces free",
                     ParkedToday, SentToAnotherLot, TurnedAwayFull, Free, Spaces),
             };
+            if (Revenue > 0) parts.Add("fees " + Funds.Format(Revenue));
             foreach (var l in _lots) parts.Add(l.Name + " " + l.Free.ToString(CultureInfo.InvariantCulture) + "/" + l.Spaces.ToString(CultureInfo.InvariantCulture) + (l.IsOpen ? "" : " (removed)"));
             return string.Join(" · ", parts);
         }

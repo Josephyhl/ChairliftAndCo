@@ -44,6 +44,12 @@ namespace ChairliftCo.Core.Buildings
         /// <summary>Sets brought back today.</summary>
         public int Returned { get; private set; }
 
+        /// <summary>Rental sales here today, whole dollars.</summary>
+        public long Revenue { get; internal set; }
+
+        /// <summary>Tuning and wear of the sets that came back today, whole dollars (Step 8.6).</summary>
+        public long UpkeepCost { get; internal set; }
+
         /// <summary>Whether its building still stands; a demolished desk rents nothing but still takes its sets back.</summary>
         public bool IsOpen { get; internal set; } = true;
 
@@ -58,6 +64,7 @@ namespace ChairliftCo.Core.Buildings
         {
             Queue.StartDay();
             RentedToday = Returned = 0;
+            Revenue = UpkeepCost = 0;
         }
 
         internal void ReturnOne()
@@ -217,7 +224,7 @@ namespace ChairliftCo.Core.Buildings
             RentedToday++;
             _rentedFrom[guestId] = best;
             _rentedToday.Add(guestId);
-            if (ServiceLedger.Post(funds, ServiceKind.Rental, guestId, best.Site, dollars, 0.0)) Revenue += dollars;
+            if (ServiceLedger.Post(funds, ServiceKind.Rental, guestId, best.Site, dollars, 0.0)) Sold(best, dollars);
             return best;
         }
 
@@ -284,7 +291,7 @@ namespace ChairliftCo.Core.Buildings
                         {
                             long price = _prices.TryGetValue(e.GuestId, out long p) ? p : 0;
                             _prices.Remove(e.GuestId);
-                            if (ServiceLedger.Post(funds, ServiceKind.Rental, e.GuestId, d.Site, price, e.Seconds)) Revenue += price;
+                            if (ServiceLedger.Post(funds, ServiceKind.Rental, e.GuestId, d.Site, price, e.Seconds)) Sold(d, price);
                             events.Add(new PointEvent(PointEventKind.Served, e.GuestId, d.Site, e.Seconds, e.WaitedSeconds, price));
                         }
                         else if (e.Kind == ServiceEventKind.Abandoned)
@@ -307,6 +314,12 @@ namespace ChairliftCo.Core.Buildings
 
             events.Sort((a, b) => a.Seconds != b.Seconds ? a.Seconds.CompareTo(b.Seconds) : a.GuestId.CompareTo(b.GuestId));
             return events;
+        }
+
+        void Sold(RentalDesk desk, long dollars)
+        {
+            desk.Revenue += dollars;
+            Revenue += dollars;
         }
 
         bool Take(RentalDesk desk, int guestId)
@@ -335,13 +348,22 @@ namespace ChairliftCo.Core.Buildings
             return false;
         }
 
-        /// <summary>The guest brings its set back to the desk it came from (free: no second sale). Returns that desk, or null without a set out.</summary>
-        public RentalDesk Return(int guestId)
+        /// <summary>
+        /// The guest brings its set back to the desk it came from: free, never a second sale. The desk tunes it for the next guest,
+        /// which costs the resort its upkeep once (Step 8.6). Returns that desk, or null without a set out.
+        /// </summary>
+        public RentalDesk Return(int guestId, Funds funds = null, double seconds = 0.0)
         {
             if (!_rentedFrom.TryGetValue(guestId, out var desk)) return null;
             _rentedFrom.Remove(guestId);
             desk.ReturnOne();
             Returned++;
+            if (funds != null)
+            {
+                long upkeep = funds.Settings.RentalUpkeepDollars;
+                if (funds.Charge(LedgerCategory.RentalMaintenance, upkeep, LedgerSource.Of(desk.Site), desk.Name + ": a set tuned", funds.Ledger.Today("rental upkeep:" + guestId.ToString(CultureInfo.InvariantCulture)), seconds)) desk.UpkeepCost += upkeep;
+            }
+
             if (!desk.IsOpen && desk.Out == 0 && desk.Queue.InService == 0 && desk.Queue.Waiting == 0) _desks.Remove(desk);
             return desk;
         }

@@ -135,9 +135,13 @@ namespace ChairliftCo.Core.Economy
             bool renews = Renews(day) && _openedDay < day;
             double sales = Settings.SalesPerDay * interest * left + (renews ? Math.Min(Holders, Holders * Settings.RenewalShare * interest) : 0.0);
             double holders = renews ? sales : Holders + (_openedDay < day ? sales : 0.0);
-            double visits = offer.Skiable ? holders * Settings.VisitShare * (modifiers ?? DemandModifiers.Neutral).Factor : 0.0;
+            double visits = offer.Skiable ? holders * VisitShare(prices, economy, modifiers) : 0.0;
             return new PassForecast(sales, visits, Holders, DayOfSeason(day), Settings.SeasonDays, prices.TicketDollars > 0 ? prices.PassDollars / (double)prices.TicketDollars : double.PositiveInfinity);
         }
+
+        /// <summary>The share of holders who come on a day: a parking fee keeps some of them away (Step 8.6), the ticket price none.</summary>
+        double VisitShare(PriceList prices, EconomySettings economy, DemandModifiers? modifiers) =>
+            Settings.VisitShare * DemandModel.ParkingFactor(prices.ParkingDollars, economy.ReferencePrices, economy.Demand) * (modifiers ?? DemandModifiers.Neutral).Factor;
 
         /// <summary>
         /// How much a pass appeals, 1 at the reference prices and a neutral reputation. Its price is weighed against the day ticket:
@@ -181,7 +185,7 @@ namespace ChairliftCo.Core.Economy
             }
 
             if (!offer.Skiable) return 0;
-            return Math.Min(Holders, Whole(Holders * Settings.VisitShare * (modifiers ?? DemandModifiers.Neutral).Factor, visitDraw));
+            return Math.Min(Holders, Whole(Holders * VisitShare(prices, economy, modifiers), visitDraw));
         }
 
         /// <summary>Ends <paramref name="day"/>: every pass earns its part of that day, one entry in the ledger. Returns it in cents; a second close earns nothing.</summary>

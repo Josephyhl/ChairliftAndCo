@@ -33,6 +33,9 @@ namespace ChairliftCo.Runtime.Inspection
 
         public const int MealsStep = 10;
 
+        /// <summary>One press of − or + on the rental price, and on the parking fee.</summary>
+        public const long RentalStep = 5, ParkingStep = 1;
+
         GUIStyle _style;
         Vector2 _scroll;
 
@@ -112,8 +115,11 @@ namespace ChairliftCo.Runtime.Inspection
             PriceRow("Day ticket", business.Prices.TicketDollars, business.Posted?.TicketDollars, TicketStep, business.SetTicketPrice);
             PriceRow("Season pass", business.Prices.PassDollars, business.Posted?.PassDollars, PassStep, business.SetPassPrice);
             PriceRow("Meal", business.Prices.MealDollars, business.Posted?.MealDollars, MealStep, business.SetMealPrice);
+            PriceRow("Rental set", business.Prices.RentalDollars, business.Posted?.RentalDollars, RentalStep, business.SetRentalPrice);
+            PriceRow("Parking", business.Prices.ParkingDollars, business.Posted?.ParkingDollars, ParkingStep, business.SetParkingFee);
             foreach (string line in DemandLines()) GUILayout.Label(line, _style);
             Restaurants();
+            foreach (string line in ServiceLines()) GUILayout.Label(line, _style);
             GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
@@ -136,6 +142,19 @@ namespace ChairliftCo.Runtime.Inspection
                 GUILayout.EndHorizontal();
                 if (r.Prepared > 0) GUILayout.Label("          " + r.DescribeResult(), _style);
             }
+        }
+
+        /// <summary>Each rental desk and parking lot: how much of it was used, and what the day (or the last one) brought.</summary>
+        public List<string> ServiceLines()
+        {
+            var lines = new List<string>();
+            var tool = business.Traffic.FacilityTool;
+            if (tool == null) return lines;
+            foreach (var d in tool.Rentals.Desks)
+                lines.Add(string.Format(CultureInfo.InvariantCulture, "Rentals   {0}: {1} of {2} sets rented · {3} − upkeep {4}", d.Name, d.RentedToday, d.Sets, Funds.Format(d.Revenue), Funds.Format(d.UpkeepCost)));
+            foreach (var l in tool.Parking.Lots)
+                lines.Add(string.Format(CultureInfo.InvariantCulture, "Parking   {0}: {1} cars, {2} spaces · {3}", l.Name, l.ParkedToday, l.Spaces, l.Revenue > 0 ? Funds.Format(l.Revenue) : "no fees"));
+            return lines;
         }
 
         /// <summary>"Food      a meal costs $7 to make" and, after a day, how many guests went without one and why.</summary>

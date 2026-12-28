@@ -223,12 +223,16 @@ namespace ChairliftCo.Core.Guests
             var profiles = settings.Profiles;
             var weights = new double[profiles.Length];
             for (int i = 0; i < weights.Length; i++)
+            {
                 weights[i] = profiles[i].Weight * (admission == null ? 1.0 : admission == GuestAdmission.SeasonPass ? profiles[i].SeasonPassShare : 1.0 - profiles[i].SeasonPassShare);
+                if (day != null && admission == GuestAdmission.DayTicket) weights[i] *= day.Turnout(profiles[i].OwnGearShare);
+            }
+
             var profile = profiles[Pick(weights, random.NextDouble())];
             var skill = (GuestSkill)Pick(profile.SkillWeights, random.NextDouble());
             var equipment = random.NextDouble() < profile.SnowboardShare ? GuestEquipment.Snowboard : GuestEquipment.Skis;
             var drawn = random.NextDouble() < profile.SeasonPassShare ? GuestAdmission.SeasonPass : GuestAdmission.DayTicket; // always drawn, so the rest keeps its values
-            bool ownsGear = random.NextDouble() < profile.OwnGearShare;
+            bool ownsGear = random.NextDouble() < (day != null ? day.OwnGearShare(admission ?? drawn, profile.OwnGearShare) : profile.OwnGearShare);
             double triangle = 0.5 * (random.NextDouble() + random.NextDouble());
             long budget = RoundBudget(profile.MinBudget + triangle * (profile.MaxBudget - profile.MinBudget), profile);
             if (day != null) budget = day.BudgetFor(admission ?? drawn, !ownsGear, budget);

@@ -469,6 +469,9 @@ namespace ChairliftCo.Core.Buildings
         Rental,
         RentalReturn,
         Meal,
+
+        /// <summary>A car parked for a fee (Step 8.6); free parking is not listed.</summary>
+        Parking,
     }
 
     /// <summary>

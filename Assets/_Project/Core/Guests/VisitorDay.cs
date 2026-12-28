@@ -6,13 +6,13 @@ namespace ChairliftCo.Core.Guests
 {
     /// <summary>
     /// Who sets out for the resort on one day (Step 8.3): how many day visitors and passholders, and what day visitors bring to
-    /// spend. They know the price before they come, so whoever comes can pay it: a ticket above the reference price adds the
+    /// spend. They know the prices before they come, so whoever comes can pay it: a ticket above the reference price adds the
     /// difference to their budget, and nobody comes without enough for the ticket (and gear, if they need it). The price
     /// itself decides how many come (<c>DemandModel</c>), not how many are turned away at the window.
     /// </summary>
     public sealed class VisitorDay
     {
-        public VisitorDay(int dayGuests, int passholders, long ticketDollars, long rentalDollars, long referenceTicketDollars, long lunchMoneyDollars = 0)
+        public VisitorDay(int dayGuests, int passholders, long ticketDollars, long rentalDollars, long referenceTicketDollars, long lunchMoneyDollars = 0, double renterFactor = 1.0)
         {
             if (dayGuests < 0 || passholders < 0) throw new ArgumentOutOfRangeException(nameof(dayGuests), "Visitors cannot be fewer than none.");
             if (ticketDollars < 0 || rentalDollars < 0 || referenceTicketDollars < 0 || lunchMoneyDollars < 0) throw new ArgumentOutOfRangeException(nameof(ticketDollars), "Prices cannot be negative.");
@@ -22,6 +22,8 @@ namespace ChairliftCo.Core.Guests
             RentalDollars = rentalDollars;
             ReferenceTicketDollars = referenceTicketDollars;
             LunchMoneyDollars = lunchMoneyDollars;
+            if (!(renterFactor >= 0.0) || double.IsInfinity(renterFactor)) throw new ArgumentOutOfRangeException(nameof(renterFactor), renterFactor, "Must be finite and not negative.");
+            RenterFactor = renterFactor;
         }
 
         public int DayGuests { get; }
@@ -32,6 +34,16 @@ namespace ChairliftCo.Core.Guests
 
         /// <summary>What everyone puts in their pocket for lunch, on top of their profile's budget (Step 8.5).</summary>
         public long LunchMoneyDollars { get; }
+
+        /// <summary>How many of those who need rental gear come at its price, against those who own theirs (Step 8.6): 1 at the reference price.</summary>
+        public double RenterFactor { get; }
+
+        /// <summary>The share of <paramref name="admission"/> guests with their own gear among those who come, from their profile's <paramref name="ownShare"/>.</summary>
+        public double OwnGearShare(GuestAdmission admission, double ownShare) =>
+            admission == GuestAdmission.SeasonPass || RenterFactor == 1.0 || ownShare <= 0.0 ? ownShare : ownShare / (ownShare + (1.0 - ownShare) * RenterFactor);
+
+        /// <summary>How many visitors of a profile come at the rental price, against the reference price: fewer the more of them rent.</summary>
+        public double Turnout(double ownShare) => RenterFactor == 1.0 ? 1.0 : ownShare + (1.0 - ownShare) * RenterFactor;
 
         /// <summary>What a guest brings, from the <paramref name="budget"/> its profile gives it.</summary>
         public long BudgetFor(GuestAdmission admission, bool needsRental, long budget)

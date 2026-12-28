@@ -23,11 +23,14 @@ namespace ChairliftCo.Core.Economy
         /// <summary>A meal at any restaurant of the resort.</summary>
         public long MealDollars { get; set; } = 20;
 
+        /// <summary>A car's day in a parking lot; 0 is free parking.</summary>
+        public long ParkingDollars { get; set; } = 0;
+
         public PriceList Copy() => (PriceList)MemberwiseClone();
 
         public void Validate()
         {
-            if (TicketDollars < 0 || PassDollars < 0 || RentalDollars < 0 || MealDollars < 0) throw new ArgumentException("Prices must not be negative.");
+            if (TicketDollars < 0 || PassDollars < 0 || RentalDollars < 0 || MealDollars < 0 || ParkingDollars < 0) throw new ArgumentException("Prices must not be negative.");
         }
     }
 
@@ -65,7 +68,7 @@ namespace ChairliftCo.Core.Economy
         /// The most the player can ask (the least is 0: free). A ticket stops where its price factor reaches the least it can be:
         /// beyond that a dearer ticket would lose nobody.
         /// </summary>
-        public PriceList HighestPrices { get; set; } = new PriceList { TicketDollars = 220, PassDollars = 1_500, RentalDollars = 150, MealDollars = 80 };
+        public PriceList HighestPrices { get; set; } = new PriceList { TicketDollars = 220, PassDollars = 1_500, RentalDollars = 150, MealDollars = 80, ParkingDollars = 50 };
 
         /// <summary>How many visitors come, by what is open, the price and the reputation (Step 8.3).</summary>
         public DemandSettings Demand { get; set; } = new DemandSettings();
@@ -75,6 +78,9 @@ namespace ChairliftCo.Core.Economy
 
         /// <summary>Ingredients of one prepared meal.</summary>
         public long IngredientDollars { get; set; } = 7;
+
+        /// <summary>Tuning and wear of a ski or board set each time it comes back (Step 8.6).</summary>
+        public long RentalUpkeepDollars { get; set; } = 5;
 
         /// <summary>
         /// What each visitor brings for lunch on top of its profile's budget (Step 8.5). With it most can pay the reference price
@@ -115,6 +121,7 @@ namespace ChairliftCo.Core.Economy
             if (Passes == null) throw new ArgumentException("Season pass settings are needed.");
             Passes.Validate();
             if (IngredientDollars < 0) throw new ArgumentException("Ingredients must not cost less than nothing.");
+            if (RentalUpkeepDollars < 0) throw new ArgumentException("Rental upkeep must not cost less than nothing.");
             if (LunchMoneyDollars < 0) throw new ArgumentException("Lunch money must not be negative.");
             if (Lifts == null || Trails == null) throw new ArgumentException("Lift and trail costs are needed.");
             Lifts.Validate();

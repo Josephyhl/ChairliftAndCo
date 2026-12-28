@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Last verified step:** 8.5 — Food and beverage (batch)
+- **Last verified step:** 8.6 — Rental and parking (batch)
 - **Milestone:** M7 · Facilities — Verified 2026-12-28 (batch), gate met, committed on the owner's word after the balancing pass (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Now:** M8 · Business simulation, all steps on the owner's brief of 2026-12-28 (each step committed and pushed; stop after the M8 gate)
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -127,6 +127,16 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 8.6 · Rental and parking — Verified (batch)
+
+- The player sets the **rental price** ($40 to start) and the **parking fee** (free to start) with the other prices.
+- Each rental is paid once when fitted, each car once when it parks; returns and driving off are free. Every returned set
+  costs $5 to tune. Each desk and lot shows its own income, equal to the ledger's.
+- **Demand**: a dear rental keeps away visitors who need gear, not those who own it; a small parking fee is hardly noticed,
+  a large one nearly in full. For the starter resort about $5 a car gains most (+$230 a day), $15 and more loses.
+- Tests: `RentalParkingFinanceTests` (4), rental, parking and upkeep money in the two-day run (day 2: ticket $60, parking
+  $6, rental $35, meal $24). Full EditMode: 786 run, 0 failed (785 in the full run; one assertion compared int with long, fixed and rerun with its group).
 
 ### 8.5 · Food and beverage — Verified (batch)
 

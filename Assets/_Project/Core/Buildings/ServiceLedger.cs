@@ -21,6 +21,7 @@ namespace ChairliftCo.Core.Buildings
                 ServiceKind.PassScan => "pass scan:" + id,
                 ServiceKind.Rental => "rental:" + id,
                 ServiceKind.RentalReturn => "rental return:" + id,
+                ServiceKind.Parking => "parking:" + id,
                 _ => "meal:" + id + ":" + seconds.ToString("R", CultureInfo.InvariantCulture),
             };
         }
@@ -31,6 +32,7 @@ namespace ChairliftCo.Core.Buildings
             ServiceKind.DayTicket => LedgerCategory.Tickets,
             ServiceKind.Rental => LedgerCategory.Rentals,
             ServiceKind.Meal => LedgerCategory.Food,
+            ServiceKind.Parking => LedgerCategory.Parking,
             _ => (LedgerCategory?)null,
         };
 
@@ -40,7 +42,7 @@ namespace ChairliftCo.Core.Buildings
             var category = CategoryOf(kind);
             if (funds == null || category == null) return true;
             string name = site != null ? site.Name : "Resort";
-            string description = kind == ServiceKind.Meal ? name + ": meal" : (kind == ServiceKind.Rental ? "Rental: " : "Ticket: ") + name;
+            string description = kind == ServiceKind.Meal ? name + ": meal" : (kind == ServiceKind.Rental ? "Rental: " : kind == ServiceKind.Parking ? "Parking: " : "Ticket: ") + name;
             return funds.Receive(category.Value, dollars, LedgerSource.Of(site), description, funds.Ledger.Today(KeyOf(kind, guestId, seconds)), seconds);
         }
 
@@ -49,7 +51,7 @@ namespace ChairliftCo.Core.Buildings
 
         /// <summary>
         /// Compares today's completed services with the ledger: every paid one has its entry with the same amount and category, and
-        /// the ledger has no ticket, rental or meal beyond them. Null when they agree, else the first difference.
+        /// the ledger has no ticket, rental, meal or parking fee beyond them. Null when they agree, else the first difference.
         /// </summary>
         public static string Check(Ledger ledger, IReadOnlyList<CompletedService> services)
         {
@@ -66,7 +68,7 @@ namespace ChairliftCo.Core.Buildings
 
             int posted = 0;
             foreach (var e in ledger.Entries)
-                if (e.Day == ledger.Day && e.Reverses == 0 && (e.Category == LedgerCategory.Tickets || e.Category == LedgerCategory.Rentals || e.Category == LedgerCategory.Food)) posted++;
+                if (e.Day == ledger.Day && e.Reverses == 0 && (e.Category == LedgerCategory.Tickets || e.Category == LedgerCategory.Rentals || e.Category == LedgerCategory.Food || e.Category == LedgerCategory.Parking)) posted++;
             return posted == paid ? null : posted + " sales in the ledger, " + paid + " services completed";
         }
     }

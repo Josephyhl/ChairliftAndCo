@@ -767,8 +767,10 @@ namespace ChairliftCo.Runtime.Guests
             var windows = TicketWindows;
             if (windows == null) return;
             Log(guest, GuestVisitStage.Arrived, seconds, "by car");
-            var lot = facilityTool.Parking.Park(guest.Id);
+            long fee = roster.Settings.Needs.Prices.ParkingDollars;
+            var lot = facilityTool.Parking.Park(guest.Id, fee, facilityTool.Funds, seconds);
             Log(guest, GuestVisitStage.Parked, seconds, lot != null ? lot.Name : "nowhere");
+            if (lot != null && fee > 0) _completed.Add(new CompletedService(ServiceKind.Parking, guest.Id, lot.Site, seconds, fee, 0.0));
             roster.SetState(guest.Id, GuestState.InService);
             if (guest.Admission == GuestAdmission.SeasonPass)
             {
@@ -1216,7 +1218,7 @@ namespace ChairliftCo.Runtime.Guests
         {
             _leaving.Remove(guest.Id);
             _joinedAt.Remove(guest.Id);
-            var desk = Rentals?.Return(guest.Id); // the set goes back to its desk: no second sale
+            var desk = Rentals?.Return(guest.Id, facilityTool.Funds, seconds); // the set goes back to its desk: no second sale, but it is tuned
             if (desk != null)
             {
                 Log(guest, GuestVisitStage.Returned, seconds, desk.Name);

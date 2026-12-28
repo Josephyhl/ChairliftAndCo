@@ -55,6 +55,8 @@ namespace ChairliftCo.Tests.EditMode
             // A new price during the day is for tomorrow.
             traffic.AdvanceTicks(18_000);
             business.SetTicketPrice(60);
+            Assert.AreEqual((0L, 50L), (business.SetParkingFee(-1), business.SetParkingFee(99)));
+            Assert.AreEqual((6L, 35L, 24L), (business.SetParkingFee(6), business.SetRentalPrice(35), business.SetMealPrice(24)));
             Assert.AreEqual((90L, 60L), (business.Posted.TicketDollars, business.Prices.TicketDollars));
             Assert.IsFalse(business.CloseDay(), "guests are still here");
             var first = business.RunDay();
@@ -108,14 +110,21 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(traffic.Restaurants.Prepared, traffic.Restaurants.Sold + traffic.Restaurants.Wasted);
 
             // Step 8.5: the day's food is bought once, and all of it is eaten or wasted by the evening.
-            long Food(LedgerCategory category) => ledger.Entries.Where(e => e.Day == day.Day && e.Category == category).Sum(e => e.Cents);
+            long Posted(LedgerCategory category) => ledger.Entries.Where(e => e.Day == day.Day && e.Category == category).Sum(e => e.Cents);
             long meal = Money.Cents(_resort.Funds.Settings.IngredientDollars);
-            Assert.AreEqual(traffic.Restaurants.Prepared * meal, Food(LedgerCategory.FoodPurchase));
-            Assert.AreEqual(traffic.Restaurants.Sold * meal, Food(LedgerCategory.Ingredients));
-            Assert.AreEqual(traffic.Restaurants.Wasted * meal, Food(LedgerCategory.FoodWaste));
+            Assert.AreEqual(traffic.Restaurants.Prepared * meal, Posted(LedgerCategory.FoodPurchase));
+            Assert.AreEqual(traffic.Restaurants.Sold * meal, Posted(LedgerCategory.Ingredients));
+            Assert.AreEqual(traffic.Restaurants.Wasted * meal, Posted(LedgerCategory.FoodWaste));
             Assert.AreEqual(0, ledger.FoodStockCents);
-            Assert.AreEqual(traffic.Restaurants.Sold * Money.Cents(day.Prices.MealDollars), Food(LedgerCategory.Food));
+            Assert.AreEqual(traffic.Restaurants.Sold * Money.Cents(day.Prices.MealDollars), Posted(LedgerCategory.Food));
             Assert.AreEqual(traffic.Restaurants.Sold, day.Visitors.Meals);
+
+            // Step 8.6: every car and every set paid for once at the day's price, every set tuned once when it came back.
+            Assert.AreEqual(traffic.Parking.ParkedToday * Money.Cents(day.Prices.ParkingDollars), Posted(LedgerCategory.Parking));
+            Assert.AreEqual(traffic.Rentals.RentedToday * Money.Cents(day.Prices.RentalDollars), Posted(LedgerCategory.Rentals));
+            Assert.AreEqual(traffic.Rentals.RentedToday, ledger.Entries.Count(e => e.Day == day.Day && e.Category == LedgerCategory.Rentals));
+            Assert.AreEqual(traffic.Rentals.Returned * Money.Cents(_resort.Funds.Settings.RentalUpkeepDollars), Posted(LedgerCategory.RentalMaintenance));
+            Assert.AreEqual(day.Prices.ParkingDollars > 0 ? traffic.Parking.ParkedToday : 0, traffic.CompletedServices.Count(c => c.Kind == ServiceKind.Parking));
             Assert.That(traffic.LiftSeconds, Is.InRange(traffic.Day.CloseSeconds, traffic.Day.NightSeconds));
             Assert.IsTrue(ledger.Entries.Where(e => e.Day == day.Day).All(e => e.Seconds >= 0.0 && e.Seconds <= traffic.LiftSeconds + 0.1));
             foreach (var lift in _resort.Lifts.Lifts.Lifts)

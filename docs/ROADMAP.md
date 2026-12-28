@@ -160,7 +160,7 @@ Milestone status: **In progress** · estimate 8–14 h · owner's brief 2026-12-
 | 8.3 | Ticket pricing and demand (with the operating day: open, close, next day) | Verified (batch) | `git log --grep 'Step 8.3'` |
 | 8.4 | Season passes | Verified (batch) | `git log --grep 'Step 8.4'` |
 | 8.5 | Food and beverage | Verified (batch) | `git log --grep 'Step 8.5'` |
-| 8.6 | Rental and parking | Planned |  |
+| 8.6 | Rental and parking | Verified (batch) | `git log --grep 'Step 8.6'` |
 | 8.7 | Facility upgrades and automatic costs (owner, 2026-12-28; was "Pay staff") | Planned |  |
 | 8.8 | Resort operating expenses | Planned |  |
 | 8.9 | Financial reports | Planned |  |

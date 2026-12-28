@@ -96,6 +96,12 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>Sets the price of a meal at every restaurant from the next day on; returns the price set.</summary>
         public long SetMealPrice(long dollars) => Prices.MealDollars = Math.Clamp(dollars, 0, Economy.HighestPrices.MealDollars);
 
+        /// <summary>Sets the price of a rental set from the next day on (Step 8.6); returns the price set.</summary>
+        public long SetRentalPrice(long dollars) => Prices.RentalDollars = Math.Clamp(dollars, 0, Economy.HighestPrices.RentalDollars);
+
+        /// <summary>Sets the fee for a car's day in any lot from the next day on (Step 8.6), 0 for free parking; returns the fee set.</summary>
+        public long SetParkingFee(long dollars) => Prices.ParkingDollars = Math.Clamp(dollars, 0, Economy.HighestPrices.ParkingDollars);
+
         /// <summary>The pass sales and passholder visits to expect at the planned prices.</summary>
         public PassForecast PassForecast() => Passes.Forecast(Phase == DayPhase.Open ? Day + 1 : Day, traffic.Offer(), Prices, Reputation.Score, Economy, Modifiers);
 
@@ -125,7 +131,7 @@ namespace ChairliftCo.Runtime.Simulation
             int day = Day;
             int visitors = DemandModel.Visitors(TodaysForecast, guests.Seed, day, economy.Demand);
             int passholders = Passes.OpenDay(day, TodaysForecast.Offer, Posted, Reputation.Score, economy, Funds.Ledger, Modifiers);
-            guests.StartDay(day, new VisitorDay(visitors, passholders, Posted.TicketDollars, Posted.RentalDollars, economy.ReferencePrices.TicketDollars, economy.LunchMoneyDollars));
+            guests.StartDay(day, new VisitorDay(visitors, passholders, Posted.TicketDollars, Posted.RentalDollars, economy.ReferencePrices.TicketDollars, economy.LunchMoneyDollars, TodaysForecast.RenterFactor));
             traffic.StartDay();
             Phase = DayPhase.Open;
             if (clock != null)
