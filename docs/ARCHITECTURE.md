@@ -1445,6 +1445,31 @@ reference; every model, palette and interface stays original (design doc §1). R
   star, the guests each day brought or should bring; a click on a day shows its kind, factor, guests, and once it is over what it earned; the
   holidays ahead with the days until then. The date line names the holiday, the market and price pages have a line for the date.
 
+### Weather (Step 9.7: `Core/Weather/`, `Interface/Hud/WeatherStrip.cs`)
+- **One weather a day for the whole map** (`DayWeather`): lowest and highest temperature, snow in cm, rain in mm, average wind and strongest gust in km/h,
+  how cloudy it is, and when the wind is strongest. Whole numbers, so that what the player reads is what the rules use. No exposure, no direction,
+  no differences between places (D102).
+- **Where it comes from** (`WeatherSequence`): the map's `ClimateSettings` (`ResortRegion.Climate`), the date, the day before and the stream
+  `RandomStreams.Weather`, one sequence for each date. A winter is worked out in one go from three weeks before its first day, and kept: the same seed
+  gives the same winters in whatever order they are asked for, and asking changes nothing. No other stream is touched.
+
+| Part | How | Default |
+|---|---|---|
+| Temperature | Usual low and high of the month, evenly between mid-months, plus a deviation that lasts | Jan −12.5 / −2, Feb −11.5 / −0.5, Mar −6.5 / 4.5, Nov −2.5 / 6, Dec −8.5 / 0.5 °C; spread 4.6 °C, 72 % of it kept to the next day |
+| Clouds | Bring low and high closer together | wet days 70–100 %, dry ones anything |
+| Wet days | Likelier after a wet one | 38 % of the days |
+| Amount | Lognormal, as water | median 2.7 mm, spread 1.2 |
+| Snow or rain | By the mean of the day: all snow to −1 °C, all rain from 2.5 °C, both in between; 7–14 cm of snow for 10 mm, more in the cold | |
+| Gusts | Lognormal, partly kept to the next day, up to a quarter stronger in storms | median 25 km/h, spread 0.46, at most 140 |
+
+- **What that gives** (60 seeds, the first winter): lows of −11 °C in January and −5.5 °C in March; 240 cm of snow; 38 clear and 43 cloudy days, 27 with light
+  snow, 5 with 8–15 cm, 3.4 with 15–40 cm, 0.7 with more, 7 with rain, 0.6 with 15 mm or more; gusts from 80 km/h on 0.58 % of the days.
+- **Through the day** the temperature goes from its low at 6:00 to its high at 14:00 and back; the gusts rise to the day's strongest at its hour and fall
+  to 55 % of it, over 2 to 5 hours.
+- **Tests and trials** set `ResortBusiness.FixedWeather`.
+- **On the screen**: one row in the status panel (sign, temperature now, range, snow or rain, average wind and gusts, amber from 45 km/h and red from
+  65); a click unfolds all of it above the row.
+
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
 - **Season**: that of the calendar (Step 9.1). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.
@@ -1836,6 +1861,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D99 | 2026-12-28 | Demand saturates toward a regional market (250 on an ordinary day at the start, 1,500 at best, never more than 3,000), and passholders are part of it instead of coming on top | Adding a fixed number of visitors per lift and run had no end, and selling passes made skiers out of nothing. The owner asked for the three figures; the curve that meets them needs no other |
 | D100 | 2026-12-28 | A holiday takes the place of the weekday instead of multiplying it, and both act on the whole crowd, passholders included | A Christmas Saturday at 1.8 × 2.0 would be a day no resort is built for. One factor a day can be read off the calendar |
 | D101 | 2026-12-28 | A resort's appeal is a sum of saturating measures of what guests can really use, compared with the inherited resort; the region learns of it a fifth of the way each day; closed lifts, prices, date and weather act at once | Points for each lift and run (D86) paid for stubs, runs on top of each other and lifts to nowhere. Ground counted once, a network counted by new ground and services counted against need leave nothing to gain from building the same thing again. Reputation stays outside, so that it counts once |
+| D102 | 2026-12-28 | Weather is one set of whole numbers a day for the whole map, from the climate, the date and the day before, on a random stream of its own | The owner wants no exposure or direction, and lifts to differ by type only. Whole numbers leave no doubt about which side of a limit a day is on. A winter worked out in one go is the same however and whenever it is asked for, which the forecast (9.9) needs |
 | D97 | 2026-12-28 | M9 with the owner's revised scope. Its calendar: operating days keep their running number, dates are calculated from rules that belong to the map, a season is as long as its dates make it. Summers are skipped and free of cost, and the player says when the next winter begins | The ledger, the random streams and the passes already count by day number; a date worked out from it cannot disagree with them. Free summers need no made-up policy for upkeep and interest in months nobody plays, and leave the winter's result as it was |
 | D96 | 2026-12-28 | The player's interface: M11 taken before M9 and M10 (owner's request A13), laid out like Two Point Hospital, drawn in this game's own look, every function a button. UI Toolkit with vector-drawn panels; it reads the simulation and calls the same tools, and keeps no state of its own. A new game starts at 10×, with buttons for pause and 1, 10, 30, 100×. The developer readouts are hidden behind a switch in the menu; the − and = keys no longer change meals, since they also zoom. The built game starts in full screen; the menu's switch puts it into a window of four fifths of the screen, which can be resized | The owner found the game ready to show but not the panels. Buttons that call the tested tools cannot make a second set of rules. At speed 1 a day lasts seven hours, so the speed had to be in the player's hands (this delivers 9.2). Vector drawing is sharp on every screen and needs no outside art |
 | D95 | 2026-12-28 | A restaurant with a walking path to the base serves guests at every lift whose bottom station is at the base, by the walk from its door (M8 gate) | The gate's restaurant comparison: a $60,000 restaurant 100 m from the starter chair sold nothing all day while a hundred guests went hungry, because skiers come back to the chair, not to the middle of the base. The guests' map already joins those places on foot |

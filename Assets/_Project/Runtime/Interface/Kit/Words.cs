@@ -2,6 +2,7 @@ using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
+using ChairliftCo.Core.Weather;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -194,6 +195,39 @@ namespace ChairliftCo.Runtime.Interface
             AppealFactor.Rental => more ? "Rental gear" : "Too little rental gear",
             _ => more ? "Parking" : "Too little parking",
         };
+
+        public static string Weather(WeatherKind kind) => kind switch
+        {
+            WeatherKind.Clear => "Clear",
+            WeatherKind.Cloudy => "Cloudy",
+            WeatherKind.LightSnow => "Light snow",
+            WeatherKind.ModerateSnow => "Snow",
+            WeatherKind.HeavySnow => "Heavy snow",
+            WeatherKind.Snowstorm => "Extreme snowstorm",
+            WeatherKind.Rain => "Rain",
+            WeatherKind.Rainstorm => "Severe rainstorm",
+            _ => "Strong wind",
+        };
+
+        public static string IconOf(WeatherKind kind) => kind switch
+        {
+            WeatherKind.Clear => "sun",
+            WeatherKind.Cloudy => "cloud",
+            WeatherKind.LightSnow => "snow-light",
+            WeatherKind.ModerateSnow => "snow-moderate",
+            WeatherKind.HeavySnow => "snow-heavy",
+            WeatherKind.Snowstorm => "snowstorm",
+            WeatherKind.Rain => "rain",
+            WeatherKind.Rainstorm => "rainstorm",
+            _ => "wind",
+        };
+
+        /// <summary>"−4°": degrees Celsius.</summary>
+        public static string Degrees(double celsius)
+        {
+            int whole = (int)System.Math.Floor(celsius + 0.5);
+            return (whole < 0 ? "−" : "") + System.Math.Abs(whole) + "°";
+        }
 
         /// <summary>First letter large.</summary>
         public static string Sentence(string text) => string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);

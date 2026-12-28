@@ -1,5 +1,6 @@
 using System;
 using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Weather;
 
 namespace ChairliftCo.Core.Seasons
 {
@@ -19,6 +20,9 @@ namespace ChairliftCo.Core.Seasons
         /// <summary>How many skiers there are to win (Step 9.4).</summary>
         public RegionalMarket Market { get; set; } = new RegionalMarket();
 
+        /// <summary>What the weather is like there (Step 9.7).</summary>
+        public ClimateSettings Climate { get; set; } = new ClimateSettings();
+
         /// <summary>What they look for in a resort (Step 9.6).</summary>
         public AppealSettings Appeal { get; set; } = new AppealSettings();
 
@@ -33,6 +37,8 @@ namespace ChairliftCo.Core.Seasons
             Market.Validate();
             if (Appeal == null) throw new ArgumentException("A region needs to know what its skiers look for.");
             Appeal.Validate();
+            if (Climate == null) throw new ArgumentException("A region needs a climate.");
+            Climate.Validate();
         }
     }
 }

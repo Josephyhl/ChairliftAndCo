@@ -648,6 +648,35 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Leave();
         }
 
+        /// <summary>Step 9.7: the day's weather stands in the status panel in one row; a click unfolds all of it.</summary>
+        [UnityTest, Timeout(120_000)]
+        public IEnumerator TheWeather_IsInTheStatusPanel_AndUnfolds()
+        {
+            yield return Load();
+            var today = Business.WeatherOn(1);
+            Assert.AreEqual(today, new ChairliftCo.Core.Weather.WeatherSequence(Business.Economy.Region.Climate, Business.Guests.Seed, Business.Calendar).On(1), "from the seed, the climate and the date alone");
+            yield return Refreshed();
+            Assert.AreEqual(Words.Degrees(today.TemperatureAt(9.0)), Text("weather__now"), "at opening time while the player plans");
+            Assert.AreEqual(Words.Degrees(today.MinC) + " to " + Words.Degrees(today.MaxC), Text("weather__range"));
+            CollectionAssert.IsEmpty(Texts("weather__detail"), "folded");
+
+            Business.FixedWeather = _ => new ChairliftCo.Core.Weather.DayWeather(-9, -1, 12, 0, 20, 41, 0.9);
+            Click(Root.Q(className: "weather"));
+            yield return Refreshed();
+            CollectionAssert.AreEquivalent(new[] { "−9°C", "−1°C", "12 cm", "0 mm", "41 km/h" }, Texts("weather__detail").Where((_, i) => i != 2), "low, snow, wind now, high, rain, strongest gust");
+            Assert.AreEqual("Snow", Text("weather__title"));
+            Assert.AreEqual(MainPanel.None, _ui.Current, "the row unfolds in its place");
+            Assert.IsTrue(Business.OpenDay());
+            _ui.Traffic.Clock.Pause();
+            _ui.Traffic.AdvanceTicks(18_000);
+            yield return Refreshed();
+            Assert.AreEqual(Words.Degrees(Business.WeatherOn(1).TemperatureAt(9.5)), Text("weather__now"), "it changes through the day");
+            Click(Root.Q(className: "weather"));
+            yield return Refreshed();
+            CollectionAssert.IsEmpty(Texts("weather__detail"));
+            yield return Leave();
+        }
+
         /// <summary>The gate of M11: a bottleneck is found, something is done about it, and the next evening shows that it worked, with what the player sees and clicks alone.</summary>
         [UnityTest, Timeout(300_000)]
         public IEnumerator Bottleneck_IsSeenInTheEvening_PutRightFromItsAlert_AndGoneTheNextEvening()

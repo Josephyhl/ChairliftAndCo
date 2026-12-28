@@ -86,3 +86,12 @@
 .icon--warning { background-image: url("Icons/warning.svg"); }
 .icon--width { background-image: url("Icons/width.svg"); }
 .icon--wrench { background-image: url("Icons/wrench.svg"); }
+.icon--cloud { background-image: url("Icons/cloud.svg"); }
+.icon--snow-light { background-image: url("Icons/snow-light.svg"); }
+.icon--snow-moderate { background-image: url("Icons/snow-moderate.svg"); }
+.icon--snow-heavy { background-image: url("Icons/snow-heavy.svg"); }
+.icon--snowstorm { background-image: url("Icons/snowstorm.svg"); }
+.icon--rain { background-image: url("Icons/rain.svg"); }
+.icon--rainstorm { background-image: url("Icons/rainstorm.svg"); }
+.icon--wind { background-image: url("Icons/wind.svg"); }
+.icon--cold { background-image: url("Icons/cold.svg"); }

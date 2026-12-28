@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 9.6 (batch); 11.7 still lacks its snow view, which needs M10
+- **Last verified step:** 9.7 (batch); 11.7 still lacks its snow view, which needs M10
 - **Milestone:** M9 · Calendar, regional market and weather — In progress, scope revised by the owner on 2026-12-28 (D97): 9.1 to 9.9 one after the other, each with its part of the interface, its tests and its own commit and push; then the gate, and stop (M11 In progress: open for the snow view and the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Now:** 9.7 (weather generation) follows
+- **Now:** 9.8 (what the weather does to demand and lifts) follows
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
 - **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
@@ -235,6 +235,16 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### Step 9.7 · Weather generation (D102) — Verified (batch)
+
+- **Every day has its weather**: temperatures, snow, rain, wind and gusts, from the map's climate, the date and the day before. The same seed gives the same
+  winters. It changes nothing in the resort yet; that is Step 9.8.
+- **Like New England**: cold in January and February, thaws and rain in November and March, about 240 cm of snow a winter, gusts from 80 km/h on 0.58 %
+  of the days (60 winters looked at). First run gave 365 cm of snow; the usual amount of a wet day was lowered, the great storms kept.
+- **On the screen**: a row in the status panel with the sky, the temperature now, the day's range, snow or rain, and wind; a click unfolds the rest.
+  Checked in rendered pictures at 1920 × 1080 and 1280 × 720, in calm weather, storm and rain.
+- Tests: `WeatherTests` (6) and one PlayMode test of the row. The 43 EditMode tests of the classes concerned and all 14 PlayMode tests passed.
 
 ### Step 9.6 · Resort attractiveness and awareness (D101) — Verified (batch)
 

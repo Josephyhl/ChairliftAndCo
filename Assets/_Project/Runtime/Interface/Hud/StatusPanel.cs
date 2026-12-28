@@ -17,6 +17,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly VisualElement _todayPill, _running, _planning;
         readonly MoodFace _face;
         readonly DayTrack _track;
+        readonly WeatherStrip _weather;
         readonly PuffButton _pause, _open;
         readonly PuffButton[] _speeds = new PuffButton[GameSpeeds.All.Count];
         MoodSummary _summary;
@@ -95,7 +96,8 @@ namespace ChairliftCo.Runtime.Interface
             ui.Tips.On(_open, () => _ui.Business.SeasonEnded != null ? ("The winter is over", "Look back on it, then go on to the next one.") : ("Open the resort", OpenTip()), "N");
             _planning = Kit.Column(_open).Class("status__time");
 
-            plate.With(money, wells, date.Margin(top: 10f), _running, _planning);
+            _weather = new WeatherStrip(ui);
+            plate.With(money, wells, date.Margin(top: 10f), _weather.Margin(top: 10f), _running, _planning);
         }
 
         static VisualElement Well(VisualElement icon, Label value) => new Plate(PlateLook.Well, 14f).Class("row status__well").With(icon, Kit.Spring(), value, Kit.Spring());
@@ -178,6 +180,7 @@ namespace ChairliftCo.Runtime.Interface
             var holiday = over ? null : business.BusyDay(shown).Holiday;
             _season.style.color = holiday != null ? Palette.Hex(0xFFCF5A) : new StyleColor(StyleKeyword.Null);
             _season.text = over ? "Winter " + business.SeasonEnded.Name + " is over" : holiday != null ? holiday.Name : "Day " + calendar.DayOfSeason(shown) + " of " + calendar.DaysIn(calendar.SeasonOf(shown));
+            _weather.Refresh();
             _running.Show(!planning);
             _planning.Show(planning);
             if (planning)

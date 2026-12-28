@@ -5,6 +5,7 @@ using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Seasons;
 using ChairliftCo.Core.Trails;
+using ChairliftCo.Core.Weather;
 using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Guests;
 using UnityEngine;
@@ -76,6 +77,7 @@ namespace ChairliftCo.Runtime.Simulation
         Bank _bank;
         bool _sandboxUsed;
         SeasonCalendar _calendar;
+        WeatherSequence _weather;
 
         public SimulationClockDriver Clock { get => clock; set => clock = value; }
         public ResortGuests Guests { get => guests; set => guests = value; }
@@ -198,6 +200,20 @@ namespace ChairliftCo.Runtime.Simulation
 
         /// <summary>What kind of day it is: its weekday or holiday, and how busy that is (Step 9.5).</summary>
         public CalendarDay BusyDay(int day) => Economy.Region.BusyDays.On(Calendar.DateOf(day));
+
+        /// <summary>Set, days have the weather this gives instead of the region's own (tests and trials that compare like with like).</summary>
+        public Func<int, DayWeather> FixedWeather { get; set; }
+
+        /// <summary>The weather of operating day <paramref name="day"/> (Step 9.7). For days still to come it is what will be: the player is only shown a forecast.</summary>
+        public DayWeather WeatherOn(int day) => FixedWeather?.Invoke(day) ?? Weather.On(day);
+
+        /// <summary>The weather of the date before it, on a winter's first day too.</summary>
+        public DayWeather WeatherBefore(int day) => FixedWeather?.Invoke(day - 1) ?? Weather.Before(day);
+
+        WeatherSequence Weather => _weather ??= new WeatherSequence(Economy.Region.Climate, guests.Seed, Calendar);
+
+        /// <summary>The hour of the day (24 hours, with fractions): opening time while the player plans.</summary>
+        public double Hour => traffic.Day.OpensAtHour + (Phase == DayPhase.Open ? traffic.ServiceSeconds / 3600.0 : 0.0);
 
         /// <summary>The day the player plans: this one until it opens, then the next.</summary>
         public int PlannedDay => Phase == DayPhase.Open ? Day + 1 : Day;
