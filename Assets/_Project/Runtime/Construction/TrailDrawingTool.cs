@@ -559,27 +559,37 @@ namespace ChairliftCo.Runtime.Construction
                 return null;
             }
 
-            // Everything was checked above: from here the trail, its trees and its cost go together.
+            // Everything was checked above: the trail, its trees and its cost go together, or not at all.
             var path = Path;
             var quote = Quote.Value;
             var start = DraftStart.Value;
             var finish = DraftFinish.Value;
             string name = EffectiveDraftName;
             int id = _network.NextId;
-            if (!Funds.TrySpend(quote.Total, "Trail: " + name, LedgerCategory.Construction, LedgerSource.Trail(id, name), "build:trail:" + id.ToString(CultureInfo.InvariantCulture)))
+            var zone = ExclusionZone.Path(BuiltTrail.ClearingName(id), ExclusionKind.Clearing, path.Points, Draft.WidthMeters, 0.0);
+            var rating = _rating ?? TrailDifficulty.Rate(_metrics.ToProfile(), Draft.WidthMeters, _difficulty);
+            int cleared = 0;
+            var trail = Funds.TryInvest(quote.Total, "Trail: " + name, LedgerCategory.Construction, LedgerSource.Trail(id, name),
+                "build:trail:" + id.ToString(CultureInfo.InvariantCulture), () =>
+                {
+                    _network.TakeId();
+                    if (_highlighting && _forest != null) _forest.ClearHighlight();
+                    _highlighting = false;
+                    cleared = _forest != null ? _forest.ClearTrees(zone) : 0;
+                    var built = new BuiltTrail(id, Draft.Points, path.Points, Draft.WidthMeters, zone, cleared, _metrics.ToProfile(), rating, name, quote, start, finish);
+                    _network.Add(built);
+                    return built;
+                }, () =>
+                {
+                    _network.Remove(id);
+                    _forest?.RemoveClearing(zone.Name);
+                });
+            if (trail == null)
             {
                 LastConfirmMessage = "can't build: needs " + Funds.Format(quote.Total) + ", have " + Funds.Format(Funds.Balance);
                 return null;
             }
 
-            _network.TakeId();
-            var zone = ExclusionZone.Path(BuiltTrail.ClearingName(id), ExclusionKind.Clearing, path.Points, Draft.WidthMeters, 0.0);
-            if (_highlighting && _forest != null) _forest.ClearHighlight();
-            _highlighting = false;
-            int cleared = _forest != null ? _forest.ClearTrees(zone) : 0;
-            var rating = _rating ?? TrailDifficulty.Rate(_metrics.ToProfile(), Draft.WidthMeters, _difficulty);
-            var trail = new BuiltTrail(id, Draft.Points, path.Points, Draft.WidthMeters, zone, cleared, _metrics.ToProfile(), rating, name, quote, start, finish);
-            _network.Add(trail);
             _builtQuery = _query;
             AddBuiltMesh(trail);
             AddBuiltSign(trail, path.Points, _corridor.Left, _corridor.Right);

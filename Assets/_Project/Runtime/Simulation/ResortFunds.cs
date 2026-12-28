@@ -5,15 +5,14 @@ namespace ChairliftCo.Runtime.Simulation
 {
     /// <summary>
     /// The resort's cash for this session (Step 3.9): <see cref="Funds"/> created on first use from the
-    /// starting cash and sandbox setting. Construction tools spend from it. Not saved yet (saving is M10);
-    /// the M8 ledger takes it over.
+    /// starting cash and sandbox setting. Construction tools spend from it. Not saved yet (saving is M10).
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Chairlift & Co./Resort Funds")]
     public sealed class ResortFunds : MonoBehaviour
     {
-        [Tooltip("Cash at the start of a game, whole dollars (design default $50,000).")]
-        [SerializeField, Min(0)] long startingCash = Funds.DefaultStartingCash;
+        [Tooltip("Cash at the start of a game, whole dollars; -1 uses the economy's starting cash (design default $50,000).")]
+        [SerializeField, Min(-1)] long startingCashOverride = -1;
 
         [Tooltip("Sandbox: construction is never refused for lack of money.")]
         [SerializeField] bool sandbox;
@@ -30,8 +29,8 @@ namespace ChairliftCo.Runtime.Simulation
 
         public long StartingCash
         {
-            get => startingCash;
-            set => startingCash = System.Math.Max(0, value);
+            get => startingCashOverride >= 0 ? startingCashOverride : Economy.StartingCashDollars;
+            set => startingCashOverride = System.Math.Max(0, value);
         }
 
         public bool Sandbox
@@ -45,9 +44,9 @@ namespace ChairliftCo.Runtime.Simulation
         }
 
         /// <summary>The cash, created on first access.</summary>
-        public Funds Funds => _funds ??= new Funds(startingCash, sandbox, Economy);
+        public Funds Funds => _funds ??= new Funds(StartingCash, sandbox, Economy);
 
         /// <summary>Starts over with the starting cash (and the current sandbox setting).</summary>
-        public void ResetFunds() => _funds = new Funds(startingCash, sandbox, Economy);
+        public void ResetFunds() => _funds = new Funds(StartingCash, sandbox, Economy);
     }
 }

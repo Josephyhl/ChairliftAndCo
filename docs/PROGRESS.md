@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Last verified step:** 8.1 — Financial ledger (batch)
+- **Last verified step:** 8.2 — Starting economy (batch)
 - **Milestone:** M7 · Facilities — Verified 2026-12-28 (batch), gate met, committed on the owner's word after the balancing pass (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Now:** M8 · Business simulation, all steps on the owner's brief of 2026-12-28 (each step committed and pushed; stop after the M8 gate)
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -127,6 +127,17 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 8.2 · Starting economy — Verified (batch)
+- **A new game** (`StarterResort.unity`, D85): $50,000, the Starter Double running, three runs (First Tracks green, Birch Run
+  and Pine Hollow blue), the Base Lodge and the Base Lot. All inherited: no charge, no ledger entry.
+- **The map**: the hand-modeled one. On the seeded mountain nothing under 13° leaves the reserved top station, so beginners
+  could not ski there; First Tracks (9.4° on average, about 1,190 m) was planned offline with the game's own rating.
+- **Construction is paid in full or does not happen**: `Funds.TryInvest` builds and pays together and undoes a failed build;
+  the lift, trail and facility tools use it. Sandbox still builds without limit.
+- Acceptance: `StarterResortTests` (3): a new game's lift, runs, buildings and books; every skill has a way down; two hours of
+  guests earn the first money; refused trail, lift and building leave cash, books, trees and network as they were; a failed
+  build is undone and unpaid. `BootstrapSceneSetupTests` covers the new scene. Full EditMode: 763/763 (parallel clones).
 
 ### 8.1 · Financial ledger — Verified (batch)
 - **One ledger** in integer cents (D84): every amount once, with category, source, day and second, and a unique event key;

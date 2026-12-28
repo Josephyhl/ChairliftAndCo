@@ -238,18 +238,28 @@ namespace ChairliftCo.Runtime.Construction
             var quote = Quote.Value;
             int id = _lifts.PeekId();
             string name = LiftNetwork.DefaultName(id);
-            if (!Funds.TrySpend(quote.Total, "Lift: " + name + " (" + chairs.Preset.Name + ")", LedgerCategory.Construction, LedgerSource.Lift(id, name), "build:lift:" + id.ToString(CultureInfo.InvariantCulture)))
+            var zone = LineClearing(report, id);
+            int cleared = 0;
+            // The lift, its clearing, its record and its price go together, or not at all.
+            var lift = Funds.TryInvest(quote.Total, "Lift: " + name + " (" + chairs.Preset.Name + ")", LedgerCategory.Construction, LedgerSource.Lift(id, name),
+                "build:lift:" + id.ToString(CultureInfo.InvariantCulture), () =>
+                {
+                    _lifts.TakeId();
+                    cleared = _forest != null ? _forest.ClearTrees(zone) : 0;
+                    var built = new BuiltLift(id, name, report, chairs, capacity, quote, zone, cleared, CirculationSeconds);
+                    _lifts.Add(built);
+                    return built;
+                }, () =>
+                {
+                    _lifts.Remove(id);
+                    _forest?.RemoveClearing(zone.Name);
+                });
+            if (lift == null)
             {
                 LastBuildMessage = "can't build: needs " + Funds.Format(quote.Total) + ", have " + Funds.Format(Funds.Balance);
                 return null;
             }
 
-            // Paid: from here the lift, its clearing and its record go together.
-            _lifts.TakeId();
-            var zone = LineClearing(report, id);
-            int cleared = _forest != null ? _forest.ClearTrees(zone) : 0;
-            var lift = new BuiltLift(id, name, report, chairs, capacity, quote, zone, cleared, CirculationSeconds);
-            _lifts.Add(lift);
             LastBuildMessage = string.Format(CultureInfo.InvariantCulture, "{0} built for {1}: {2} · {3} {7}s · {4:#,0} riders/h · {5} tree{6} cleared",
                 name, Funds.Format(quote.Total), chairs.Preset.Name, chairs.Count, capacity.IdealRidersPerHour, cleared, cleared == 1 ? "" : "s", chairs.Preset.CarrierName);
             EndDrag(restore: false);

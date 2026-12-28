@@ -107,6 +107,9 @@ namespace ChairliftCo.Core.Demo
     /// </remarks>
     public static class DemoResortPlan
     {
+        /// <summary>The whole demo resort, to build.</summary>
+        public static ResortPlan Plan => new ResortPlan("Demo resort", LiftTable, TrailTable);
+
         /// <summary>Lifts in build order (the starter double first).</summary>
         public static IReadOnlyList<DemoLift> Lifts => LiftTable;
 

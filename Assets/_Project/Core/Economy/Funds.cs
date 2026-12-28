@@ -63,6 +63,31 @@ namespace ChairliftCo.Core.Economy
         }
 
         /// <summary>
+        /// Makes and pays for one investment together, or neither (Step 8.2): nothing is touched when it cannot be afforded or
+        /// that event was paid already; when <paramref name="make"/> throws or returns null, <paramref name="undo"/> takes back
+        /// what it had changed and nothing is paid. Returns what was made, or null.
+        /// </summary>
+        public T TryInvest<T>(long amount, string description, LedgerCategory category, LedgerSource source, string key, Func<T> make, Action undo = null) where T : class
+        {
+            if (make == null) throw new ArgumentNullException(nameof(make));
+            if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), amount, "Use a positive amount.");
+            Expect(category, -1);
+            if (!CanAfford(amount) || Ledger.Find(key) != null) return null;
+            T made = null;
+            try
+            {
+                made = make();
+            }
+            finally
+            {
+                if (made == null) undo?.Invoke();
+            }
+
+            if (made != null) Post(category, amount, source, description, key, null);
+            return made;
+        }
+
+        /// <summary>
         /// Pays a running cost that is owed whether or not there is cash (Step 7.4): the balance may go below zero. Construction
         /// uses <see cref="TrySpend"/> instead. False when that event was paid already.
         /// </summary>

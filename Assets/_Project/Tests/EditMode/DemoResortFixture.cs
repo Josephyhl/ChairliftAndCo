@@ -33,10 +33,17 @@ namespace ChairliftCo.Tests.EditMode
         public ResortGuests Guests { get; }
         public GuestTraffic Traffic { get; private set; }
 
+        /// <summary>The player's cash, shared by every tool.</summary>
+        public Funds Funds { get; }
+
+        public DemoBuildReport Report { get; }
+
         readonly bool _timed, _restaurants;
 
         /// <param name="restaurants">Link the traffic to the facility tool so restaurants serve hungry guests (Step 7.4).</param>
-        public DemoResortFixture(int guests = 60, bool timed = false, bool restaurants = false)
+        /// <param name="layout">The whole demo resort, or what a new game starts with (Step 8.2).</param>
+        /// <param name="funds">The player's cash; $50,000 unless given.</param>
+        public DemoResortFixture(int guests = 60, bool timed = false, bool restaurants = false, ResortLayout layout = ResortLayout.Demo, Funds funds = null)
         {
             _timed = timed;
             _restaurants = restaurants;
@@ -55,7 +62,8 @@ namespace ChairliftCo.Tests.EditMode
             var camera = _cameraObject.AddComponent<Camera>();
             _simulationObject = new GameObject("SimulationRoot (demo resort fixture)");
             Clock = _simulationObject.AddComponent<SimulationClockDriver>();
-            var funds = new Funds();
+            funds ??= new Funds();
+            Funds = funds;
             Trails = _terrainObject.AddComponent<TrailDrawingTool>();
             Trails.Terrain = View;
             Trails.ViewCamera = camera;
@@ -75,8 +83,10 @@ namespace ChairliftCo.Tests.EditMode
             builder.LiftTool = Lifts;
             builder.TrailTool = Trails;
             builder.BuildOnStart = false;
+            builder.Layout = layout;
             var report = builder.Build();
             Assert.IsTrue(report.Complete, report.ToString());
+            Report = report;
 
             Guests = _simulationObject.AddComponent<ResortGuests>();
             Guests.Terrain = View;

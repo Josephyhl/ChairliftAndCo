@@ -12,6 +12,8 @@ and the inherited scenario are unchanged.
 - The scene is created or repaired by **Chairlift & Co. › Setup › Create or Update Demo Resort Scene**,
   and by `tools/verify.sh setup` (which also updates `Bootstrap.unity`). It is the bootstrap scene with
   the terrain set to **Demo resort** (`TerrainView` preset) and the builder added.
+- `Assets/_Project/Scenes/StarterResort.unity` is the start of a new game on the same map (Step 8.2): only the
+  Starter Double with First Tracks, Birch Run and Pine Hollow (`Core/Demo/StarterResortPlan.cs`).
 - Turning off **Build On Start** on the builder shows the bare demo map for drawing your own runs.
 - Guests (100 by default) then arrive at the base, choose a lift (Step 6.5), walk — and ski a connector
   for the lifts too far to walk to (Step 6.5a) — queue, ride, unload and choose runs back to a lift. A board

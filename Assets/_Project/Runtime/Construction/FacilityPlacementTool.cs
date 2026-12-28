@@ -496,19 +496,30 @@ namespace ChairliftCo.Runtime.Construction
 
             long cost = BuildDollars(footprint.Kind);
             int id = _plan.PeekId();
-            if (!Funds.TrySpend(cost, "Facility: " + footprint.Spec.Name, LedgerCategory.Construction, new LedgerSource(LedgerSourceKind.Facility, id, _plan.NextName(footprint.Kind)), "build:facility:" + id.ToString(CultureInfo.InvariantCulture)))
+            int cleared = 0;
+            // The building, the ground cleared for it and its price go together, or not at all.
+            var site = Funds.TryInvest(cost, "Facility: " + footprint.Spec.Name, LedgerCategory.Construction, new LedgerSource(LedgerSourceKind.Facility, id, _plan.NextName(footprint.Kind)),
+                "build:facility:" + id.ToString(CultureInfo.InvariantCulture), () =>
+                {
+                    var placed = _plan.Place(footprint);
+                    if (_forest != null)
+                    {
+                        cleared += _forest.ClearTrees(placed.Clearing);
+                        foreach (var path in PathsOf(placed)) cleared += _forest.ClearTrees(FacilityPaths.Clearing(placed, path)); // a way through the trees
+                    }
+
+                    return placed;
+                }, () =>
+                {
+                    _plan.Remove(id);
+                    _forest?.RemoveClearing(FacilitySite.ClearingName(id));
+                });
+            if (site == null)
             {
                 LastMessage = footprint.Spec.Name + " can't be built: needs " + Funds.Format(cost) + ", have " + Funds.Format(Funds.Balance);
                 return null;
             }
 
-            var site = _plan.Place(footprint);
-            int cleared = 0;
-            if (_forest != null)
-            {
-                cleared += _forest.ClearTrees(site.Clearing);
-                foreach (var path in PathsOf(site)) cleared += _forest.ClearTrees(FacilityPaths.Clearing(site, path)); // a way through the trees
-            }
             LastMessage = string.Format(CultureInfo.InvariantCulture, "Built {0} facing {1} ({2:0}°) for {3}{4}", site.Name, footprint.FacingCompass, footprint.FacingDegrees,
                 Funds.Format(cost), cleared > 0 ? string.Format(CultureInfo.InvariantCulture, ", {0} tree{1} cleared", cleared, cleared == 1 ? "" : "s") : "");
             return site;

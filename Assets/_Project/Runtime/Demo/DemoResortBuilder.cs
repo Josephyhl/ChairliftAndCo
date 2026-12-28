@@ -9,24 +9,42 @@ using UnityEngine;
 
 namespace ChairliftCo.Runtime.Demo
 {
+    /// <summary>Which resort a <see cref="DemoResortBuilder"/> builds.</summary>
+    public enum ResortLayout
+    {
+        /// <summary>Everything of <see cref="DemoResortPlan"/>: five lifts and all their runs.</summary>
+        Demo,
+
+        /// <summary>What a new game inherits (Step 8.2, <see cref="StarterResortPlan"/>): one double chair and three runs.</summary>
+        Starter,
+    }
+
     /// <summary>What a <see cref="DemoResortBuilder"/> run built, and why anything was not.</summary>
     public sealed class DemoBuildReport
     {
+        public DemoBuildReport(ResortPlan plan = null)
+        {
+            Plan = plan ?? DemoResortPlan.Plan;
+        }
+
+        public ResortPlan Plan { get; }
+
         public readonly List<string> Lines = new List<string>();
         public readonly Dictionary<string, BuiltLift> Lifts = new Dictionary<string, BuiltLift>();
         public readonly Dictionary<string, BuiltTrail> Trails = new Dictionary<string, BuiltTrail>();
         public readonly List<string> Failures = new List<string>();
 
         /// <summary>Every lift and trail of the plan was built.</summary>
-        public bool Complete => Failures.Count == 0 && Lifts.Count == DemoResortPlan.Lifts.Count && Trails.Count == DemoResortPlan.Trails.Count;
+        public bool Complete => Failures.Count == 0 && Lifts.Count == Plan.Lifts.Count && Trails.Count == Plan.Trails.Count;
 
         public override string ToString() => string.Join("\n", Lines);
     }
 
     /// <summary>
-    /// Builds the demo resort (<see cref="DemoResortPlan"/>) on the demo map with the lift and trail tools, the way
-    /// a player would place terminals and click trail points, so everything built is checked by the same rules.
-    /// Building uses sandbox money: the player's balance is not touched.
+    /// Builds the demo resort (<see cref="DemoResortPlan"/>) or the starting resort of a new game (<see cref="StarterResortPlan"/>)
+    /// on the demo map with the lift and trail tools, the way a player would place terminals and click trail points, so everything
+    /// built is checked by the same rules. Building uses sandbox money: the player's cash is not touched and the ledger has no
+    /// entry for it, so what comes with the resort is inherited and paid for.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Chairlift & Co./Demo Resort Builder")]
@@ -38,6 +56,12 @@ namespace ChairliftCo.Runtime.Demo
 
         [Tooltip("Build the demo resort once the terrain shows the demo map (Terrain View preset: Demo resort).")]
         [SerializeField] bool buildOnStart = true;
+
+        [Tooltip("The whole demo resort, or what a new game starts with (one double chair, three runs).")]
+        [SerializeField] ResortLayout layout = ResortLayout.Demo;
+
+        /// <summary>Which resort to build.</summary>
+        public ResortLayout Layout { get => layout; set => layout = value; }
 
         public TerrainView Terrain { get => terrain; set => terrain = value; }
         public LiftPlacementTool LiftTool { get => lifts; set => lifts = value; }
@@ -56,7 +80,7 @@ namespace ChairliftCo.Runtime.Demo
             _done = true;
             if (!terrain.Mountain.IsDemo) return;
             var report = Build();
-            Debug.Log("[Demo resort] " + (report.Complete ? "built" : "built with problems") + "\n" + report);
+            Debug.Log("[" + report.Plan.Name + "] " + (report.Complete ? "built" : "built with problems") + "\n" + report);
         }
 
         /// <summary>
@@ -65,7 +89,8 @@ namespace ChairliftCo.Runtime.Demo
         /// </summary>
         public DemoBuildReport Build()
         {
-            var report = new DemoBuildReport();
+            var plan = layout == ResortLayout.Starter ? StarterResortPlan.Plan : DemoResortPlan.Plan;
+            var report = new DemoBuildReport(plan);
             LastReport = report;
             if (terrain == null || lifts == null || trails == null)
             {
@@ -99,7 +124,7 @@ namespace ChairliftCo.Runtime.Demo
 
             report.Lines.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "{0}/{1} lifts, {2}/{3} trails, {4} worth of construction (sandbox money)",
-                report.Lifts.Count, DemoResortPlan.Lifts.Count, report.Trails.Count, DemoResortPlan.Trails.Count, Funds.Format(sandbox.Spent)));
+                report.Lifts.Count, plan.Lifts.Count, report.Trails.Count, plan.Trails.Count, Funds.Format(sandbox.Spent)));
             return report;
         }
 
@@ -110,7 +135,7 @@ namespace ChairliftCo.Runtime.Demo
             lifts.Step(default);
             try
             {
-                foreach (var plan in DemoResortPlan.Lifts)
+                foreach (var plan in report.Plan.Lifts)
                 {
                     lifts.Preset = plan.Preset;
                     lifts.Proposal.Clear();
@@ -140,7 +165,7 @@ namespace ChairliftCo.Runtime.Demo
             trails.Step(default);
             try
             {
-                foreach (var plan in DemoResortPlan.Trails)
+                foreach (var plan in report.Plan.Trails)
                 {
                     trails.Draft.Clear();
                     trails.Draft.SetWidth(plan.WidthMeters);

@@ -70,7 +70,7 @@ namespace ChairliftCo.Tests.EditMode
         [Test]
         public void DemoScene_ShowsTheDemoMap_WithTheBuilderLinked_AndASecondRunChangesNothing()
         {
-            var result = BootstrapSceneSetup.CreateOrUpdate(_scenePath, demo: true);
+            var result = BootstrapSceneSetup.CreateOrUpdate(_scenePath, ResortLayout.Demo);
             Assert.IsTrue(result.SceneCreated);
             CollectionAssert.IsEmpty(result.Warnings);
             var terrain = Managed(Active, BootstrapSceneSetup.TerrainId);
@@ -84,7 +84,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsTrue(builder.BuildOnStart);
 
             byte[] before = File.ReadAllBytes(_scenePath);
-            var second = BootstrapSceneSetup.CreateOrUpdate(_scenePath, demo: true);
+            var second = BootstrapSceneSetup.CreateOrUpdate(_scenePath, ResortLayout.Demo);
             Assert.IsFalse(second.Changed);
             CollectionAssert.AreEqual(before, File.ReadAllBytes(_scenePath), "Scene file was rewritten.");
 
@@ -94,6 +94,14 @@ namespace ChairliftCo.Tests.EditMode
             var plainTerrain = Managed(Active, BootstrapSceneSetup.TerrainId);
             Assert.AreEqual(TerrainPreset.Seeded, plainTerrain.GetComponent<TerrainView>().Preset);
             Assert.IsNull(plainTerrain.GetComponent<DemoResortBuilder>());
+
+            // Step 8.2: the starting resort of a new game, with the design's cash.
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath.Replace("Bootstrap.unity", "Starter.unity"), ResortLayout.Starter);
+            var starterTerrain = Managed(Active, BootstrapSceneSetup.TerrainId);
+            Assert.AreEqual(TerrainPreset.DemoResort, starterTerrain.GetComponent<TerrainView>().Preset);
+            Assert.AreEqual(ResortLayout.Starter, starterTerrain.GetComponent<DemoResortBuilder>().Layout);
+            var cash = Managed(Active, BootstrapSceneSetup.SimulationRootId).GetComponent<ChairliftCo.Runtime.Simulation.ResortFunds>();
+            Assert.AreEqual((50_000L, false), (cash.StartingCash, cash.Sandbox));
         }
 
         [Test]

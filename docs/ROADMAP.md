@@ -156,7 +156,7 @@ Milestone status: **In progress** · estimate 8–14 h · owner's brief 2026-12-
 |---|---|---|---|
 | 8.0 | Audit the economy and centralize its balance (owner, 2026-12-28) | Verified (batch) | `git log --grep 'Step 8.0'` |
 | 8.1 | Financial ledger | Verified (batch) | `git log --grep 'Step 8.1'` |
-| 8.2 | Starting economy: inherited scenario and construction budgets | Planned |  |
+| 8.2 | Starting economy: inherited scenario and construction budgets | Verified (batch) | `git log --grep 'Step 8.2'` |
 | 8.3 | Ticket pricing and demand | Planned |  |
 | 8.4 | Season passes | Planned |  |
 | 8.5 | Food and beverage | Planned |  |
