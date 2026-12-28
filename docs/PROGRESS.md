@@ -135,7 +135,12 @@ Newest first. Logs referenced below live in `Logs/Verification/` of the machine 
 - Checks after the merge: EditMode 715/715 as two halves at once (`20261228T002317Z-editmode-parallel`; every test ran once),
   PlayMode 6/6, `tools/verify.sh setup` (both scenes already up to date, identical to main's), macOS build, 0 warnings. The
   demo resort still builds complete, and all five buildings were placed and looked at there and on the default map in
-  batch pictures. 7.3's walking paths are plain tan lines; next to the buildings they look like a placeholder.
+  batch pictures.
+- Owner, 2026-12-27, after the merge: no brown paths; when it is near, guests simply walk over the snow. The tan lines 7.3 drew
+  are removed. What they stood for stays: a building within 100 m of the base or 80 m of a lift station can be walked to,
+  trees still make way there, and one farther off gets the warning, now "too far to walk". The panel says "Walk" for "Paths".
+  Checks: EditMode 715/715 as two halves at once (`20261228T003434Z-editmode-parallel`), PlayMode 6/6, setup (both scenes
+  already up to date), macOS build, 0 warnings; the base of the demo looked at before and after in batch pictures.
 - Checks before the merge: EditMode 703/703 as two halves at once in two copies of the project (`20261228T001119Z-editmode-parallel`; every
   test ran once), PlayMode 6/6, `tools/verify.sh setup` (both scenes already up to date, byte-identical), macOS build,
   0 warnings. The heights of two flights of steps were trimmed after the play tests and the build; EditMode ran after it.
@@ -157,9 +162,9 @@ Newest first. Logs referenced below live in `Logs/Verification/` of the machine 
   lot $20,000, ticket office $15,000; provisional), clears the trees under it and along its paths, and Backspace
   demolishes the latest one without a refund, giving the trees back. Without the money the preview is red and the panel
   says "Restaurant needs $60,000, have $50,000".
-- **Walking paths** are drawn as packed-snow lines from each building's approach to the base (when within 100 m of the
-  pad) and to lift stations within 80 m. A building no path reaches gets a warning; it can still be built (a lift may
-  come later). Guests start using the paths with meals in 7.4.
+- **Walking paths** (drawn as tan lines at first, no longer drawn: see the entry above) go from each building's approach
+  to the base (when within 100 m of the pad) and to lift stations within 80 m. A building no path reaches gets a
+  warning; it can still be built (a lift may come later). Guests start using the paths with meals in 7.4.
 - **Seats**: the lodge has 96 and a restaurant 64, laid out in rows inside the room; each guest takes one seat and gives
   it back, and a full room refuses the next guest (for 7.4, where a full room sends guests to another restaurant).
 - **Buildings stand in the way**: a trail drawn into the Base Lodge is refused ("can't build: it runs into Base

@@ -403,7 +403,7 @@ namespace ChairliftCo.Tests.EditMode
         // Step 7.3: building
 
         [Test]
-        public void TheStarterLodge_StandsOnTheBasePadFromTheStart_WithAPathToTheBase_AndStays()
+        public void TheStarterLodge_StandsOnTheBasePadFromTheStart_WithinAWalkOfTheBase_AndStays()
         {
             var lodge = _tool.Plan.Sites.Single();
             Assert.IsTrue(lodge.Starter);
@@ -414,7 +414,7 @@ namespace ChairliftCo.Tests.EditMode
             _tool.UpdateVisuals();
             Assert.AreEqual(1, _tool.Models.PlacedCount, "the building stands with the tool off");
             Assert.AreEqual(0, _tool.View.PlacedShown, "without an outline");
-            Assert.AreEqual(_tool.Paths.Count, _tool.View.PathsShown);
+            Assert.IsEmpty(_tool.View.Root.GetComponentsInChildren<LineRenderer>(false), "nothing is drawn on the snow: guests walk straight over it");
             StringAssert.StartsWith("Built     Base Lodge (starter) · 96 seats · ", _tool.PlacedLine());
 
             _tool.Activate();

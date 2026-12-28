@@ -221,4 +221,6 @@ commit).
   middle to a timber gate that opens toward the lodge, a coach stop, snowbanks, light masts and a snowplow. The level ground
   at the base was widened downhill for it.
 - Owner, 2026-12-27, shown the pictures: "提交吧".
+- Owner, 2026-12-27, on the tan lines Step 7.3 drew between the buildings: "不需要棕色步道， 近的话 玩家可以直接走雪路过去 很贴近现实".
+  The lines are gone; guests cross the open snow wherever a building is close enough to walk to.
 - Still open: cars and coaches come and go with Step 7.7; guests walking in and out with 7.3–7.6.

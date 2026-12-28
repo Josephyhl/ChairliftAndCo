@@ -337,7 +337,7 @@ namespace ChairliftCo.Runtime.Construction
             if (_forest != null)
             {
                 cleared += _forest.ClearTrees(site.Clearing);
-                foreach (var path in PathsOf(site)) cleared += _forest.ClearTrees(FacilityPaths.Clearing(site, path)); // walking paths through the trees
+                foreach (var path in PathsOf(site)) cleared += _forest.ClearTrees(FacilityPaths.Clearing(site, path)); // a way through the trees
             }
             LastMessage = string.Format(CultureInfo.InvariantCulture, "Built {0} facing {1} ({2:0}°) for {3}{4}", site.Name, footprint.FacingCompass, footprint.FacingDegrees,
                 Funds.Format(cost), cleared > 0 ? string.Format(CultureInfo.InvariantCulture, ", {0} tree{1} cleared", cleared, cleared == 1 ? "" : "s") : "");
@@ -405,7 +405,6 @@ namespace ChairliftCo.Runtime.Construction
 
             var camera = ActiveCamera;
             _view.ShowPlaced(IsActive ? Plan.Sites : null, query, camera); // finished buildings need no outline
-            _view.ShowPaths(Paths, query, camera);
             var candidate = Candidate;
             _view.ShowCandidate(candidate, CandidateBuildable, candidate.HasValue ? Access : null, query, camera);
             if (query == null || BuildingMaterial == null) return;
@@ -498,11 +497,11 @@ namespace ChairliftCo.Runtime.Construction
             return "Build     " + Funds.Format(s.BuildDollars) + (s.HasDiningRoom ? " · " + s.Seats + " seats" : "") + " · have " + Funds.Format(Funds.Balance);
         }
 
-        /// <summary>"Paths     Base 23 m · Lift 1 bottom station 41 m" for the candidate; empty without one.</summary>
+        /// <summary>"Walk      Base 23 m · Lift 1 bottom station 41 m" for the candidate; empty without one.</summary>
         public string PathsLine()
         {
             var r = IsActive ? Report : null;
-            return r != null && r.Paths.Count > 0 ? "Paths     " + FacilityPaths.Describe(r.Paths) : "";
+            return r != null && r.Paths.Count > 0 ? "Walk      " + FacilityPaths.Describe(r.Paths) : "";
         }
 
         /// <summary>"Access    entrance … · Base 140 m away, …"; empty without a candidate.</summary>
@@ -540,7 +539,7 @@ namespace ChairliftCo.Runtime.Construction
             return lines;
         }
 
-        /// <summary>"Built     Base Lodge (starter), Restaurant 1 · 160 seats · 3 paths"; empty when none.</summary>
+        /// <summary>"Built     Base Lodge (starter), Restaurant 1 · 160 seats · 3 walks"; empty when none.</summary>
         public string PlacedLine()
         {
             var plan = Plan;
@@ -563,7 +562,7 @@ namespace ChairliftCo.Runtime.Construction
             int seats = DiningRooms.Seats;
             if (seats > 0) sb.Append(" · ").Append(seats).Append(" seats");
             int paths = Paths.Count;
-            sb.Append(" · ").Append(paths).Append(paths == 1 ? " path" : " paths");
+            sb.Append(" · ").Append(paths).Append(paths == 1 ? " walk" : " walks");
             return sb.ToString();
         }
     }

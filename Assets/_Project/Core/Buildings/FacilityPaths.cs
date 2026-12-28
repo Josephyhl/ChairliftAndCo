@@ -9,7 +9,7 @@ namespace ChairliftCo.Core.Buildings
 {
     /// <summary>
     /// A walking path from a facility's approach to a place guests come from (Step 7.3): the base, or a lift's bottom or
-    /// top station. Straight on the map for now; drawn on the snow.
+    /// top station. Straight on the map for now. Not drawn: guests walk straight over the snow (owner, 2026-12-27).
     /// </summary>
     public readonly struct FacilityPath
     {

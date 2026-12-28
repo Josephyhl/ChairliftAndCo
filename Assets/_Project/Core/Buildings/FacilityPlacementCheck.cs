@@ -187,7 +187,7 @@ namespace ChairliftCo.Core.Buildings
             {
                 report.Paths = FacilityPaths.For(footprint, starter.Base.Pad, lifts, settings);
                 if (report.Paths.Count == 0)
-                    report.Add(FacilityIssueSeverity.Warning, "no-path", string.Format(c, "no walking path reaches it: more than {0:0} m from the base and {1:0} m from any lift station",
+                    report.Add(FacilityIssueSeverity.Warning, "no-path", string.Format(c, "too far to walk: more than {0:0} m from the base and {1:0} m from any lift station",
                         settings.BaseWalkMeters, settings.StationWalkMeters));
             }
 

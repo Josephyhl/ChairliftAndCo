@@ -1127,9 +1127,10 @@ reference; every model, palette and interface stays original (design doc §1). R
   Provisional; M8 balances them and adds the daily cost (design §4, restaurants kept simple).
 - **Walking paths** (`FacilityPaths.For`): from the approach's far end straight to the base pad's center when the
   approach is within 100 m of the pad, and to every lift station (bottom or top) within 80 m, base first, then lifts by
-  id. `FacilityPlacementCheck` lists them for the candidate (`Report.Paths`, panel "Paths     Lift 4 top station 49 m")
-  and warns `no-path` when the base is known and none reaches it. The tool keeps every building's paths
-  (`FacilityPlacementTool.Paths`, recomputed when the plan or the lifts change) and draws them as packed-snow lines.
+  id. `FacilityPlacementCheck` lists them for the candidate (`Report.Paths`, panel "Walk      Lift 4 top station 49 m")
+  and warns `no-path` ("too far to walk") when the base is known and none reaches it. The tool keeps every building's paths
+  (`FacilityPlacementTool.Paths`, recomputed when the plan or the lifts change). Nothing is drawn for them: within that
+  reach guests walk straight over the snow (owner, 2026-12-27; 7.3 first drew them as tan lines).
   Paths are not yet edges of `ResortGraph`: guests start walking them with meals (7.4).
 - **Seats** (`DiningRoom`): a facility with seats has a dining room — the seat count, a seat point for each (rows over
   the room 2 m inside the walls, the front row by the entrance) and who sits where. `Take(guest)` gives the first free
@@ -1141,7 +1142,7 @@ reference; every model, palette and interface stays original (design doc §1). R
   tool adds errors for a terminal on a building (`facility`) or a line within 8 m of one (`facility-line`).
 - Panel while placing: status ("building Restaurant — click to build"), kind, "Build     $60,000 · 64 seats · have
   $1,000,000", ground, access, paths, issues; always: "Built     Base Lodge (starter), Restaurant 1 · 160 seats · 3
-  paths". Setup links the tool to the resort's funds.
+  walks". Setup links the tool to the resort's funds.
 - Demo resort: Birch Run's last stretch moved about 12 m east so it reaches the starter lift's station clear of the
   Base Lodge (650 m; construction $690,368 with the base ground of D75).
 
