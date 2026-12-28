@@ -170,6 +170,8 @@ namespace ChairliftCo.Runtime.Interface
 
                 int ahead = day - b.Day;
                 if (ahead > 0) _notes.Say(NoteKind.Info, ahead == 1 ? "Tomorrow." : "In " + Kit.Number(ahead) + " days.");
+                var said = b.ExpectedOn(day);
+                if (said != null) _notes.Say(said.CloseChance >= 0.2 ? NoteKind.Warning : NoteKind.Info, "Forecast: " + Words.Weather(said.Likely.Kind).ToLowerInvariant() + ", " + Words.Degrees(said.Likely.MinC) + " to " + Words.Degrees(said.Likely.MaxC) + (said.CloseChance >= 0.05 ? ". The weather may close the resort: " + ForecastPage.Chance(said.CloseChance) : "") + ".");
             }
 
             if (b.Calendar.IsLastOfSeason(day)) _notes.Say(NoteKind.Info, "The last day of the winter.");

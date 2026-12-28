@@ -19,7 +19,9 @@ namespace ChairliftCo.Runtime.Interface
         public WeatherStrip(UiContext ui)
         {
             _ui = ui;
-            var row = new Plate(PlateLook.Well, 14f).Class("row weather").With(_icon, _now.Margin(left: 10f), _range.Margin(left: 9f), Kit.Spring(), _fall.Margin(right: 12f), _wind.Margin(right: 9f), _more);
+            var row = new Plate(PlateLook.Well, 14f).Class("row weather").With(_icon, _now.Margin(left: 9f), _range.Margin(left: 7f), Kit.Spring(), _fall.Margin(right: 9f), _wind.Margin(right: 8f), _more);
+            var ahead = ui.Tips.On(new PuffButton(Palette.Blue, () => ui.OpenAt(MainPanel.Season, SeasonWindow.Weather), 11f, 4f).Size(44f, 42f).Holding(new Icon("forecast", 25f)), "The next seven days", "The weather forecast, with what it may mean for guests and lifts.");
+            ahead.name = "forecast";
             ui.Tips.On(row, () => (Words.Weather(Weather.Kind), Tip()));
             row.RegisterCallback<ClickEvent>(e => Unfold(!Unfolded));
             _details = new Plate(PlateLook.Well, 14f).Class("weather__details").With(_title,
@@ -29,7 +31,7 @@ namespace ChairliftCo.Runtime.Interface
             ui.Tips.On(_lifts, () => ("The lifts in this wind", LiftsTip()));
             _guests.RegisterCallback<ClickEvent>(e => ui.OpenAt(MainPanel.Season, SeasonWindow.Market));
             _lifts.RegisterCallback<ClickEvent>(e => ui.OpenAt(MainPanel.Resort, ResortWindow.Lifts));
-            this.With(_details, row);
+            this.With(_details, Kit.Row(row.Grow(), ahead.Margin(left: 7f)));
             Unfold(false);
         }
 
@@ -53,11 +55,11 @@ namespace ChairliftCo.Runtime.Interface
             double hour = _ui.Business.Hour;
             _icon.Show(Words.IconOf(w.Kind)).Tint(TintOf(w.Kind));
             _now.text = Words.Degrees(w.TemperatureAt(hour));
-            _range.text = Words.Degrees(w.MinC) + " to " + Words.Degrees(w.MaxC);
+            _range.text = Words.Degrees(w.MinC).TrimEnd('°') + "/" + Words.Degrees(w.MaxC);
             bool rain = w.RainMm > 0 && w.RainMm > w.SnowCm;
             _fall.Show(w.SnowCm > 0 || w.RainMm > 0);
             _fall.Set(rain ? "rain" : "snow", rain ? Kit.Number(w.RainMm) + " mm" : Kit.Number(w.SnowCm) + " cm", rain && w.RainMm >= 5 ? Palette.WarnOnNight : Color.white);
-            _wind.Set("wind", Kit.Number(w.WindKmh) + " / " + Kit.Number(w.GustKmh), w.GustKmh >= DayWeather.StrongGustKmh ? Palette.BadOnNight : w.GustKmh >= 45 ? Palette.WarnOnNight : Color.white);
+            _wind.Set("wind", Kit.Number(w.WindKmh) + "/" + Kit.Number(w.GustKmh), w.GustKmh >= DayWeather.StrongGustKmh ? Palette.BadOnNight : w.GustKmh >= 45 ? Palette.WarnOnNight : Color.white);
             if (!Unfolded) return;
             var impact = _ui.Business.ImpactOn(Shown);
             _title.text = (impact.PowderDay && !impact.Closed ? "Powder day! " : "") + Words.Weather(w.Kind) + (w.Spell == WeatherSpell.Cold ? ", colder than usual" : w.Spell == WeatherSpell.Warm ? ", warmer than usual" : "");

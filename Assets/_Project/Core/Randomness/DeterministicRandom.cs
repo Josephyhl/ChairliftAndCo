@@ -51,6 +51,9 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>How much each guest would pay for a meal (Step 8.5).</summary>
         public const ulong MealPrices = 18;
+
+        /// <summary>How far the forecast is off (Step 9.9); nothing else may draw from it.</summary>
+        public const ulong ForecastError = 19;
     }
 
     /// <summary>

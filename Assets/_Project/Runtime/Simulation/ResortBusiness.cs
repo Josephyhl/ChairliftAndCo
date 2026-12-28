@@ -79,6 +79,9 @@ namespace ChairliftCo.Runtime.Simulation
         bool _sandboxUsed;
         SeasonCalendar _calendar;
         WeatherSequence _weather;
+        WeatherForecast _forecast;
+        Func<int, DayWeather> _fixedWeather;
+        DemandModifiers? _fixedModifiers;
 
         public SimulationClockDriver Clock { get => clock; set => clock = value; }
         public ResortGuests Guests { get => guests; set => guests = value; }
@@ -194,7 +197,15 @@ namespace ChairliftCo.Runtime.Simulation
         }
 
         /// <summary>Set, every day has these instead of its own calendar and weather, and calm air (tests and trials that compare like with like).</summary>
-        public DemandModifiers? FixedModifiers { get; set; }
+        public DemandModifiers? FixedModifiers
+        {
+            get => _fixedModifiers;
+            set
+            {
+                _fixedModifiers = value;
+                _forecast = null;
+            }
+        }
 
         /// <summary>
         /// What the calendar and the weather do to the demand of <paramref name="day"/> (Steps 9.5 and 9.8). The weather is known up to
@@ -203,7 +214,7 @@ namespace ChairliftCo.Runtime.Simulation
         public DemandModifiers ModifiersOn(int day)
         {
             var impact = day <= Day ? ImpactOn(day) : (WeatherImpact?)null;
-            if (!FixedModifiers.HasValue) return new DemandModifiers(BusyDay(day).Factor, impact?.Factor ?? 1.0);
+            if (!FixedModifiers.HasValue) return new DemandModifiers(BusyDay(day).Factor, impact?.Factor ?? ExpectedOn(day)?.Factor ?? 1.0);
             return impact?.Closed == true ? new DemandModifiers(FixedModifiers.Value.Calendar, 0.0) : FixedModifiers.Value;
         }
 
@@ -223,7 +234,21 @@ namespace ChairliftCo.Runtime.Simulation
         public CalendarDay BusyDay(int day) => Economy.Region.BusyDays.On(Calendar.DateOf(day));
 
         /// <summary>Set, days have the weather this gives instead of the region's own (tests and trials that compare like with like).</summary>
-        public Func<int, DayWeather> FixedWeather { get; set; }
+        public Func<int, DayWeather> FixedWeather
+        {
+            get => _fixedWeather;
+            set
+            {
+                _fixedWeather = value;
+                _forecast = null;
+            }
+        }
+
+        /// <summary>
+        /// What is known now about the weather of a day to come (Step 9.9): null for today and the past, which have their weather, beyond a week, and
+        /// beyond the winter. Looking changes nothing.
+        /// </summary>
+        public DayForecast ExpectedOn(int day) => SeasonEnded != null ? null : (_forecast ??= new WeatherForecast(Economy.Forecast, Economy.Region.Climate, Economy.Weather, Calendar, guests.Seed, WeatherOn)).Of(Day, day);
 
         /// <summary>The weather of operating day <paramref name="day"/> (Step 9.7). For days still to come it is what will be: the player is only shown a forecast.</summary>
         public DayWeather WeatherOn(int day) => FixedWeather?.Invoke(day) ?? (FixedModifiers.HasValue ? DayWeather.Calm : Weather.On(day));

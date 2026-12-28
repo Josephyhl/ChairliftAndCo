@@ -86,6 +86,7 @@
 .icon--warning { background-image: url("Icons/warning.svg"); }
 .icon--width { background-image: url("Icons/width.svg"); }
 .icon--wrench { background-image: url("Icons/wrench.svg"); }
+.icon--forecast { background-image: url("Icons/forecast.svg"); }
 .icon--cloud { background-image: url("Icons/cloud.svg"); }
 .icon--snow-light { background-image: url("Icons/snow-light.svg"); }
 .icon--snow-moderate { background-image: url("Icons/snow-moderate.svg"); }

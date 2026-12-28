@@ -65,6 +65,12 @@ namespace ChairliftCo.Core.Weather
 
         static bool Share(double v) => v >= 0.0 && v < 1.0;
 
+        /// <summary>How much of what falls is snow at this mean temperature of the day, 0–1.</summary>
+        public double SnowShare(double meanC) => Math.Clamp((RainAboveC - meanC) / (RainAboveC - SnowBelowC), 0.0, 1.0);
+
+        /// <summary>How deep a millimeter of water lies as snow, cm: the colder, the lighter it is, 7 to 14 cm for 10 mm.</summary>
+        public double SnowDepth(double meanC) => Math.Clamp(1.0 - 0.04 * meanC, 0.7, 1.4);
+
         /// <summary>The usual low and high of a date: between the middles of the months it moves evenly.</summary>
         public (double Low, double High) UsualOn(DateTime date)
         {

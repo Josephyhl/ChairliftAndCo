@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Lifts;
@@ -82,6 +83,38 @@ namespace ChairliftCo.Tests.EditMode
             Assert.Greater(day.HeldHours, 1.0);
             Assert.Greater(day.SlowHours, 1.0);
             Assert.IsNull(lab.Funds.Ledger.Check());
+        }
+
+        /// <summary>The forecast is only read (Step 9.9): days run the same whether anybody looked ahead or not, and expect the weather they have.</summary>
+        [Test]
+        public void LookingAhead_ChangesNothingThatComes()
+        {
+            string[] Days(bool look)
+            {
+                var economy = new EconomySettings();
+                economy.Region.Market = new RegionalMarket { StartingDemand = 60, MatureDemand = 360, DailyCap = 720 }; // short days
+                using var lab = new EconomyLab(13, economy: economy);
+                var business = lab.Business;
+                business.FixedModifiers = null;
+                var said = new List<string>();
+                for (int i = 0; i < 2; i++)
+                {
+                    for (int d = 9; look && d >= -1; d--)
+                    {
+                        Assert.AreEqual(d >= 1 && d <= 7, business.ExpectedOn(business.Day + d) != null);
+                        if (d >= 0) business.ForecastFor(business.Day + d);
+                        if (d >= 1 && d <= 7) Assert.AreEqual(business.ExpectedOn(business.Day + d).Factor, business.ForecastFor(business.Day + d).Modifiers.Weather);
+                    }
+
+                    var day = business.RunDay();
+                    Assert.AreEqual(day.Impact.Factor, day.Forecast.Modifiers.Weather, "the day itself goes by what the weather is");
+                    said.Add(day.Weather + " " + day.Visitors.Describe() + " " + lab.Funds.BalanceCents);
+                }
+
+                return said.ToArray();
+            }
+
+            CollectionAssert.AreEqual(Days(false), Days(true));
         }
 
         /// <summary>With its only lift on hold the resort lets nobody new in, says why, and the day is the same whatever the speed.</summary>

@@ -81,8 +81,8 @@ namespace ChairliftCo.Core.Weather
             double snow = 0.0, rain = 0.0;
             if (state.Wet)
             {
-                double asSnow = Math.Clamp((c.RainAboveC - mean) / (c.RainAboveC - c.SnowBelowC), 0.0, 1.0);
-                snow = water * asSnow * Math.Clamp(1.0 - 0.04 * mean, 0.7, 1.4); // the colder, the lighter the snow lies: 7 to 14 cm for 10 mm
+                double asSnow = c.SnowShare(mean);
+                snow = water * asSnow * c.SnowDepth(mean);
                 rain = water * (1.0 - asSnow);
             }
 
@@ -97,7 +97,7 @@ namespace ChairliftCo.Core.Weather
         static int Whole(double v) => (int)Math.Floor(v + 0.5);
 
         /// <summary>A normal draw with mean 0 and standard deviation 1.</summary>
-        static double Normal(DeterministicRandom random)
+        internal static double Normal(DeterministicRandom random)
         {
             double u = 1.0 - random.NextDouble(), v = random.NextDouble();
             return Math.Sqrt(-2.0 * Math.Log(u)) * Math.Cos(2.0 * Math.PI * v);

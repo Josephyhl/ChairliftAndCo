@@ -1504,6 +1504,22 @@ reference; every model, palette and interface stays original (design doc §1). R
   finish. The reason is "every lift was on wind hold". Arrivals are let in again once a lift runs.
 - **`LiftWindDay`** works out the same rules for a day ahead, minute by minute, for planning and the forecast.
 
+### The forecast (Step 9.9: `Core/Weather/WeatherForecast.cs`, `Interface/Windows/ForecastPage.cs`)
+- **An ensemble** (`EconomySettings.Forecast`): for each date the stream `RandomStreams.ForecastError` gives one shared error and one for each of 40 members,
+  for temperature, gusts, what falls and whether anything falls. Scaled by how far away the day is (20 % of the full uncertainty for tomorrow, 100 % on the
+  seventh day) and added to the weather that will be, they are the ways the day could go. The weather itself is only read (D105).
+
+| Uncertainty on the seventh day | Standard deviation, shared and again for each member |
+|---|---|
+| Temperature | 2.6 °C |
+| Gusts and what falls | 0.24 and 0.55 of the logarithm |
+| Wet or dry | 0.85 against a distance of 1 |
+
+- **`DayForecast`**: the ranges run from the lower to the upper tenth of the members, chances are shares of them, `Likely` is their middle. Each member goes on
+  from the same member of the day before, so powder follows from the storm that is only possible. `Factor`, the average of what the members do to the
+  demand, is the weather factor of a day to come in `ResortBusiness.ModifiersOn`; beyond a week it is 1.
+- **It ends** after seven days and with the winter. Today is not forecast: the page shows it as it is, in its own color and under its own heading.
+
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
 - **Season**: that of the calendar (Step 9.1). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.
@@ -1894,6 +1910,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D99 | 2026-12-28 | Demand saturates toward a regional market (250 on an ordinary day at the start, 1,500 at best, never more than 3,000), and passholders are part of it instead of coming on top | Adding a fixed number of visitors per lift and run had no end, and selling passes made skiers out of nothing. The owner asked for the three figures; the curve that meets them needs no other |
 | D100 | 2026-12-28 | A holiday takes the place of the weekday instead of multiplying it, and both act on the whole crowd, passholders included | A Christmas Saturday at 1.8 × 2.0 would be a day no resort is built for. One factor a day can be read off the calendar |
 | D101 | 2026-12-28 | A resort's appeal is a sum of saturating measures of what guests can really use, compared with the inherited resort; the region learns of it a fifth of the way each day; closed lifts, prices, date and weather act at once | Points for each lift and run (D86) paid for stubs, runs on top of each other and lifts to nowhere. Ground counted once, a network counted by new ground and services counted against need leave nothing to gain from building the same thing again. Reputation stays outside, so that it counts once |
+| D105 | 2026-12-28 | The forecast is what will be, plus errors that belong to each date and shrink as it comes nearer; it is told as ranges and chances of 40 ways the day could go | The same evening has to tell the same however often it is opened, and must not touch the simulation. Errors fixed for each date do both, and let a forecast settle on the truth instead of jumping about. Ranges and chances come out of one set of days, so demand, closures, lifts and powder never contradict each other |
 | D104 | 2026-12-28 | Wind limits belong to the kind of lift, without exposure or one limit for all; a hold sends the line on and closes the door only when no lift is left. These are the game's numbers, not safety standards | The owner's table. It makes the choice between a cheap double and a six-seater matter on a windy day, and one wind give different answers side by side |
 | D103 | 2026-12-28 | The weather's parts multiply, and each comes from a table of steps in the settings; extreme snow or rain closes the resort for the day, which is settled in one go | The owner's tables. Multiplying lets a powder day in strong wind be both. A closed day has nothing to watch, so it does not run; its bills, passes and interest go through the same evening as any other day, so nothing is counted twice or forgotten |
 | D102 | 2026-12-28 | Weather is one set of whole numbers a day for the whole map, from the climate, the date and the day before, on a random stream of its own | The owner wants no exposure or direction, and lifts to differ by type only. Whole numbers leave no doubt about which side of a limit a day is on. A winter worked out in one go is the same however and whenever it is asked for, which the forecast (9.9) needs |

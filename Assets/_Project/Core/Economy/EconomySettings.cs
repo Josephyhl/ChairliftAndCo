@@ -170,6 +170,9 @@ namespace ChairliftCo.Core.Economy
         /// <summary>What the wind does to each kind of lift (Step 9.8).</summary>
         public LiftWindSettings LiftWind { get; set; } = new LiftWindSettings();
 
+        /// <summary>How far ahead the weather is forecast, and how surely (Step 9.9).</summary>
+        public ForecastSettings Forecast { get; set; } = new ForecastSettings();
+
         /// <summary>How passes sell and how often their holders come (Step 8.4).</summary>
         public SeasonPassSettings Passes { get; set; } = new SeasonPassSettings();
 
@@ -255,6 +258,8 @@ namespace ChairliftCo.Core.Economy
             if (Weather == null || LiftWind == null) throw new ArgumentException("The weather needs its effects on demand and lifts.");
             Weather.Validate();
             LiftWind.Validate();
+            if (Forecast == null) throw new ArgumentException("Forecast settings are needed.");
+            Forecast.Validate();
             if (Passes == null) throw new ArgumentException("Season pass settings are needed.");
             Passes.Validate();
             if (Financing == null || Goal == null) throw new ArgumentException("Financing and goal settings are needed.");

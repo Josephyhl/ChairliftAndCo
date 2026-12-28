@@ -498,11 +498,12 @@
 }
 
 .weather__range {
-    font-size: 15px;
+    font-size: 14px;
+    letter-spacing: -0.2px;
 }
 
 .weather__chip {
-    font-size: 16px;
+    font-size: 15px;
     -unity-font-style: bold;
 }
 
@@ -1551,6 +1552,77 @@
 .calendar__weekday {
     margin-bottom: 4px;
     -unity-text-align: middle-center;
+}
+
+.forecast__day {
+    flex-shrink: 0;
+    height: 246px;
+    padding: 9px 10px 7px 11px;
+    border-width: 3px;
+    border-radius: 15px;
+    border-color: rgba(255, 255, 255, 0);
+    background-color: rgb(255, 255, 255);
+    transition-property: background-color;
+    transition-duration: 90ms;
+}
+
+.forecast__day:hover {
+    background-color: rgb(233, 243, 254);
+}
+
+.forecast__day--observed {
+    background-color: rgb(214, 240, 240);
+}
+
+.forecast__day--observed:hover {
+    background-color: rgb(196, 232, 232);
+}
+
+.forecast__day--chosen {
+    border-color: rgb(28, 127, 230);
+}
+
+.forecast__split {
+    width: 2px;
+    height: 220px;
+    margin: 0 11px;
+    background-color: rgba(62, 86, 118, 0.18);
+}
+
+.forecast__weekday {
+    font-size: 19px;
+}
+
+.forecast__temperature {
+    font-size: 18px;
+    -unity-text-align: middle-center;
+    margin-bottom: 2px;
+}
+
+.forecast__small {
+    font-size: 14px;
+    color: rgb(42, 62, 92);
+}
+
+.forecast__signs {
+    height: 26px;
+    margin-top: 4px;
+    justify-content: center;
+}
+
+.forecast__card {
+    padding: 16px 20px;
+}
+
+.forecast__line {
+    width: 1px;
+    align-self: stretch;
+    margin: 0 20px;
+    background-color: rgba(62, 86, 118, 0.16);
+}
+
+.forecast__about {
+    margin-bottom: 8px;
 }
 
 .calendar__cell {

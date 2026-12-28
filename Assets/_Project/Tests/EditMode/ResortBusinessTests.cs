@@ -265,7 +265,10 @@ namespace ChairliftCo.Tests.EditMode
             CollectionAssert.AreEqual(new[] { 1.50, 0.90, 0.65, 0.75, 0.80, 1.15, 2.20, 2.20, 2.20, 0.65 }, Enumerable.Range(1, 10).Select(d => business.ForecastFor(d).Modifiers.Calendar));
             Assert.AreEqual((1.0, "Sunday", "MLK Weekend"), (business.Forecast().Modifiers.Weather, business.BusyDay(1).Name, business.BusyDay(7).Name));
             Assert.AreEqual(1.5 * 40.0, business.Forecast().Total, 1e-6);
-            Assert.AreEqual(2.2 * 40.0, business.ForecastFor(8).Expected + 2.2 * business.ForecastFor(8).PassBaseline, 1e-6);
+            double ahead = business.ExpectedOn(8).Factor; // a week away even calm weather is not certain
+            Assert.AreEqual(ahead, business.ForecastFor(8).Modifiers.Weather);
+            Assert.AreEqual(1.0, ahead, 0.15);
+            Assert.AreEqual(2.2 * 40.0 * ahead, business.ForecastFor(8).Expected + 2.2 * ahead * business.ForecastFor(8).PassBaseline, 1e-6);
 
             foreach (double factor in new[] { 1.50, 0.90, 0.65 })
             {

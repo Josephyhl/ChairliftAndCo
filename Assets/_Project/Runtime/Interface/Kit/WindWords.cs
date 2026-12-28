@@ -51,10 +51,10 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>"70 cm of snow".</summary>
         public static string Closure(WeatherClosure closure, DayWeather weather) => closure == WeatherClosure.Snow ? Kit.Number(weather.SnowCm) + " cm of snow" : Kit.Number(weather.RainMm) + " mm of rain";
 
-        /// <summary>"Snow, ×1.15": what the weather does to a day's guests. Days still to come have no weather yet.</summary>
+        /// <summary>"Snow, ×1.15": what the weather does to a day's guests; for a day to come what it is forecast to do.</summary>
         public static string DayLine(ResortBusiness b, int day)
         {
-            if (day > b.Day) return "The weather";
+            if (day > b.Day) return b.ExpectedOn(day) is DayForecast said ? "The weather, as forecast" + Kit.Of(", ×{0:0.00}", said.Factor) : "The weather";
             var impact = b.ImpactOn(day);
             return impact.Closed ? "Closed by the weather" : (impact.PowderDay ? "Powder day" : Words.Weather(b.WeatherOn(day).Kind)) + Kit.Of(", ×{0:0.00}", impact.Factor);
         }

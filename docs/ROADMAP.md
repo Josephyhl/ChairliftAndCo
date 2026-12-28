@@ -181,7 +181,7 @@ resort's pull on it join the calendar and the weather, and every step brings its
 | 9.6 | Resort attractiveness and awareness | Verified (batch) | `git log --grep 'Step 9.6'` |
 | 9.7 | Weather generation | Verified (batch) | `git log --grep 'Step 9.7'` |
 | 9.8 | Weather impact and lift restrictions | Verified (batch) | `git log --grep 'Step 9.8'` |
-| 9.9 | Seven-day forecast | Planned |  |
+| 9.9 | Seven-day forecast | Verified (batch) | `git log --grep 'Step 9.9'` |
 
 ## M10 · Snow operations
 

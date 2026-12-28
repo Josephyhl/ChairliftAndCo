@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 9.8 (batch); 11.7 still lacks its snow view, which needs M10
+- **Last verified step:** 9.9 (batch); 11.7 still lacks its snow view, which needs M10
 - **Milestone:** M9 · Calendar, regional market and weather — In progress, scope revised by the owner on 2026-12-28 (D97): 9.1 to 9.9 one after the other, each with its part of the interface, its tests and its own commit and push; then the gate, and stop (M11 In progress: open for the snow view and the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Now:** 9.9 (the seven-day forecast) follows, then the M9 gate
+- **Now:** the M9 gate: whole winters, comparisons, balance
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
 - **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
@@ -235,6 +235,18 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### Step 9.9 · Seven-day forecast (D105) — Verified (batch)
+
+- **Today as it is, and seven days as far as they can be known**: 40 ways each day could go, around a guess that is off by itself. Tomorrow is nearly sure, a
+  week ahead a storm is a possibility. Over 30 winters what it calls likely happens as often as it says, and the guests it expects are right on average.
+- **Looking changes nothing**: a random stream of its own, one draw for each date, so the same evening tells the same whenever and however often it is opened.
+  Two days run with and without looking ahead gave the same weather, guests and cash.
+- **Guests expected on days to come** now count the forecast: in the calendar, and in the prices page while a day runs.
+- **On the screen**: a button in the weather row opens the *Weather* page of the Winter window: eight days with sky, temperatures, snow or rain, gusts, guests
+  and signs for closure, wind and powder; a click on a day shows ranges and chances, what makes its guests, and what each kind of lift may do. Checked in
+  rendered pictures at 1920 × 1080 and 1280 × 720; two overlapping texts and the crowded weather row were put right.
+- Tests: EditMode 117 of 117 (weather, forecast, demand, season, market, appeal, passes, settings, reports, whole days), PlayMode 17 of 17 (interface, demo, starter resort). A week ahead even calm weather is uncertain, so `TheCalendar_DecidesHowManySetOut` now multiplies by the forecast's factor.
 
 ### Step 9.8 · Weather impact and lift restrictions (D103, D104) — Verified (batch)
 

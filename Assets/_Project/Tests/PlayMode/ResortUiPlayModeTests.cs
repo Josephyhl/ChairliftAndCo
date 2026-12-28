@@ -657,7 +657,7 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.AreEqual(today, new ChairliftCo.Core.Weather.WeatherSequence(Business.Economy.Region.Climate, Business.Guests.Seed, Business.Calendar).On(1), "from the seed, the climate and the date alone");
             yield return Refreshed();
             Assert.AreEqual(Words.Degrees(today.TemperatureAt(9.0)), Text("weather__now"), "at opening time while the player plans");
-            Assert.AreEqual(Words.Degrees(today.MinC) + " to " + Words.Degrees(today.MaxC), Text("weather__range"));
+            Assert.AreEqual(Words.Degrees(today.MinC).TrimEnd('°') + "/" + Words.Degrees(today.MaxC), Text("weather__range"));
             CollectionAssert.IsEmpty(Texts("weather__detail"), "folded");
 
             Business.FixedWeather = _ => new ChairliftCo.Core.Weather.DayWeather(-9, -1, 12, 0, 20, 41, 0.9);
@@ -678,6 +678,50 @@ namespace ChairliftCo.Tests.PlayMode
         }
 
         /// <summary>The gate of M11: a bottleneck is found, something is done about it, and the next evening shows that it worked, with what the player sees and clicks alone.</summary>
+        /// <summary>The forecast (Step 9.9): from the status panel, day by day, and looking at it changes nothing.</summary>
+        [UnityTest, Timeout(120_000)]
+        public IEnumerator TheForecast_OpensFromTheStatusPanel_AndOnlyLooks()
+        {
+            yield return Load();
+            var storm = new ChairliftCo.Core.Weather.DayWeather(-9, -4, 75, 0, 45, 72, 1.0);
+            Business.FixedWeather = day => day == 2 ? storm : ChairliftCo.Core.Weather.DayWeather.Calm;
+            yield return Refreshed();
+            long cash = Business.Funds.BalanceCents;
+            double today = Business.Forecast().Total;
+            Click(Root.Q<Button>("forecast"));
+            yield return Refreshed();
+            Assert.AreEqual(MainPanel.Season, _ui.Current);
+            var tiles = Root.Query<Button>(className: "forecast__day").Build().Where(t => Showing(t) && t.visible).ToList();
+            CollectionAssert.AreEqual(new[] { "Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu" }, tiles.Select(t => t.Q<Label>(className: "forecast__weekday").text), "today and seven more");
+            Assert.AreEqual("TODAY, AS IT IS", Text("forecast__when"));
+            string Of(string name) => Root.Query<Line>().Build().Where(Showing).Select(l => l.Query<Label>().Build().Select(x => x.text).ToArray()).First(t => t[0] == name)[1];
+            Assert.AreEqual(("−4°C", "0 cm"), (Of("Lowest"), Of("Snow")));
+
+            string[] Said() => Root.Q(className: "forecast__card").Query<Label>().Build().Where(Showing).Select(l => l.text).ToArray();
+            Click(tiles[1]);
+            yield return Refreshed();
+            Assert.AreEqual(("FORECAST FOR TOMORROW", "Extreme snowstorm"), (Text("forecast__when"), Text("forecast__state")));
+            StringAssert.Contains(" to ", Of("Lowest"));
+            StringAssert.EndsWith("%", Of("Closed by the weather"));
+            StringAssert.StartsWith("wind hold ", Of(_ui.Context.Lifts.Lifts.Lifts[0].Name));
+            var first = Said();
+            Click(tiles[2]);
+            yield return Refreshed();
+            StringAssert.EndsWith("%", Of("Powder day"));
+
+            // Closed and opened again it says the same, and nothing else has moved.
+            _ui.Open(MainPanel.Season);
+            yield return Refreshed();
+            Assert.AreEqual(MainPanel.None, _ui.Current);
+            Click(Root.Q<Button>("forecast"));
+            yield return Refreshed();
+            Click(Root.Query<Button>(className: "forecast__day").Build().Where(Showing).ToList()[1]);
+            yield return Refreshed();
+            CollectionAssert.AreEqual(first, Said());
+            Assert.AreEqual((cash, today, 1, DayPhase.Planning), (Business.Funds.BalanceCents, Business.Forecast().Total, Business.Day, Business.Phase));
+            yield return Leave();
+        }
+
         [UnityTest]
         public IEnumerator TheWeather_ClosesTheResort_WithAReport_AndPowderFollows()
         {
