@@ -495,7 +495,8 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             long cost = BuildDollars(footprint.Kind);
-            if (!Funds.TrySpend(cost, "Facility: " + footprint.Spec.Name))
+            int id = _plan.PeekId();
+            if (!Funds.TrySpend(cost, "Facility: " + footprint.Spec.Name, LedgerCategory.Construction, new LedgerSource(LedgerSourceKind.Facility, id, _plan.NextName(footprint.Kind)), "build:facility:" + id.ToString(CultureInfo.InvariantCulture)))
             {
                 LastMessage = footprint.Spec.Name + " can't be built: needs " + Funds.Format(cost) + ", have " + Funds.Format(Funds.Balance);
                 return null;

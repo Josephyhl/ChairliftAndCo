@@ -238,7 +238,7 @@ namespace ChairliftCo.Runtime.Construction
             var quote = Quote.Value;
             int id = _lifts.PeekId();
             string name = LiftNetwork.DefaultName(id);
-            if (!Funds.TrySpend(quote.Total, "Lift: " + name + " (" + chairs.Preset.Name + ")"))
+            if (!Funds.TrySpend(quote.Total, "Lift: " + name + " (" + chairs.Preset.Name + ")", LedgerCategory.Construction, LedgerSource.Lift(id, name), "build:lift:" + id.ToString(CultureInfo.InvariantCulture)))
             {
                 LastBuildMessage = "can't build: needs " + Funds.Format(quote.Total) + ", have " + Funds.Format(Funds.Balance);
                 return null;

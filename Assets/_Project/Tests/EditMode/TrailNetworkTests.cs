@@ -40,7 +40,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(12_345, funds.Spent);
             Assert.AreEqual(1, funds.Entries.Count);
             Assert.AreEqual("Trail: Fox Run", funds.Entries[0].Description);
-            Assert.AreEqual(37_655, funds.Entries[0].BalanceAfter);
+            Assert.AreEqual(3_765_500, funds.Entries[0].BalanceAfterCents);
             Assert.AreEqual(1, changes);
             Assert.IsTrue(funds.TrySpend(37_655, "all of it"));
             Assert.AreEqual(0, funds.Balance);

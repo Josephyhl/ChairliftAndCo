@@ -196,14 +196,14 @@ namespace ChairliftCo.Tests.EditMode
         public void FundsCharge_MayGoBelowZero_ReceiveAddsAndIsRecorded()
         {
             var funds = new Funds(100);
-            funds.Charge(150, "staff");
+            funds.Charge(LedgerCategory.FacilityOperations, 150, LedgerSource.Resort, "staff");
             Assert.AreEqual(-50, funds.Balance, "running costs are owed whether or not there is cash");
-            funds.Receive(20, "meal");
+            funds.Receive(LedgerCategory.Food, 20, LedgerSource.Resort, "meal");
             Assert.AreEqual(-30, funds.Balance);
             Assert.AreEqual(20, funds.Received);
-            Assert.AreEqual(-20, funds.Entries.Last().Amount);
-            Assert.Throws<ArgumentOutOfRangeException>(() => funds.Receive(-1, "x"));
-            Assert.Throws<ArgumentOutOfRangeException>(() => funds.Charge(-1, "x"));
+            Assert.AreEqual(2_000, funds.Entries.Last().CashCents);
+            Assert.Throws<ArgumentOutOfRangeException>(() => funds.Receive(LedgerCategory.Food, -1, LedgerSource.Resort, "x"));
+            Assert.Throws<ArgumentOutOfRangeException>(() => funds.Charge(LedgerCategory.FacilityOperations, -1, LedgerSource.Resort, "x"));
         }
     }
 }

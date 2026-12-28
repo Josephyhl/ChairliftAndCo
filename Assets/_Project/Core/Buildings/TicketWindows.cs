@@ -313,8 +313,7 @@ namespace ChairliftCo.Core.Buildings
             if (record.Paid)
             {
                 PaidVisits++;
-                TicketRevenue += dollars;
-                funds?.Receive(dollars, "Ticket: " + window.Name);
+                if (ServiceLedger.Post(funds, ServiceKind.DayTicket, guestId, window, dollars, seconds)) TicketRevenue += dollars;
             }
             else PassesScanned++;
 

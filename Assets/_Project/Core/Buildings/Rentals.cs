@@ -211,8 +211,7 @@ namespace ChairliftCo.Core.Buildings
             RentedToday++;
             _rentedFrom[guestId] = best;
             _rentedToday.Add(guestId);
-            Revenue += dollars;
-            funds?.Receive(dollars, "Rental: " + best.Name);
+            if (ServiceLedger.Post(funds, ServiceKind.Rental, guestId, best.Site, dollars, 0.0)) Revenue += dollars;
             return best;
         }
 
@@ -279,8 +278,7 @@ namespace ChairliftCo.Core.Buildings
                         {
                             long price = _prices.TryGetValue(e.GuestId, out long p) ? p : 0;
                             _prices.Remove(e.GuestId);
-                            Revenue += price;
-                            funds?.Receive(price, "Rental: " + d.Name);
+                            if (ServiceLedger.Post(funds, ServiceKind.Rental, e.GuestId, d.Site, price, e.Seconds)) Revenue += price;
                             events.Add(new PointEvent(PointEventKind.Served, e.GuestId, d.Site, e.Seconds, e.WaitedSeconds, price));
                         }
                         else if (e.Kind == ServiceEventKind.Abandoned)

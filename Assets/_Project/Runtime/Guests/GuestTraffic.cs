@@ -167,7 +167,7 @@ namespace ChairliftCo.Runtime.Guests
         /// <summary>The parking lots guests park at (Step 7.7): the facility tool's, or null without one.</summary>
         public Parking Parking => facilityTool != null ? facilityTool.Parking : null;
 
-        /// <summary>Every service completed today, in order (Step 7.8): tickets, pass scans, rentals, returns and meals, for M8 to post.</summary>
+        /// <summary>Every service completed today, in order (Step 7.8): tickets, pass scans, rentals, returns and meals; the paid ones are in the ledger (<see cref="ServiceLedger"/>).</summary>
         public IReadOnlyList<CompletedService> CompletedServices => _completed;
 
         /// <summary>The guest's visit so far (Step 7.8), or null before it arrived.</summary>
@@ -571,6 +571,8 @@ namespace ChairliftCo.Runtime.Guests
                 for (int i = before; i < _arrivals.Count; i++) Arrive(roster, _arrivals[i]);
                 if (roster != null) AdvanceNeeds(roster, _liftTimeOffset + movement.ElapsedSeconds, movement.TickSeconds);
             }
+
+            if (facilityTool != null) facilityTool.Funds.Ledger.At(LiftSeconds); // what is built now is dated now (Step 8.1)
         }
 
         /// <summary>

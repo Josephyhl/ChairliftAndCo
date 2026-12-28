@@ -292,7 +292,7 @@ namespace ChairliftCo.Core.Buildings
             IsOpen ? Prepared : MealsPerDay, Sold, IsOpen ? Left + " left" : Wasted + " wasted", Seats, Room.InUse,
             _line.Count > 0 ? " · " + _line.Count + " waiting" : "", SentElsewhere > 0 ? " · " + SentElsewhere + " sent elsewhere" : "");
 
-        internal void Open(EconomySettings economy, Funds funds)
+        internal void Open(EconomySettings economy, Funds funds, double now)
         {
             IsOpen = true;
             Prepared = _mealsPerDay;
@@ -301,7 +301,11 @@ namespace ChairliftCo.Core.Buildings
             MealRevenue = 0;
             IngredientCost = Prepared * economy.IngredientDollars;
             OperatingCost = economy.Of(Site.Kind).DailyDollars;
-            funds?.Charge(IngredientCost + OperatingCost, string.Format(CultureInfo.InvariantCulture, "{0}: {1} meals prepared, staff and energy", Name, Prepared));
+            if (funds == null) return;
+            var source = LedgerSource.Of(Site);
+            string key = ":" + Site.Id.ToString(CultureInfo.InvariantCulture);
+            funds.Charge(LedgerCategory.FoodPurchase, IngredientCost, source, string.Format(CultureInfo.InvariantCulture, "{0}: ingredients for {1} meals", Name, Prepared), funds.Ledger.Today("food bought" + key), now);
+            funds.Charge(LedgerCategory.FacilityOperations, OperatingCost, source, Name + ": the day's wages and running costs", funds.Ledger.Today("operations" + key), now);
         }
 
         internal bool HasFood => IsOpen && Prepared - Sold > 0;
@@ -349,8 +353,7 @@ namespace ChairliftCo.Core.Buildings
                     var h = _handover[id];
                     _handover.Remove(id);
                     Served++;
-                    MealRevenue += h.dollars;
-                    funds?.Receive(h.dollars, Name + ": meal");
+                    if (ServiceLedger.Post(funds, ServiceKind.Meal, id, Site, h.dollars, h.at)) MealRevenue += h.dollars;
                     events.Add(new MealEvent(MealEventKind.Served, id, this, h.at, h.waited, h.dollars));
                 }
             }
@@ -547,7 +550,7 @@ namespace ChairliftCo.Core.Buildings
                 if (r == null)
                 {
                     r = new Restaurant(room, DefaultMealsPerDay(room.Site.Spec), Settings.KitchenStationsOf(room.Site.Spec));
-                    if (DayOpen) r.Open(Economy, _funds);
+                    if (DayOpen) r.Open(Economy, _funds, _now);
                 }
 
                 keep.Add(r);
@@ -566,7 +569,7 @@ namespace ChairliftCo.Core.Buildings
             _funds = funds;
             _now = now;
             DayOpen = true;
-            foreach (var r in _all) r.Open(Economy, funds);
+            foreach (var r in _all) r.Open(Economy, funds, now);
         }
 
         /// <summary>Closes the day: the food left is wasted and the lines go home hungry (returned as events).</summary>

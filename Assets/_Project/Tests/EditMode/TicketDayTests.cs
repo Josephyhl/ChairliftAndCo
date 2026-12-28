@@ -59,6 +59,11 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsTrue(admitted.Where(g => g.Admission == GuestAdmission.SeasonPass).All(g => windows.Of(g.Id).Dollars == 0));
             long meals = traffic.Restaurants.Sold * _demo.Guests.Roster.Settings.Needs.MealDollars;
             Assert.AreEqual(received + windows.TicketRevenue + meals + traffic.Rentals.Revenue, funds.Received, "tickets, meals and rentals are the only takings");
+            Assert.IsNull(ServiceLedger.Check(funds.Ledger, traffic.CompletedServices), "every completed service is in the ledger once (Step 8.1)");
+            Assert.IsNull(funds.Ledger.Check());
+            Assert.AreEqual(0, funds.Ledger.DuplicatesRefused);
+            Assert.IsTrue(traffic.CompletedServices.Where(s => s.Dollars > 0).All(s => !ServiceLedger.Post(funds, s)), "posting a completed service again is refused");
+            Assert.IsTrue(funds.Entries.All(e => e.Day == 1 && e.Seconds >= 0.0 && e.Seconds <= end));
             var early = traffic.Departures.Where(d => d.Kind == DepartureKind.Left && d.Seconds < traffic.Day.CloseSeconds && windows.Of(d.GuestId)?.Paid == true).ToList();
             Assert.Greater(early.Count, 0, "some day guests leave before closing");
             Assert.IsFalse(funds.Entries.Any(e => e.Description.Contains("efund")), "leaving early refunds nothing");

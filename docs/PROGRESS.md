@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Last verified step:** 8.0 — Audit the economy and centralize its balance (batch)
+- **Last verified step:** 8.1 — Financial ledger (batch)
 - **Milestone:** M7 · Facilities — Verified 2026-12-28 (batch), gate met, committed on the owner's word after the balancing pass (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Now:** M8 · Business simulation, all steps on the owner's brief of 2026-12-28 (each step committed and pushed; stop after the M8 gate)
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -127,6 +127,18 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 8.1 · Financial ledger — Verified (batch)
+- **One ledger** in integer cents (D84): every amount once, with category, source, day and second, and a unique event key;
+  the same event posted again is refused and changes nothing. `Funds` (affordability, sandbox) now sits on top of it.
+- **Cash flow apart from profit**: construction, ingredients bought, passes sold and loans move cash, not profit;
+  depreciation, food eaten or wasted and passes earned move profit, not cash. What is held or owed explains the gap.
+- **Services**: tickets, rentals and meals post as they complete, under the key of their `CompletedService`; the two lists
+  are compared both ways. Construction posts under its trail, lift or building. A restaurant's opening is now two entries:
+  ingredients bought (stock) and its day's operations. Stock is expensed as eaten and wasted from Step 8.5.
+- Acceptance: `LedgerTests` (6): retry without effect, every category's cash and profit, held and owed, linked reversal,
+  refused spending leaves no trace, services against the ledger. `TicketDayTests` checks a whole demo day: every completed
+  service in the ledger once, none refused, the ledger reconciles. Full EditMode: 760/760 (parallel clones).
 
 ### 8.0 · Audit the economy and centralize its balance — Verified (batch)
 - **Audit**: every price, cost, budget and paying event of M3–M7 reviewed; the findings and the proposed model are in

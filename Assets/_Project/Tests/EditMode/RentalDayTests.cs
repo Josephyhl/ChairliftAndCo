@@ -48,7 +48,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(lodge.Sets, lodge.Available);
             Assert.Greater(mostOut, 0);
             Assert.IsTrue(renters.All(g => g.Needs.Latest(GuestRequestKind.Rental).Status == GuestRequestStatus.Served));
-            long sales = _demo.Facilities.Funds.Entries.Where(e => e.Description.StartsWith("Rental: ")).Sum(e => -e.Amount);
+            long sales = _demo.Facilities.Funds.Entries.Where(e => e.Description.StartsWith("Rental: ")).Sum(e => e.CashCents) / 100;
             Assert.AreEqual(renters.Count * _demo.Guests.Roster.Settings.Needs.RentalDollars, sales, "one sale per set rented; returns are free");
         }
 

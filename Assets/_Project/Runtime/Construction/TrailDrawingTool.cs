@@ -565,13 +565,14 @@ namespace ChairliftCo.Runtime.Construction
             var start = DraftStart.Value;
             var finish = DraftFinish.Value;
             string name = EffectiveDraftName;
-            if (!Funds.TrySpend(quote.Total, "Trail: " + name))
+            int id = _network.NextId;
+            if (!Funds.TrySpend(quote.Total, "Trail: " + name, LedgerCategory.Construction, LedgerSource.Trail(id, name), "build:trail:" + id.ToString(CultureInfo.InvariantCulture)))
             {
                 LastConfirmMessage = "can't build: needs " + Funds.Format(quote.Total) + ", have " + Funds.Format(Funds.Balance);
                 return null;
             }
 
-            int id = _network.TakeId();
+            _network.TakeId();
             var zone = ExclusionZone.Path(BuiltTrail.ClearingName(id), ExclusionKind.Clearing, path.Points, Draft.WidthMeters, 0.0);
             if (_highlighting && _forest != null) _forest.ClearHighlight();
             _highlighting = false;

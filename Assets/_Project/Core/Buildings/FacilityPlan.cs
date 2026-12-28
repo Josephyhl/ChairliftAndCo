@@ -54,6 +54,12 @@ namespace ChairliftCo.Core.Buildings
         /// <summary>Changes whenever a footprint is placed or removed.</summary>
         public int Version { get; private set; }
 
+        /// <summary>The id the next facility placed will get.</summary>
+        public int PeekId() => _nextId;
+
+        /// <summary>The name the next facility of <paramref name="kind"/> will get: "Restaurant 2".</summary>
+        public string NextName(FacilityKind kind) => FacilityCatalog.Get(kind).Name + " " + (_named[(int)kind] + 1);
+
         public FacilitySite Place(FacilityFootprint footprint)
         {
             if (footprint.Spec == null) throw new ArgumentException("The footprint has no facility.", nameof(footprint));

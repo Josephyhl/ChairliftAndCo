@@ -461,7 +461,7 @@ namespace ChairliftCo.Core.Buildings
 
     /// <summary>
     /// One completed service (Step 7.8), kept for the ledger of M8: what, for whom, where, when, the price charged (0 for a pass
-    /// scan or a return) and how long the guest waited for it. Nothing here posts money.
+    /// scan or a return) and how long the guest waited for it. The service point posted it as it completed (<see cref="ServiceLedger"/>).
     /// </summary>
     public readonly struct CompletedService
     {
