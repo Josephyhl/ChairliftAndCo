@@ -468,6 +468,18 @@ namespace ChairliftCo.Runtime.Construction
             DestroyVisuals(); // no preview objects outlive the mode
         }
 
+        /// <summary>Takes back the last terminal placed (Backspace, and the interface's button).</summary>
+        public void Undo()
+        {
+            if (Proposal != null && !IsDragging) Change(() => Proposal.RemoveLast());
+        }
+
+        /// <summary>Drops the proposal and starts over; the mode stays on.</summary>
+        public void CancelProposal()
+        {
+            if (Proposal != null && !IsDragging) Change(() => Proposal.Clear());
+        }
+
         /// <summary>Applies one frame of pointer input while the mode is active.</summary>
         public void Step(in PointerFrame frame)
         {
@@ -489,7 +501,7 @@ namespace ChairliftCo.Runtime.Construction
             if (frame.Cancel)
             {
                 if (IsDragging) EndDrag(restore: true);
-                else if (!Proposal.IsEmpty) Change(() => Proposal.Clear());
+                else if (!Proposal.IsEmpty) CancelProposal();
                 else
                 {
                     Deactivate();
@@ -497,7 +509,7 @@ namespace ChairliftCo.Runtime.Construction
                 }
             }
 
-            if (frame.Undo && !IsDragging) Change(() => Proposal.RemoveLast());
+            if (frame.Undo && !IsDragging) Undo();
             if (frame.Confirm && !IsDragging && Proposal.IsComplete)
             {
                 TryBuild();

@@ -6,9 +6,9 @@ The player runs a small inherited ski hill from above; every skier is a simulate
 The design baseline is [Chairlift_and_Co.md](Chairlift_and_Co.md). Progress is tracked in
 [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/PROGRESS.md](docs/PROGRESS.md).
 
-> Status: milestone M8 (business simulation). The management loop is playable from a small inherited resort: build
-> lifts, trails and buildings, set prices, open the day, read the accounts, borrow and expand. Calendar, weather and
-> speed controls (M9) are still to come: the clock's speed is set in the Inspector for now.
+> Status: the business simulation (M8) is complete and has its interface (M11). The management loop is playable with the
+> mouse from a small inherited resort: build lifts, trails and buildings, set prices, open the day, choose how fast it runs, read the
+> accounts, borrow and expand. Calendar and weather (M9), snow (M10) and saved games (M12) are still to come.
 
 ## Requirements
 
@@ -35,27 +35,41 @@ Windows Build Support is not required until M14.
 4. Select `SimulationRoot` and press Play. The **Diagnostics** section of the Simulation Clock Driver
    inspector shows simulation time and tick count increasing (10 ticks per second at speed 1).
 5. To play a new game, open `Assets/_Project/Scenes/StarterResort.unity` and press Play: an inherited hill with one
-   double chair, three runs, a lodge, a parking lot and $50,000. Time stands still while you plan; set the prices
-   in the panel at the top right and press **N** to open the day (**M** hides the panel). Its pages show visitors,
-   buildings (close, enlarge, sell), the accounts, the history, and the goal and the bank. A day lasts seven hours
-   of simulated time: raise **Speed** on `SimulationRoot`'s Simulation Clock Driver (up to 100) to see it through in minutes.
+   double chair, three runs, a lodge, a parking lot and $50,000. A short welcome shows how it is played. Time stands
+   still while you plan; **Open day 1** at the bottom right starts the day. A day lasts seven hours of simulated time:
+   the four speeds beside the clock take it from real time to about four minutes.
 6. For a ready-built ski area, open `Assets/_Project/Scenes/DemoResort.unity` and press Play: five lifts
    and 24 trails (21 runs and 3 connectors between lifts) build themselves on a demo map (see [docs/DEMO_RESORT.md](docs/DEMO_RESORT.md)).
 
-## Camera controls (Play Mode)
+## Playing (Play Mode)
 
-| Action | Mouse / trackpad | Keyboard |
+Everything can be done with the mouse; the keys are shortcuts, listed in the game under **Menu → Keys**.
+
+| Where | What it is for | Key |
+|---|---|---|
+| **Lifts, Trails, Buildings** (bottom left) | Choose a model, then click where it goes on the mountain; the card on the right shows the price and what is in the way | L, T, B |
+| **Guests** | How they feel and why, a list of everyone, who comes | G |
+| **Resort** | All lifts, trails and buildings, with their figures | O |
+| **Money** | Results of the last days, prices, the accounts down to each entry, the bank | M |
+| **Map** | Waits, crowding, connections, difficulty and steepness in color | V |
+| **Menu** | Size of the interface, full screen, sandbox, start over, developer readouts | Esc |
+| Pause and four speeds (bottom right) | Real time, 10×, 30×, 100× | Space, 1–4 |
+| **Open day** | Starts the day | N |
+
+Click a guest, lift, trail or building for its card. Click an alert at the left to go to what it is about.
+
+| Camera | Mouse / trackpad | Keyboard |
 |---|---|---|
 | Pan | Left-drag or middle-drag | WASD or arrow keys (Shift = faster) |
 | Rotate | Right-drag, or Option/Alt + left-drag | Q / E turn, R / F tilt |
 | Zoom | Scroll or two-finger swipe (toward the pointer) | Z / X or + / − |
-| Reset view | — | Home or H |
+| Reset view | House button | Home or H |
 
-The camera never goes below the terrain; tilt is limited to 10–85° and distance to 25–3,500 m.
+There are camera buttons above the clock as well. The camera never goes below the terrain; tilt is limited to 10–85° and
+distance to 25–3,500 m.
 
-Terrain inspection: the panel at the top left shows elevation, slope, grade, aspect and slope band of
-the sample under the pointer. **O** toggles the slope overlay (green < 10°, blue 10–20°,
-black 20–30°, orange ≥ 30°), **I** toggles the panel.
+**Developer readouts** (switch in the menu): the raw figures of the simulation as text, with elevation, slope, grade, aspect and slope band
+under the pointer. **I** hides the panel at the top left, **,** and **.** go through the guests.
 
 ## Running tests and checks
 
@@ -89,6 +103,7 @@ Inside the editor the same tests are available in **Window → General → Test 
 Assets/_Project/
   Core/        Engine-free simulation code (no UnityEngine or UnityEditor references)
   Runtime/     MonoBehaviours and presentation; may use UnityEngine and Core
+  Interface/   The game interface's icons, styles and panel settings (its code is in Runtime/Interface)
   Editor/      Editor-only tools (scene setup, inspectors)
   Scenes/      Bootstrap, DemoResort and StarterResort, generated by the setup command
   Tests/       EditMode and PlayMode test assemblies

@@ -140,9 +140,10 @@ namespace ChairliftCo.Runtime.Construction
             };
         }
 
-        /// <summary>Whether a screen position is over the inspection panel or a uGUI element.</summary>
+        /// <summary>Whether a screen position is over the game's interface, the inspection panel or a uGUI element.</summary>
         public static bool IsOverUi(Vector2 screenPosition, TerrainInspectionPanel panel)
         {
+            if (UiFocus.IsOver(screenPosition)) return true;
             if (panel != null && panel.BlocksPointer(screenPosition, Screen.height)) return true;
             var events = EventSystem.current;
             return events != null && events.IsPointerOverGameObject();

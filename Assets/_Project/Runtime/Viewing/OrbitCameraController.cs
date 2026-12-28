@@ -65,12 +65,19 @@ namespace ChairliftCo.Runtime.Viewing
         /// </summary>
         public bool PrimaryDragCaptured { get; set; }
 
+        /// <summary>Whether the player moved the camera in the last frame; glides and following end then (D96).</summary>
+        public bool Steered { get; private set; }
+
+        bool _dragOnUi;
+
         void Awake() => _camera = GetComponent<Camera>();
 
         void LateUpdate()
         {
             if (!EnsureRig()) return;
-            _rig.Apply(ReadInput(Time.unscaledDeltaTime));
+            var input = ReadInput(Time.unscaledDeltaTime);
+            Steered = !input.IsEmpty;
+            _rig.Apply(input);
             ApplyPose();
         }
 
@@ -153,7 +160,10 @@ namespace ChairliftCo.Runtime.Viewing
 
             if (mouse != null && Application.isFocused)
             {
-                Vector2 delta = mouse.delta.ReadValue();
+                Vector2 delta = mouse.delta.ReadValue(), at = mouse.position.ReadValue();
+                bool pressed = mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame;
+                if (pressed) _dragOnUi = ChairliftCo.Runtime.Inspection.UiFocus.IsOver(at); // a drag belongs to where it began
+                if (_dragOnUi) delta = Vector2.zero;
                 bool alt = keyboard != null && keyboard.altKey.isPressed;
                 bool rotating = mouse.rightButton.isPressed || (alt && mouse.leftButton.isPressed);
                 bool panning = !rotating && ((mouse.leftButton.isPressed && !PrimaryDragCaptured) || mouse.middleButton.isPressed);
@@ -172,11 +182,11 @@ namespace ChairliftCo.Runtime.Viewing
                 }
 
                 float scroll = mouse.scroll.ReadValue().y;
-                if (scroll != 0f)
+                if (scroll != 0f && !ChairliftCo.Runtime.Inspection.UiFocus.IsOver(at)) // over a list it scrolls the list
                 {
                     double factor = System.Math.Exp(-scrollZoomSensitivity * scroll);
                     input.ZoomFactor = input.ZoomFactor == 0.0 ? factor : input.ZoomFactor * factor;
-                    var ray = _camera.ScreenPointToRay(mouse.position.ReadValue());
+                    var ray = _camera.ScreenPointToRay(at);
                     var picker = terrain.Picker;
                     if (picker != null && picker.TryRaycast(ray.origin.ToVector3d(), ray.direction.ToVector3d(), _camera.farClipPlane, out var hit))
                         input.ZoomTarget = hit;

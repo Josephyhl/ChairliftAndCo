@@ -185,14 +185,18 @@ Charge snowmaking by metered water and energy, limited by equipment, available w
 
 ### Screen layout
 
+Laid out like the management games of the kind of Two Point Hospital, with original art in the style of the mountain. Every function has a button; keys are shortcuts (owner, 2026-12-28).
+
 | Region | Contents |
 |---|---|
-| Top bar | Cash, operating result, attendance, time, forecast and speed |
-| Left toolbar | Inspect, trail, lift, facility, snow and remove |
-| Right inspector | Selection details, relevant actions, restrictions and consequences |
-| Bottom strip | Contextual construction summary, confirm, undo draft and cancel |
-| Overlay selector | Slope, trail usage, lift waits, snow depth and connectivity |
-| End-of-day sheet | Receipts, profit, cash change, service failures and comparison to yesterday |
+| Main bar, bottom left | Lifts, trails, buildings (snow with M10) · guests, resort, money, map · menu |
+| Status, bottom right | Cash and today's change, guests, mood, reputation, time, pause and speed, and the button that opens the day (forecast with M9); camera buttons above it |
+| Top left | The resort's sign with its stars; alerts under it |
+| Top right | The goal, which makes room for the card on the right |
+| Card on the right | What is selected: details, relevant actions, restrictions and consequences. While building: the draft's figures, what is in its way and what it costs |
+| Above the main bar | The open construction panel (models to choose from, confirm, undo and clear), or the map views: slope, difficulty, trail usage, lift waits and connectivity (snow depth with M10) |
+| Windows | Guests, resort, money (overview, prices, accounts, bank) and menu |
+| End-of-day report | Receipts, profit, cash change, service failures and comparison to yesterday |
 
 Always distinguish projected, observed and theoretical values. Provide text alongside symbols, remappable shortcuts, scalable labels and a reduced-motion option. Empty charts should explain what event populates them. An alert should focus the affected object when selected.
 

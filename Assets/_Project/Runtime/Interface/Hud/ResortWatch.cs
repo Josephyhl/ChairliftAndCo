@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Overview;
+using ChairliftCo.Core.Routing;
+using ChairliftCo.Core.Trails;
+
+namespace ChairliftCo.Runtime.Interface
+{
+    /// <summary>Looks over the resort for what the player should know now (Step 11.8, D96). It only reads.</summary>
+    public static class ResortWatch
+    {
+        /// <summary>A line longer than this is worth a warning, and this one an urgent one.</summary>
+        public const double LongWaitSeconds = 480.0, VeryLongWaitSeconds = 1200.0;
+
+        /// <summary>So many guests who left for the same reason are worth a warning.</summary>
+        const int ManyLost = 5;
+
+        /// <summary>A lift whose guests waited this long on average is remembered the next morning.</summary>
+        const double LongMeanWaitSeconds = 300.0;
+
+        public static double WaitOf(BuiltLift lift) => LiftWaits.Seconds(lift.Operation.Queue.Count, lift.Operation.SeatsPerChair, lift.Operation.Capacity.DispatchIntervalSeconds);
+
+        public static void Look(UiContext ui, List<Alert> found)
+        {
+            Money(ui, found);
+            Mountain(ui, found);
+            if (ui.Planning) Yesterday(ui, found);
+            else
+            {
+                Services(ui, found);
+                Guests(ui, found);
+            }
+        }
+
+        static void Money(UiContext ui, List<Alert> found)
+        {
+            var business = ui.Business;
+            if (ui.Funds.Unlimited) return;
+            if (business.Bankrupt)
+            {
+                found.Add(new Alert("bankrupt", AlertLevel.Critical, "bank", "The resort is bankrupt", "Go on in the sandbox or start over from the menu.", AlertTarget.Money));
+                return;
+            }
+
+            string warning = business.CashWarning();
+            if (warning != null) found.Add(new Alert("cash", ui.Funds.BalanceCents < 0 ? AlertLevel.Critical : AlertLevel.Warning, "money", ui.Funds.BalanceCents < 0 ? "Out of cash" : "Cash is getting low", warning, AlertTarget.Money));
+            if (business.GoalMetOnDay > 0 && business.GoalMetOnDay >= business.Day - 1) found.Add(new Alert("goal", AlertLevel.Good, "trophy", "Goal reached!", "The mountain is yours: play on as long as you like."));
+        }
+
+        static void Mountain(UiContext ui, List<Alert> found)
+        {
+            var lifts = ui.Lifts.Lifts.Lifts;
+            var trails = ui.Trails.Network;
+            if (lifts.Count == 0)
+            {
+                found.Add(new Alert("first-lift", AlertLevel.Info, "lift", "Build your first lift", "Put its lower station near the base and the upper one higher up.", AlertTarget.BuildLift));
+                return;
+            }
+
+            bool anyRun = false;
+            var closed = new List<BuiltLift>();
+            foreach (var lift in lifts)
+            {
+                var op = lift.Operation;
+                var loop = LiftLoops.Find(lift, trails);
+                if (loop != null) anyRun = true;
+                else if (trails.Count > 0) found.Add(new Alert("loop-" + lift.Id, AlertLevel.Warning, "trail", lift.Name + " has no run back down", "Draw a trail from its top station to its bottom one.", AlertTarget.Lift, lift.Id));
+                if (ui.Planning)
+                {
+                    if (op.State != LiftState.Open) closed.Add(lift);
+                    continue;
+                }
+
+                if (op.State == LiftState.Stopped)
+                {
+                    found.Add(new Alert("stopped-" + lift.Id, op.RidersAboard > 0 ? AlertLevel.Critical : AlertLevel.Warning, "pause", lift.Name + " is stopped",
+                        op.RidersAboard > 0 ? Kit.Count(op.RidersAboard, "guest hangs", "guests hang") + " in the air." : null, AlertTarget.Lift, lift.Id));
+                    continue;
+                }
+
+                double wait = WaitOf(lift);
+                if (op.State == LiftState.Open && op.Queue.Count > 0 && wait >= LongWaitSeconds)
+                    found.Add(new Alert("wait-" + lift.Id, wait >= VeryLongWaitSeconds ? AlertLevel.Critical : AlertLevel.Warning, "wait", "Long line at " + lift.Name,
+                        Kit.Number(op.Queue.Count) + " guests wait " + Kit.Span(wait) + ". Another lift or a faster one would help.", AlertTarget.Lift, lift.Id));
+            }
+
+            if (closed.Count == 1) found.Add(new Alert("closed", AlertLevel.Info, "lift", closed[0].Name + (closed[0].Operation.State == LiftState.Stopped ? " is stopped" : " is closed"),
+                closed[0].Operation.State == LiftState.Stopped ? "Let it go on before the day starts." : "Open it again before the day starts.", AlertTarget.Lift, closed[0].Id));
+            else if (closed.Count > 1) found.Add(new Alert("closed", AlertLevel.Info, "lift", Kit.Number(closed.Count) + " lifts do not run", "Open them again before the day starts.", AlertTarget.Lifts));
+            if (!anyRun && trails.Count == 0)
+                found.Add(new Alert("first-trail", AlertLevel.Info, "trail", "Draw your first trail", "From the top of " + lifts[0].Name + " back down to its bottom station.", AlertTarget.BuildTrail));
+        }
+
+        static (int Ticket, int Fitting, int Gear) Lost(IEnumerable<KeyValuePair<string, int>> reasons)
+        {
+            int ticket = 0, fitting = 0, gear = 0;
+            foreach (var pair in reasons)
+                if (pair.Key == "gave up waiting for a ticket") ticket = pair.Value;
+                else if (pair.Key == "gave up waiting for rental gear") fitting = pair.Value;
+                else if (pair.Key == "no rental sets left") gear = pair.Value;
+            return (ticket, fitting, gear);
+        }
+
+        /// <summary>Before the day opens: what went wrong the day before and can be put right now. It goes once something was done about it.</summary>
+        static void Yesterday(UiContext ui, List<Alert> found)
+        {
+            var day = ui.Business.LastDay;
+            if (day == null) return;
+            var tool = ui.Buildings;
+            foreach (var r in tool.Restaurants.All)
+            {
+                if (r.LeftHungry < ManyLost) continue;
+                bool soldOut = r.Sold >= r.Prepared;
+                if (soldOut && r.MealsPerDay >= r.Prepared + r.LeftHungry) continue;
+                found.Add(new Alert("hungry-" + r.Site.Id, AlertLevel.Warning, "meal", Kit.Number(r.LeftHungry) + " guests stayed hungry",
+                    soldOut ? r.Name + " was sold out yesterday. Prepare more meals." : "The line at " + r.Name + " was too long yesterday. More cooks would help.", AlertTarget.Facility, r.Site.Id));
+            }
+
+            foreach (var lift in ui.Lifts.Lifts.Lifts)
+            {
+                var queue = lift.Operation.Queue;
+                if (queue.TotalBoarded > 0 && queue.MeanWaitSeconds >= LongMeanWaitSeconds)
+                    found.Add(new Alert("waited-" + lift.Id, AlertLevel.Warning, "wait", "Long lines at " + lift.Name, "Guests waited " + Kit.Span(queue.MeanWaitSeconds) + " on average yesterday. Another lift or a faster one would help.", AlertTarget.Lift, lift.Id));
+            }
+
+            var (ticket, fitting, gear) = Lost(day.Visitors.Lost);
+            if (ticket >= ManyLost)
+                found.Add(new Alert("lost-ticket", AlertLevel.Warning, "ticket", Kit.Number(ticket) + " guests got no ticket", "The lines were too long yesterday. Another ticket office would help.", AlertTarget.BuildBuilding));
+            if (fitting + gear >= ManyLost)
+                found.Add(new Alert("lost-gear", AlertLevel.Warning, "rental", Kit.Number(fitting + gear) + " guests got no rental gear", gear >= fitting ? "Everything was rented yesterday. A rental shop would help." : "The lines were too long yesterday. A rental shop would help.", AlertTarget.BuildBuilding));
+            if (tool.Parking.TurnedAwayFull >= ManyLost)
+                found.Add(new Alert("lost-parking", AlertLevel.Warning, "parking", Kit.Number(tool.Parking.TurnedAwayFull) + " guests found no parking", "They turned around yesterday. Another lot or a larger one would help.", AlertTarget.BuildBuilding));
+        }
+
+        static void Services(UiContext ui, List<Alert> found)
+        {
+            var tool = ui.Buildings;
+            var (noTicket, noFitting, noGear) = Lost(ui.Traffic.Visitors().Lost);
+            if (noTicket >= ManyLost)
+                found.Add(new Alert("no-ticket", AlertLevel.Warning, "ticket", Kit.Number(noTicket) + " guests left without a ticket", "The lines were too long for them. Another ticket office would help.", AlertTarget.BuildBuilding));
+            if (noFitting >= ManyLost)
+                found.Add(new Alert("no-fitting", AlertLevel.Warning, "rental", Kit.Number(noFitting) + " guests gave up on rental gear", "The lines were too long for them. Another rental shop would help.", AlertTarget.BuildBuilding));
+            foreach (var point in tool.TicketWindows.Points)
+                if (point.Queue.Waiting >= 12)
+                    found.Add(new Alert("tickets-" + point.Site.Id, AlertLevel.Warning, "ticket", "Line for tickets at " + point.Name, Kit.Number(point.Queue.Waiting) + " guests wait. A ticket office or a larger one would help.", AlertTarget.Facility, point.Site.Id));
+            foreach (var desk in tool.Rentals.Desks)
+            {
+                if (desk.Queue.Waiting >= 12)
+                    found.Add(new Alert("rentals-" + desk.Site.Id, AlertLevel.Warning, "rental", "Line for rental gear at " + desk.Name, Kit.Number(desk.Queue.Waiting) + " guests wait to be fitted.", AlertTarget.Facility, desk.Site.Id));
+                if (desk.IsOpen && desk.Available == 0 && desk.Sets > 0)
+                    found.Add(new Alert("sets-" + desk.Site.Id, AlertLevel.Warning, "rental", desk.Name + " is out of gear", "All " + Kit.Number(desk.Sets) + " sets are rented" + (noGear > 0 ? "; " + Kit.Count(noGear, "guest") + " had to leave." : "."), AlertTarget.Facility, desk.Site.Id));
+            }
+
+            foreach (var r in tool.Restaurants.All)
+            {
+                if (!r.IsOpen) continue;
+                if (r.Prepared > 0 && r.Left == 0)
+                    found.Add(new Alert("meals-" + r.Site.Id, AlertLevel.Warning, "meal", r.Name + " is sold out", "All " + Kit.Number(r.Prepared) + " meals are gone. Prepare more tomorrow.", AlertTarget.Facility, r.Site.Id));
+                else if (r.Waiting >= 15)
+                    found.Add(new Alert("seats-" + r.Site.Id, AlertLevel.Warning, "seat", "Line for lunch at " + r.Name, Kit.Number(r.Waiting) + " guests wait for a meal.", AlertTarget.Facility, r.Site.Id));
+            }
+
+            var parking = tool.Parking;
+            if (parking.TurnedAwayFull > 0 && !parking.HasSpace)
+                found.Add(new Alert("parking", AlertLevel.Warning, "parking", "Parking is full", Kit.Count(parking.TurnedAwayFull, "guest", "guests") + " turned around today.", AlertTarget.Facility, parking.Lots.Count > 0 ? parking.Lots[0].Site.Id : 0));
+        }
+
+        static void Guests(UiContext ui, List<Alert> found)
+        {
+            var mood = Core.Guests.MoodSummary.Of(ui.Guests.Roster.Guests);
+            if (mood.Guests >= 10 && mood.Unhappy >= Math.Max(5, mood.Guests / 8))
+                found.Add(new Alert("unhappy", AlertLevel.Warning, "heart", Kit.Number(mood.Unhappy) + " guests are unhappy",
+                    mood.Complaint.HasValue ? "Mostly because of " + Words.Complaint(mood.Complaint.Value) + "." : null, AlertTarget.Guest));
+        }
+    }
+}

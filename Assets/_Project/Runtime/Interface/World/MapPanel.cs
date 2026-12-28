@@ -1,0 +1,164 @@
+using System;
+using ChairliftCo.Core.Overview;
+using ChairliftCo.Core.Trails;
+using ChairliftCo.Runtime.Terrain;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace ChairliftCo.Runtime.Interface
+{
+    /// <summary>The map views over the main bar (Steps 11.5–11.7, D96): one button for each, and what its colors mean.</summary>
+    public sealed class MapPanel : VisualElement
+    {
+        static readonly (MapView View, string Icon, string Name, string About)[] Choices =
+        {
+            (MapView.Waits, "wait", "Waiting times", "How long the lines at lifts and counters are."),
+            (MapView.Crowding, "guests", "Crowding", "How full every trail is, by its own room."),
+            (MapView.Connections, "line", "Connections", "Where guests cannot get to, or not away from."),
+            (MapView.Difficulty, "trail", "Difficulty", "Every trail in the color of its rating."),
+            (MapView.Steepness, "steep", "Steepness", "How steep the whole mountain is."),
+        };
+
+        readonly UiContext _ui;
+        readonly PuffButton[] _buttons = new PuffButton[Choices.Length];
+        readonly VisualElement _legend;
+        readonly Label _about;
+        readonly Switch _boards;
+        readonly VisualElement _boardsRow;
+        MapView? _explained;
+
+        public MapPanel(UiContext ui, Action close)
+        {
+            _ui = ui;
+            this.Class("build pop");
+            var plate = new Plate(PlateLook.Snow, 22f, true, 61).Header(Palette.Purple, 58f).Class("build__plate").Solid();
+            _boards = new Switch(on => ui.Traffic.WaitBoardsEnabled = on);
+            var head = Kit.Box("build__head", new Icon("map", 38f), Kit.Text("Map views", "build__title"), Kit.Spring(), new PuffButton(Palette.Red, close, 12f, 4f).Size(38f, 40f).Margin(left: 24f).Holding(new Icon("cross", 23f)));
+            var row = Kit.Row().Margin(top: 16f, left: 16f, right: 8f);
+            for (int i = 0; i < Choices.Length; i++)
+            {
+                var (view, icon, name, about) = Choices[i];
+                var button = new PuffButton(Palette.Snow, () => Choose(view), 16f, 5f).Size(148f, 80f).Margin(right: 9f);
+                button.Face.style.flexDirection = FlexDirection.Column;
+                button.Holding(new Icon(icon, 34f, Palette.Purple.Dark), Kit.Text(name, "bold"));
+                _buttons[i] = ui.Tips.On(button, name, about);
+                row.Add(button);
+            }
+
+            _about = Kit.Text("", "soft");
+            _legend = Kit.Row().Class("legend");
+            _boardsRow = Kit.Row(Kit.Text("Boards at the lifts", "small").Margin(right: 10f), _boards);
+            plate.With(head, row, new Plate(PlateLook.Ice, 14f).Class("row legendbox").With(Kit.Column(_about, _legend).Grow(), _boardsRow));
+            Add(plate);
+            this.Show(false);
+        }
+
+        public bool IsOpen { get; private set; }
+
+        /// <summary>Closing it puts the mountain's own colors back.</summary>
+        public void Open(bool open)
+        {
+            if (IsOpen == open) return;
+            IsOpen = open;
+            this.Show(open);
+            if (open)
+            {
+                if (_ui.Views.Current == MapView.None) _ui.Views.Show(MapView.Waits);
+                Refresh();
+                schedule.Execute(() => AddToClassList("pop--in"));
+            }
+            else
+            {
+                RemoveFromClassList("pop--in");
+                if (_ui.Views.Current != MapView.None) _ui.Views.Show(MapView.None);
+            }
+        }
+
+        void Choose(MapView view)
+        {
+            if (_ui.Views.Current != view) _ui.Views.Show(view);
+            Refresh();
+        }
+
+        public void Refresh()
+        {
+            var view = _ui.Views.Current;
+            for (int i = 0; i < Choices.Length; i++)
+            {
+                bool on = Choices[i].View == view;
+                _buttons[i].Tone = on ? Palette.Purple : Palette.Snow;
+                _buttons[i].Selected = on;
+                foreach (var child in _buttons[i].Face.Children())
+                {
+                    if (child is Icon icon) icon.Tint(on ? Color.white : Palette.Purple.Dark);
+                    else if (child is Label label) label.style.color = on ? Color.white : Palette.Ink;
+                }
+            }
+
+            _boards.Set(_ui.Traffic.WaitBoardsEnabled);
+            _boardsRow.Show(view == MapView.Waits);
+            if (_explained == view) return;
+            _explained = view;
+            Explain(view);
+        }
+
+        void Explain(MapView view)
+        {
+            _legend.Clear();
+            _about.text = "Choose what to see.";
+            foreach (var choice in Choices) if (choice.View == view) _about.text = choice.About;
+            void Key(Color color, string text) => _legend.Add(Kit.Row(new Swatch(color), Kit.Text(text, "small").Margin(left: 8f)).Class("legend__key"));
+            void Mark(DifficultyLevel level, string text) => _legend.Add(Kit.Row(new DifficultyMark(24f, level), Kit.Text(text, "small").Margin(left: 8f)).Class("legend__key"));
+            var s = new DifficultySettings();
+            switch (view)
+            {
+                case MapView.Waits:
+                    Key(MapViews.Fine, "under " + Kit.Span(MapViews.ShortWaitSeconds));
+                    Key(MapViews.Careful, "up to " + Kit.Span(MapViews.LongWaitSeconds));
+                    Key(MapViews.Trouble, "longer");
+                    Key(MapViews.Nothing, "not running");
+                    break;
+                case MapView.Crowding:
+                    Key(MapViews.Nothing, "empty");
+                    Key(MapViews.Fine, "plenty of room");
+                    Key(MapViews.Careful, Kit.Of("busy: {0:0} a hectare", TrailCrowds.BusyPerHectare));
+                    Key(MapViews.Trouble, Kit.Of("crowded: {0:0}", TrailCrowds.CrowdedPerHectare));
+                    break;
+                case MapView.Connections:
+                    Key(MapViews.Fine, "guests ski and ride it");
+                    Key(MapViews.Careful, "nobody gets there");
+                    Key(MapViews.Trouble, "no way on from it");
+                    break;
+                case MapView.Difficulty:
+                    Mark(DifficultyLevel.Green, "easy");
+                    Mark(DifficultyLevel.Blue, "medium");
+                    Mark(DifficultyLevel.Black, "hard");
+                    Mark(DifficultyLevel.DoubleBlack, "experts");
+                    break;
+                case MapView.Steepness:
+                    var bands = TerrainView.BandColors;
+                    Key(bands[0], Kit.Of("under {0:0}°", s.BlueFromDegrees));
+                    Key(bands[1], Kit.Of("from {0:0}°", s.BlueFromDegrees));
+                    Key(bands[2], Kit.Of("from {0:0}°", s.BlackFromDegrees));
+                    Key(bands[3], Kit.Of("from {0:0}°", s.DoubleBlackFromDegrees));
+                    break;
+            }
+        }
+
+        /// <summary>A patch of one color.</summary>
+        sealed class Swatch : VisualElement
+        {
+            public Swatch(Color color)
+            {
+                pickingMode = PickingMode.Ignore;
+                this.Size(26f, 18f);
+                generateVisualContent += c =>
+                {
+                    var r = new Rect(0f, 0f, layout.width, layout.height);
+                    Paint.Fill(c.painter2D, r, 6f, Color.white);
+                    Paint.Fill(c.painter2D, new Rect(2f, 2f, r.width - 4f, r.height - 4f), 4.5f, color.Fade(1f));
+                };
+            }
+        }
+    }
+}

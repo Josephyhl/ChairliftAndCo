@@ -6,6 +6,7 @@ using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Guests;
 using ChairliftCo.Runtime.Inspection;
+using ChairliftCo.Runtime.Interface;
 using ChairliftCo.Runtime.Setup;
 using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Sky;
@@ -17,6 +18,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
 
 namespace ChairliftCo.Editor.Setup
 {
@@ -68,12 +70,14 @@ namespace ChairliftCo.Editor.Setup
         public const string SimulationRootId = "bootstrap.simulation-root";
         public const string TerrainId = "bootstrap.terrain";
         public const string SkyId = "bootstrap.sky";
+        public const string InterfaceId = "bootstrap.interface";
 
         public const string CameraName = "Main Camera";
         public const string LightName = "Directional Light";
         public const string SimulationRootName = "SimulationRoot";
         public const string TerrainName = "Terrain";
         public const string SkyName = "Sky";
+        public const string InterfaceName = "Interface";
 
         /// <summary>Faceted snow material for terrain chunks. Created if missing, never overwritten.</summary>
         public const string TerrainMaterialPath = "Assets/_Project/Materials/TerrainSnow.mat";
@@ -102,6 +106,11 @@ namespace ChairliftCo.Editor.Setup
         /// <summary>Groomed trail surface material (Step 3.5), created if missing.</summary>
         public const string TrailRibbonMaterialPath = "Assets/_Project/Materials/TrailRibbon.mat";
         public const string SignTextMaterialPath = "Assets/_Project/Materials/SignText.mat";
+
+        /// <summary>How the player's interface is put on the screen (M11): its theme and the size it is drawn for. Created if missing, never overwritten.</summary>
+        public const string InterfacePanelPath = "Assets/_Project/Interface/ResortPanel.asset";
+
+        public const string InterfaceThemePath = "Assets/_Project/Interface/Resort.tss";
 
         [MenuItem(MenuPath, priority = 0)]
         static void CreateOrUpdateFromMenu()
@@ -200,6 +209,7 @@ namespace ChairliftCo.Editor.Setup
             EnsureLiftTool(scene, result);
             EnsureFacilityTool(scene, result);
             EnsureGuestLinks(scene, result);
+            EnsureInterface(scene, result);
             if (layout.HasValue) EnsureDemoResort(scene, layout.Value, result);
             CheckAudioListeners(scene, result);
 
@@ -699,6 +709,35 @@ namespace ChairliftCo.Editor.Setup
             }
         }
 
+        /// <summary>
+        /// The player's interface (M11, D96): its document with the theme, linked to the business, the guest traffic, the camera
+        /// and the readouts for development, which it puts away until the menu asks for them.
+        /// </summary>
+        static void EnsureInterface(Scene scene, BootstrapSetupResult result)
+        {
+            var go = EnsureObject(scene, InterfaceId, InterfaceName, result, out bool created);
+            var document = EnsureComponent<UIDocument>(go, created, result, out bool documentAdded);
+            var ui = EnsureComponent<ResortUi>(go, created, result, out bool added);
+            bool linked = false;
+            if (document.panelSettings == null)
+            {
+                document.panelSettings = EnsureInterfacePanel(result);
+                linked = true;
+            }
+
+            var simulationRoot = EnsureObject(scene, SimulationRootId, SimulationRootName, result, out _);
+            var terrainObject = EnsureObject(scene, TerrainId, TerrainName, result, out _);
+            var cameraObject = EnsureObject(scene, CameraId, CameraName, result, out _);
+            var serialized = new SerializedObject(ui);
+            linked |= LinkIfEmpty(serialized, "business", simulationRoot.GetComponent<ResortBusiness>());
+            linked |= LinkIfEmpty(serialized, "traffic", simulationRoot.GetComponent<GuestTraffic>());
+            linked |= LinkIfEmpty(serialized, "cameraController", cameraObject.GetComponent<OrbitCameraController>());
+            linked |= LinkIfEmpty(serialized, "inspectionPanel", terrainObject.GetComponent<TerrainInspectionPanel>());
+            linked |= LinkIfEmpty(serialized, "businessPanel", terrainObject.GetComponent<BusinessPanel>());
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            if (linked && !added && !documentAdded && !created) result.Repaired.Add($"{go.name}: linked the interface");
+        }
+
         /// <summary>Sets the terrain to the demo map and adds the demo resort builder, linked to the terrain and both tools.</summary>
         static void EnsureDemoResort(Scene scene, ResortLayout layout, BootstrapSetupResult result)
         {
@@ -746,6 +785,33 @@ namespace ChairliftCo.Editor.Setup
             if (p.objectReferenceValue != null || value == null) return false;
             p.objectReferenceValue = value;
             return true;
+        }
+
+        /// <summary>Loads the interface's panel settings, creating them with the interface's theme if they do not exist.</summary>
+        public static PanelSettings EnsureInterfacePanel(BootstrapSetupResult result = null)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<PanelSettings>(InterfacePanelPath);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            var theme = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(InterfaceThemePath);
+            if (theme == null)
+            {
+                throw new InvalidOperationException($"Theme '{InterfaceThemePath}' not found; cannot create the interface's panel settings.");
+            }
+
+            var settings = ScriptableObject.CreateInstance<PanelSettings>();
+            settings.themeStyleSheet = theme;
+            settings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            settings.referenceResolution = new Vector2Int(UiOptions.DrawnWidth, UiOptions.DrawnHeight);
+            settings.screenMatchMode = PanelScreenMatchMode.Expand;
+            EnsureFolder(InterfacePanelPath.Substring(0, InterfacePanelPath.LastIndexOf('/')));
+            AssetDatabase.CreateAsset(settings, InterfacePanelPath);
+            AssetDatabase.SaveAssets();
+            result?.Created.Add(InterfacePanelPath);
+            return settings;
         }
 
         /// <summary>Loads the pick marker material, creating it from the marker shader if it does not exist.</summary>

@@ -92,9 +92,12 @@ namespace ChairliftCo.Runtime.Inspection
         public bool Covers(Vector2 point, float screenWidth, float screenHeight) =>
             isActiveAndEnabled && business != null && (BarArea(screenWidth).Contains(point) || showPanel && Area(screenWidth, screenHeight).Contains(point));
 
+        /// <summary>The game's interface (D96) is there and uses M and N itself; the buttons of this panel still work.</summary>
+        public bool LettersTaken { get; set; }
+
         void Update()
         {
-            var keyboard = UiFocus.IsTyping ? null : Keyboard.current;
+            var keyboard = UiFocus.IsTyping || LettersTaken ? null : Keyboard.current;
             if (keyboard == null || business == null) return;
             if (keyboard.mKey.wasPressedThisFrame) showPanel = !showPanel;
             if (keyboard.nKey.wasPressedThisFrame) business.OpenDay();

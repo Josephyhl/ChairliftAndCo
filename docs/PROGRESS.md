@@ -2,9 +2,10 @@
 
 ## Current state
 
-- **Last verified step:** M8 gate (batch)
-- **Milestone:** M8 · Business simulation — Verified 2026-12-28 (batch), gate met (M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Now:** stopped after the M8 gate, as the owner asked. Next would be M9 · Calendar and weather; its speed control (9.2) is what a playable build needs most: a day lasts seven real hours at speed 1 and only the Inspector changes it
+- **Last verified step:** 11.8, and the M11 gate (batch); 11.7 still lacks its snow view, which needs M10
+- **Milestone:** M11 · Management interface — In progress: taken before M9 and M10 at the owner's request, built and checked in batch and in the built player, committed on the owner's word after seeing the pictures; open for the snow view and for the owner's own play (M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Now:** the interface is ready for the owner to play. Next would be M9 · Calendar and weather (its speed control, 9.2, came with the interface); the interface then gets a calendar and the forecast
+- **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
 - **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
 - **Owner decision 2026-12-28 (approved, D81):** staffing is automatic. The player manages infrastructure, capacity, guest experience and profit; staff follow from each building's configuration (a ticket office has 1 administrator and its machines, 4 by default). No hiring, scheduling, individual employees or staff screen; wages wait for M8
@@ -78,6 +79,30 @@ the screen through the lift and trail tools, as a player would; sandbox cash, se
 | No false loops | A run stopping on open snow half way makes no loop ("no run leads back to the Lift 1 bottom station"); `LiftLoopTests` (4): forks only downhill of the entry, merges, the same lift's bottom station required, 15 m reach | Met |
 | Visual check | Batch renders (temporary capture script, not committed; `Logs/Verification/m4-gate-loop.png`): draft ending at the lift, overview, top-down loop, run start beside the top station, run end beside the bottom station | Verified (batch) |
 | Not checked | Doing it by hand in the editor; other seeds; skiers actually using the loop (M5–M6) | — |
+
+### M11 gate (open): "Diagnose a bottleneck, act and verify the result without using developer tools"
+
+Checked by `ResortUiPlayModeTests` (Unity PlayMode, the scene a new game starts in, clicking the interface's own buttons) and by playing the
+built macOS game with a virtual mouse and keyboard (temporary driver, not committed). The developer readouts were hidden throughout.
+
+| Part | Evidence | Status |
+|---|---|---|
+| Diagnose | Day 1 closes with the report "27 guests wanted a meal and got none"; the alert "27 guests stayed hungry" stays on the board while the owner plans | Met |
+| Act | A click on the alert opens the lodge's card; five clicks on + prepare 150 meals instead of 100, and the alert goes | Met |
+| Verify | Day 2: nobody hungry, no alert, profit $6,409 after $5,404; the report compares both days | Met |
+| Same with the mouse alone in the built game | The same day, report, alert, card, five clicks and second day: nobody hungry, +$1,006; no error in the player's log | Met |
+| 11.1 Counters are the simulation's | Cash, today's change, guests, mood, reputation and clock compared with the roster and the ledger after each of three hours (12:00: 154 guests, mood 84, $54,241); every overview against the day's account each half hour of a whole day | Met |
+| 11.2 Cancel and invalid placements | A lift of 80 m is refused with its reason ("at least 100 m") and costs nothing; putting a tool away by its button or by opening another panel leaves no draft, no charge and no object. In the built game a lift, a trail ($11,566) and a ticket office were built by clicks only | Met |
+| 11.3 From totals to events | The evening's profit → 12 lines → 444 postings: every line equals the sum of its postings and all of them the profit, $5,403.50, to the cent | Met |
+| 11.4 Arrivals, departures, present | On their way + here + gone home + turned away + brought down = everyone, by kind and by skill, equal to `GuestAccount` every half hour of a day; the table in the window shows the same numbers | Met |
+| 11.5 Estimates and observed waits | Named apart on the map and the cards: "about 20 s · 7 in line · measured today 5 s" | Met |
+| 11.6 Crowding by area | Skiers per hectare of each trail's own snow (19 guests on First Tracks: 7 a hectare); ten guests crowd a path and not a boulevard | Met |
+| 11.7 Terrain and connections with a legend | Steepness, difficulty and connections, each with its legend; the snow view waits for the snow grid (10.1) | Partly |
+| 11.8 Alerts once, and to the point | One alert however often it is seen, the worst first; a click opens the lift it is about; it goes when the matter is over | Met |
+| 9.2 Pause and speed | Every speed (1, 10, 30, 100×) runs the same ticks for the same simulated time; four buttons, pause, Space and 1–4 | Met |
+| Sizes of screen | A first start in full screen on a MacBook's 3024 × 1898, and windows of 1280 × 720, 1600 × 900, 1920 × 1080, 2420 × 1518 and 2560 × 1440: nothing cut off or overlapping; at 1920 × 1080 also with the largest interface (130 %) | Verified (built game) |
+| Speed of the game | M1 Pro, 1920 × 1080: 11.0 ms a frame with the interface, 10.7 ms without, 11.3 ms with a window open; full screen, 3024 × 1898: 16.6 ms (60 frames a second) | Measured |
+| Not checked | The owner playing it; the menu's switch out of full screen (macOS lets no program do that while the Mac is locked, as it was); other computers and systems (there the lettering falls back to another font); a screen reader | — |
 
 ### M8 gate (closed): "Play seven repeatable days, make a profitable operating change and reconcile the closing balance"
 
@@ -210,6 +235,33 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### M11 · The game's interface (owner A13, D96) — Verified (batch and built game) but for the snow view · committed on the owner's word after seeing the pictures · the owner's own play still open
+
+- **One interface for everything the game can do**, all of it by mouse: main bar (Lifts, Trails, Buildings, Guests, Resort, Money,
+  Map, Menu), status with the clock's speeds and "Open day", timber sign with the resort's stars, alerts, goal, camera buttons; cards for a guest, lift, trail and building;
+  windows for guests, resort and money; the evening's report; a short welcome. Laid out like Two Point Hospital, drawn in this
+  game's own style. Details under "The game's interface" in ARCHITECTURE.md.
+- **Building** starts with a picture, a price and what a model is good for; the card at the right shows the draft with everything that is in the
+  way, and Build says why it cannot be pressed.
+- **Time**: pause, real time, 10×, 30× and 100×; a new game starts at 10× (a day in 42 minutes; at 100× about four).
+- **What playing it showed, and what was changed**: the trail panel hid the foot of the mountain, so it became narrower; the meals'
+  buttons lay behind the card's footer; yesterday's problems vanished three seconds after closing, so they stay until something is done; the
+  camera lost a guest at 10×, so it follows; the card of a building or lift grew over a resting pointer, lost the place, shrank and grew again,
+  several times a second, so what it tells about a place now stays while the pointer is on it (and can be read there); green, amber and red
+  figures were too pale to read when small, so words now wear deeper shades than icons and bars; the window the menu's switch gives was a
+  stamp on a Retina screen, so it takes four fifths of the screen.
+- **A second pair of eyes** (an independent read of the code) found 16 faults, all of them put right. The ones a player would have met: W or an
+  arrow key with the trail tool open went into the trail's name, and the next letters with it; Enter and Esc went through the evening's
+  report to what was drawn behind it; "Open day" stayed green while bills were overdue, and did nothing; Backspace sold the last building
+  without a word (it asks now); on a running day the rows of the accounts were replaced so often that a click could miss them; the switch
+  of a stopped lift sprang back; "Cost a day" counted power for closed lifts.
+- **Developer readouts** (the IMGUI panels) are hidden; a switch in the menu shows them. The − and = keys no longer change meals: they zoom.
+- **Kept out on purpose** (owner's decisions): no hiring, staff or payroll screen.
+- Tests: `ResortUiPlayModeTests` (6), `GuestOverviewTests` (3), `AlertBoardTests` (3), `TrailCrowdsTests` (2), `GameSpeedsTests` (2),
+  `GuestNamesTests` (2), `UiOptionsTests` (2), `WordsTests` (7), `FacilityPlacementToolTests` (+1), the interface in `BootstrapSceneSetupTests` (+1).
+  Full EditMode on three copies: 833 passed, 0 failed (the 33 explicit ones not run); PlayMode: 13 passed; setup run again changes nothing;
+  macOS build succeeded, no warnings.
 
 ### M8 gate — Verified (batch)
 

@@ -1,0 +1,88 @@
+using System;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace ChairliftCo.Runtime.Interface
+{
+    /// <summary>
+    /// How the player wants the interface: its size, full screen or a window, and the readouts for development. Sizes are for a
+    /// screen of <see cref="DrawnWidth"/> × <see cref="DrawnHeight"/> and follow the window. They stay readable in a small one, and
+    /// never get so large for it that panels cover each other.
+    /// </summary>
+    public sealed class UiOptions
+    {
+        public const int Smallest = 80, Largest = 130;
+
+        /// <summary>The screen that everything is laid out for, in pixels.</summary>
+        public const int DrawnWidth = 1920, DrawnHeight = 1080;
+
+        /// <summary>Panels are not drawn smaller than this share of their size on a 1920 × 1080 screen while there is room for them.</summary>
+        public const float LeastScale = 0.6f;
+
+        const string SizeKey = "ui.size";
+
+        readonly PanelSettings _panel;
+        readonly Action<bool> _showReadouts;
+        int _size;
+        bool _readouts;
+
+        public UiOptions(PanelSettings panel, Action<bool> showReadouts)
+        {
+            _panel = panel;
+            _showReadouts = showReadouts;
+            _size = Clamp(PlayerPrefs.GetInt(SizeKey, 100));
+        }
+
+        /// <summary>Percent of the normal size.</summary>
+        public int Size
+        {
+            get => _size;
+            set
+            {
+                value = Clamp(value);
+                if (value == _size) return;
+                _size = value;
+                PlayerPrefs.SetInt(SizeKey, value);
+            }
+        }
+
+        /// <summary>The game starts in full screen. A window gets four fifths of the screen, counted in the screen's own pixels: a number of pixels that fills one screen is a stamp on a finer one.</summary>
+        public bool FullScreen
+        {
+            get => Screen.fullScreen;
+            set
+            {
+                var most = Screen.currentResolution;
+                if (value) Screen.SetResolution(most.width, most.height, FullScreenMode.FullScreenWindow);
+                else Screen.SetResolution(most.width * 4 / 5, most.height * 4 / 5, FullScreenMode.Windowed);
+            }
+        }
+
+        public bool Readouts
+        {
+            get => _readouts;
+            set
+            {
+                _readouts = value;
+                _showReadouts(value);
+            }
+        }
+
+        public static int Clamp(int size) => Mathf.Clamp(Mathf.RoundToInt(size / 10f) * 10, Smallest, Largest);
+
+        /// <summary>The factor on top of the one that fits 1920 × 1080 into a window of this size.</summary>
+        public static float Factor(int size, float width, float height)
+        {
+            float fit = Mathf.Min(width / DrawnWidth, height / DrawnHeight);
+            return fit > 0f ? Mathf.Clamp(LeastScale / fit, size / 100f, Largest / 100f) : 1f;
+        }
+
+        /// <summary>Keeps the size right while the window changes.</summary>
+        public void Step(float width, float height)
+        {
+            if (_panel == null || width < 1f || height < 1f) return;
+            float factor = Factor(_size, width, height);
+            if (Mathf.Abs(_panel.scale - factor) > 0.001f) _panel.scale = factor;
+        }
+    }
+}

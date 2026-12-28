@@ -1,0 +1,480 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Overview;
+using ChairliftCo.Core.Routing;
+using ChairliftCo.Core.Spatial;
+using ChairliftCo.Runtime.Construction;
+using ChairliftCo.Runtime.Interface;
+using ChairliftCo.Runtime.Simulation;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+namespace ChairliftCo.Tests.PlayMode
+{
+    /// <summary>
+    /// The interface in the scene a new game starts in (M11, D96): its figures are those of the simulation, every main button opens
+    /// and closes its panel, tools leave nothing behind when they are put away, and an alert leads to what it is about.
+    /// </summary>
+    public class ResortUiPlayModeTests
+    {
+        const string ScenePath = "Assets/_Project/Scenes/StarterResort.unity";
+
+        ResortUi _ui;
+
+        ResortBusiness Business => _ui.Business;
+
+        IEnumerator Load()
+        {
+            SceneManager.LoadScene(ScenePath); // in the build's scene list
+            yield return null;
+            for (int frame = 0; frame < 120; frame++)
+            {
+                _ui = Object.FindAnyObjectByType<ResortUi>();
+                if (_ui != null && _ui.Context != null && _ui.Traffic.Offer().Skiable) yield break;
+                yield return null;
+            }
+
+            Assert.Fail("The interface was not up within 120 frames.");
+        }
+
+        /// <summary>Leaves the other tests an empty scene.</summary>
+        static IEnumerator Leave()
+        {
+            var scene = SceneManager.GetActiveScene();
+            SceneManager.SetActiveScene(SceneManager.CreateScene("After the interface " + Time.frameCount));
+            yield return SceneManager.UnloadSceneAsync(scene);
+        }
+
+        /// <summary>Long enough for the figures to be written again.</summary>
+        static IEnumerator Refreshed()
+        {
+            yield return new WaitForSecondsRealtime(0.3f);
+            yield return null;
+        }
+
+        VisualElement Root => _ui.GetComponent<UIDocument>().rootVisualElement;
+
+        static bool Showing(VisualElement e)
+        {
+            for (var at = e; at != null; at = at.hierarchy.parent)
+                if (at.resolvedStyle.display == DisplayStyle.None) return false;
+            return true;
+        }
+
+        T Find<T>(string cssClass) where T : VisualElement
+        {
+            var found = Root.Query<T>(className: cssClass).Build().Where(Showing).FirstOrDefault();
+            Assert.IsNotNull(found, "nothing shows with class " + cssClass);
+            return found;
+        }
+
+        string Text(string cssClass) => Find<Label>(cssClass).text;
+
+        static void Click(VisualElement e)
+        {
+            if (e is Button)
+            {
+                using var submit = NavigationSubmitEvent.GetPooled();
+                submit.target = e;
+                e.SendEvent(submit);
+            }
+            else
+            {
+                using var click = ClickEvent.GetPooled();
+                click.target = e;
+                e.SendEvent(click);
+            }
+        }
+
+        static T Up<T>(VisualElement e) where T : VisualElement
+        {
+            while (e != null && !(e is T)) e = e.hierarchy.parent;
+            return (T)e;
+        }
+
+        /// <summary>The button with a text on it or in it.</summary>
+        Button ButtonSaying(string text)
+        {
+            var label = Root.Query<TextElement>().Build().Where(l => Showing(l) && l.text != null && l.text.StartsWith(text)).FirstOrDefault();
+            Assert.IsNotNull(label, "nothing says " + text);
+            return label as Button ?? Up<Button>(label);
+        }
+
+        [UnityTest]
+        public IEnumerator Figures_AreThoseOfTheSimulation_FromPlanningThroughTheMorning()
+        {
+            yield return Load();
+            yield return Refreshed();
+            Assert.AreEqual(("$50,000", "Open day 1"), (Text("status__cash"), Text("status__open")));
+            Assert.IsFalse(_ui.InspectionPanel.enabled || _ui.BusinessPanel.enabled, "no readouts for development in a player's game");
+            _ui.OpenAt(MainPanel.Guests, 2);
+            yield return Refreshed();
+            Assert.IsTrue(Find<VisualElement>("table__row--total").Query<Label>().Build().Select(l => l.text).Skip(1).All(t => t == "–"), "nobody has come before the first day");
+            _ui.Open(MainPanel.Guests);
+            yield return null;
+
+            Business.SetTicketPrice(45); // a cheap day, so that lines form
+            Click(ButtonSaying("Open day 1"));
+            Assert.AreEqual(DayPhase.Open, Business.Phase, "the large button opens the day");
+            _ui.Traffic.Clock.Pause(); // the figures hold still while they are compared
+            for (int hour = 1; hour <= 3; hour++)
+            {
+                _ui.Traffic.AdvanceTicks(36_000);
+                yield return Refreshed();
+                var roster = _ui.Traffic.Guests.Roster;
+                var mood = MoodSummary.Of(roster.Guests);
+                var values = Root.Query<Label>(className: "status__value").Build().Select(l => l.text).ToArray();
+                CollectionAssert.AreEqual(new[] { Kit.Number(roster.Present), Kit.Number(mood.Average), Kit.Number(Business.Reputation.Score) }, values, "guests, mood and reputation after " + hour + " h");
+                Assert.AreEqual(Kit.Dollars(Business.Funds.BalanceCents), Text("status__cash"));
+                Assert.AreEqual(Kit.Change(Business.Report(ReportPeriod.Today).NetCashCents), Text("status__today"));
+                Assert.AreEqual(_ui.Traffic.Day.TimeOfDay(_ui.Traffic.LiftSeconds), Text("status__clock"));
+                TestContext.WriteLine($"{Text("status__clock")}: {string.Join(" · ", values)} · {Text("status__cash")} ({Text("status__today")})");
+            }
+
+            Assert.Greater(_ui.Traffic.Guests.Roster.Present, 30, "a morning with guests was compared");
+
+            // The guests' window counts the same crowd.
+            Click(ButtonSaying("Guests"));
+            _ui.OpenAt(MainPanel.Guests, 2);
+            yield return Refreshed();
+            var total = Find<VisualElement>("table__row--total").Query<Label>().Build().Select(l => l.text).ToArray();
+            var account = _ui.Traffic.Account();
+            string Cell(int n) => n == 0 ? "–" : Kit.Number(n);
+            CollectionAssert.AreEqual(new[] { "Everyone", Cell(account.Expected), Cell(account.Present), Cell(account.Left), Cell(account.TurnedAway), Cell(account.Recovered), Cell(account.Total) }, total.Take(7).ToArray());
+
+            // The map: the wait to expect now and the one measured so far are named apart, and skiers count by the snow they have.
+            var lift = _ui.Context.Lifts.Lifts.Lifts[0];
+            var queue = lift.Operation.Queue;
+            for (int i = 0; i < 2_000 && queue.Count < 6; i++) _ui.Traffic.AdvanceTicks(50); // until a group comes down together
+            Click(ButtonSaying("Map"));
+            yield return Refreshed();
+            var views = _ui.Context.Views;
+            Assert.AreEqual(MapView.Waits, views.Current);
+            Assert.IsTrue(queue.Count > 2 && queue.MeanWaitSeconds >= 5.0, $"there is a line ({queue.Count}), and guests have waited ({queue.MeanWaitSeconds:0} s)");
+            double expected = LiftWaits.Seconds(queue.Count, lift.Operation.SeatsPerChair, lift.Operation.Capacity.DispatchIntervalSeconds);
+            var sign = views.Signs.Single(s => s.Text.StartsWith(lift.Name));
+            Assert.AreEqual((lift.Name + ": " + Kit.Wait(expected), Kit.Number(queue.Count) + " in line · measured today " + Kit.Span(queue.MeanWaitSeconds)), (sign.Text, sign.Small));
+            TestContext.WriteLine(sign.Text + " · " + sign.Small);
+
+            views.Show(MapView.Crowding);
+            var trails = _ui.Context.Trails.Network;
+            var skiers = _ui.Traffic.Guests.Roster.Guests.Where(g => g.State == GuestState.Skiing).Select(g => _ui.Traffic.PositionOf(g.Id)).Where(p => p.HasValue).Select(p => trails.FindAt(p.Value)).Where(t => t != null).GroupBy(t => t).ToList();
+            Assert.Greater(skiers.Count, 0, "somebody skis");
+            CollectionAssert.AreEquivalent(skiers.Select(g => Kit.Count(g.Count(), "guest") + ", " + Kit.Of("{0:0} per hectare", g.Count() / (g.Key.Profile.SurfaceLengthMeters * g.Key.WidthMeters / 10_000.0))), views.Signs.Select(s => s.Text + ", " + s.Small));
+            TestContext.WriteLine(string.Join(" · ", views.Signs.Select(s => s.Text + ", " + s.Small)));
+            yield return Leave();
+        }
+
+        [UnityTest]
+        public IEnumerator MainButtons_OpenAndCloseTheirPanels_AndToolsLeaveNothingBehind()
+        {
+            yield return Load();
+            var context = _ui.Context;
+            long cash = Business.Funds.BalanceCents;
+            int lifts = context.Lifts.Lifts.Count, trails = context.Trails.Network.Count, buildings = context.Buildings.Plan.Sites.Count;
+            foreach (var (name, panel) in new[]
+            {
+                ("Lifts", MainPanel.Lifts), ("Trails", MainPanel.Trails), ("Buildings", MainPanel.Buildings), ("Guests", MainPanel.Guests),
+                ("Resort", MainPanel.Resort), ("Money", MainPanel.Money), ("Map", MainPanel.MapViews), ("Menu", MainPanel.Menu),
+            })
+            {
+                var button = Root.Query<Label>(className: "tile__name").Build().Where(l => l.text == name).Select(l => Up<Button>(l)).Single();
+                Click(button);
+                yield return null;
+                Assert.AreEqual(panel, _ui.Current, name);
+                Assert.AreEqual((panel == MainPanel.Lifts, panel == MainPanel.Trails, panel == MainPanel.Buildings), (context.Lifts.IsActive, context.Trails.IsActive, context.Buildings.IsActive), name + ": the tool that is on");
+                Click(button);
+                yield return null;
+                Assert.AreEqual(MainPanel.None, _ui.Current, name + " again");
+                Assert.IsFalse(context.Lifts.IsActive || context.Trails.IsActive || context.Buildings.IsActive);
+            }
+
+            // A lift is drawn too short, the panel says why it cannot be built, and putting it away leaves the mountain as it was.
+            _ui.Open(MainPanel.Lifts);
+            var at = context.Lifts.Lifts.Lifts[0].Lower.Center;
+            Place(context, new MapPoint(at.East - 260.0, at.North + 60.0));
+            yield return Refreshed();
+            CheckTheCardUnderThePointer(context, new MapPoint(at.East - 260.0, at.North + 360.0));
+            Place(context, new MapPoint(at.East - 260.0, at.North + 140.0));
+            yield return Refreshed();
+            Assert.IsNotNull(context.Lifts.Proposal);
+            Assert.IsFalse(context.Lifts.Proposal.IsEmpty);
+            var build = Find<PuffButton>("build__go");
+            StringAssert.Contains("apart", build.Blocked, "a lift of 80 m cannot be built");
+            TestContext.WriteLine("Refused: " + build.Blocked);
+            Click(build);
+            yield return null;
+            Assert.AreEqual(lifts, context.Lifts.Lifts.Count);
+            _ui.Open(MainPanel.Guests); // another panel puts the tool away
+            yield return null;
+            Assert.IsFalse(context.Lifts.IsActive);
+            Assert.IsTrue(context.Lifts.Proposal == null || context.Lifts.Proposal.IsEmpty, "nothing stays drawn");
+            Assert.AreEqual((cash, lifts, trails, buildings), (Business.Funds.BalanceCents, context.Lifts.Lifts.Count, context.Trails.Network.Count, context.Buildings.Plan.Sites.Count));
+            yield return Leave();
+        }
+
+        /// <summary>What the card tells about a place stays while the pointer is on the card, or it would shrink away from under the pointer and grow back for ever; what is changed meanwhile shows.</summary>
+        void CheckTheCardUnderThePointer(UiContext context, MapPoint place)
+        {
+            var tool = context.Lifts;
+            var card = Root.Q<DraftCard>();
+            string Length() => card.Query<Fact>().Build().Select(f => f.Query<Label>().Build().Select(l => l.text).ToArray()).Single(t => t[0] == "Length")[1];
+            Vector2 onMountain = OnScreen(context, place), middle = card.Q(className: "side__plate").worldBound.center;
+            var pixels = context.View.pixelRect;
+            var onCard = new Vector2(middle.x / Root.layout.width * pixels.width, (1f - middle.y / Root.layout.height) * pixels.height);
+            Assert.IsTrue(_ui.Covers(onCard), "the card is there");
+            void Look(Vector2 screen)
+            {
+                var frame = PointerFrame.At(screen);
+                frame.OverUi = screen == onCard;
+                tool.Step(frame);
+                card.Refresh(screen);
+            }
+
+            Look(onMountain);
+            string told = Length();
+            Assert.AreNotEqual("—", told, "a lift to the place under the pointer is told about");
+            Look(onCard);
+            Assert.IsNull(tool.Candidate);
+            Assert.AreEqual(told, Length(), "and stays to be read");
+            var model = tool.Preset;
+            tool.CyclePreset(); // as its key does
+            Look(onCard);
+            Assert.AreEqual((tool.Preset.Name, "—"), (Text("side__title"), Length()), "another model shows at once");
+            tool.Preset = model;
+            Look(onMountain);
+            Assert.AreEqual(told, Length());
+        }
+
+        static Vector2 OnScreen(UiContext context, MapPoint point)
+        {
+            var world = context.Terrain.HeightField.Frame.MapToWorld(point, context.Terrain.Query.HeightAt(point));
+            return context.View.WorldToScreenPoint(new Vector3((float)world.X, (float)world.Y, (float)world.Z));
+        }
+
+        static void Place(UiContext context, MapPoint point)
+        {
+            var frame = PointerFrame.At(OnScreen(context, point));
+            context.Lifts.Step(frame);
+            var down = frame;
+            down.PrimaryPressed = true;
+            context.Lifts.Step(down);
+            var up = frame;
+            up.PrimaryReleased = true;
+            context.Lifts.Step(up);
+        }
+
+        [UnityTest]
+        public IEnumerator AnAlert_ShowsOnce_LeadsToItsLift_AndGoesWhenTheMatterIsOver()
+        {
+            yield return Load();
+            var context = _ui.Context;
+            var lift = context.Lifts.Lifts.Lifts[0];
+            context.Lifts.CloseLift(lift.Id);
+            for (int i = 0; i < 4; i++) yield return Refreshed();
+            Label[] About() => Root.Query<Label>(className: "alert__title").Build().Where(l => Showing(l) && l.text.Contains(lift.Name)).ToArray();
+            Assert.AreEqual(1, About().Length, "told once, however often it is seen");
+            Assert.IsTrue(context.Selection.IsEmpty);
+            Click(Up<Plate>(About()[0]));
+            yield return null;
+            Assert.AreSame(lift, context.Selection.Lift, "the alert leads to the lift");
+            Assert.AreEqual(LiftState.Closed, lift.Operation.State);
+
+            context.Lifts.OpenLift(lift.Id);
+            yield return new WaitForSecondsRealtime(3.4f); // the time an alert is held
+            yield return Refreshed();
+            Assert.AreEqual(0, About().Length, "the matter is over");
+            yield return Leave();
+        }
+
+        IEnumerator RunTheDay()
+        {
+            int day = Business.Day;
+            for (int i = 0; Business.Day == day && i < 400; i++)
+            {
+                _ui.Traffic.AdvanceTicks(2_000);
+                yield return null;
+            }
+
+            Assert.AreEqual((day + 1, DayPhase.Planning), (Business.Day, Business.Phase), "the day is over");
+            for (int i = 0; i < 3; i++) yield return Refreshed();
+        }
+
+        string[] Texts(string cssClass) => Root.Query<Label>(className: cssClass).Build().Where(Showing).Select(l => l.text).ToArray();
+
+        /// <summary>Step 11.3: the evening's profit leads to its lines, and every line to the postings that make it, to the cent.</summary>
+        [UnityTest, Timeout(300_000)]
+        public IEnumerator Accounts_EveryLineOpensToThePostingsThatMakeIt()
+        {
+            yield return Load();
+            Click(ButtonSaying("Open day 1"));
+            _ui.Traffic.Clock.Pause();
+            ListRow[] Lines() => Root.Query<ListRow>(className: "listrow--account").Build().Where(r => Showing(r) && r.Q<Meter>() != null).ToArray();
+            ListRow LineOf(LedgerCategory category) => Lines().Single(r => r.Q<Label>().text == AccountsPage.NameOf(category));
+
+            // While the day runs the figures change in rows that stay, or they could not be clicked.
+            _ui.Traffic.AdvanceTicks(3 * 36_000);
+            _ui.OpenAt(MainPanel.Money, MoneyWindow.Accounts);
+            yield return Refreshed();
+            var tickets = LineOf(LedgerCategory.Tickets);
+            string noon = tickets.Query<Label>().Build().Last().text;
+            _ui.Traffic.AdvanceTicks(9_000);
+            yield return Refreshed();
+            Assert.AreSame(tickets, LineOf(LedgerCategory.Tickets), "the row is still there");
+            string now = tickets.Query<Label>().Build().Last().text;
+            Assert.AreEqual(Kit.Dollars(Business.Report(ReportPeriod.Today).Of(LedgerCategory.Tickets)), now);
+            Assert.AreNotEqual(noon, now, "with the new figure");
+
+            yield return RunTheDay();
+            Click(ButtonSaying("Accounts"));
+            yield return Refreshed();
+            Assert.AreEqual(MainPanel.Money, _ui.Current, "the report leads to the accounts");
+            Assert.AreEqual("Last day", Root.Query<Button>(className: "pill--on").Build().Where(Showing).Single().text);
+            var report = Business.LastDay.Report;
+            Assert.AreEqual(Kit.Dollars(System.Math.Abs(report.OperatingProfitCents)), Text("accounts__profit"));
+            long profit = 0;
+            int lines = 0, postings = 0;
+            for (int i = 0; i < LedgerCategories.Count; i++)
+            {
+                var category = (LedgerCategory)i;
+                if (LedgerCategories.ProfitSign(category) == 0 || LedgerCategories.Section(category) == LedgerSection.Financing || report.Of(category) == 0) continue;
+                var line = LineOf(category);
+                Assert.AreEqual(Kit.Dollars(report.Of(category)), line.Query<Label>().Build().Last().text, category + ": the line");
+                Click(line);
+                yield return null;
+                var entries = (List<LedgerEntry>)Find<ListView>("list").itemsSource;
+                Assert.IsTrue(entries.Count > 0 && entries.All(e => e.Category == category && e.Day == 1), category + ": its postings of that day");
+                Assert.AreEqual(report.Of(category), entries.Sum(e => e.Cents), category + ": they add up to the line");
+                profit += entries.Sum(e => e.ProfitCents);
+                postings += entries.Count;
+                lines++;
+            }
+
+            Assert.AreEqual(Lines().Length, lines, "every line was opened");
+            Assert.AreEqual(report.OperatingProfitCents, profit, "and all of them to the evening's profit");
+            TestContext.WriteLine($"{lines} lines, {postings} postings, profit {ChairliftCo.Core.Economy.Money.Format(profit)}");
+
+            // In the evening the guests' window asks the guests the report asked.
+            _ui.OpenAt(MainPanel.Guests, 0);
+            yield return Refreshed();
+            Assert.AreEqual(Kit.Number(Business.LastDay.Visitors.AverageSatisfaction), Text("mood__score"));
+            yield return Leave();
+        }
+
+        /// <summary>What stands in the way of a new day is said on its button, and neither the menu nor a key can hold up or spoil what is behind it.</summary>
+        [UnityTest]
+        public IEnumerator TheDay_WaitsForOverdueBills_PutsTheMenuAway_AndTheInterfaceCanBeSwitchedOff()
+        {
+            yield return Load();
+            yield return Refreshed();
+            var context = _ui.Context;
+            var funds = Business.Funds;
+            funds.Charge(LedgerCategory.Overhead, 60_000, LedgerSource.Resort, "A bill larger than the cash");
+            for (int day = 0; day < 2; day++) Business.Solvency.EndDay(funds.BalanceCents, Business.WithinReach, funds.Settings.Financing);
+            Assert.AreEqual(SolvencyState.MustSettle, Business.Solvency.State);
+            yield return Refreshed();
+            var open = (PuffButton)ButtonSaying("Open day 1");
+            Assert.IsNotNull(open.Blocked);
+            Assert.AreEqual((Business.CashWarning(), "Pay the bills first"), (open.Blocked, Text("status__opentext")));
+            Click(open);
+            yield return null;
+            Assert.AreEqual(DayPhase.Planning, Business.Phase);
+            Business.Bank.Borrow(20_000);
+            yield return Refreshed();
+            Assert.IsNull(open.Blocked, "they were paid with borrowed money");
+
+            // The keys that move the camera do not walk into the trail's name, where the letters after them would be typed.
+            _ui.Open(MainPanel.Trails);
+            yield return Refreshed();
+            foreach (var way in new[] { NavigationMoveEvent.Direction.Up, NavigationMoveEvent.Direction.Left, NavigationMoveEvent.Direction.Down, NavigationMoveEvent.Direction.Right })
+            {
+                using var move = NavigationMoveEvent.GetPooled(way);
+                move.target = Root;
+                Root.SendEvent(move);
+                yield return null;
+                Assert.IsNull(Root.focusController.focusedElement, way + " takes hold of something");
+            }
+
+            _ui.Open(MainPanel.Menu);
+            yield return null;
+            Click(open);
+            yield return null;
+            Assert.AreEqual((DayPhase.Open, MainPanel.None, false), (Business.Phase, _ui.Current, _ui.Traffic.Clock.IsPaused), "the day runs and the menu is gone");
+
+            // A stopped lift takes the switch at its word: it closes when it goes on, and costs only its upkeep from then on.
+            var lift = context.Lifts.Lifts.Lifts[0];
+            Switch Knob() => Find<Switch>("switch");
+            string Cost() => Root.Query<Fact>().Build().Where(Showing).Select(f => f.Query<Label>().Build().Select(l => l.text).ToArray()).Single(t => t[0] == "Costs a day")[1];
+            context.Selection.Select(lift);
+            yield return Refreshed();
+            Assert.AreEqual(Funds.Format((long)System.Math.Round(lift.Quote.DailyUpkeep + lift.Quote.HourlyRunning * 7.0)), Cost());
+            Click(ButtonSaying("Emergency stop"));
+            yield return Refreshed();
+            Assert.IsTrue(Knob().ClassListContains("switch--on"));
+            Click(Knob());
+            yield return Refreshed();
+            Assert.IsFalse(Knob().ClassListContains("switch--on"), "the switch stays where it was put");
+            Assert.AreEqual((LiftState.Stopped, Funds.Format(lift.Quote.DailyUpkeep)), (lift.Operation.State, Cost()));
+            Click(ButtonSaying("Go on"));
+            yield return Refreshed();
+            Assert.AreNotEqual(LiftState.Open, lift.Operation.State);
+
+            // Without the interface the readouts for development are back; it can come back as well.
+            _ui.enabled = false;
+            yield return null;
+            Assert.IsNull(_ui.Context);
+            Assert.IsTrue(_ui.InspectionPanel.enabled && _ui.BusinessPanel.enabled);
+            _ui.enabled = true;
+            yield return Refreshed();
+            Click(ButtonSaying("Money"));
+            yield return Refreshed();
+            Assert.AreEqual(MainPanel.Money, _ui.Current);
+            Assert.AreEqual(Kit.Dollars(funds.BalanceCents), Text("status__cash"));
+            yield return Leave();
+        }
+
+        /// <summary>The gate of M11: a bottleneck is found, something is done about it, and the next evening shows that it worked, with what the player sees and clicks alone.</summary>
+        [UnityTest, Timeout(300_000)]
+        public IEnumerator Bottleneck_IsSeenInTheEvening_PutRightFromItsAlert_AndGoneTheNextEvening()
+        {
+            yield return Load();
+            Click(ButtonSaying("Open day 1"));
+            yield return RunTheDay();
+            Assert.AreEqual("Day 1 is over", Texts("window__title").Single());
+            Assert.IsTrue(Texts("note__text").Any(t => t.Contains("wanted a meal and got none")), "the report tells it: " + string.Join(" | ", Texts("note__text")));
+            long first = Business.LastDay.Report.OperatingProfitCents;
+
+            // The alert is still there while the owner plans, and leads to the lodge that was sold out.
+            yield return new WaitForSecondsRealtime(3.4f);
+            var alert = Root.Query<Label>(className: "alert__title").Build().Where(l => Showing(l) && l.text.Contains("stayed hungry")).Single();
+            Click(Up<Plate>(alert));
+            yield return Refreshed();
+            var lodge = _ui.Context.Selection.Building;
+            Assert.IsNotNull(lodge, "the alert leads to a building");
+            var kitchen = _ui.Context.Buildings.Restaurants.Of(lodge.Id);
+            int before = kitchen.MealsPerDay, hungry = kitchen.LeftHungry;
+            Assert.Greater(hungry, 0);
+            for (int i = 0; i < 5; i++) Click(Root.Query<Stepper>().Build().Where(Showing).First().More);
+            Assert.AreEqual(before + 50, kitchen.MealsPerDay, "five clicks on +");
+            yield return new WaitForSecondsRealtime(3.4f);
+            yield return Refreshed();
+            Assert.IsFalse(Texts("alert__title").Any(t => t.Contains("stayed hungry")), "enough was done about it");
+
+            Click(ButtonSaying("Open day 2"));
+            yield return RunTheDay();
+            Assert.AreEqual("Day 2 is over", Texts("window__title").Single());
+            Assert.IsFalse(Texts("note__text").Any(t => t.Contains("wanted a meal and got none")), string.Join(" | ", Texts("note__text")));
+            Assert.IsFalse(Texts("alert__title").Any(t => t.Contains("stayed hungry")));
+            Assert.AreEqual(0, kitchen.LeftHungry);
+            TestContext.WriteLine($"{hungry} hungry with {before} meals, none with {kitchen.MealsPerDay}; profit {Kit.Dollars(first)}, then {Kit.Dollars(Business.LastDay.Report.OperatingProfitCents)}");
+            yield return Leave();
+        }
+    }
+}

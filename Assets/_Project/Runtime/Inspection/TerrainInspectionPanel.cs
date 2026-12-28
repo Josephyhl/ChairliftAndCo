@@ -199,15 +199,18 @@ namespace ChairliftCo.Runtime.Inspection
         /// <summary>Inspection of the point under the pointer this frame; null when the pointer is off the terrain.</summary>
         public TerrainInspection? Current { get; private set; }
 
+        /// <summary>The game's interface (D96) is there and uses O and G itself.</summary>
+        public bool LettersTaken { get; set; }
+
         void Update()
         {
             UpdateLiftCards();
             var keyboard = UiFocus.IsTyping ? null : Keyboard.current;
             if (keyboard != null)
             {
-                if (keyboard.oKey.wasPressedThisFrame && terrain != null) terrain.SetSlopeOverlayVisible(!terrain.SlopeOverlayVisible);
+                if (!LettersTaken && keyboard.oKey.wasPressedThisFrame && terrain != null) terrain.SetSlopeOverlayVisible(!terrain.SlopeOverlayVisible);
                 if (keyboard.iKey.wasPressedThisFrame) showPanel = !showPanel;
-                if (keyboard.gKey.wasPressedThisFrame && Current.HasValue) SelectNearestGuest(Current.Value.Point);
+                if (!LettersTaken && keyboard.gKey.wasPressedThisFrame && Current.HasValue) SelectNearestGuest(Current.Value.Point);
                 if (keyboard.periodKey.wasPressedThisFrame) SelectNextGuest(1);
                 if (keyboard.commaKey.wasPressedThisFrame) SelectNextGuest(-1);
             }

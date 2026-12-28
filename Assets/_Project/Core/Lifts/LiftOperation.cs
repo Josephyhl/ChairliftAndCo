@@ -84,6 +84,9 @@ namespace ChairliftCo.Core.Lifts
         public LiftState State { get; private set; } = LiftState.Open;
         public bool RopeRunning => State == LiftState.Open || State == LiftState.Closing;
 
+        /// <summary>Whether the owner keeps it open: open now, or stopped and open again on <see cref="Resume"/>.</summary>
+        public bool KeptOpen => State == LiftState.Open || State == LiftState.Stopped && _resumeTo == LiftState.Open;
+
         /// <summary>Simulation time the operation has been advanced to.</summary>
         public double Seconds { get; private set; }
 

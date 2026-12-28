@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
@@ -327,6 +328,20 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(3, _tool.Models.PlacedCount, "the buildings stay");
             Assert.IsNull(_tool.Models.Candidate);
             Assert.AreEqual("Facility  mode off  [B] · 3 buildings", _tool.StatusLine());
+        }
+
+        [Test]
+        public void Backspace_AsksFirst_WhereSomebodyCanBeAsked()
+        {
+            var asked = new List<FacilitySite>();
+            _tool.AskToSell = asked.Add;
+            _tool.Activate();
+            Key(undo: true);
+            Assert.IsEmpty(asked, "what came with the resort is not for sale");
+            Click(_spot);
+            Key(undo: true);
+            CollectionAssert.AreEqual(new[] { _tool.Plan.Sites[2] }, asked);
+            Assert.AreEqual(3, _tool.Plan.Count, "nothing is sold before the answer");
         }
 
         [Test]

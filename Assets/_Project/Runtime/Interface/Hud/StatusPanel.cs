@@ -1,0 +1,290 @@
+using System;
+using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Simulation;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace ChairliftCo.Runtime.Interface
+{
+    /// <summary>The resort at a glance, at the bottom right: cash, guests, mood and reputation, the time of day and how fast it runs.</summary>
+    public sealed class StatusPanel : VisualElement
+    {
+        readonly UiContext _ui;
+        readonly Label _cash, _today, _guests, _mood, _reputation, _day, _clock, _openTitle, _openText;
+        readonly Icon _todayIcon;
+        readonly VisualElement _todayPill, _running, _planning;
+        readonly MoodFace _face;
+        readonly DayTrack _track;
+        readonly PuffButton _pause, _open;
+        readonly PuffButton[] _speeds = new PuffButton[GameSpeeds.All.Count];
+        MoodSummary _summary;
+
+        public StatusPanel(UiContext ui, Action openMoney, Action openGuests, Action openPrices)
+        {
+            _ui = ui;
+            this.Class("status-place");
+            var plate = new Plate(PlateLook.Night, 22f, true, 5).Class("status").Solid();
+            Add(plate);
+
+            // Cash and what the day has made of it.
+            _cash = Kit.Text("", "night status__cash");
+            _today = Kit.Text("", "status__today");
+            _todayIcon = new Icon("trend-up", 22f);
+            _todayPill = Kit.Box("status__pill", _todayIcon, _today);
+            var money = Kit.Row(new Badge("money", Palette.Gold, 48f, 24f), _cash.Margin(left: 12f), Kit.Spring(), _todayPill);
+            money.Class("status__money");
+            ui.Tips.On(money, () => ("Cash", CashTip()));
+            money.RegisterCallback<ClickEvent>(e => openMoney());
+
+            // Guests, mood, reputation.
+            _guests = Kit.Text("", "night status__value");
+            _mood = Kit.Text("", "night status__value");
+            _reputation = Kit.Text("", "night status__value");
+            _face = new MoodFace(36f);
+            var guests = Well(new Icon("guests", 34f, Palette.Hex(0x7FE0AE)), _guests);
+            var mood = Well(_face, _mood);
+            var reputation = Well(new Icon("star", 34f, Palette.Hex(0xFFCF5A)), _reputation);
+            ui.Tips.On(guests, () => ("Guests at the resort", GuestsTip()));
+            ui.Tips.On(mood, () => ("Mood", MoodTip()));
+            ui.Tips.On(reputation, () => ("Reputation", ReputationTip()));
+            guests.RegisterCallback<ClickEvent>(e => openGuests());
+            mood.RegisterCallback<ClickEvent>(e => openGuests());
+            reputation.RegisterCallback<ClickEvent>(e => openPrices());
+            var wells = Kit.Row(guests.Grow(), Kit.Gap(10f), mood.Grow(), Kit.Gap(10f), reputation.Grow()).Margin(top: 12f);
+
+            // The day while it runs.
+            _day = Kit.Text("", "night-soft status__day");
+            _clock = Kit.Text("", "night status__clock");
+            _pause = ui.Tips.On(Speed("pause", TogglePause), () => (_ui.Clock.IsPaused ? "Go on" : "Pause", "Time stands still; you can still build and look around."), "Space");
+            var speeds = Kit.Row(_pause.Margin(right: 12f));
+            string[] icons = { "play", "fast2", "fast3", "fast4" };
+            for (int i = 0; i < _speeds.Length; i++)
+            {
+                int index = i;
+                _speeds[i] = ui.Tips.On(Speed(icons[i], () => SetSpeed(index)), () => (GameSpeeds.Name(index), GameSpeeds.Describe(index, _ui.Traffic.Day.CloseSeconds)), (i + 1).ToString());
+                speeds.Add(_speeds[i].Margin(right: i + 1 < _speeds.Length ? 6f : 0f));
+            }
+
+            _track = new DayTrack().Margin(top: 12f);
+            _running = Kit.Column(Kit.Row(Kit.Column(_day, _clock), Kit.Spring(), speeds), _track).Class("status__time");
+
+            // Between days.
+            _openTitle = Kit.Text("", "puff__text status__open");
+            _openText = Kit.Text("", "puff__text status__opentext");
+            _open = new PuffButton(Palette.Green, OpenDay, 18f, 6f).Tall(78f);
+            _open.Holding(new Icon("sun", 46f), Kit.Column(_openTitle, _openText).Margin(left: 12f));
+            ui.Tips.On(_open, () => ("Open the resort", OpenTip()), "N");
+            _planning = Kit.Column(_open).Class("status__time");
+
+            plate.With(money, wells, _running, _planning);
+        }
+
+        static VisualElement Well(VisualElement icon, Label value) => new Plate(PlateLook.Well, 14f).Class("row status__well").With(icon, Kit.Spring(), value, Kit.Spring());
+
+        static PuffButton Speed(string icon, Action click) => new PuffButton(Palette.Night, click, 12f, 4f).Size(48f, 46f).Holding(new Icon(icon, 26f));
+
+        public void TogglePause()
+        {
+            if (_ui.Planning) return;
+            if (_ui.Clock.IsPaused) _ui.Clock.Resume();
+            else _ui.Clock.Pause();
+            Refresh();
+        }
+
+        public void SetSpeed(int index)
+        {
+            _ui.Clock.SetSpeed(GameSpeeds.All[index]);
+            if (_ui.Clock.IsPaused && !_ui.Planning) _ui.Clock.Resume();
+            Refresh();
+        }
+
+        public void OpenDay()
+        {
+            string blocker = OpenBlocker(_ui);
+            if (blocker == null && !_ui.Business.OpenDay()) blocker = OpenBlocker(_ui) ?? "The day cannot open now."; // the bills were looked at once more
+            if (blocker != null) _ui.Say(blocker, ToastKind.Bad);
+            else _ui.Say("Day " + _ui.Business.Day + " is open. Good morning!", ToastKind.Good);
+            Refresh();
+        }
+
+        /// <summary>Why the next day cannot be opened yet, or null.</summary>
+        public static string OpenBlocker(UiContext ui)
+        {
+            var business = ui.Business;
+            if (!ui.Funds.Unlimited)
+            {
+                if (business.Bankrupt) return "The resort is bankrupt: go on in the sandbox or start over from the menu.";
+                if (MustPay(ui) && ui.Funds.BalanceCents + Money.Cents(business.WithinReach) >= 0) return business.CashWarning();
+            }
+
+            var offer = ui.Traffic.Offer();
+            return offer.Lifts == 0 ? "Build a lift first: nobody comes to a mountain without one."
+                : offer.Runs == 0 ? "Draw a trail from the top of a lift back to its bottom first."
+                : null;
+        }
+
+        /// <summary>Whether bills are overdue that have to be paid before another day opens.</summary>
+        static bool MustPay(UiContext ui) => ui.Business.Solvency.State == SolvencyState.MustSettle && ui.Funds.BalanceCents < 0;
+
+        public void Refresh()
+        {
+            var business = _ui.Business;
+            var funds = _ui.Funds;
+            _cash.text = Kit.Dollars(funds.BalanceCents);
+            _cash.style.color = funds.BalanceCents < 0 && !funds.Unlimited ? Palette.BadOnNight : Color.white;
+            var today = business.Report(Simulation.ReportPeriod.Today);
+            long change = today?.NetCashCents ?? 0;
+            _today.text = funds.Unlimited ? "Sandbox" : Kit.Change(change);
+            var tint = funds.Unlimited || Math.Abs(change) < 50 ? Palette.NightText : change > 0 ? Palette.GoodOnNight : Palette.BadOnNight;
+            _today.style.color = tint;
+            _todayPill.Show(funds.Unlimited || !_ui.Planning || Math.Abs(change) >= 50);
+            _todayIcon.Show(change < 0 ? "trend-down" : "trend-up").Tint(tint).Show(!funds.Unlimited && Math.Abs(change) >= 50);
+
+            _summary = MoodSummary.Of(_ui.Guests.Roster.Guests);
+            bool planning = _ui.Planning;
+            double mood = _summary.Average;
+            if (double.IsNaN(mood) && business.LastDay != null) mood = business.LastDay.Visitors.AverageSatisfaction;
+            _guests.text = Kit.Number(_ui.Guests.Roster.Present);
+            _mood.text = double.IsNaN(mood) ? "—" : Kit.Number(mood);
+            _face.Set(mood / 100.0);
+            _reputation.text = Kit.Number(business.Reputation.Score);
+
+            _running.Show(!planning);
+            _planning.Show(planning);
+            if (planning)
+            {
+                _openTitle.text = "Open day " + business.Day;
+                string blocker = OpenBlocker(_ui);
+                _open.Blocked = blocker;
+                _openText.text = blocker != null ? MustPay(_ui) ? "Pay the bills first" : "Not ready yet" : "About " + Kit.Count((long)Math.Round(business.Forecast().Expected + business.PassForecast().Visits), "guest") + " will come";
+            }
+            else
+            {
+                double now = _ui.Now;
+                _day.text = "Day " + business.Day;
+                _clock.text = _ui.Traffic.Day.TimeOfDay(now);
+                _track.Set(now / _ui.Traffic.Day.CloseSeconds);
+                bool paused = _ui.Clock.IsPaused;
+                _pause.Selected = paused;
+                int speed = GameSpeeds.IndexOf(_ui.Clock.Speed);
+                for (int i = 0; i < _speeds.Length; i++)
+                {
+                    _speeds[i].Tone = !paused && i == speed ? Palette.Green : Palette.Night;
+                    _speeds[i].Selected = !paused && i == speed;
+                }
+
+                _pause.Tone = paused ? Palette.Amber : Palette.Night;
+            }
+        }
+
+        string CashTip()
+        {
+            var funds = _ui.Funds;
+            if (funds.Unlimited) return "The sandbox: you can always pay.";
+            var r = _ui.Business.Report(Simulation.ReportPeriod.Today);
+            string text = "";
+            if (r != null)
+            {
+                text = "Today: " + Kit.Dollars(r.RevenueCents) + " earned, " + Kit.Dollars(r.ExpenseCents) + " spent on running the resort";
+                if (r.CapitalCents != 0) text += ", " + Kit.Dollars(r.CapitalCents) + " invested in building";
+                text += ".";
+            }
+
+            long debt = funds.Ledger.DebtCents;
+            if (debt > 0) text += "\nYou owe the bank " + Kit.Dollars(debt) + ".";
+            string warning = _ui.Business.CashWarning();
+            return warning == null ? text : text + "\n" + warning;
+        }
+
+        string GuestsTip()
+        {
+            if (_ui.Planning)
+            {
+                var f = _ui.Business.Forecast();
+                return f.Offer.Skiable ? "Nobody is here before you open. About " + Kit.Number(f.Expected + _ui.Business.PassForecast().Visits) + " are expected." : "Build a lift and a trail, and they will come.";
+            }
+
+            var a = _ui.Traffic.Account();
+            string text = Kit.Number(a.Expected) + " still to come, " + Kit.Number(a.Left) + " gone home.";
+            if (_summary.Hungry > 0) text += "\n" + Kit.Count(_summary.Hungry, "guest is", "guests are") + " hungry.";
+            if (_summary.Tired > 0) text += "\n" + Kit.Count(_summary.Tired, "guest is", "guests are") + " tired.";
+            return text;
+        }
+
+        string MoodTip()
+        {
+            if (_summary.Guests == 0)
+            {
+                var last = _ui.Business.LastDay;
+                return last == null || double.IsNaN(last.Visitors.AverageSatisfaction) ? "Nobody has told you yet." : "How the guests of day " + last.Day + " went home.";
+            }
+
+            string text = Kit.Number(_summary.Happy) + " happy, " + Kit.Number(_summary.Content) + " content, " + Kit.Number(_summary.Unhappy) + " unhappy.";
+            return _summary.Complaint.HasValue ? text + "\nWhat bothers them most: " + Words.Complaint(_summary.Complaint.Value) + "." : text;
+        }
+
+        string ReputationTip()
+        {
+            var r = _ui.Business.Reputation;
+            string text = "What people say about the resort. The better it is, the more of them come.";
+            if (Math.Abs(r.LastChange) >= 0.05) text += Kit.Of("\n{0}{1:0.0} after the last day.", r.LastChange > 0 ? "+" : "−", Math.Abs(r.LastChange));
+            return text;
+        }
+
+        string OpenTip()
+        {
+            if (OpenBlocker(_ui) != null) return "";
+            var f = _ui.Business.Forecast();
+            var prices = _ui.Business.Prices;
+            string text = "Day ticket " + Funds.Format(prices.TicketDollars) + ". Prices stay as they are until evening.";
+            if (f.PricedOut >= 1.0) text += "\n" + Kit.Count((long)Math.Round(f.PricedOut), "guest stays", "guests stay") + " away because of the prices.";
+            if (f.PutOff >= 1.0) text += "\n" + Kit.Count((long)Math.Round(f.PutOff), "guest stays", "guests stay") + " away because of the reputation.";
+            return text;
+        }
+
+        /// <summary>The sun on its way over the skiing day.</summary>
+        sealed class DayTrack : VisualElement
+        {
+            float _share = -1f;
+
+            public DayTrack()
+            {
+                pickingMode = PickingMode.Ignore;
+                style.height = 22f;
+                generateVisualContent += Draw;
+            }
+
+            public void Set(double share)
+            {
+                float s = Mathf.Clamp01((float)share);
+                if (Mathf.Abs(s - _share) < 0.001f) return;
+                _share = s;
+                MarkDirtyRepaint();
+            }
+
+            void Draw(MeshGenerationContext c)
+            {
+                float w = layout.width, h = layout.height;
+                if (w < 40f) return;
+                var p = c.painter2D;
+                var bar = new Rect(11f, h * 0.5f - 4f, w - 22f, 8f);
+                Paint.Fill(p, new Rect(0f, bar.y, w, bar.height), 4f, Palette.NightWell);
+                float x = bar.x + bar.width * Mathf.Max(0f, _share);
+                p.fillGradient = FillGradient.MakeLinearGradient(Palette.Hex(0x6FC3FF), Palette.Hex(0xFFB648), new Vector2(0f, 0f), new Vector2(w, 0f));
+                Paint.Round(p, new Rect(0f, bar.y, Mathf.Max(8f, x), bar.height), 4f);
+                p.Fill();
+                for (int hour = 1; hour < 7; hour++)
+                {
+                    float tick = bar.x + bar.width * hour / 7f;
+                    Paint.Disc(p, new Vector2(tick, h * 0.5f), 1.6f, new Color(1f, 1f, 1f, 0.45f));
+                }
+
+                var sun = new Vector2(x, h * 0.5f);
+                Paint.Disc(p, sun, 13f, new Color(1f, 0.76f, 0.24f, 0.3f));
+                Paint.Disc(p, sun, 9f, Palette.Hex(0xFFC23C));
+                Paint.Disc(p, sun, 5.5f, Palette.Hex(0xFFE69A));
+            }
+        }
+    }
+}

@@ -4,7 +4,9 @@ using System.Linq;
 using ChairliftCo.Editor.Setup;
 using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Demo;
+using ChairliftCo.Runtime.Guests;
 using ChairliftCo.Runtime.Inspection;
+using ChairliftCo.Runtime.Interface;
 using ChairliftCo.Runtime.Setup;
 using ChairliftCo.Runtime.Sky;
 using ChairliftCo.Runtime.Simulation;
@@ -15,6 +17,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace ChairliftCo.Tests.EditMode
@@ -63,7 +66,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsTrue(File.Exists(_scenePath));
             Assert.AreEqual(_scenePath, Active.path);
             CollectionAssert.AreEquivalent(
-                new[] { BootstrapSceneSetup.CameraName, BootstrapSceneSetup.LightName, BootstrapSceneSetup.SimulationRootName, BootstrapSceneSetup.TerrainName, BootstrapSceneSetup.SkyName },
+                new[] { BootstrapSceneSetup.CameraName, BootstrapSceneSetup.LightName, BootstrapSceneSetup.SimulationRootName, BootstrapSceneSetup.TerrainName, BootstrapSceneSetup.SkyName, BootstrapSceneSetup.InterfaceName },
                 Active.GetRootGameObjects().Select(g => g.name));
         }
 
@@ -124,8 +127,8 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsFalse(second.Saved);
             CollectionAssert.IsEmpty(second.Warnings);
             CollectionAssert.AreEqual(before, File.ReadAllBytes(_scenePath), "Scene file was rewritten.");
-            Assert.AreEqual(5, Active.rootCount);
-            Assert.AreEqual(5, All<BootstrapMarker>(Active).Length);
+            Assert.AreEqual(6, Active.rootCount);
+            Assert.AreEqual(6, All<BootstrapMarker>(Active).Length);
         }
 
         [Test]
@@ -210,7 +213,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsNotNull(GameObject.Find("Renamed Camera"));
             Assert.IsNull(GameObject.Find(BootstrapSceneSetup.CameraName), "A renamed managed camera must not be recreated.");
             Assert.AreEqual(1, All<Camera>(Active).Length);
-            Assert.AreEqual(6, Active.rootCount);
+            Assert.AreEqual(7, Active.rootCount);
         }
 
         [Test]
@@ -232,7 +235,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(1, All<SimulationClockDriver>(Active).Length);
             Assert.AreSame(All<SimulationClockDriver>(Active).Single(), All<LiftPlacementTool>(Active).Single().Clock);
             Assert.AreSame(All<SimulationClockDriver>(Active).Single(), All<ChairliftCo.Runtime.Guests.GuestTraffic>(Active).Single().Clock);
-            Assert.AreEqual(5, Active.rootCount);
+            Assert.AreEqual(6, Active.rootCount);
         }
 
         [Test]
@@ -328,6 +331,29 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreSame(guests.GetComponent<ChairliftCo.Runtime.Simulation.SimulationClockDriver>(), traffic.Clock);
             Assert.AreEqual(BootstrapSceneSetup.ConiferMaterialPath, AssetDatabase.GetAssetPath(traffic.Material));
             Assert.AreSame(traffic, panels[0].Traffic);
+        }
+
+        [Test]
+        public void RunTwice_HasOneInterfaceLinkedToTheSimulationTheCameraAndItsPanel()
+        {
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+            BootstrapSceneSetup.CreateOrUpdate(_scenePath);
+
+            var ui = All<ResortUi>(Active).Single();
+            Assert.AreSame(Managed(Active, BootstrapSceneSetup.InterfaceId), ui.gameObject);
+            var simulation = Managed(Active, BootstrapSceneSetup.SimulationRootId);
+            var terrain = Managed(Active, BootstrapSceneSetup.TerrainId);
+            Assert.AreSame(simulation.GetComponent<ResortBusiness>(), ui.Business);
+            Assert.AreSame(simulation.GetComponent<GuestTraffic>(), ui.Traffic);
+            Assert.AreSame(Managed(Active, BootstrapSceneSetup.CameraId).GetComponent<OrbitCameraController>(), ui.CameraController);
+            Assert.AreSame(terrain.GetComponent<TerrainInspectionPanel>(), ui.InspectionPanel);
+            Assert.AreSame(terrain.GetComponent<BusinessPanel>(), ui.BusinessPanel);
+
+            // Drawn for 1920 x 1080 and scaled to the screen, in the game's own style.
+            var panel = ui.GetComponent<UIDocument>().panelSettings;
+            Assert.AreEqual(BootstrapSceneSetup.InterfacePanelPath, AssetDatabase.GetAssetPath(panel));
+            Assert.AreEqual((PanelScaleMode.ScaleWithScreenSize, new Vector2Int(UiOptions.DrawnWidth, UiOptions.DrawnHeight)), (panel.scaleMode, panel.referenceResolution));
+            Assert.AreEqual(BootstrapSceneSetup.InterfaceThemePath, AssetDatabase.GetAssetPath(panel.themeStyleSheet));
         }
 
         [Test]

@@ -168,12 +168,12 @@ Milestone status: **Verified 2026-12-28 (batch)** · estimate 8–14 h · owner'
 
 ## M9 · Calendar and weather
 
-Milestone status: **Planned** · estimate 6–12 h
+Milestone status: **Planned** · estimate 6–12 h · 9.2 done with the interface (M11)
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
 | 9.1 | Extend the clock with dates | Planned |  |
-| 9.2 | Add pause and speed controls | Planned |  |
+| 9.2 | Add pause and speed controls | Verified (batch) | with M11 (D96) |
 | 9.3 | Schedule opening, last rides and close | Planned |  |
 | 9.4 | Apply weekend and holiday demand | Planned |  |
 | 9.5 | Generate seeded weather sequences | Planned |  |
@@ -199,18 +199,18 @@ Milestone status: **Planned** · estimate 8–15 h
 
 ## M11 · Management interface
 
-Milestone status: **Planned** · estimate 8–14 h
+Milestone status: **In progress** · estimate 8–14 h · taken before M9 and M10 at the owner's request (2026-12-28, A13, D96) · gate met in batch (see PROGRESS.md); open for the snow view of 11.7, which waits for M10, and for the owner's own play
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
-| 11.1 | Integrate the HUD | Planned |  |
-| 11.2 | Consolidate build tools | Planned |  |
-| 11.3 | Add financial trends | Planned |  |
-| 11.4 | Show guest segments | Planned |  |
-| 11.5 | Map waits | Planned |  |
-| 11.6 | Map crowding | Planned |  |
-| 11.7 | Integrate terrain, connectivity and snow overlays | Planned |  |
-| 11.8 | Prioritize alerts | Planned |  |
+| 11.1 | Integrate the HUD | Verified (batch) | `git log --grep 'M11:'` |
+| 11.2 | Consolidate build tools | Verified (batch) | `git log --grep 'M11:'` |
+| 11.3 | Add financial trends | Verified (batch) | `git log --grep 'M11:'` |
+| 11.4 | Show guest segments | Verified (batch) | `git log --grep 'M11:'` |
+| 11.5 | Map waits | Verified (batch) | `git log --grep 'M11:'` |
+| 11.6 | Map crowding | Verified (batch) | `git log --grep 'M11:'` |
+| 11.7 | Integrate terrain, connectivity and snow overlays | In progress (terrain and connections done; snow with M10) | `git log --grep 'M11:'` |
+| 11.8 | Prioritize alerts | Verified (batch) | `git log --grep 'M11:'` |
 
 ## M12 · Saves and progression
 

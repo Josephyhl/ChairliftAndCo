@@ -1,0 +1,103 @@
+using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Spatial;
+using ChairliftCo.Runtime.Inspection;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+
+namespace ChairliftCo.Runtime.Interface
+{
+    /// <summary>A tag that goes along with the pointer while building: the price, and what is wrong with this place.</summary>
+    public sealed class CursorTag : VisualElement
+    {
+        readonly UiContext _ui;
+        readonly Plate _plate;
+        readonly Label _price, _note;
+
+        public CursorTag(UiContext ui)
+        {
+            _ui = ui;
+            pickingMode = PickingMode.Ignore;
+            this.Class("cursor");
+            _plate = new Plate(PlateLook.Night, 12f, false, 8).Class("cursor__plate");
+            _plate.pickingMode = PickingMode.Ignore;
+            _price = Kit.Text("", "night cursor__price");
+            _note = Kit.Text("", "wrap cursor__note");
+            _plate.With(_price, _note);
+            Add(_plate);
+            this.Show(false);
+        }
+
+        /// <summary>Every frame: follows the pointer.</summary>
+        public void Step()
+        {
+            var mouse = Mouse.current;
+            if (mouse == null || !(_ui.Lifts.IsActive || _ui.Trails.IsActive || _ui.Buildings.IsActive)) this.Show(false);
+            else Show(mouse.position.ReadValue());
+        }
+
+        public void Show(Vector2 screen)
+        {
+            var (price, note, bad) = Words();
+            var pixels = _ui.View.pixelRect;
+            if (price == null && note == null || parent == null || pixels.width <= 0f || UiFocus.IsOver(screen))
+            {
+                this.Show(false);
+                return;
+            }
+
+            this.Show(true);
+            _price.Show(price != null);
+            _price.text = price ?? "";
+            _price.style.color = bad && note == null ? Palette.BadOnNight : Color.white;
+            _note.Show(note != null);
+            _note.text = note ?? "";
+            _note.style.color = bad ? Palette.BadOnNight : Palette.NightText;
+            Follow(this, _ui, screen);
+        }
+
+        /// <summary>Puts a tag beside the pointer (pixels, origin bottom left), on the side where there is room and no panel over it.</summary>
+        public static void Follow(VisualElement tag, UiContext ui, Vector2 screen)
+        {
+            var all = tag.parent.layout;
+            var at = ui.OnInterface(screen, tag.parent);
+            float x = at.x, y = at.y;
+            float w = tag.layout.width, h = tag.layout.height;
+            bool Taken(float atX, float atY) => tag.panel != null && tag.panel.Pick(new Vector2(atX, atY)) != null;
+            bool below = float.IsNaN(h) || y + 22f + h < all.height && !Taken(x, y + 22f + h);
+            float top = below ? y + 22f : y - 14f - h, middle = top + h * 0.5f, onRight = x + 26f + w, onLeft = x - 18f - w;
+            bool right = float.IsNaN(w) || onRight < all.width && (!Taken(onRight, middle) || onLeft < 0f || Taken(onLeft, middle));
+            tag.style.left = right ? x + 26f : onLeft;
+            tag.style.top = top;
+        }
+
+        (string Price, string Note, bool Bad) Words()
+        {
+            if (_ui.Lifts.IsActive)
+            {
+                var tool = _ui.Lifts;
+                if (!tool.Hover.IsValid && !tool.IsDragging || tool.Proposal == null) return default;
+                if (tool.Proposal.IsEmpty) return (null, "Lower station here", false);
+                var report = tool.Report;
+                string error = report?.FirstError?.Message;
+                var quote = tool.Quote;
+                return (quote.HasValue ? Funds.Format(quote.Value.Total) : null, error != null ? Interface.Words.Sentence(error) : tool.Proposal.IsComplete ? null : "Upper station here",
+                    error != null || quote.HasValue && !_ui.Funds.CanAfford(quote.Value.Total));
+            }
+
+            if (_ui.Trails.IsActive)
+            {
+                var tool = _ui.Trails;
+                if (!tool.Hover.IsValid || tool.Draft == null) return default;
+                var quote = tool.Quote;
+                bool snaps = tool.SnapToJunction(tool.Hover.Point) is MapPoint at && (at.East != tool.Hover.Point.East || at.North != tool.Hover.Point.North);
+                return (quote.HasValue ? Funds.Format(quote.Value.Total) : null, snaps ? "Joins this trail" : tool.Draft.IsEmpty ? "Start here" : null, quote.HasValue && !_ui.Funds.CanAfford(quote.Value.Total));
+            }
+
+            var site = _ui.Buildings;
+            if (!site.Candidate.HasValue) return default;
+            string problem = site.Report?.FirstError;
+            return (Funds.Format(site.BuildDollars(site.Draft.Kind)), problem != null ? Interface.Words.Sentence(problem) : site.DraftAffordable ? null : "Not enough cash", problem != null || !site.DraftAffordable);
+        }
+    }
+}

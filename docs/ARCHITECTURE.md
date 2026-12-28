@@ -1475,7 +1475,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Must settle | Below zero at the next closing too | Pay before the next day opens: it is refused, and charges nothing, until cash is at zero or more |
 | Bankrupt | As above, and neither credit nor selling buildings covers it | Start over, or go on in the sandbox |
 
-- **Selling a building** (`FacilityPlacementTool.Sell`, also Backspace in the tool): half of what it is still worth (`SaleShare`), once, and the
+- **Selling a building** (`FacilityPlacementTool.Sell`, also Backspace in the tool, which asks first where the interface is: `AskToSell`): half of what it is still worth (`SaleShare`), once, and the
   ground goes back to the forest. The rest is written off that evening. It is neither income nor investment (`AssetSales`). What came with the
   resort, the only ticket window and the only parking lot stay. Lifts and trails are still removed without a refund (D49).
 - **Goal** (`GoalStatus`, `GoalSettings`; design §2): the last seven operating days together with an operating profit, $50,000 of cash *after* taking off
@@ -1483,6 +1483,45 @@ reference; every model, palette and interface stays original (design doc §1). R
   shows each part and what is missing. The game goes on after it, and after a miss: the seven days move along.
 - **Starting over and sandbox**: "Start over" loads the scene again (asked twice); `StarterResort.unity` is the first scene of the build for it. "Go on in the sandbox" lifts the limits on spending and on cash below
   zero for this game, and its goal no longer counts. A menu for new games follows in Step 12.7.
+
+### The game's interface (M11, D96: `Runtime/Interface`, `Core/Overview`, `Assets/_Project/Interface`)
+- **What it is**: UI Toolkit on one `UIDocument` (scene object `Interface`, set up by the scene setup). `ResortUi` builds the parts
+  once the resort is up and refreshes what is open five times a second. It holds **no game state**: it reads the simulation, the
+  ledger and the roster, and its buttons call the same methods the developer panels call (`ResortBusiness`, the three construction
+  tools, `SimulationClockDriver`). The IMGUI panels stay for development, hidden until the menu's switch shows them.
+- **Parts**, each a folder: `Kit` (panels, buttons, switches, sliders, steppers, tables, charts, tips, words and number formats),
+  `Hud` (main bar, status, goal, sign, alerts, camera buttons, toasts), `Build` (lift, trail and building panels, the card of the
+  draft, the tag at the pointer), `Cards` (guest, lift, trail, building), `Windows` (Guests, Resort, Money, Menu, evening report,
+  welcome, questions), `World` (picking, camera moves, marks and signs over the mountain, map views, the photo studio).
+  `UiContext` is what they share; nothing in it is static or global.
+- **Look**: `Kit/Paint` and `Kit/Plate` draw panels, buttons, the timber sign and the charts as vectors (`generateVisualContent`), so they are sharp at every
+  size; colors come from `Kit/Palette`, sizes and text from `Resort.uss`, the 82 icons are SVG files named in `Icons.uss`. Fonts are made at start from
+  those installed (Avenir Next; Segoe UI, Nunito, Noto Sans, Arial, Liberation Sans otherwise): the game ships none. Pictures of
+  lifts, buildings and guests are photographs of the game's own models (`ModelStudio`), one a frame.
+- **Size**: everything is laid out for 1920 × 1080 and scales with the window (`PanelSettings`, Scale With Screen Size, Expand);
+  the player's 80–130 % is set on a copy of the settings made at run time (`UiOptions`). In a small window it is drawn larger than
+  the window asks for, so that the text stays readable (60 % of its size), as long as it still fits.
+- **Input**: `UiFocus` says who has it. `Covers` (is this position on the interface?) keeps clicks, drags and the wheel from
+  the tools and the camera; `IsTyping` silences the letters while a field has the focus; `IsAsking` while a question waits, or
+  while the evening's report lies over a lift or trail that is half drawn. UI Toolkit's own walk through the controls with WASD and
+  the arrows is off: those keys move the camera and would end in a text field.
+  The tools lose their place under the pointer while it is on the interface, so the draft's card keeps what it told about that place (`DraftCard.Refresh`).
+  What the pointer is on in the world is found by `WorldPicker`: guest, building, lift, trail, in that order; guests too small to see
+  are not picked. Order of a frame: simulation 50–60, interface 90, camera 100, tools 200, marks over the mountain 300.
+- **Numbers**: what is counted for the screen lives in Core and is tested there against the simulation: `MoodSummary`, `MoodDrivers`,
+  `GuestSegments` (everyone in exactly one place, by kind and by skill; adds up to `GuestAccount`), `TrailCrowds` (guests per
+  hectare of a trail's own snow: busy from 12, crowded from 30), `GameSpeeds` (1, 10, 30, 100×; a new game starts at 10×),
+  `GuestNames` (made-up names by the game's seed; names change nothing else). An estimate and a measured wait are always named as such ("about 6 min", "measured today").
+  "Cost a day" is what a day costs as things are set now: a closed lift only its upkeep, a trail nobody can reach no grooming.
+- **Opening a day**: `StatusPanel.OpenBlocker` says on both buttons why it cannot open yet: bankrupt, bills overdue (`SolvencyState.MustSettle`), no lift, no
+  trail back to one. The day that opens puts the menu, the report and the welcome away.
+- **Alerts** (`AlertBoard`, `ResortWatch`): each matter has a key and shows once, the worst first; it is held 3 s so that a figure around its limit
+  does not flicker; one put away comes back only after it was over. A click opens what it is about. Lines count from 8 minutes
+  (urgent from 20). While the owner plans, yesterday's problems stay on the board until something was done about them.
+- **Map views** (`MapViews`): waiting times, crowding, connections (what guests ski and ride, where nobody gets to, where no way leads on),
+  difficulty and steepness, each with its legend. Snow follows with M10.
+- **Letters** open the panels as well (G, O, M, V, N, Space, 1–4, Esc; tools T, L, B). The developer panels leave theirs to the
+  interface while it is there (`LettersTaken`). The − and = keys no longer change a restaurant's meals: they zoom.
 
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
@@ -1549,10 +1588,11 @@ reference; every model, palette and interface stays original (design doc §1). R
   the terrain — reconnected if the reference is lost), `Directional Light`
   (soft shadows, URP light data), `SimulationRoot` (clock driver, resort funds) and `Terrain` (terrain view with the
   snow and slope overlay materials, inspection panel linked to the camera, forest view with the conifer
-  material) in
+  material) and `Interface` (the player's interface: `UIDocument` with `Interface/ResortPanel.asset`, created with the theme
+  `Resort.tss` if missing, and `ResortUi` linked to business, guest traffic, camera and both developer panels) in
   `Assets/_Project/Scenes/Bootstrap.unity`.
 - Objects are identified by `BootstrapMarker` id (`bootstrap.main-camera`, `bootstrap.directional-light`,
-  `bootstrap.simulation-root`, `bootstrap.terrain`), not by name. Missing objects or components are added; existing
+  `bootstrap.simulation-root`, `bootstrap.terrain`, `bootstrap.interface`), not by name. Missing objects or components are added; existing
   settings and unrelated objects are left alone; the file is saved only when something changed.
 - Refuses to run while any open scene has unsaved changes (the menu first offers to save).
 
@@ -1560,7 +1600,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 
 | Fixture | Stands in for | Replace when |
 |---|---|---|
-| IMGUI terrain inspection panel | Inspector in the game UI | M11 (management interface) |
+| IMGUI terrain inspection and business panels, hidden behind the menu's "Developer readouts" switch since D96 | — (the interface took their place for players) | Kept for development |
 | Flat terrain (`HeightField.Flat`) | Generated mountain, in mesh tests only | Kept as a test fixture; no longer shown in the scene since Step 1.3 |
 | Terrain visible only in Play Mode | Edit-mode terrain preview | When an editing tool needs it (inspection works in Play Mode) |
 | Days are numbered from 1, with no dates, weekends or holidays; the calendar and weather factors of demand stay at 1 | Dates, weekends, business hours | M9 (calendar and weather) |
@@ -1577,7 +1617,6 @@ reference; every model, palette and interface stays original (design doc §1). R
 | Staff recovery is instant (logged with where it happened) | Staff and vehicles that take time | M11–M12 (staff) |
 | Walks between lifts as straight lines through the base pad's center and station centers, drawn as the skiing figure at 1.3 m/s; base walks reach lift bottoms within 100 m of the pad | Walking paths and a walking pose | M7 (7.3 walking paths), art polish (D29) |
 | Lift wait boards as dark placeholder panels with OS-font lettering | Styled resort boards | Art polish (D29) |
-| Guest inspector as IMGUI text beside the panel; the selected figure is not highlighted | Inspector in the game UI with a marker on the guest | M11 (management interface) |
 | Run and lift choices weigh difficulty, novelty, length, walks and waits, not needs | Choices by hunger, fatigue and spending intent | M7 (somewhere to eat and rest) |
 | Rest requests stay pending (meals served and paid since 7.4, tickets since 7.5, rentals since 7.6) | Resting in the lodge | Playtests |
 | Rental desks (7.6): lodge 60 and rental shop 120 sets; no sizes or kinds of gear; a set is returned the moment its guest departs (no line to return) and tuned at once for a flat $5 (8.6), it never wears out | Gear by size, sets to replace | If playtests ask for it |
@@ -1681,6 +1720,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D88 | 2026-12-28 | Food is an expense when a meal is handed over or thrown away, not when bought (Step 8.5); guests have a limit of their own for a meal, and visitors bring lunch money | The design's settlement table. A limit per guest makes the price a choice with an optimum above the usual price and a cost in satisfaction; without lunch money most could not pay more than $20 after ticket and gear, and the price would have had no room at all |
 | D89 | 2026-12-28 | The rental price moves only visitors who need gear, and a parking fee is noticed little when small and nearly in full when large (Step 8.6) | With one flat price for everyone, a dearer set would also keep away people with their own skis. A fee weighed in full never pays against the ticket price and one weighed by half always does; a rising weight leaves a sensible fee to find, and free parking as a fair choice |
 | D90 | 2026-12-28 | Facilities grow in three sizes that add to their starting figures; wages are inside one daily cost per building (Step 8.7, owner's M8 brief). New lots open 200 of their 400 marked spaces | One place per figure and one entry per building and day: nothing to staff, no wage counted twice. A lot of 400 never filled at M8's visitor numbers, so its size would have been no decision |
+| D96 | 2026-12-28 | The player's interface: M11 taken before M9 and M10 (owner's request A13), laid out like Two Point Hospital, drawn in this game's own look, every function a button. UI Toolkit with vector-drawn panels; it reads the simulation and calls the same tools, and keeps no state of its own. A new game starts at 10×, with buttons for pause and 1, 10, 30, 100×. The developer readouts are hidden behind a switch in the menu; the − and = keys no longer change meals, since they also zoom. The built game starts in full screen; the menu's switch puts it into a window of four fifths of the screen, which can be resized | The owner found the game ready to show but not the panels. Buttons that call the tested tools cannot make a second set of rules. At speed 1 a day lasts seven hours, so the speed had to be in the player's hands (this delivers 9.2). Vector drawing is sharp on every screen and needs no outside art |
 | D95 | 2026-12-28 | A restaurant with a walking path to the base serves guests at every lift whose bottom station is at the base, by the walk from its door (M8 gate) | The gate's restaurant comparison: a $60,000 restaurant 100 m from the starter chair sold nothing all day while a hundred guests went hungry, because skiers come back to the chair, not to the middle of the base. The guests' map already joins those places on foot |
 | D94 | 2026-12-28 | Demand counts only lifts guests can get to from the base, and most of the draw comes from what is built: 15 for the resort itself instead of 40, more per lift, run and capacity; the starter resort still draws 113 (M8 gate) | The gate's lift comparison showed a quad nobody could reach raising demand. With 40 visitors for nothing, what the player adds counted for too little of the draw; the new weights reward building without changing the start |
 | D93 | 2026-12-28 | Short cash runs through warning, a day of grace and an obligation to settle before it can end the game; bankrupt only when neither credit nor selling buildings covers the bills. The goal counts cash less loans. Buildings sell for half of what they are worth, which replaces their demolition without a refund (Step 8.10) | The design asks for one planning period to find the money and an end only if the bills still cannot be paid, with no automatic borrowing. With borrowed cash counted, a loan on the last evening would win the goal. Selling is one of the design's remedies; half keeps a building a decision |

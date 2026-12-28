@@ -341,6 +341,34 @@ namespace ChairliftCo.Runtime.Construction
             UpdateVisuals();
         }
 
+        /// <summary>Takes back the last point of the draft (Backspace, and the interface's button).</summary>
+        public void Undo()
+        {
+            if (Draft == null || IsDragging) return;
+            int v = Draft.Version;
+            Draft.RemoveLast();
+            Notify(v);
+        }
+
+        /// <summary>Drops the draft and starts over; the tool stays on.</summary>
+        public void CancelDraft()
+        {
+            if (Draft == null || IsDragging) return;
+            int v = Draft.Version;
+            Draft.Clear();
+            Notify(v);
+        }
+
+        /// <summary>Sets the width of the draft and of those after it; returns it within the limits.</summary>
+        public double SetWidth(double meters)
+        {
+            if (Draft == null) return _preferredWidth;
+            int v = Draft.Version;
+            _preferredWidth = Draft.SetWidth(meters);
+            Notify(v);
+            return _preferredWidth;
+        }
+
         /// <summary>Applies one frame of pointer input while the tool is active.</summary>
         public void Step(in PointerFrame frame)
         {
@@ -371,7 +399,7 @@ namespace ChairliftCo.Runtime.Construction
             if (frame.Cancel)
             {
                 if (IsDragging) EndDrag(restore: true);
-                else if (!Draft.IsEmpty) { int v = Draft.Version; Draft.Clear(); Notify(v); }
+                else if (!Draft.IsEmpty) CancelDraft();
                 else
                 {
                     Deactivate();
@@ -379,7 +407,7 @@ namespace ChairliftCo.Runtime.Construction
                 }
             }
 
-            if (frame.Undo && !IsDragging) { int v = Draft.Version; Draft.RemoveLast(); Notify(v); }
+            if (frame.Undo && !IsDragging) Undo();
 
             if (frame.Confirm && !IsDragging)
             {
@@ -387,12 +415,7 @@ namespace ChairliftCo.Runtime.Construction
                 if (Draft == null) return;
             }
 
-            if (frame.WidthStep != 0)
-            {
-                int v = Draft.Version;
-                _preferredWidth = Draft.SetWidth(Draft.WidthMeters + frame.WidthStep * WidthStepMeters);
-                Notify(v);
-            }
+            if (frame.WidthStep != 0) SetWidth(Draft.WidthMeters + frame.WidthStep * WidthStepMeters);
 
             _hover.Update(frame, terrain, camera, _forest != null ? _forest.Exclusions : null);
             HoveredPoint = IsDragging ? _dragIndex : FindPointUnder(frame, camera);

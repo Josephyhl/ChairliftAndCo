@@ -224,3 +224,24 @@ commit).
 - Owner, 2026-12-27, on the tan lines Step 7.3 drew between the buildings: "不需要棕色步道， 近的话 玩家可以直接走雪路过去 很贴近现实".
   The lines are gone; guests cross the open snow wherever a building is close enough to walk to.
 - Still open: cars and coaches come and go with Step 7.7; guests walking in and out with 7.3–7.6.
+
+## A13 · The game's interface — Built
+
+> ok 现在呢 游戏逻辑 已经达到可以demo的阶段了， 但是UI完完全全没跟上， 我需要你 以那种 模拟经营游戏， 比如 双点医院这样的游戏， 为我的各种功能进行UI制作！ 然后整体美术风格 也要和现在的游戏相匹配， 然后不应该全是快捷键， 应该是那种能点击的按钮， 具体可以参考双点医院
+
+- What it means here: everything the game can do gets its place in one interface, laid out like the management games the owner
+  named and drawn in this game's own look. Every function has a button; the keys stay as shortcuts for those who like them.
+  Two Point Hospital is a reference for structure and mood only: no picture, icon or text of it is used.
+- Delivered (D96):
+  - **Where things are**: the main bar at the bottom left (Lifts, Trails, Buildings · Guests, Resort, Money, Map · Menu); money,
+    guests, mood, reputation, clock, speed and the large "Open day" button at the bottom right; the resort's timber sign with its
+    stars at the top left with the alerts under it; the goal at the top right, which makes room for the card of what was picked.
+  - **Look**: thick snow-white panels with colored headers, one color per matter; buttons that stand up from their base and go
+    down when pressed; a sign of wood under a cap of snow; navy lettering in a rounded, heavy face; 82 drawn icons. The pictures
+    of lifts, buildings and guests are photographs of the game's own models, a guest in the jacket they ski in.
+  - **On the mountain**: name tags under the pointer, an outline around what is picked, colored views of waits, crowding,
+    connections, difficulty and steepness with a legend, and marks for what is being drawn.
+- Lettering: Avenir Next, which comes with macOS (other systems fall back to what they have). A rounded typeface under an open
+  license would look the same everywhere; none is added without the owner's word, since it is an outside file.
+- Still open: sounds for buttons and events (14.x); remappable keys and a reduced-motion option (design §5); the look of the
+  boards at the lifts; whatever the owner finds once they have played with it.

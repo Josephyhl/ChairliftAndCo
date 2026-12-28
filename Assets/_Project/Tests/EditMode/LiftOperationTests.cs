@@ -158,10 +158,11 @@ namespace ChairliftCo.Tests.EditMode
             var held = new LiftOperation(cap);
             Run(held, 300);
             held.Stop();
+            Assert.IsTrue(held.KeptOpen, "it opens again when it goes on");
             Assert.IsTrue(held.Close());
-            Assert.AreEqual(LiftState.Stopped, held.State);
+            Assert.AreEqual((LiftState.Stopped, false), (held.State, held.KeptOpen));
             held.Resume();
-            Assert.AreEqual(LiftState.Closing, held.State);
+            Assert.AreEqual((LiftState.Closing, false), (held.State, held.KeptOpen));
         }
 
         [Test]

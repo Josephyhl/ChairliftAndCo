@@ -38,7 +38,7 @@ namespace ChairliftCo.Runtime.Construction
         [SerializeField] Material markerMaterial;
         [SerializeField, Min(0f)] float clickSlopPixels = 6f;
 
-        public const string HintLine = "          click build · [C] facility · [ ] turn 15° · − = meals · Backspace sell last · Esc or B exit";
+        public const string HintLine = "          click build · [C] facility · [ ] turn 15° · Backspace sell last · Esc or B exit";
 
         [Tooltip("The resort's cash; building spends from it (optional: the tool keeps its own otherwise).")]
         [SerializeField] ResortFunds funds;
@@ -287,12 +287,12 @@ namespace ChairliftCo.Runtime.Construction
             return all.Total == 0 ? "" : "Staff     automatic " + all.Describe() + " · buildings cost " + Funds.Format(day) + " a day, wages included";
         }
 
-        /// <summary>"Food      Base Lodge 60 meals/day (− =) · 60 meals · 12 sold · 48 left · 96 seats, 9 in use"; empty without a restaurant.</summary>
+        /// <summary>"Food      Base Lodge 60 meals/day · 60 meals · 12 sold · 48 left · 96 seats, 9 in use"; empty without a restaurant.</summary>
         public string FoodLine()
         {
             var r = FoodTarget;
             if (r == null) return "";
-            return "Food      " + r.Name + " " + r.MealsPerDay + " meals/day (− =) · " + r.Describe();
+            return "Food      " + r.Name + " " + r.MealsPerDay + " meals/day · " + r.Describe();
         }
 
         /// <summary>The walking paths of every built facility (Step 7.3): to the base and to nearby lift stations.</summary>
@@ -425,8 +425,6 @@ namespace ChairliftCo.Runtime.Construction
             if (IsActive)
             {
                 if (keys && keyboard.cKey.wasPressedThisFrame) CycleKind(keyboard.shiftKey.isPressed ? -1 : 1);
-                if (keys && keyboard.minusKey.wasPressedThisFrame) AdjustMeals(FoodTarget, -MealsStep);
-                if (keys && keyboard.equalsKey.wasPressedThisFrame) AdjustMeals(FoodTarget, MealsStep);
                 Step(PointerInput.Read(ActiveCamera, panel));
             }
 
@@ -494,7 +492,7 @@ namespace ChairliftCo.Runtime.Construction
                 return;
             }
 
-            if (frame.Undo) SellLast();
+            if (frame.Undo) TakeBackLast();
 
             if (frame.WidthStep != 0) Rotate(frame.WidthStep);
 
@@ -578,6 +576,16 @@ namespace ChairliftCo.Runtime.Construction
             if (price > 0) Funds.Receive(LedgerCategory.AssetSales, price, LedgerSource.Of(site), site.Name + ": sold", "sell:facility:" + site.Id.ToString(CultureInfo.InvariantCulture));
             LastMessage = "Sold " + site.Name + " for " + Funds.Format(price);
             return true;
+        }
+
+        /// <summary>Asks the player before Backspace sells the latest building; set by the interface. Without it the building goes at once.</summary>
+        public System.Action<FacilitySite> AskToSell { get; set; }
+
+        void TakeBackLast()
+        {
+            var last = Plan.Count > 0 ? Plan.Sites[Plan.Count - 1] : null;
+            if (AskToSell != null && SaleBlocker(last) == null) AskToSell(last);
+            else SellLast();
         }
 
         /// <summary>Sells the latest facility built; the starter lodge and lot stay. Null when there is none to sell.</summary>
