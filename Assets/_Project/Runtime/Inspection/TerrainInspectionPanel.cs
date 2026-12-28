@@ -345,7 +345,7 @@ namespace ChairliftCo.Runtime.Inspection
             GUILayout.Label(ModeLine(), _style);
             if (facilityTool != null && facilityTool.isActiveAndEnabled && facilityTool.IsActive)
             {
-                foreach (string line in new[] { facilityTool.StatusLine(), facilityTool.KindLine(), facilityTool.CostLine(), facilityTool.GroundLine(), facilityTool.AccessLine(), facilityTool.PathsLine() })
+                foreach (string line in new[] { facilityTool.StatusLine(), facilityTool.KindLine(), facilityTool.CostLine(), facilityTool.GroundLine(), facilityTool.AccessLine(), facilityTool.PathsLine(), facilityTool.FoodLine() })
                     if (line.Length > 0) GUILayout.Label(line, _style);
                 foreach (string line in facilityTool.IssueLines()) GUILayout.Label(line, _style);
                 string placed = facilityTool.PlacedLine();
@@ -447,6 +447,8 @@ namespace ChairliftCo.Runtime.Inspection
                 if (picks != null) GUILayout.Label(picks, _style);
                 string needs = traffic.NeedsLine();
                 if (needs != null) GUILayout.Label(needs, _style);
+                string meals = traffic.MealsLine();
+                if (meals != null) GUILayout.Label(meals, _style);
                 string mood = traffic.MoodLine();
                 if (mood != null) GUILayout.Label(mood, _style);
                 GUILayout.BeginHorizontal();

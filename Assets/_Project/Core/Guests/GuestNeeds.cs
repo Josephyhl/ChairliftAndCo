@@ -13,7 +13,7 @@ namespace ChairliftCo.Core.Guests
         Rest,
     }
 
-    /// <summary>Where a request stands. Fulfilment (and the one charge at fulfilment) arrives with the services of M7.</summary>
+    /// <summary>Where a request stands. Services fulfil requests in M7 and charge once, then (meals from Step 7.4).</summary>
     public enum GuestRequestStatus
     {
         /// <summary>Waiting for a service that can fulfil it; counted in the guest's intended spend, nothing charged.</summary>
@@ -21,6 +21,12 @@ namespace ChairliftCo.Core.Guests
 
         /// <summary>Wanted, but the rest of the guest's budget does not cover the price: not counted, nothing charged.</summary>
         OverBudget,
+
+        /// <summary>Fulfilled and paid for (Step 7.4): still counted in the intended spend, and now in the spend.</summary>
+        Served,
+
+        /// <summary>A service was sought but could not fulfil it (Step 7.4: sold out, waited too long): not counted, nothing charged.</summary>
+        Unserved,
     }
 
     /// <summary>One request a guest made (Step 6.6): what, when (simulation seconds), the price it intends to pay, and its status.</summary>
@@ -44,15 +50,15 @@ namespace ChairliftCo.Core.Guests
         /// <summary>The price the guest intends to pay, whole dollars (0 for a rest).</summary>
         public long Dollars { get; }
 
-        public GuestRequestStatus Status { get; }
+        public GuestRequestStatus Status { get; internal set; }
 
-        /// <summary>Whether it counts in the guest's intended spend (pending, not over budget).</summary>
-        public bool Intended => Status == GuestRequestStatus.Pending;
+        /// <summary>Whether it counts in the guest's intended spend (pending or served).</summary>
+        public bool Intended => Status == GuestRequestStatus.Pending || Status == GuestRequestStatus.Served;
 
         /// <summary>"meal $20 at 3 h 12 min" or "rental $40 at 0 h 02 min (over budget)".</summary>
         public string Describe() => string.Format(CultureInfo.InvariantCulture, "{0}{1} at {2}{3}", Kind.ToString().ToLowerInvariant(),
             Dollars > 0 ? " $" + Dollars.ToString(CultureInfo.InvariantCulture) : "", GuestNeeds.Clock(Seconds),
-            Status == GuestRequestStatus.OverBudget ? " (over budget)" : "");
+            Status == GuestRequestStatus.OverBudget ? " (over budget)" : Status == GuestRequestStatus.Served ? " (served)" : Status == GuestRequestStatus.Unserved ? " (not served)" : "");
 
         public override string ToString() => "guest " + GuestId.ToString(CultureInfo.InvariantCulture) + " " + Describe();
     }
@@ -179,6 +185,38 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Budget not yet planned for.</summary>
         public long BudgetLeft => _guest.Budget - IntendedSpend;
 
+        /// <summary>Dollars paid for served requests (Step 7.4); part of <see cref="IntendedSpend"/>.</summary>
+        public long Spent { get; private set; }
+
+        /// <summary>
+        /// A service fulfilled <paramref name="request"/> (Step 7.4) and charged its price: it stays in the intended spend and
+        /// counts as spent. A served meal also ends the hunger (the guest sits down to eat). Only a pending request can be served.
+        /// </summary>
+        public void Serve(GuestRequest request)
+        {
+            if (request == null || request.GuestId != _guest.Id) throw new ArgumentException("Not one of this guest's requests.", nameof(request));
+            if (request.Status != GuestRequestStatus.Pending) throw new InvalidOperationException("Only a pending request can be served (" + request.Describe() + ").");
+            request.Status = GuestRequestStatus.Served;
+            Spent += request.Dollars;
+            if (request.Kind == GuestRequestKind.Meal)
+            {
+                Hunger = 0.0;
+                _wantsMeal = false;
+            }
+        }
+
+        /// <summary>
+        /// A service was sought for <paramref name="request"/> but could not fulfil it (Step 7.4): its price leaves the intended
+        /// spend and the need stays (a guest who found no meal stays hungry). Only a pending request can go unserved.
+        /// </summary>
+        public void Unserved(GuestRequest request)
+        {
+            if (request == null || request.GuestId != _guest.Id) throw new ArgumentException("Not one of this guest's requests.", nameof(request));
+            if (request.Status != GuestRequestStatus.Pending) throw new InvalidOperationException("Only a pending request can go unserved (" + request.Describe() + ").");
+            request.Status = GuestRequestStatus.Unserved;
+            IntendedSpend -= request.Dollars;
+        }
+
         /// <summary>Hunger reached the meal threshold and has not been met.</summary>
         public bool Hungry => _wantsMeal;
 
@@ -271,7 +309,7 @@ namespace ChairliftCo.Core.Guests
             var wants = new List<string>();
             foreach (var r in _requests)
                 wants.Add(r.Kind.ToString().ToLowerInvariant() + (r.Dollars > 0 ? " $" + r.Dollars.ToString(CultureInfo.InvariantCulture) : "")
-                    + (r.Status == GuestRequestStatus.OverBudget ? " (over budget)" : ""));
+                    + (r.Status == GuestRequestStatus.OverBudget ? " (over budget)" : r.Status == GuestRequestStatus.Served ? " (served)" : r.Status == GuestRequestStatus.Unserved ? " (not served)" : ""));
             return string.Format(CultureInfo.InvariantCulture, "hunger {0:0} % · energy {1:0} %{2} · ${3} of ${4} planned",
                 100.0 * Hunger, 100.0 * Energy, wants.Count > 0 ? " · wants " + string.Join(", ", wants) : "", IntendedSpend, _guest.Budget);
         }

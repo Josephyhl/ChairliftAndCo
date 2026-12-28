@@ -352,6 +352,7 @@ namespace ChairliftCo.Editor.Setup
                 trafficLinked |= LinkIfEmpty(trafficSerialized, "guests", guests);
                 trafficLinked |= LinkIfEmpty(trafficSerialized, "trailTool", terrainObject.GetComponent<TrailDrawingTool>());
                 trafficLinked |= LinkIfEmpty(trafficSerialized, "liftTool", terrainObject.GetComponent<LiftPlacementTool>());
+                trafficLinked |= LinkIfEmpty(trafficSerialized, "facilityTool", terrainObject.GetComponent<FacilityPlacementTool>()); // Step 7.4: restaurants serve
                 trafficLinked |= LinkIfEmpty(trafficSerialized, "terrain", terrainObject.GetComponent<TerrainView>());
                 if (trafficSerialized.FindProperty("material").objectReferenceValue == null)
                     trafficLinked |= LinkIfEmpty(trafficSerialized, "material", EnsureConiferMaterial(result));

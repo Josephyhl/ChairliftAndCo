@@ -69,6 +69,34 @@ namespace ChairliftCo.Core.Economy
             return true;
         }
 
+        /// <summary>Total received since the start (Step 7.4: guests paying for services).</summary>
+        public long Received { get; private set; }
+
+        /// <summary>
+        /// Pays a running cost that is owed whether or not there is cash (Step 7.4: a day's food, staff and energy): the balance
+        /// may go below zero. Construction uses <see cref="TrySpend"/> instead.
+        /// </summary>
+        public void Charge(long amount, string description)
+        {
+            if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), amount, "Use a positive amount.");
+            if (amount == 0) return;
+            Balance -= amount;
+            Spent += amount;
+            _entries.Add(new FundsEntry(description ?? "", amount, Balance));
+            Changed?.Invoke(this);
+        }
+
+        /// <summary>Takes in <paramref name="amount"/> (Step 7.4: a guest paying for a service); recorded as a negative amount.</summary>
+        public void Receive(long amount, string description)
+        {
+            if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), amount, "Use a positive amount.");
+            if (amount == 0) return;
+            Balance += amount;
+            Received += amount;
+            _entries.Add(new FundsEntry(description ?? "", -amount, Balance));
+            Changed?.Invoke(this);
+        }
+
         /// <summary>"$50,000" (or "−$1,200").</summary>
         public static string Format(long dollars) =>
             (dollars < 0 ? "−$" : "$") + Math.Abs(dollars).ToString("#,0", System.Globalization.CultureInfo.InvariantCulture);

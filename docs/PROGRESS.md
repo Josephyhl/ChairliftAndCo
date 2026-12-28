@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 7.3 — Create the base lodge (batch)
+- **Last verified step:** 7.4 — Serve meals (batch)
 - **Milestone:** M7 · Facilities — In progress (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 7.4 — Serve meals (awaiting the owner's go-ahead)
+- **Next assignment:** Step 7.5 — Process ticket requests (owner, 2026-12-28: do 7.4–7.7 in one run, committing and pushing each step)
 - **Owner change 2026-12-27:** grooming is the owner's choice per trail (corduroy only when groomed, guests react by skill, nightly charge by area), planned in Step 10.8 (`Chairlift_and_Co.md` §5)
 - **Owner change 2026-12-27:** restaurants are kept simple: build cost, fixed daily cost, seats by size, the day's food set by the owner (leftovers wasted); a full dining room sends guests to another restaurant; capacity only by building more; meal price fixed at $20 for now. The base lodge holds the ticket window, rental desk and a restaurant (`Chairlift_and_Co.md` §4; Steps 7.3, 7.4, 8.5)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
@@ -106,6 +106,39 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 7.4 · Serve meals — Verified (batch) · not yet looked at in the editor
+- **Restaurants serve.** The Base Lodge and every restaurant open with the day: they prepare the owner's meals for the
+  day (lodge 60, restaurant 40 by default) and pay their ingredients ($7 a meal) and a day of staff and energy (lodge
+  $400, restaurant $250). Each guest who sits down pays $20. What is not sold is wasted at closing. Design: D77.
+- **The owner's lever**: with the facility tool on, − and = change the meals of the restaurant under the pointer by 10,
+  from the next opening ("Base Lodge prepares 70 meals a day from the next opening").
+- **Hungry guests eat.** Where a guest would choose a lift (the base, a lift's bottom station) or a run (a lift's top), a
+  hungry guest who can pay for a meal looks at the restaurants whose walking paths reach that place. It sits at the
+  nearest with food and a free seat; when that room is full it goes on to the next restaurant with a free seat; only
+  when every room with food is full does it wait in the nearest line. After the meal (30 minutes plus the walk there
+  and back) it carries on from the same place, no longer hungry.
+- **Bad reviews**: food gone everywhere in reach, 15 minutes in line without a seat, or the restaurant closing while it
+  waits sends the guest away hungry with −5 satisfaction ("waited 15 min for a seat at Base Lodge").
+- Running costs may take the cash below zero (they are owed); building still needs the cash.
+- Panel: "Food      Base Lodge 60 meals/day (− =) · …" while building; with the guests "Meals     36 served · 0 to
+  another restaurant · 0 left hungry · 1 restaurant · 60 meals · 36 sold · 24 wasted · 96 seats, 0 in use · profit
+  −$100" (the demo day with 100 potential guests: the lodge lost $100 with 60 meals; fewer meals would have paid).
+- Acceptance ("food prepared, sold and wasted; seat use; guests leaving a full room for another"):
+  - `RestaurantTests` (6, Core): a restaurant per dining room with the default meals; opening pays food and staff, each
+    seated guest pays, the rest is wasted at closing (prepared = sold + wasted) and the profit adds up; a full room sends
+    guests to the next with a free seat, then everyone waits in the nearest line, which moves into freed seats; sold
+    out, a wait too long and closing send guests away hungry; a restaurant built during the day opens at once and a
+    demolished one sends its guests out; `Funds.Charge` may go below zero and `Receive` is recorded.
+  - `RestaurantDayTests` (2, demo, timed day of 100): guests eat at the lodge, one served request and one $20 payment per
+    meal sold, prepared = sold + wasted after closing, seats never over, nobody left inside, every guest sent away
+    hungry gives a bad review; with the lodge's seats all taken by a private party, guests go on to a second restaurant
+    until its 6 meals are gone, then wait in the lodge's line and give up (30 left hungry, each with a review).
+  - `BootstrapSceneSetupTests`: the guest traffic is linked to the facility tool.
+- `tools/verify.sh setup all`: setup linked the guest traffic to the facility tool in both scenes; EditMode 723/723
+  (`20261228T004149Z-editmode`), PlayMode 6/6, macOS build, 0 warnings.
+- Not done here: guests are not drawn walking to the restaurant or sitting at their seats (they disappear while
+  there); days do not repeat yet (the restaurants open once); prices and costs are provisional (M8).
 
 ### Facility buildings (owner A12) — Verified (batch) · committed on the owner's word after seeing the pictures · not yet looked at in the editor
 - Owner, 2026-12-27: model the five facilities of Step 7.1 in the game's style, finer, not rough; and a very large parking

@@ -38,14 +38,14 @@ namespace ChairliftCo.Runtime.Construction
         [SerializeField] Material markerMaterial;
         [SerializeField, Min(0f)] float clickSlopPixels = 6f;
 
-        public const string HintLine = "          click build · [C] facility · [ ] turn 15° · Backspace demolish last · Esc or B exit";
+        public const string HintLine = "          click build · [C] facility · [ ] turn 15° · − = meals · Backspace demolish last · Esc or B exit";
 
         [Tooltip("The resort's cash; building spends from it (optional: the tool keeps its own otherwise).")]
         [SerializeField] ResortFunds funds;
         Funds _ownFunds;
         Funds _fundsOverride;
         readonly FacilityPlan _plan = new FacilityPlan();
-        readonly DiningRoomSet _dining = new DiningRoomSet();
+        readonly Restaurants _restaurants = new Restaurants();
         System.Collections.Generic.List<FacilityPath> _paths = new System.Collections.Generic.List<FacilityPath>();
         (int plan, int lifts, TerrainQuery query) _pathsKey = (-1, -1, null);
 
@@ -94,13 +94,66 @@ namespace ChairliftCo.Runtime.Construction
         }
 
         /// <summary>The seats of every built dining room (Step 7.3), kept in step with <see cref="Plan"/>.</summary>
-        public DiningRoomSet DiningRooms
+        public DiningRoomSet DiningRooms => Restaurants.Rooms;
+
+        /// <summary>The restaurant of every built dining room (Step 7.4): food for the day, seats and lines; kept in step with <see cref="Plan"/>.</summary>
+        public Restaurants Restaurants
         {
             get
             {
-                _dining.Sync(Plan);
-                return _dining;
+                _restaurants.Sync(Plan);
+                return _restaurants;
             }
+        }
+
+        /// <summary>Meals per day change by this much per − or = press (Step 7.4).</summary>
+        public const int MealsStep = 10;
+
+        /// <summary>The restaurant whose food − and = set: the one under the pointer, else the nearest to it, else the first.</summary>
+        public Restaurant FoodTarget
+        {
+            get
+            {
+                var all = Restaurants.All;
+                if (all.Count == 0) return null;
+                if (!_hover.Pick.IsValid) return all[0];
+                var p = _hover.Pick.Point;
+                Restaurant best = null;
+                double bestD = double.PositiveInfinity;
+                foreach (var r in all)
+                {
+                    if (r.Site.Footprint.Contains(p)) return r;
+                    var c = r.Site.Footprint.Center;
+                    double d = (c.East - p.East) * (c.East - p.East) + (c.North - p.North) * (c.North - p.North);
+                    if (d < bestD)
+                    {
+                        bestD = d;
+                        best = r;
+                    }
+                }
+
+                return best;
+            }
+        }
+
+        /// <summary>
+        /// The owner sets how many meals <paramref name="restaurant"/> prepares per day (from the next opening; Step 7.4): by
+        /// <paramref name="delta"/>, never below zero. Returns the new figure.
+        /// </summary>
+        public int AdjustMeals(Restaurant restaurant, int delta)
+        {
+            if (restaurant == null) return 0;
+            restaurant.MealsPerDay = System.Math.Max(0, restaurant.MealsPerDay + delta);
+            LastMessage = string.Format(CultureInfo.InvariantCulture, "{0} prepares {1} meals a day from the next opening", restaurant.Name, restaurant.MealsPerDay);
+            return restaurant.MealsPerDay;
+        }
+
+        /// <summary>"Food      Base Lodge 60 meals/day (− =) · 60 meals · 12 sold · 48 left · 96 seats, 9 in use"; empty without a restaurant.</summary>
+        public string FoodLine()
+        {
+            var r = FoodTarget;
+            if (r == null) return "";
+            return "Food      " + r.Name + " " + r.MealsPerDay + " meals/day (− =) · " + r.Describe();
         }
 
         /// <summary>The walking paths of every built facility (Step 7.3): to the base and to nearby lift stations.</summary>
@@ -230,6 +283,8 @@ namespace ChairliftCo.Runtime.Construction
             if (IsActive)
             {
                 if (keys && keyboard.cKey.wasPressedThisFrame) CycleKind(keyboard.shiftKey.isPressed ? -1 : 1);
+                if (keys && keyboard.minusKey.wasPressedThisFrame) AdjustMeals(FoodTarget, -MealsStep);
+                if (keys && keyboard.equalsKey.wasPressedThisFrame) AdjustMeals(FoodTarget, MealsStep);
                 Step(PointerInput.Read(ActiveCamera, panel));
             }
 

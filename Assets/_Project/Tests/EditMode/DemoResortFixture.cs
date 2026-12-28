@@ -33,11 +33,13 @@ namespace ChairliftCo.Tests.EditMode
         public ResortGuests Guests { get; }
         public GuestTraffic Traffic { get; private set; }
 
-        readonly bool _timed;
+        readonly bool _timed, _restaurants;
 
-        public DemoResortFixture(int guests = 60, bool timed = false)
+        /// <param name="restaurants">Link the traffic to the facility tool so restaurants serve hungry guests (Step 7.4).</param>
+        public DemoResortFixture(int guests = 60, bool timed = false, bool restaurants = false)
         {
             _timed = timed;
+            _restaurants = restaurants;
             _terrainObject = new GameObject("Terrain (demo resort fixture)");
             View = _terrainObject.AddComponent<TerrainView>();
             View.Preset = TerrainPreset.DemoResort;
@@ -94,6 +96,7 @@ namespace ChairliftCo.Tests.EditMode
             traffic.Terrain = View;
             traffic.Material = _guestMaterial;
             traffic.TimedArrivals = _timed;
+            if (_restaurants) traffic.FacilityTool = Facilities;
             return Traffic = traffic;
         }
 

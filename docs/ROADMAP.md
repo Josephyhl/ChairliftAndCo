@@ -142,7 +142,7 @@ Milestone status: **In progress** · estimate 6–12 h
 | 7.1 | Place footprints | Verified (batch) |  |
 | 7.2 | Validate grounding and overlap | Verified (batch) |  |
 | 7.3 | Create the base lodge | Verified (batch) |  |
-| 7.4 | Serve meals (food for the day, seats, full rooms send guests elsewhere) | Planned |  |
+| 7.4 | Serve meals (food for the day, seats, full rooms send guests elsewhere) | Verified (batch) |  |
 | 7.5 | Process ticket requests | Planned |  |
 | 7.6 | Rent equipment | Planned |  |
 | 7.7 | Handle parking | Planned |  |

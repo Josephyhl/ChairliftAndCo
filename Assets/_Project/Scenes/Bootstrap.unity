@@ -228,6 +228,7 @@ MonoBehaviour:
   guests: {fileID: 227673604}
   trailTool: {fileID: 605959333}
   liftTool: {fileID: 605959334}
+  facilityTool: {fileID: 605959335}
   terrain: {fileID: 605959327}
   material: {fileID: 2100000, guid: 826a94f86ab5e43a19985984674cc379, type: 2}
   speedMetersPerSecond: 8

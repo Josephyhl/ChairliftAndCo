@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
@@ -50,6 +51,12 @@ namespace ChairliftCo.Runtime.Guests
     /// to the base, riding a lift with a way home, or brought back by staff when there is none. A closed lift's queue is
     /// drained at once, each guest choosing again from its bottom station; riders aboard unload as usual. Every departure is
     /// recorded with its reason and the day it had (<see cref="GuestDeparture"/>).
+    /// With timed arrivals and the facility tool linked, restaurants serve (Step 7.4, <see cref="Restaurants"/>): they open with
+    /// the day (food prepared, staff paid) and close with it (the rest wasted). A hungry guest with a meal it can pay for, at a
+    /// place a restaurant's walking path reaches (the base, a lift's bottom or top station), goes to eat instead of choosing a
+    /// lift or run: it sits down at the nearest restaurant with food and a free seat (passing full ones), or waits in line at
+    /// the nearest with food, and comes back to that place after the meal and the walk. Food gone everywhere, a wait for a
+    /// seat too long or a restaurant closing on its line sends it back hungry with a bad review.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(50)] // after SimulationClockDriver advanced the clock this frame
@@ -68,6 +75,8 @@ namespace ChairliftCo.Runtime.Guests
         [SerializeField] TrailDrawingTool trailTool;
         [Tooltip("The built lifts guests queue for and ride (Steps 5.7–5.9); without lifts guests ski each trail from its top.")]
         [SerializeField] LiftPlacementTool liftTool;
+        [Tooltip("The built facilities whose restaurants serve hungry guests (Step 7.4); optional.")]
+        [SerializeField] FacilityPlacementTool facilityTool;
         [SerializeField] TerrainView terrain;
         [Tooltip("Material for the guest figures (the faceted vertex-color shader).")]
         [SerializeField] Material material;
@@ -116,11 +125,31 @@ namespace ChairliftCo.Runtime.Guests
         LiftWaitBoards _boards;
         double _liftTimeOffset;
         bool _liftTimeSet;
+        readonly Dictionary<int, MealStop> _meals = new Dictionary<int, MealStop>();
+        readonly Dictionary<(int lift, bool upper), List<RestaurantChoice>> _restaurantsAt = new Dictionary<(int lift, bool upper), List<RestaurantChoice>>();
+        (int plan, int lifts) _restaurantsKey = (-1, -1);
+        bool _foodDayOpened, _foodDayClosed;
 
         public SimulationClockDriver Clock { get => clock; set => clock = value; }
         public ResortGuests Guests { get => guests; set => guests = value; }
         public TrailDrawingTool TrailTool { get => trailTool; set => trailTool = value; }
         public LiftPlacementTool LiftTool { get => liftTool; set => liftTool = value; }
+        public FacilityPlacementTool FacilityTool { get => facilityTool; set => facilityTool = value; }
+
+        /// <summary>The restaurants guests eat at (Step 7.4): the facility tool's, or null without one.</summary>
+        public Restaurants Restaurants => facilityTool != null ? facilityTool.Restaurants : null;
+
+        /// <summary>Guests who sat down to a meal today.</summary>
+        public int MealsServed { get; private set; }
+
+        /// <summary>Guests who found a restaurant full and went on to another with a free seat (or waited in line at the nearest).</summary>
+        public int SentToAnotherRestaurant { get; private set; }
+
+        /// <summary>Guests who looked for a meal and went back hungry (sold out, waited too long, closed).</summary>
+        public int LeftHungry { get; private set; }
+
+        /// <summary>Where the guest is eating or waiting to eat, or null.</summary>
+        public Restaurant EatingAt(int guestId) => _meals.TryGetValue(guestId, out var stop) ? stop.Restaurant : null;
         public TerrainView Terrain { get => terrain; set => terrain = value; }
         public Material Material { get => material; set => material = value; }
         public float SpeedMetersPerSecond { get => speedMetersPerSecond; set => speedMetersPerSecond = Mathf.Max(0.5f, value); }
@@ -459,6 +488,7 @@ namespace ChairliftCo.Runtime.Guests
                     foreach (var lift in liftTool.Lifts.Lifts) lift.Operation.AdvanceTo(tickEnd);
                     if (roster != null)
                     {
+                        if (timedArrivals) AdvanceRestaurants(roster, tickEnd - movement.TickSeconds);
                         if (timedArrivals) ArriveOnTime(roster, tickEnd);
                         else ArriveAtBase(roster, tickEnd);
                     }
@@ -682,6 +712,7 @@ namespace ChairliftCo.Runtime.Guests
             string reason = LeavingNow(guest, seconds);
             if (reason == null)
             {
+                if (GoEat(roster, guest, at, null, standingAt, seconds, afterDescent)) return;
                 var choice = ChooseLift(guest, at);
                 if (Go(roster, guest, choice, standingAt, seconds, afterDescent)) return;
                 reason = "nothing to ski from " + at.Name + (choice != null ? " (" + choice.Describe() + ")" : "");
@@ -1078,9 +1109,16 @@ namespace ChairliftCo.Runtime.Guests
             if (guest == null || !_liftOf.TryGetValue(op, out var lift)) return;
             int ride = _rides.TryGetValue(guest.Id, out int n) ? n + 1 : 1;
             _rides[guest.Id] = ride;
+            if (timedArrivals && LeavingNow(guest, rider.Seconds) == null && GoEat(roster, guest, Graph.LiftTop(lift.Id), lift, null, rider.Seconds, false)) return;
+            SkiDown(roster, guest, lift, ride, rider.Seconds);
+        }
+
+        /// <summary>A guest at <paramref name="lift"/>'s top chooses a way down and skis it (or is stranded).</summary>
+        void SkiDown(GuestRoster roster, Guest guest, BuiltLift lift, int ride, double seconds)
+        {
             var trails = trailTool != null ? trailTool.Network : null;
             var options = OptionsFromTop(lift.Id);
-            if (timedArrivals && LeavingNow(guest, rider.Seconds) != null)
+            if (timedArrivals && LeavingNow(guest, seconds) != null)
             {
                 var home = HomeOptions(guest, lift.Id);
                 if (home.Count > 0) options = home; // heading home: a way down that leads there
@@ -1091,8 +1129,8 @@ namespace ChairliftCo.Runtime.Guests
             if (descent == null)
             {
                 NoWayDown++;
-                guest.Satisfaction.NoWayDown(rider.Seconds, lift.Name, roster.Settings.Satisfaction);
-                if (timedArrivals) Recover(roster, guest, Graph.LiftTop(lift.Id)?.Name ?? lift.Name + " top station", rider.Seconds, "no way down from the top of " + lift.Name);
+                guest.Satisfaction.NoWayDown(seconds, lift.Name, roster.Settings.Satisfaction);
+                if (timedArrivals) Recover(roster, guest, Graph.LiftTop(lift.Id)?.Name ?? lift.Name + " top station", seconds, "no way down from the top of " + lift.Name);
                 else roster.SetState(guest.Id, GuestState.Expected);
                 return;
             }
@@ -1103,7 +1141,7 @@ namespace ChairliftCo.Runtime.Guests
             if (choice.Forced)
             {
                 ForcedDescents++;
-                guest.Satisfaction.ForcedRun(rider.Seconds, choice.Chosen.Option.Describe(trails), guest.Skill, roster.Settings.Satisfaction);
+                guest.Satisfaction.ForcedRun(seconds, choice.Chosen.Option.Describe(trails), guest.Skill, roster.Settings.Satisfaction);
             }
 
             var route = descent.Route;
@@ -1112,6 +1150,139 @@ namespace ChairliftCo.Runtime.Guests
             Movement.Begin(guest.Id, route, pace != null ? pace.MinMetersPerSecond : speedMetersPerSecond, 0.0, turns, pace);
             _descents[route] = descent;
             roster.SetState(guest.Id, GuestState.Skiing);
+        }
+
+        /// <summary>Where a guest went to eat from, and where it is eating (Step 7.4).</summary>
+        sealed class MealStop
+        {
+            public ResortNode At;
+            public BuiltLift Top;
+            public MapPoint? StandingAt;
+            public bool AfterDescent;
+            public Restaurant Restaurant;
+        }
+
+        /// <summary>
+        /// The restaurants reachable on foot from <paramref name="at"/> (the base, a lift's bottom or top station) by their walking
+        /// paths (Step 7.3), with the walk; found once per plan and lift network.
+        /// </summary>
+        public IReadOnlyList<RestaurantChoice> RestaurantsFrom(ResortNode at)
+        {
+            var restaurants = Restaurants;
+            if (at == null || restaurants == null || restaurants.All.Count == 0) return System.Array.Empty<RestaurantChoice>();
+            var key = (facilityTool.Plan.Version, liftTool != null ? liftTool.Lifts.Count : 0);
+            if (!key.Equals(_restaurantsKey))
+            {
+                _restaurantsAt.Clear();
+                foreach (var r in restaurants.All)
+                foreach (var path in facilityTool.PathsOf(r.Site))
+                {
+                    var place = (path.LiftId, path.Upper);
+                    if (!_restaurantsAt.TryGetValue(place, out var list)) _restaurantsAt[place] = list = new List<RestaurantChoice>();
+                    list.Add(new RestaurantChoice(r, path.LengthMeters));
+                }
+
+                _restaurantsKey = key;
+            }
+
+            (int, bool) at_ = at.Kind switch
+            {
+                ResortNodeKind.Base => (0, false),
+                ResortNodeKind.LiftBottom => (at.LiftId, false),
+                ResortNodeKind.LiftTop => (at.LiftId, true),
+                _ => (-1, false),
+            };
+            return _restaurantsAt.TryGetValue(at_, out var found) ? found : (IReadOnlyList<RestaurantChoice>)System.Array.Empty<RestaurantChoice>();
+        }
+
+        /// <summary>
+        /// A hungry guest with a pending meal it can pay for, at <paramref name="at"/>, looks for a meal among the restaurants within
+        /// reach (Step 7.4): seated or in line it is in service until the meal is over (true); food gone everywhere sends it on
+        /// hungry with a bad review (false), as does no restaurant in reach (without the review).
+        /// </summary>
+        bool GoEat(GuestRoster roster, Guest guest, ResortNode at, BuiltLift top, MapPoint? standingAt, double seconds, bool afterDescent)
+        {
+            if (!guest.Needs.Hungry) return false;
+            var meal = guest.Needs.Latest(GuestRequestKind.Meal);
+            if (meal == null || meal.Status != GuestRequestStatus.Pending) return false;
+            var choices = RestaurantsFrom(at);
+            if (choices.Count == 0) return false;
+            var visit = Restaurants.Visit(guest.Id, choices, seconds);
+            if (visit.PassedFull.Count > 0) SentToAnotherRestaurant++;
+            switch (visit.Outcome)
+            {
+                case MealOutcome.Seated:
+                    guest.Needs.Serve(meal);
+                    MealsServed++;
+                    break;
+                case MealOutcome.Queued:
+                    break;
+                case MealOutcome.SoldOut:
+                    guest.Needs.Unserved(meal);
+                    LeftHungry++;
+                    guest.Satisfaction.Unserved(seconds, visit.Restaurant.Name + " had sold out", roster.Settings.Satisfaction);
+                    return false;
+                default:
+                    return false;
+            }
+
+            _meals[guest.Id] = new MealStop { At = at, Top = top, StandingAt = standingAt, AfterDescent = afterDescent, Restaurant = visit.Restaurant };
+            roster.SetState(guest.Id, GuestState.InService);
+            return true;
+        }
+
+        /// <summary>
+        /// Restaurants open with the first tick of the day and close at its end (Step 7.4); every tick meals end, lines move into
+        /// freed seats and guests give up, each guest coming back to where it went to eat from.
+        /// </summary>
+        void AdvanceRestaurants(GuestRoster roster, double seconds)
+        {
+            var restaurants = Restaurants;
+            if (restaurants == null) return;
+            if (!_foodDayOpened)
+            {
+                _foodDayOpened = true;
+                restaurants.OpenDay(facilityTool.Funds, seconds);
+            }
+
+            var events = restaurants.Advance(seconds);
+            if (!_foodDayClosed && seconds >= Day.CloseSeconds)
+            {
+                _foodDayClosed = true;
+                events.AddRange(restaurants.CloseDay(seconds));
+            }
+
+            foreach (var e in events) MealChanged(roster, e);
+        }
+
+        void MealChanged(GuestRoster roster, MealEvent e)
+        {
+            var guest = roster.Find(e.GuestId);
+            if (guest == null || !_meals.TryGetValue(e.GuestId, out var stop)) return;
+            var meal = guest.Needs.Latest(GuestRequestKind.Meal);
+            if (e.Kind == MealEventKind.Seated)
+            {
+                if (meal != null && meal.Status == GuestRequestStatus.Pending) guest.Needs.Serve(meal);
+                MealsServed++;
+                return;
+            }
+
+            if (e.Hungry)
+            {
+                if (meal != null && meal.Status == GuestRequestStatus.Pending) guest.Needs.Unserved(meal);
+                LeftHungry++;
+                guest.Satisfaction.Unserved(e.Seconds, e.Reason, roster.Settings.Satisfaction);
+            }
+
+            // Back where it went to eat from: on with its day.
+            _meals.Remove(e.GuestId);
+            if (stop.Top != null && ReferenceEquals(liftTool.Lifts.Find(stop.Top.Id), stop.Top))
+            {
+                SkiDown(roster, guest, stop.Top, _rides.TryGetValue(guest.Id, out int ride) ? ride : 1, e.Seconds);
+                return;
+            }
+
+            Continue(roster, guest, stop.Top != null ? null : stop.At, stop.StandingAt, e.Seconds, stop.AfterDescent);
         }
 
         sealed class Riders : ILiftRiders
@@ -1500,7 +1671,22 @@ namespace ChairliftCo.Runtime.Guests
             foreach (var r in _requests)
                 if (r.Status == GuestRequestStatus.OverBudget) over++;
             if (over > 0) line += string.Format(CultureInfo.InvariantCulture, " · {0} over budget", over);
-            return line + " · nothing charged";
+            long paid = 0;
+            foreach (var r in _requests)
+                if (r.Status == GuestRequestStatus.Served) paid += r.Dollars;
+            return line + (paid > 0 ? " · " + Funds.Format(paid) + " paid for services" : " · nothing charged");
+        }
+
+        /// <summary>
+        /// "Meals     61 served · 3 to another restaurant · 2 left hungry · 2 restaurants · 100 meals · 61 sold · 39 left · …"
+        /// (Step 7.4); null without restaurants.
+        /// </summary>
+        public string MealsLine()
+        {
+            var restaurants = Restaurants;
+            if (restaurants == null || restaurants.All.Count == 0) return null;
+            return string.Format(CultureInfo.InvariantCulture, "Meals     {0} served · {1} to another restaurant · {2} left hungry · {3} · profit {4}",
+                MealsServed, SentToAnotherRestaurant, LeftHungry, restaurants.Describe(), Funds.Format(restaurants.Profit));
         }
 
         /// <summary>
