@@ -46,6 +46,7 @@ namespace ChairliftCo.Runtime.Construction
         Funds _fundsOverride;
         readonly FacilityPlan _plan = new FacilityPlan();
         readonly Restaurants _restaurants = new Restaurants();
+        readonly TicketWindows _tickets = new TicketWindows();
         System.Collections.Generic.List<FacilityPath> _paths = new System.Collections.Generic.List<FacilityPath>();
         (int plan, int lifts, TerrainQuery query) _pathsKey = (-1, -1, null);
 
@@ -103,6 +104,16 @@ namespace ChairliftCo.Runtime.Construction
             {
                 _restaurants.Sync(Plan);
                 return _restaurants;
+            }
+        }
+
+        /// <summary>The ticket windows of the built lodges and ticket offices and today's admissions (Step 7.5), kept in step with <see cref="Plan"/>.</summary>
+        public TicketWindows TicketWindows
+        {
+            get
+            {
+                _tickets.Sync(Plan);
+                return _tickets;
             }
         }
 

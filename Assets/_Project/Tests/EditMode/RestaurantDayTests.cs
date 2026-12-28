@@ -54,7 +54,6 @@ namespace ChairliftCo.Tests.EditMode
             _demo = new DemoResortFixture(guests: 100, timed: true, restaurants: true);
             var traffic = _demo.Traffic;
             var funds = _demo.Facilities.Funds;
-            long received = funds.Received;
             var lodge = traffic.Restaurants.All.Single();
             Assert.AreEqual(StarterFacilities.LodgeName, lodge.Name);
             var most = RunDay();
@@ -67,7 +66,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsFalse(lodge.IsOpen, "closed with the day");
             Assert.AreEqual(lodge.Sold, served.Count, "one served request per meal sold");
             Assert.AreEqual(lodge.Sold, traffic.MealsServed);
-            Assert.AreEqual(received + lodge.Sold * traffic.Restaurants.Settings.MealDollars, funds.Received, "each meal is paid once");
+            Assert.AreEqual(lodge.Sold * traffic.Restaurants.Settings.MealDollars, funds.Entries.Where(e => e.Description.EndsWith(": meal")).Sum(e => -e.Amount), "each meal is paid once");
             Assert.Greater(most[0], 0);
             foreach (var g in roster.Guests)
             {

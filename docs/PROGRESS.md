@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 7.4 — Serve meals (batch)
+- **Last verified step:** 7.5 — Process ticket requests (batch)
 - **Milestone:** M7 · Facilities — In progress (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 7.5 — Process ticket requests (owner, 2026-12-28: do 7.4–7.7 in one run, committing and pushing each step)
+- **Next assignment:** Step 7.6 — Rent equipment (owner, 2026-12-28: do 7.4–7.7 in one run, committing and pushing each step)
 - **Owner change 2026-12-27:** grooming is the owner's choice per trail (corduroy only when groomed, guests react by skill, nightly charge by area), planned in Step 10.8 (`Chairlift_and_Co.md` §5)
 - **Owner change 2026-12-27:** restaurants are kept simple: build cost, fixed daily cost, seats by size, the day's food set by the owner (leftovers wasted); a full dining room sends guests to another restaurant; capacity only by building more; meal price fixed at $20 for now. The base lodge holds the ticket window, rental desk and a restaurant (`Chairlift_and_Co.md` §4; Steps 7.3, 7.4, 8.5)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
@@ -106,6 +106,25 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 7.5 · Process ticket requests — Verified (batch) · not yet looked at in the editor
+- **Ticket windows**: the Base Lodge and every ticket office have one. Each admitted guest gets exactly one admission
+  record for its visit, at the window that has admitted the fewest so far: a day guest buys its $75 ticket there (paid
+  once into the resort's cash), a passholder has its pass scanned for nothing. Design: D78.
+- The record is made when the guest is admitted, after the checks that can turn it away (budget, something to ski), so
+  nobody turned away pays and nobody pays twice; a guest who leaves early keeps its paid visit (nothing is refunded).
+- Without any ticket window, arrivals are turned away ("no ticket window").
+- Panel, with the guests: "Tickets   46 tickets sold $3,450 · 38 passes scanned · Base Lodge 84".
+- Acceptance ("issue one admission record per paid visit"):
+  - `TicketWindowTests` (2, Core): lodge and ticket offices have windows, the rest not; one record per guest (a second
+    admission is refused), the day ticket paid once, a pass free, a new ticket office takes guests until as busy as the
+    lodge, records survive a demolished window, and with no window nobody is admitted.
+  - `TicketDayTests` (1, demo, timed day of 100): one record per admitted guest, none for those turned away, one paid
+    record per day guest with its ticket request served at its arrival time, passholders at $0, the cash took in tickets
+    and meals only, and day guests who left before closing were not refunded.
+  - `RestaurantDayTests` now counts the meal takings by entry, since tickets are paid too.
+- `tools/verify.sh setup all`: EditMode 726/726 (`20261228T010124Z-editmode`), PlayMode 6/6, macOS build, 0 warnings.
+- Not done here: lines and staff at the windows (7.8); prices are fixed (M8).
 
 ### 7.4 · Serve meals — Verified (batch) · not yet looked at in the editor
 - **Restaurants serve.** The Base Lodge and every restaurant open with the day: they prepare the owner's meals for the

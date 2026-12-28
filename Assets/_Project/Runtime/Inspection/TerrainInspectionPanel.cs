@@ -447,6 +447,8 @@ namespace ChairliftCo.Runtime.Inspection
                 if (picks != null) GUILayout.Label(picks, _style);
                 string needs = traffic.NeedsLine();
                 if (needs != null) GUILayout.Label(needs, _style);
+                string tickets = traffic.TicketsLine();
+                if (tickets != null) GUILayout.Label(tickets, _style);
                 string meals = traffic.MealsLine();
                 if (meals != null) GUILayout.Label(meals, _style);
                 string mood = traffic.MoodLine();

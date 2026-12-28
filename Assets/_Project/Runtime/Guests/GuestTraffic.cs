@@ -57,6 +57,9 @@ namespace ChairliftCo.Runtime.Guests
     /// lift or run: it sits down at the nearest restaurant with food and a free seat (passing full ones), or waits in line at
     /// the nearest with food, and comes back to that place after the meal and the walk. Food gone everywhere, a wait for a
     /// seat too long or a restaurant closing on its line sends it back hungry with a bad review.
+    /// Admission goes through a ticket window (Step 7.5, <see cref="TicketWindows"/>): an admitted day guest buys its ticket
+    /// (paid once, kept if it leaves early) and a passholder has its pass scanned, one admission record each; without a
+    /// ticket window nobody is admitted.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(50)] // after SimulationClockDriver advanced the clock this frame
@@ -147,6 +150,9 @@ namespace ChairliftCo.Runtime.Guests
 
         /// <summary>Guests who looked for a meal and went back hungry (sold out, waited too long, closed).</summary>
         public int LeftHungry { get; private set; }
+
+        /// <summary>The ticket windows guests are admitted at (Step 7.5): the facility tool's, or null without one.</summary>
+        public TicketWindows TicketWindows => facilityTool != null ? facilityTool.TicketWindows : null;
 
         /// <summary>Where the guest is eating or waiting to eat, or null.</summary>
         public Restaurant EatingAt(int guestId) => _meals.TryGetValue(guestId, out var stop) ? stop.Restaurant : null;
@@ -523,6 +529,24 @@ namespace ChairliftCo.Runtime.Guests
             }
         }
 
+        /// <summary>
+        /// An admitted guest (Step 7.5): it asks for its ticket and rental now, and with ticket windows a day guest buys its ticket
+        /// (the request served and paid once) and a passholder has its pass scanned, one admission record each.
+        /// </summary>
+        void Admit(GuestRoster roster, Guest guest, double seconds)
+        {
+            int before = _requests.Count;
+            if (guest.Needs.Advance(seconds, 0.0, roster.Settings.Needs, _requests) > 0)
+                for (int i = before; i < _requests.Count; i++) guest.Satisfaction.OverBudget(_requests[i], guest.Needs.BudgetLeft, roster.Settings.Satisfaction);
+            var windows = TicketWindows;
+            if (windows == null) return;
+            bool pass = guest.Admission == GuestAdmission.SeasonPass;
+            var ticket = guest.Needs.Latest(GuestRequestKind.Ticket);
+            long price = ticket != null ? ticket.Dollars : roster.Settings.Needs.TicketDollars;
+            windows.Admit(guest.Id, pass ? AdmissionKind.SeasonPass : AdmissionKind.DayTicket, price, seconds, facilityTool.Funds);
+            if (!pass && ticket != null && ticket.Status == GuestRequestStatus.Pending) guest.Needs.Serve(ticket);
+        }
+
         void Arrive(GuestRoster roster, GuestArrival arrival)
         {
             var guest = roster?.Find(arrival.GuestId);
@@ -868,13 +892,20 @@ namespace ChairliftCo.Runtime.Guests
                 var guest = _arrivalOrder[_nextArrival++];
                 if (guest.State != GuestState.Expected || guest.Needs.Arrived) continue;
                 string refused = seconds >= Day.CloseSeconds ? "came after the day ended" : ResortDaySettings.Unaffordable(guest, roster.Settings.Needs);
+                var windows = TicketWindows;
+                if (refused == null && windows != null && windows.Windows.Count == 0) refused = "no ticket window";
                 LiftChoice choice = null;
                 if (refused == null)
                 {
                     var graph = Graph;
                     bool dropOff = graph.OutOf(graph.Base).Count == 0;
                     choice = ChooseLift(guest, graph.Base, dropOff);
-                    if (Go(roster, guest, choice, dropOff ? (MapPoint?)null : graph.Base.Point, seconds, afterDescent: false)) continue;
+                    if (Go(roster, guest, choice, dropOff ? (MapPoint?)null : graph.Base.Point, seconds, afterDescent: false))
+                    {
+                        Admit(roster, guest, seconds);
+                        continue;
+                    }
+
                     refused = "nothing to ski" + (choice != null ? " (" + choice.Describe() + ")" : "");
                 }
 
@@ -1675,6 +1706,13 @@ namespace ChairliftCo.Runtime.Guests
             foreach (var r in _requests)
                 if (r.Status == GuestRequestStatus.Served) paid += r.Dollars;
             return line + (paid > 0 ? " · " + Funds.Format(paid) + " paid for services" : " · nothing charged");
+        }
+
+        /// <summary>"Tickets   46 tickets sold $3,450 · 38 passes scanned · Base Lodge 84" (Step 7.5); null without ticket windows.</summary>
+        public string TicketsLine()
+        {
+            var windows = TicketWindows;
+            return windows == null ? null : "Tickets   " + windows.Describe();
         }
 
         /// <summary>
