@@ -7,7 +7,7 @@ namespace ChairliftCo.Core.Economy
     /// <summary>
     /// What the resort built and what it is still worth (Step 8.8): every construction and upgrade in the ledger loses an equal
     /// part of its price each day over its useful life, an expense without cash (the cash went out when it was built). What is
-    /// demolished is written off at once. Inherited assets came free, so they are not here and lose nothing. The register
+    /// demolished is written off at once, less what it was sold for (Step 8.10). Inherited assets came free, so they are not here and lose nothing. The register
     /// reads the ledger, so an investment is in it exactly when it was paid.
     /// </summary>
     public sealed class AssetRegister
@@ -37,22 +37,26 @@ namespace ChairliftCo.Core.Economy
             }
         }
 
-        /// <summary>What one building, lift or trail is still worth, cents; 0 for an inherited one.</summary>
-        public long BookOf(LedgerSource source)
-        {
-            long sum = 0;
-            foreach (var a in _assets)
-                if (a.Source.Equals(source))
-                    sum += a.Cost - a.Written;
-            return sum;
-        }
-
         /// <summary>Takes in what the ledger recorded since the last time.</summary>
         public void Read(Ledger ledger, EconomySettings economy)
         {
             for (; _read < ledger.Entries.Count; _read++)
             {
                 var e = ledger.Entries[_read];
+                if (e.Category == LedgerCategory.AssetSales)
+                {
+                    long left = e.Cents;
+                    foreach (var a in _assets)
+                        if (a.Source.Equals(e.Source))
+                        {
+                            long part = Math.Min(left, a.Cost - a.Written);
+                            a.Written += part;
+                            left -= part;
+                        }
+
+                    continue;
+                }
+
                 if (e.Category != LedgerCategory.Construction && e.Category != LedgerCategory.Upgrades) continue;
                 if (e.Reverses != 0) _assets.RemoveAll(a => a.Entry == e.Reverses);
                 else _assets.Add(new Asset { Source = e.Source, Entry = e.Number, Cost = e.Cents, LifeDays = economy.LifeDaysOf(e.Source.Kind) });

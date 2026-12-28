@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Last verified step:** 8.9 — Financial reports (batch)
+- **Last verified step:** 8.10 — Loans, bankruptcy and progression (batch)
 - **Milestone:** M7 · Facilities — Verified 2026-12-28 (batch), gate met, committed on the owner's word after the balancing pass (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Now:** M8 · Business simulation, all steps on the owner's brief of 2026-12-28 (each step committed and pushed; stop after the M8 gate)
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -127,6 +127,19 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 8.10 · Loans, bankruptcy and progression — Verified (batch)
+
+- **Loans** when the player wants them: up to $75,000 plus half of what it built is worth, 0.3 % interest a day, repaid at any time. A loan is
+  never income, and nothing is borrowed automatically.
+- **Running out of cash** warns first and leaves a planning period and a day to recover; then the bills must be paid before the next day opens; the
+  resort is bankrupt only when neither credit nor selling buildings covers them. After that: start over or go on in the sandbox.
+- **Selling a building** brings half of what it is still worth (it used to be demolished for nothing). What came with the resort stays.
+- **Goal**: seven operating days with a profit, $50,000 of cash after loans and satisfaction of 75. The panel shows what is missing; play goes on
+  after it is reached, and a missed goal is judged again every evening over the last seven days.
+- Tests: `FinancingTests` (6), `ResortFinancingTests` (2: bankruptcy step by step on the starter resort with its lift closed, and a resort that
+  earns its way back), `StarterScenarioPlayModeTests` (1: the scene waits for the player, starting over brings the beginning back). Full EditMode:
+  806 run; 805 passed, and the one failure (editor code in the runtime assembly) was fixed and its class rerun with 0 failures.
 
 ### 8.9 · Financial reports — Verified (batch)
 

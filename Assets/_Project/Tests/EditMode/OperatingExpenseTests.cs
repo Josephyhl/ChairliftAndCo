@@ -67,8 +67,8 @@ namespace ChairliftCo.Tests.EditMode
             register.CloseDay(ledger, economy, Stands, 0.0);
             var worn = ledger.Entries.Single(e => e.Category == LedgerCategory.Depreciation);
             Assert.AreEqual((60_000_00 / 900 + 25_000_00 / 900, built.Id), ((int)worn.Cents, worn.Source.Id), "one entry for the building and its extension");
-            Assert.AreEqual(0, register.BookOf(LedgerSource.Of(inherited)), "what came with the resort cost nothing and loses nothing");
-            long book = register.BookOf(LedgerSource.Of(built));
+            Assert.AreEqual(0, ledger.BookOf(LedgerSource.Of(inherited)), "what came with the resort cost nothing and loses nothing");
+            long book = ledger.BookOf(LedgerSource.Of(built));
             Assert.AreEqual(85_000_00 - worn.Cents, book);
 
             ledger.StartDay(2);

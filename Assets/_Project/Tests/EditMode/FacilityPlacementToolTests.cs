@@ -315,7 +315,7 @@ namespace ChairliftCo.Tests.EditMode
 
             Key(undo: true);
             Assert.AreEqual(3, _tool.Plan.Count);
-            Assert.AreEqual("Demolished Restaurant 1 (no refund)", _tool.LastMessage);
+            Assert.AreEqual("Sold Restaurant 1 for $30,000", _tool.LastMessage);
             Assert.AreEqual(3, _tool.View.PlacedShown);
 
             Key(cancel: true);
@@ -462,9 +462,10 @@ namespace ChairliftCo.Tests.EditMode
             foreach (var path in _tool.PathsOf(site))
                 Assert.IsFalse(_forest.Exclusions.TreeFactorAt(new MapPoint((path.From.East + path.To.East) / 2, (path.From.North + path.To.North) / 2), 0) > 0, "its paths are cleared");
 
-            Assert.AreSame(site, _tool.DemolishLast());
-            Assert.AreEqual(before, _forest.Trees.Count, "demolishing gives the ground back to the forest");
-            Assert.AreEqual(1_000_000 - 15_000, _tool.Funds.Balance, "no refund");
+            Assert.AreSame(site, _tool.SellLast());
+            Assert.AreEqual(before, _forest.Trees.Count, "selling gives the ground back to the forest");
+            Assert.AreEqual(1_000_000 - 7_500, _tool.Funds.Balance, "half of what it was worth (Step 8.10)");
+            Assert.IsNull(_tool.SellLast(), "what came with the resort stays");
         }
 
         [Test]

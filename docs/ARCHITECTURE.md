@@ -346,7 +346,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 - Preview, quote, commit and removal (Step 3.9, D37–D39):
   - `Core/Economy/Funds`: whole-dollar cash (default $50,000), `TrySpend` all-or-nothing with an entry
     list, `Unlimited` sandbox. `Runtime/Simulation/ResortFunds` on `SimulationRoot` owns the session's
-    `Funds` (starting cash and sandbox in the Inspector); the tool's `funds` link, else its own default.
+    `Funds` (starting cash and sandbox in the Inspector; the panel's sandbox button since 8.10); the tool's `funds` link, else its own default.
   - `Core/Trails/TrailCost`: `TrailQuote` = base $1,000 + grading $0.60/m² (surface length × width) +
     $40 per cleared tree; upkeep $0.008/m² per day and grooming $0.012/m² per night, charged since 8.8 (proposed defaults in `TrailCostSettings`).
   - `Core/Trails/TrailNetwork`: built trails with ids, names (`TrailNames`: trimmed, ≤ 32 characters,
@@ -1115,7 +1115,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 - Placing a facility **builds** it: `FacilitySpec.BuildDollars` is spent from the resort's funds (refused with
   "needs $60,000, have $50,000" when short; the candidate is red), and the trees under its body and approach
   (`FacilitySite.Clearing`, a turned strip named "Facility 3 site") and along its walking paths (3 m) are cleared.
-  Backspace demolishes the latest building, gives its ground back to the forest and refunds nothing; the Base Lodge stays.
+  Backspace sells the latest building for half of what it is worth (since 8.10) and gives its ground back to the forest; the Base Lodge stays.
 
   | Facility | Build cost | Seats |
   |---|---:|---:|
@@ -1456,8 +1456,32 @@ reference; every model, palette and interface stays original (design doc §1). R
 - **Why** (`DayReview`): the result in a sentence; the change against the day before with its four largest causes; fixed costs, what a
   guest left after food and gear, and how many guests a day needs; who stayed away for the prices or the reputation; who went home
   and why; meals missed or too dear; food thrown away; buildings that cost more than they sold; what was invested.
-- **Panel** ([M], simple IMGUI as D29 asks): pages *Visitors* (prices, forecast, restaurants, desks, lots), *Buildings* (size, cost, Close,
+- **Panel** ([M], simple IMGUI as D29 asks; page *Goal, bank* added in 8.10): pages *Visitors* (prices, forecast, restaurants, desks, lots), *Buildings* (size, cost, Close,
   Enlarge, upkeep of lifts and trails), *Accounts* (Today, Last day, 7 days, Month, Season, All) and *History* (the last 60 days, a line each).
+
+### Loans, bankruptcy and the seven-day goal (Step 8.10: `Core/Economy/Bank.cs`, `ResortGoal.cs`, `Runtime/Simulation/ResortBusiness.cs`)
+- **Borrowing** (`Bank`, `FinancingSettings`): the player draws and repays in steps of $5,000, whenever it wants. The limit is $75,000 plus
+  half of what its lifts, trails and buildings are still worth. Interest is 0.3 % a day on the debt at closing (18 % over a 60-day
+  season). Principal moves cash only; interest stands below the operating profit. The debt is the ledger's, always whole dollars.
+  Nothing is borrowed automatically.
+- **Below zero.** Bills are always paid, so a day can close with cash below zero; that costs 1 % a day, more than a loan. `Solvency`
+  follows it:
+
+| State | When | What the player can do |
+|---|---|---|
+| Sound | Cash closed at zero or more | A line warns when cash is less than the last day's bills |
+| Short | First closing below zero | Everything: a planning period and one more day (`GraceDays`) to borrow, sell, close buildings, change prices, or earn it back. The next day never opens by itself |
+| Must settle | Below zero at the next closing too | Pay before the next day opens: it is refused, and charges nothing, until cash is at zero or more |
+| Bankrupt | As above, and neither credit nor selling buildings covers it | Start over, or go on in the sandbox |
+
+- **Selling a building** (`FacilityPlacementTool.Sell`, also Backspace in the tool): half of what it is still worth (`SaleShare`), once, and the
+  ground goes back to the forest. The rest is written off that evening. It is neither income nor investment (`AssetSales`). What came with the
+  resort, the only ticket window and the only parking lot stay. Lifts and trails are still removed without a refund (D49).
+- **Goal** (`GoalStatus`, `GoalSettings`; design §2): the last seven operating days together with an operating profit, $50,000 of cash *after* taking off
+  what is owed to the bank, and a mean satisfaction of 75 over all guests. Judged each evening from day 7 on until it is met once; the panel
+  shows each part and what is missing. The game goes on after it, and after a miss: the seven days move along.
+- **Starting over and sandbox**: "Start over" loads the scene again (asked twice); `StarterResort.unity` is the first scene of the build for it. "Go on in the sandbox" lifts the limits on spending and on cash below
+  zero for this game, and its goal no longer counts. A menu for new games follows in Step 12.7.
 
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
@@ -1655,6 +1679,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D88 | 2026-12-28 | Food is an expense when a meal is handed over or thrown away, not when bought (Step 8.5); guests have a limit of their own for a meal, and visitors bring lunch money | The design's settlement table. A limit per guest makes the price a choice with an optimum above the usual price and a cost in satisfaction; without lunch money most could not pay more than $20 after ticket and gear, and the price would have had no room at all |
 | D89 | 2026-12-28 | The rental price moves only visitors who need gear, and a parking fee is noticed little when small and nearly in full when large (Step 8.6) | With one flat price for everyone, a dearer set would also keep away people with their own skis. A fee weighed in full never pays against the ticket price and one weighed by half always does; a rising weight leaves a sensible fee to find, and free parking as a fair choice |
 | D90 | 2026-12-28 | Facilities grow in three sizes that add to their starting figures; wages are inside one daily cost per building (Step 8.7, owner's M8 brief). New lots open 200 of their 400 marked spaces | One place per figure and one entry per building and day: nothing to staff, no wage counted twice. A lot of 400 never filled at M8's visitor numbers, so its size would have been no decision |
+| D93 | 2026-12-28 | Short cash runs through warning, a day of grace and an obligation to settle before it can end the game; bankrupt only when neither credit nor selling buildings covers the bills. The goal counts cash less loans. Buildings sell for half of what they are worth, which replaces their demolition without a refund (Step 8.10) | The design asks for one planning period to find the money and an end only if the bills still cannot be paid, with no automatic borrowing. With borrowed cash counted, a loan on the last evening would win the goal. Selling is one of the design's remedies; half keeps a building a decision |
 | D92 | 2026-12-28 | Reports are read from the ledger each time, never kept as running totals; the parts of the resort add up to the operating profit, with day tickets counted as skiing wherever they are sold (Step 8.9) | Totals kept beside the ledger are the "conflicting financial logic" the owner asked to remove. Crediting tickets to the building with the window would make the lodge look like the resort's whole income and every lift a loss |
 | D91 | 2026-12-28 | Fixed costs are charged at opening, costs of use at closing; depreciation comes from the ledger's own investments, in equal cumulative parts (Step 8.8) | The player sees in the morning what the day costs before a guest comes. A register fed by the ledger cannot hold an asset nobody paid for or miss one, and cumulative parts leave no cents over |
 | D79 | 2026-12-28 | Rental desks (Step 7.6): the lodge's desk (60 sets) and each rental shop (120) own sets; a guest without gear rents one on admission at the desk with most left, paying once, and returns it to the same desk when it departs, free; with no set left guests who need one are turned away before buying a ticket; a demolished shop still takes its sets back | The design asks to conserve available, rented and returned sets, and 8.6 that a return makes no second sale; counting each set in exactly one place makes both checks hold by construction. Renting at admission, after the other checks, keeps a turned-away guest from paying for anything. Returning to the same desk keeps each desk's stock its own when there are several; a desk with the most left spreads guests without lines, which arrive in 7.8 |

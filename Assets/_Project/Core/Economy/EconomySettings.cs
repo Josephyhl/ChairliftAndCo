@@ -81,6 +81,60 @@ namespace ChairliftCo.Core.Economy
         public FacilityLevel At(int level) => Levels[level - 1];
     }
 
+    /// <summary>Borrowing, short cash and selling buildings (Step 8.10). Gameplay defaults; every one can be changed.</summary>
+    public sealed class FinancingSettings
+    {
+        /// <summary>What the bank lends a resort that has built nothing yet.</summary>
+        public long CreditDollars { get; set; } = 75_000;
+
+        /// <summary>And this share of what the player's lifts, trails and buildings are still worth.</summary>
+        public double CreditShare { get; set; } = 0.5;
+
+        /// <summary>Interest a day on what is owed at closing, as a share: 0.3 % a day is $30 on $10,000.</summary>
+        public double DailyInterest { get; set; } = 0.003;
+
+        /// <summary>Interest a day on cash below zero at closing: dearer than a loan, so borrowing in time pays.</summary>
+        public double OverdraftInterest { get; set; } = 0.01;
+
+        /// <summary>What a building the player built sells for, as a share of what it is still worth.</summary>
+        public double SaleShare { get; set; } = 0.5;
+
+        /// <summary>Days in a row that may close below zero before the bills must be paid: one leaves a planning period and a day to recover.</summary>
+        public int GraceDays { get; set; } = 1;
+
+        public void Validate()
+        {
+            if (CreditDollars < 0) throw new ArgumentException("The credit limit must not be negative.");
+            foreach (double share in new[] { CreditShare, SaleShare })
+                if (!(share >= 0.0 && share <= 1.0)) throw new ArgumentException("Credit and sale shares are between 0 and 1.");
+            foreach (double rate in new[] { DailyInterest, OverdraftInterest })
+                if (!(rate >= 0.0 && rate <= 1.0)) throw new ArgumentException("Interest a day is between 0 and 1.");
+            if (GraceDays < 0) throw new ArgumentException("The days of grace must not be negative.");
+        }
+    }
+
+    /// <summary>The first objective (design §2, Step 8.10): what the last few operating days have to show together.</summary>
+    public sealed class GoalSettings
+    {
+        /// <summary>Operating days in a row that are judged together.</summary>
+        public int Days { get; set; } = 7;
+
+        /// <summary>Their operating profit together must be more than this.</summary>
+        public long ProfitDollars { get; set; } = 0;
+
+        /// <summary>Cash at the end, less what is owed to the bank: a loan does not reach the goal.</summary>
+        public long CashDollars { get; set; } = 50_000;
+
+        /// <summary>Mean satisfaction of all guests who left in those days, 0–100.</summary>
+        public double Satisfaction { get; set; } = 75.0;
+
+        public void Validate()
+        {
+            if (Days < 1) throw new ArgumentException("The goal needs at least one day.");
+            if (!(Satisfaction >= 0.0 && Satisfaction <= 100.0)) throw new ArgumentException("The goal's satisfaction is in 0–100.");
+        }
+    }
+
     /// <summary>
     /// The economic balance of a game in one place (Step 8.0, D83): starting cash, reference prices, and what building, food and
     /// running the resort cost. Everything that moves money reads it through <see cref="Funds.Settings"/>; no other class
@@ -107,6 +161,12 @@ namespace ChairliftCo.Core.Economy
 
         /// <summary>The season, how passes sell and how often their holders come (Step 8.4).</summary>
         public SeasonPassSettings Passes { get; set; } = new SeasonPassSettings();
+
+        /// <summary>What the bank lends and what happens when cash runs out (Step 8.10).</summary>
+        public FinancingSettings Financing { get; set; } = new FinancingSettings();
+
+        /// <summary>The first objective (Step 8.10).</summary>
+        public GoalSettings Goal { get; set; } = new GoalSettings();
 
         /// <summary>Ingredients of one prepared meal.</summary>
         public long IngredientDollars { get; set; } = 7;
@@ -184,6 +244,9 @@ namespace ChairliftCo.Core.Economy
             if (ReferencePrices.PassDollars == 0) throw new ArgumentException("The reference pass price must be positive: pass sales compare prices with it.");
             if (Passes == null) throw new ArgumentException("Season pass settings are needed.");
             Passes.Validate();
+            if (Financing == null || Goal == null) throw new ArgumentException("Financing and goal settings are needed.");
+            Financing.Validate();
+            Goal.Validate();
             if (IngredientDollars < 0) throw new ArgumentException("Ingredients must not cost less than nothing.");
             if (RentalUpkeepDollars < 0) throw new ArgumentException("Rental upkeep must not cost less than nothing.");
             if (LunchMoneyDollars < 0) throw new ArgumentException("Lunch money must not be negative.");

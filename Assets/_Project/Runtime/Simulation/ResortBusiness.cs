@@ -7,6 +7,7 @@ using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Guests;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace ChairliftCo.Runtime.Simulation
 {
@@ -65,6 +66,9 @@ namespace ChairliftCo.Runtime.Simulation
         SeasonPasses _passes;
         bool _held;
         readonly AssetRegister _assets = new AssetRegister();
+        readonly Solvency _solvency = new Solvency();
+        Bank _bank;
+        bool _sandboxUsed;
 
         public SimulationClockDriver Clock { get => clock; set => clock = value; }
         public ResortGuests Guests { get => guests; set => guests = value; }
@@ -95,6 +99,63 @@ namespace ChairliftCo.Runtime.Simulation
 
         /// <summary>What the player built and what it is still worth (Step 8.8).</summary>
         public AssetRegister Assets => _assets;
+
+        /// <summary>Borrowing and repaying (Step 8.10).</summary>
+        public Bank Bank => _bank ??= new Bank(Funds);
+
+        /// <summary>Whether the bills can be paid (Step 8.10): <see cref="Core.Economy.Solvency.State"/> is worst when the game is over.</summary>
+        public Solvency Solvency => _solvency;
+
+        public bool Bankrupt => _solvency.State == SolvencyState.Bankrupt;
+
+        /// <summary>The cash that borrowing or selling buildings can still bring.</summary>
+        public long WithinReach
+        {
+            get
+            {
+                long sellable = 0;
+                var tool = traffic.FacilityTool;
+                foreach (var site in tool.Plan.Sites)
+                    if (tool.SaleBlocker(site) == null)
+                        sellable += Funds.Ledger.BookOf(LedgerSource.Of(site));
+                return Bank.WithinReach(sellable);
+            }
+        }
+
+        /// <summary>What to know about cash below zero, or that it is about to be; null while all is well.</summary>
+        public string CashWarning()
+        {
+            if (Funds.Unlimited) return null;
+            string warning = _solvency.Describe(Funds.BalanceCents, WithinReach, Economy.Financing);
+            if (warning != null || LastDay == null || Phase == DayPhase.Open) return warning;
+            long bills = LastDay.Report.CashOutCents - LastDay.Report.CapitalCents - LastDay.Report.Of(LedgerCategory.LoanRepaid);
+            return Funds.BalanceCents < bills ? "Cash is less than the last day's bills (" + Money.Format(bills) + "): the next day has to earn them." : null;
+        }
+
+        /// <summary>Where the resort stands against its first objective (Step 8.10), with the cash of this moment.</summary>
+        public GoalStatus Goal => GoalStatus.Of(_days, Funds.BalanceCents, Funds.Ledger.DebtCents, Economy.Goal);
+
+        /// <summary>The day the objective was reached, or 0. It is reached once and the game goes on.</summary>
+        public int GoalMetOnDay { get; private set; }
+
+        /// <summary>Whether the objective is judged: not once the sandbox was on.</summary>
+        public bool GoalCounts => !_sandboxUsed && !Funds.Unlimited;
+
+        /// <summary>Goes on without limits on spending or cash below zero (after a bankruptcy too). There is no way back but starting over.</summary>
+        public void EnterSandbox()
+        {
+            _sandboxUsed = true;
+            Funds.Unlimited = true;
+        }
+
+        /// <summary>Whether this scene can be loaded again: it has to be in the build's scene list, as the starter resort is.</summary>
+        public bool CanStartOver => SceneUtility.GetBuildIndexByScenePath(gameObject.scene.path) >= 0;
+
+        /// <summary>Starts the scenario from its beginning by loading the scene again.</summary>
+        public void StartOver()
+        {
+            if (CanStartOver) SceneManager.LoadScene(gameObject.scene.path);
+        }
 
         /// <summary>What the calendar and the weather do to demand: neutral until M9.</summary>
         public DemandModifiers Modifiers { get; set; } = DemandModifiers.Neutral;
@@ -143,11 +204,13 @@ namespace ChairliftCo.Runtime.Simulation
 
         /// <summary>
         /// Opens the day: locks the planned prices, draws the day's visitors from the demand they make and starts the clock at
-        /// opening. False while a day is running.
+        /// opening. False while a day is running, while bills are overdue, or after a bankruptcy (Step 8.10).
         /// </summary>
         public bool OpenDay()
         {
             if (Phase == DayPhase.Open || traffic == null || guests == null || Funds == null) return false;
+            _sandboxUsed |= Funds.Unlimited;
+            if (!Funds.Unlimited && !_solvency.MayOpen(Funds.BalanceCents, WithinReach)) return false;
             _held = true;
             var economy = Economy;
             traffic.FacilityTool.Plan.OpenDay(); // buildings the owner opened or closed
@@ -185,15 +248,19 @@ namespace ChairliftCo.Runtime.Simulation
             OperatingExpenses.ChargeLiftRunning(Lifts, Funds, traffic.ServiceSeconds);
             _assets.CloseDay(Funds.Ledger, Economy, Stands, traffic.ServiceSeconds);
             Passes.CloseDay(Day, Funds.Ledger);
+            Bank.CloseDay(traffic.ServiceSeconds);
             Reputation.EndDay(visitors.Opinions);
             _days.Add(new BusinessDay(Day, Posted, TodaysForecast, visitors, Reputation.Score, Passes.SoldToday, Passes.Holders,
                 FinancialReport.Of(Funds.Ledger, Day, Day)));
             traffic.EndDay();
             Phase = DayPhase.Planning;
             if (clock != null) clock.Pause();
+            _sandboxUsed |= Funds.Unlimited;
+            if (!Funds.Unlimited) _solvency.EndDay(Funds.BalanceCents, WithinReach, Economy.Financing);
+            if (GoalMetOnDay == 0 && GoalCounts && Goal.Met) GoalMetOnDay = Day;
             Funds.Ledger.StartDay(Day + 1);
             PhaseChanged?.Invoke(this);
-            if (autoContinue) OpenDay();
+            if (autoContinue && (Funds.Unlimited || _solvency.State == SolvencyState.Sound)) OpenDay(); // short of cash: the player decides
             return true;
         }
 

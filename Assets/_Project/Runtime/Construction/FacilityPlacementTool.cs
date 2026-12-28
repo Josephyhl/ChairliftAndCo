@@ -38,7 +38,7 @@ namespace ChairliftCo.Runtime.Construction
         [SerializeField] Material markerMaterial;
         [SerializeField, Min(0f)] float clickSlopPixels = 6f;
 
-        public const string HintLine = "          click build · [C] facility · [ ] turn 15° · − = meals · Backspace demolish last · Esc or B exit";
+        public const string HintLine = "          click build · [C] facility · [ ] turn 15° · − = meals · Backspace sell last · Esc or B exit";
 
         [Tooltip("The resort's cash; building spends from it (optional: the tool keeps its own otherwise).")]
         [SerializeField] ResortFunds funds;
@@ -494,7 +494,7 @@ namespace ChairliftCo.Runtime.Construction
                 return;
             }
 
-            if (frame.Undo) DemolishLast();
+            if (frame.Undo) SellLast();
 
             if (frame.WidthStep != 0) Rotate(frame.WidthStep);
 
@@ -553,22 +553,44 @@ namespace ChairliftCo.Runtime.Construction
             return site;
         }
 
-        /// <summary>Demolishes the latest facility built (no refund) and gives its ground back to the forest; the starter lodge stays.</summary>
-        public FacilitySite DemolishLast()
+        /// <summary>What a building the player built would sell for now: a share of what it is still worth (Step 8.10); 0 for one that came with the resort.</summary>
+        public long SaleDollars(FacilitySite site) => Bank.SaleDollars(Funds.Ledger.BookOf(LedgerSource.Of(site)), Funds.Settings.Financing);
+
+        /// <summary>Why a building cannot be sold, or null.</summary>
+        public string SaleBlocker(FacilitySite site) => site == null || site.Starter ? "it came with the resort and stays" : Plan.ClosingBlocker(site);
+
+        /// <summary>
+        /// Sells a building for its <see cref="SaleDollars"/> and gives its ground back to the forest: together, or not at all. False,
+        /// with <see cref="LastMessage"/> saying why, when it has to stay.
+        /// </summary>
+        public bool Sell(FacilitySite site)
         {
-            var plan = Plan;
-            var removed = plan.RemoveLast();
-            if (removed != null)
+            string blocker = SaleBlocker(site);
+            if (blocker != null)
             {
-                _forest?.RemoveClearing(removed.Clearing.Name);
-                LastMessage = "Demolished " + removed.Name + " (no refund)";
-            }
-            else
-            {
-                LastMessage = plan.Count > 0 ? plan.Sites[0].Name + " came with the resort and stays" : "Nothing to demolish";
+                LastMessage = (site != null ? site.Name : "That building") + " can't be sold: " + blocker;
+                return false;
             }
 
-            return removed;
+            long price = SaleDollars(site);
+            if (!Plan.Remove(site.Id)) return false;
+            _forest?.RemoveClearing(site.Clearing.Name);
+            if (price > 0) Funds.Receive(LedgerCategory.AssetSales, price, LedgerSource.Of(site), site.Name + ": sold", "sell:facility:" + site.Id.ToString(CultureInfo.InvariantCulture));
+            LastMessage = "Sold " + site.Name + " for " + Funds.Format(price);
+            return true;
+        }
+
+        /// <summary>Sells the latest facility built; the starter lodge and lot stay. Null when there is none to sell.</summary>
+        public FacilitySite SellLast()
+        {
+            var last = Plan.Count > 0 ? Plan.Sites[Plan.Count - 1] : null;
+            if (last == null || last.Starter)
+            {
+                LastMessage = last != null ? Plan.Sites[0].Name + " came with the resort and stays" : "Nothing to sell";
+                return null;
+            }
+
+            return Sell(last) ? last : null;
         }
 
         void SyncTerrain()

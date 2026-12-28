@@ -164,7 +164,7 @@ Milestone status: **In progress** · estimate 8–14 h · owner's brief 2026-12-
 | 8.7 | Facility upgrades and automatic costs (owner, 2026-12-28; was "Pay staff") | Verified (batch) | `git log --grep 'Step 8.7'` |
 | 8.8 | Resort operating expenses | Verified (batch) | `git log --grep 'Step 8.8'` |
 | 8.9 | Financial reports | Verified (batch) | `git log --grep 'Step 8.9'` |
-| 8.10 | Loans, bankruptcy and progression | Planned |  |
+| 8.10 | Loans, bankruptcy and progression | Verified (batch) | `git log --grep 'Step 8.10'` |
 
 ## M9 · Calendar and weather
 

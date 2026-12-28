@@ -211,6 +211,7 @@ namespace ChairliftCo.Core.Economy
             Item("Loan interest", -InterestCents);
             Item("Spent on building", -Of(LedgerCategory.Construction));
             Item("Spent on enlarging", -Of(LedgerCategory.Upgrades));
+            Item("Buildings sold", Of(LedgerCategory.AssetSales));
             Item("Borrowed", Of(LedgerCategory.LoanDrawn));
             Item("Paid back", -Of(LedgerCategory.LoanRepaid));
             rows.Add(new ReportRow(ReportRowKind.Total, "Net cash flow", NetCashCents));

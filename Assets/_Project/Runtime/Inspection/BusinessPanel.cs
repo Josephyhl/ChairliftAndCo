@@ -22,11 +22,14 @@ namespace ChairliftCo.Runtime.Inspection
 
         /// <summary>Every finished day in one line.</summary>
         History,
+
+        /// <summary>The objective, borrowing, and starting over (Step 8.10).</summary>
+        Bank,
     }
 
     /// <summary>
-    /// The management panel (Steps 8.3, 8.9): the day and its cash in a bar that is always shown, and with [M] four pages:
-    /// prices and visitors, buildings, accounts and history. [N] opens the day. Simple and functional (D29).
+    /// The management panel (Steps 8.3, 8.9, 8.10): the day and its cash in a bar that is always shown, and with [M] five pages:
+    /// prices and visitors, buildings, accounts, history, and goal and bank. [N] opens the day. Simple and functional (D29).
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Chairlift & Co./Business Panel")]
@@ -52,10 +55,13 @@ namespace ChairliftCo.Runtime.Inspection
         /// <summary>One press of − or + on the rental price, and on the parking fee.</summary>
         public const long RentalStep = 5, ParkingStep = 1;
 
+        /// <summary>One press of Borrow or Repay.</summary>
+        public const long LoanStep = 5_000;
+
         /// <summary>Finished days the history shows, the latest first.</summary>
         public const int HistoryDays = 60;
 
-        static readonly string[] PageNames = { "Visitors", "Buildings", "Accounts", "History" };
+        static readonly string[] PageNames = { "Visitors", "Buildings", "Accounts", "History", "Goal, bank" };
         static readonly string[] PeriodNames = { "Today", "Last day", "7 days", "Month", "Season", "All" };
         static readonly float[] HistoryWidths = { 34f, 50f, 72f, 72f, 72f, 72f, 84f, 30f };
 
@@ -64,6 +70,7 @@ namespace ChairliftCo.Runtime.Inspection
         BusinessPage _page;
         ReportPeriod _period;
         FinancialReport _report;
+        bool _sureToStartOver;
         int _reportEntries = -1, _reportDays = -1;
         ReportPeriod _reportPeriod;
 
@@ -97,6 +104,7 @@ namespace ChairliftCo.Runtime.Inspection
         public string DayLine()
         {
             string day = "Day " + business.Day.ToString(CultureInfo.InvariantCulture);
+            if (business.Bankrupt && !business.Funds.Unlimited) return day + " · bankrupt";
             if (business.Phase == DayPhase.Planning) return day + " · planning, time stands still";
             var traffic = business.Traffic;
             return string.Format(CultureInfo.InvariantCulture, "{0} · open, {1} · {2} guests here", day, traffic.Day.TimeOfDay(traffic.LiftSeconds), business.Guests.Roster.Present);
@@ -144,16 +152,24 @@ namespace ChairliftCo.Runtime.Inspection
 
             GUILayout.BeginArea(Area(Screen.width, Screen.height), GUI.skin.box);
             var page = (BusinessPage)GUILayout.Toolbar((int)_page, PageNames);
-            if (page != _page) _scroll = Vector2.zero;
+            if (page != _page)
+            {
+                _scroll = Vector2.zero;
+                _sureToStartOver = false;
+            }
+
             _page = page;
             if (_page == BusinessPage.Accounts) _period = (ReportPeriod)GUILayout.Toolbar((int)_period, PeriodNames);
+            string warning = business.CashWarning();
+            if (warning != null) GUILayout.Label("! " + warning, _style);
             _scroll = GUILayout.BeginScrollView(_scroll);
             switch (_page)
             {
                 case BusinessPage.Visitors: VisitorsPage(); break;
                 case BusinessPage.Buildings: BuildingsPage(); break;
                 case BusinessPage.Accounts: AccountsPage(); break;
-                default: HistoryPage(); break;
+                case BusinessPage.History: HistoryPage(); break;
+                default: BankPage(); break;
             }
 
             GUILayout.EndScrollView();
@@ -200,6 +216,42 @@ namespace ChairliftCo.Runtime.Inspection
         {
             HistoryRow(HistoryHeads);
             for (int i = business.Days.Count - 1; i >= 0 && i >= business.Days.Count - HistoryDays; i--) HistoryRow(HistoryCells(business.Days[i]));
+        }
+
+        void BankPage()
+        {
+            foreach (string line in GoalLines()) GUILayout.Label(line, _style);
+            GUILayout.Space(6f);
+            var bank = business.Bank;
+            GUILayout.Label("Bank: " + bank.Describe(), _style);
+            GUILayout.BeginHorizontal();
+            GUI.enabled = bank.AvailableDollars > 0 && !business.Bankrupt;
+            if (GUILayout.Button("Borrow " + Funds.Format(System.Math.Min(LoanStep, System.Math.Max(1, bank.AvailableDollars))), GUILayout.Width(150))) bank.Borrow(LoanStep);
+            GUI.enabled = bank.DebtDollars > 0 && (business.Funds.Balance > 0 || business.Funds.Unlimited);
+            if (GUILayout.Button("Repay " + Funds.Format(System.Math.Min(LoanStep, System.Math.Max(1, bank.DebtDollars))), GUILayout.Width(150))) bank.Repay(LoanStep);
+            GUI.enabled = true;
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            GUILayout.Label("A loan is not income: it has to be paid back, and its interest comes off the result every day.", _style);
+
+            GUILayout.Space(12f);
+            GUILayout.BeginHorizontal();
+            if (!business.Funds.Unlimited && GUILayout.Button("Go on in the sandbox", GUILayout.Width(170))) business.EnterSandbox();
+            GUI.enabled = business.CanStartOver;
+            if (!_sureToStartOver && GUILayout.Button("Start over", GUILayout.Width(150))) _sureToStartOver = true;
+            else if (_sureToStartOver && GUILayout.Button("Really start over", GUILayout.Width(150))) business.StartOver();
+            GUI.enabled = true;
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            GUILayout.Label("The sandbox builds without limits and has no goal; starting over loses this resort.", _style);
+        }
+
+        /// <summary>The objective and its parts, or that it was reached.</summary>
+        public List<string> GoalLines()
+        {
+            if (business.GoalMetOnDay > 0)
+                return new List<string> { "Goal reached on day " + business.GoalMetOnDay.ToString(CultureInfo.InvariantCulture) + ". The resort is yours: play on as long as you like." };
+            return business.GoalCounts ? business.Goal.Describe() : new List<string> { "The sandbox has no goal." };
         }
 
         void Row(ReportRow row)
@@ -293,6 +345,7 @@ namespace ChairliftCo.Runtime.Inspection
             var tool = business.Traffic.FacilityTool;
             if (tool == null || tool.Plan.Count == 0) return;
             GUILayout.Space(6f);
+            FacilitySite sold = null;
             foreach (var site in tool.Plan.Sites)
             {
                 GUILayout.BeginHorizontal();
@@ -309,9 +362,12 @@ namespace ChairliftCo.Runtime.Inspection
                     GUI.enabled = true;
                 }
 
+                if (tool.SaleBlocker(site) == null && GUILayout.Button("Sell " + Funds.Format(tool.SaleDollars(site)), GUILayout.Width(100))) sold = site;
                 GUILayout.EndHorizontal();
                 if (quote != null) GUILayout.Label("          " + quote.Describe(), _style);
             }
+
+            if (sold != null) tool.Sell(sold);
         }
 
         /// <summary>What lifts, trails and the resort itself cost a day besides the buildings (Step 8.8).</summary>

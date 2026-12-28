@@ -93,6 +93,9 @@ namespace ChairliftCo.Core.Economy
 
         /// <summary>Borrowed money paid back.</summary>
         LoanRepaid,
+
+        /// <summary>A building sold (Step 8.10): cash for part of what it was still worth, neither income nor profit.</summary>
+        AssetSales,
     }
 
     /// <summary>The part of the accounts a category belongs to.</summary>
@@ -132,7 +135,7 @@ namespace ChairliftCo.Core.Economy
     /// <summary>How each <see cref="LedgerCategory"/> moves cash and profit: the one definition every posting and report uses.</summary>
     public static class LedgerCategories
     {
-        public const int Count = (int)LedgerCategory.LoanRepaid + 1;
+        public const int Count = (int)LedgerCategory.AssetSales + 1;
 
         readonly struct Info
         {
@@ -175,6 +178,7 @@ namespace ChairliftCo.Core.Economy
             new Info("Ingredients bought", LedgerSection.Balance, -1, 0, LedgerAccount.FoodStock),
             new Info("Loan drawn", LedgerSection.Balance, 1, 0, LedgerAccount.Debt),
             new Info("Loan repaid", LedgerSection.Balance, -1, 0, LedgerAccount.Debt),
+            new Info("Buildings sold", LedgerSection.Balance, 1, 0, LedgerAccount.Assets),
         };
 
         public static string Name(LedgerCategory c) => Table[(int)c].Name;
@@ -290,6 +294,7 @@ namespace ChairliftCo.Core.Economy
     public sealed class Ledger
     {
         readonly List<LedgerEntry> _entries = new List<LedgerEntry>();
+        readonly Dictionary<LedgerSource, long> _book = new Dictionary<LedgerSource, long>();
         readonly Dictionary<string, LedgerEntry> _byKey = new Dictionary<string, LedgerEntry>();
         readonly long[] _accounts = new long[(int)LedgerAccount.Debt + 1];
 
@@ -314,6 +319,9 @@ namespace ChairliftCo.Core.Economy
 
         /// <summary>What the resort built, less depreciation (starter assets came free: they are not here).</summary>
         public long AssetsCents => -_accounts[(int)LedgerAccount.Assets];
+
+        /// <summary>What one building, lift or trail is still worth; 0 for an inherited one.</summary>
+        public long BookOf(LedgerSource source) => _book.TryGetValue(source, out long cents) ? cents : 0;
 
         /// <summary>Ingredients bought and not yet used.</summary>
         public long FoodStockCents => -_accounts[(int)LedgerAccount.FoodStock];
@@ -401,6 +409,7 @@ namespace ChairliftCo.Core.Economy
             if (cash > 0) CashInCents += cash;
             else CashOutCents -= cash;
             _accounts[(int)LedgerCategories.Account(category)] += cash - profit;
+            if (LedgerCategories.Account(category) == LedgerAccount.Assets) _book[source] = BookOf(source) - (cash - profit);
             var entry = new LedgerEntry(number, key, Day, seconds, category, source, description ?? "", cents, CashCents, reverses);
             _entries.Add(entry);
             _byKey.Add(key, entry);

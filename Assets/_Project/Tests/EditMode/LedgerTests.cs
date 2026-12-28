@@ -43,7 +43,7 @@ namespace ChairliftCo.Tests.EditMode
                 [LedgerCategory.Ingredients] = (0, -1), [LedgerCategory.FoodWaste] = (0, -1), [LedgerCategory.FacilityOperations] = (-1, -1), [LedgerCategory.RentalMaintenance] = (-1, -1),
                 [LedgerCategory.LiftEnergy] = (-1, -1), [LedgerCategory.LiftMaintenance] = (-1, -1), [LedgerCategory.Grooming] = (-1, -1), [LedgerCategory.TrailMaintenance] = (-1, -1),
                 [LedgerCategory.Overhead] = (-1, -1), [LedgerCategory.Depreciation] = (0, -1), [LedgerCategory.Interest] = (-1, -1), [LedgerCategory.Construction] = (-1, 0), [LedgerCategory.Upgrades] = (-1, 0),
-                [LedgerCategory.PassSales] = (1, 0), [LedgerCategory.FoodPurchase] = (-1, 0), [LedgerCategory.LoanDrawn] = (1, 0), [LedgerCategory.LoanRepaid] = (-1, 0),
+                [LedgerCategory.PassSales] = (1, 0), [LedgerCategory.FoodPurchase] = (-1, 0), [LedgerCategory.LoanDrawn] = (1, 0), [LedgerCategory.LoanRepaid] = (-1, 0), [LedgerCategory.AssetSales] = (1, 0),
             };
             Assert.AreEqual(LedgerCategories.Count, expected.Count);
             foreach (LedgerCategory c in Enum.GetValues(typeof(LedgerCategory)))
