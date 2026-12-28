@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
@@ -83,6 +84,7 @@ namespace ChairliftCo.Runtime.Construction
         IReadOnlyList<PlacedTree> _previewTrees;
         LiftPlacementReport _previewReport;
         int _reportLiftCount = -1;
+        int _reportFacilityVersion = -1;
         bool _pickingWasEnabled;
 
         TerminalEnd? _drag;
@@ -355,7 +357,11 @@ namespace ChairliftCo.Runtime.Construction
                 if (Proposal == null || _query == null) return null;
                 var candidate = Candidate;
                 int trails = Network != null ? Network.Count : 0;
-                if (_report == null || !ReferenceEquals(Proposal, _reportProposal) || Proposal.Version != _reportVersion || !Equals(candidate, _reportCandidate) || trails != _reportTrailCount || _lifts.Count != _reportLiftCount)
+                var facilityTool = GetComponent<FacilityPlacementTool>();
+                var facilities = facilityTool != null ? facilityTool.Plan : null;
+                int facilityVersion = facilities != null ? facilities.Version : -1;
+                if (_report == null || !ReferenceEquals(Proposal, _reportProposal) || Proposal.Version != _reportVersion || !Equals(candidate, _reportCandidate) || trails != _reportTrailCount || _lifts.Count != _reportLiftCount
+                    || facilityVersion != _reportFacilityVersion)
                 {
                     MapPoint? lower = Proposal.HasLower ? Proposal.Lower : candidate;
                     MapPoint? upper = Proposal.HasUpper ? Proposal.Upper : Proposal.HasLower ? candidate : null;
@@ -367,6 +373,8 @@ namespace ChairliftCo.Runtime.Construction
                     _reportCandidate = candidate;
                     _reportTrailCount = trails;
                     _reportLiftCount = _lifts.Count;
+                    _reportFacilityVersion = facilityVersion;
+                    if (_report != null) FacilityObstacles.AddTo(_report, facilities); // Step 7.3: buildings stand in the way
                 }
 
                 return _report;

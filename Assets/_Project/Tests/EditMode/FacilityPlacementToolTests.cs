@@ -75,6 +75,7 @@ namespace ChairliftCo.Tests.EditMode
             _tool.Terrain = _view;
             _tool.ViewCamera = _camera;
             _tool.Picking = _picking;
+            _tool.Funds = new Funds(unlimited: true);
             _panel = _terrainObject.AddComponent<TerrainInspectionPanel>();
             _panel.Terrain = _view;
             _panel.Picking = _picking;
@@ -239,7 +240,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(World(_base).z, last.z, 1e-3);
             Assert.AreEqual(Distance(f.ApproachPoint, _base), access.WalkMeters, 1e-9);
 
-            StringAssert.StartsWith("Facility  placing Lodge — click to place", _tool.StatusLine());
+            StringAssert.StartsWith("Facility  building Lodge — click to build", _tool.StatusLine());
             Assert.AreEqual("Kind      Lodge 32 × 20 m · entrance 6 m · ticket window · rental desk · kitchen · dining room · facing S (180°)", _tool.KindLine());
             StringAssert.StartsWith("Access    entrance ", _tool.AccessLine());
             StringAssert.EndsWith("entrance faces away from it (180° off)", _tool.AccessLine());
@@ -293,35 +294,35 @@ namespace ChairliftCo.Tests.EditMode
         {
             _tool.Activate();
             Click(_spot);
-            Assert.AreEqual(1, _tool.Plan.Count);
-            var lodge = _tool.Plan.Sites[0];
+            Assert.AreEqual(2, _tool.Plan.Count);
+            var lodge = _tool.Plan.Sites[1];
             Assert.AreEqual("Lodge 1", lodge.Name);
             Assert.AreEqual(180.0, lodge.Footprint.FacingDegrees);
             Assert.Less(Distance(_spot, lodge.Footprint.Center), 1.0);
-            Assert.AreEqual("Placed Lodge 1 facing S (180°)", _tool.LastMessage);
-            Assert.AreEqual(1, _tool.View.PlacedShown);
-            Assert.AreEqual(1f, _tool.View.PlacedOutline(0).GetPropertyBlockColor(), 1e-4, "placed outlines are solid");
+            StringAssert.StartsWith("Built Lodge 1 facing S (180°) for $150,000", _tool.LastMessage);
+            Assert.AreEqual(2, _tool.View.PlacedShown);
+            Assert.AreEqual(1f, _tool.View.PlacedOutline(1).GetPropertyBlockColor(), 1e-4, "placed outlines are solid");
 
             _tool.CycleKind(3); // restaurant
             var east = new MapPoint(_spot.East + 60, _spot.North);
             Hover(east, turn: -6); // facing east
             Click(east);
-            Assert.AreEqual(new[] { "Lodge 1", "Restaurant 1" }, _tool.Plan.Sites.Select(s => s.Name).ToArray());
-            Assert.AreEqual(90.0, _tool.Plan.Sites[1].Footprint.FacingDegrees);
-            Assert.AreEqual("Placed    Lodge 1, Restaurant 1 (2 footprints; nothing built yet)", _tool.PlacedLine());
+            Assert.AreEqual(new[] { StarterFacilities.LodgeName, "Lodge 1", "Restaurant 1" }, _tool.Plan.Sites.Select(s => s.Name).ToArray());
+            Assert.AreEqual(90.0, _tool.Plan.Sites[2].Footprint.FacingDegrees);
+            StringAssert.StartsWith("Built     Base Lodge (starter), Lodge 1, Restaurant 1 · 256 seats · ", _tool.PlacedLine());
 
             Key(undo: true);
-            Assert.AreEqual(1, _tool.Plan.Count);
-            Assert.AreEqual("Removed Restaurant 1", _tool.LastMessage);
-            Assert.AreEqual(1, _tool.View.PlacedShown);
+            Assert.AreEqual(2, _tool.Plan.Count);
+            Assert.AreEqual("Demolished Restaurant 1 (no refund)", _tool.LastMessage);
+            Assert.AreEqual(2, _tool.View.PlacedShown);
 
             Key(cancel: true);
             Assert.IsFalse(_tool.IsActive);
             Assert.IsTrue(_picking.enabled);
             _tool.UpdateVisuals();
             Assert.IsFalse(_tool.View.CandidateShown, "no candidate once the tool is off");
-            Assert.AreEqual(1, _tool.View.PlacedShown, "placed footprints stay drawn");
-            Assert.AreEqual("Facility  mode off  [B] · 1 footprint placed", _tool.StatusLine());
+            Assert.AreEqual(2, _tool.View.PlacedShown, "placed footprints stay drawn");
+            Assert.AreEqual("Facility  mode off  [B] · 2 buildings", _tool.StatusLine());
         }
 
         [Test]
@@ -330,7 +331,7 @@ namespace ChairliftCo.Tests.EditMode
             _tool.Activate();
             Click(_spot, overUi: true);
             Click(_spot, drag: 40f);
-            Assert.AreEqual(0, _tool.Plan.Count);
+            Assert.AreEqual(1, _tool.Plan.Count);
             Assert.IsNull(_tool.LastMessage);
         }
 
@@ -341,7 +342,7 @@ namespace ChairliftCo.Tests.EditMode
             Hover(_spot);
             Assert.IsNull(_tool.TryPlace(new MapPoint(8, 1000)));
             Assert.AreEqual("Lodge can't go here: it would leave the map", _tool.LastMessage);
-            Assert.AreEqual(0, _tool.Plan.Count);
+            Assert.AreEqual(1, _tool.Plan.Count);
 
             var edge = new MapPoint(1000, 6);
             Pose(edge, 0f, 70f, 300f);
@@ -352,7 +353,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsFalse(_tool.View.AccessLine.gameObject.activeSelf, "no way to the base from a refused footprint");
             StringAssert.StartsWith("Facility  Lodge can't go here — it would leave the map", _tool.StatusLine());
             Click(edge);
-            Assert.AreEqual(0, _tool.Plan.Count);
+            Assert.AreEqual(1, _tool.Plan.Count);
         }
 
         [Test]
@@ -360,7 +361,7 @@ namespace ChairliftCo.Tests.EditMode
         {
             _tool.Activate();
             Click(_spot);
-            Assert.AreEqual(1, _tool.Plan.Count);
+            Assert.AreEqual(2, _tool.Plan.Count);
 
             _tool.CycleKind(3); // restaurant, 10 m east: it overlaps the lodge
             var near = new MapPoint(_spot.East + 10, _spot.North);
@@ -373,7 +374,7 @@ namespace ChairliftCo.Tests.EditMode
             StringAssert.StartsWith("Ground    ", _tool.GroundLine());
 
             Click(near);
-            Assert.AreEqual(1, _tool.Plan.Count);
+            Assert.AreEqual(2, _tool.Plan.Count);
             Assert.AreEqual("Restaurant can't go here: it overlaps Lodge 1", _tool.LastMessage);
 
             // Removing the lodge clears the way: the cached check follows the plan.
@@ -395,17 +396,124 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual("Lodge can't go here: it would stand under " + lift.Name + "'s line", _tool.LastMessage);
         }
 
+        // Step 7.3: building
+
+        [Test]
+        public void TheStarterLodge_StandsOnTheBasePadFromTheStart_WithAPathToTheBase_AndStays()
+        {
+            var lodge = _tool.Plan.Sites.Single();
+            Assert.IsTrue(lodge.Starter);
+            Assert.AreEqual(StarterFacilities.LodgeName, lodge.Name);
+            Assert.IsTrue(_forest.StarterSites.Base.Pad.Contains(lodge.Footprint.Center));
+            Assert.AreEqual(96, _tool.DiningRooms.Seats);
+            Assert.IsTrue(_tool.Paths.Any(p => p.ToBase), FacilityPaths.Describe(_tool.Paths));
+            _tool.UpdateVisuals();
+            Assert.AreEqual(1, _tool.View.PlacedShown, "drawn with the tool off");
+            Assert.AreEqual(_tool.Paths.Count, _tool.View.PathsShown);
+            StringAssert.StartsWith("Built     Base Lodge (starter) · 96 seats · ", _tool.PlacedLine());
+
+            _tool.Activate();
+            Key(undo: true);
+            Assert.AreEqual(1, _tool.Plan.Count);
+            Assert.AreEqual("Base Lodge came with the resort and stays", _tool.LastMessage);
+        }
+
+        [Test]
+        public void Building_SpendsTheCash_ClearsTheTreesUnderIt_AndDemolishingGivesThemBack()
+        {
+            _tool.Funds = new Funds(1_000_000);
+            // A wooded spot well away from the base: the densest 30 m circle of trees on the map below 1,400 m north.
+            var trees = _forest.Trees;
+            MapPoint spot = default;
+            int best = -1;
+            for (int i = 0; i < trees.Count; i += 7)
+            {
+                var c = trees[i].Position;
+                if (c.North > 1400 || c.North < 200 || c.East < 200 || c.East > 1800) continue;
+                int n = 0;
+                foreach (var t in trees)
+                    if (Distance(t.Position, c) < 30) n++;
+                if (n > best)
+                {
+                    best = n;
+                    spot = c;
+                }
+            }
+
+            _tool.Activate();
+            _tool.Draft.SetKind(FacilityKind.TicketOffice);
+            var report = _tool.Check(_tool.Draft.At(spot));
+            Assume.That(report.HasErrors, Is.False, string.Join("; ", report.Issues));
+            int before = _forest.Trees.Count;
+            var site = _tool.TryPlace(spot);
+            Assert.IsNotNull(site, _tool.LastMessage);
+            Assert.AreEqual(1_000_000 - 15_000, _tool.Funds.Balance);
+            Assert.Less(_forest.Trees.Count, before, "trees under it are cleared");
+            StringAssert.StartsWith("Built Ticket office 1 facing S (180°) for $15,000, ", _tool.LastMessage);
+            StringAssert.Contains("trees cleared", _tool.LastMessage);
+            foreach (var t in _forest.Trees) Assert.IsFalse(site.Footprint.Body.Contains(t.Position), "no tree inside the building");
+            foreach (var path in _tool.PathsOf(site))
+                Assert.IsFalse(_forest.Exclusions.TreeFactorAt(new MapPoint((path.From.East + path.To.East) / 2, (path.From.North + path.To.North) / 2), 0) > 0, "its paths are cleared");
+
+            Assert.AreSame(site, _tool.DemolishLast());
+            Assert.AreEqual(before, _forest.Trees.Count, "demolishing gives the ground back to the forest");
+            Assert.AreEqual(1_000_000 - 15_000, _tool.Funds.Balance, "no refund");
+        }
+
+        [Test]
+        public void AFacilityTheCashCannotCover_IsShownRedAndRefused()
+        {
+            _tool.Funds = new Funds(50_000);
+            _tool.Activate();
+            Hover(_spot);
+            Assert.IsTrue(_tool.CandidateFits);
+            Assert.IsFalse(_tool.CandidateBuildable);
+            Assert.AreEqual(FacilityFootprintView.ErrorColor.r, _tool.View.CandidateColor.r, 1e-4);
+            StringAssert.StartsWith("Facility  Lodge needs $150,000, have $50,000", _tool.StatusLine());
+            Assert.AreEqual("Build     $150,000 · 96 seats · have $50,000", _tool.CostLine());
+            Click(_spot);
+            Assert.AreEqual(1, _tool.Plan.Count);
+            Assert.AreEqual("Lodge can't be built: needs $150,000, have $50,000", _tool.LastMessage);
+            Assert.AreEqual(50_000, _tool.Funds.Balance);
+
+            _tool.CycleKind(); // a ticket office is affordable
+            Hover(_spot);
+            Assert.IsTrue(_tool.CandidateBuildable);
+        }
+
+        [Test]
+        public void TrailsAndLifts_MayNotRunIntoTheStarterLodge()
+        {
+            var lodge = _tool.Plan.Sites[0].Footprint;
+            _trails.Funds = new Funds(unlimited: true);
+            _trails.Activate();
+            _trails.Step(default);
+            foreach (var p in new[] { new MapPoint(lodge.Center.East, lodge.Center.North + 260), new MapPoint(lodge.Center.East, lodge.Center.North + 130), lodge.Center })
+                _trails.Draft.Add(p);
+            Assert.AreEqual("it runs into " + StarterFacilities.LodgeName, _trails.ConfirmBlocker());
+            _trails.Deactivate();
+
+            _lifts.Activate();
+            _lifts.Step(default);
+            _lifts.Proposal.Place(lodge.Center);
+            _lifts.Proposal.Place(new MapPoint(lodge.Center.East, lodge.Center.North + 400));
+            var report = _lifts.Report;
+            Assert.IsNotNull(report);
+            Assert.IsTrue(report.Has("facility"), string.Join("; ", report.Issues));
+            Assert.IsNotNull(_lifts.Blocker);
+        }
+
         [Test]
         public void RebuildingTheTerrain_ClearsThePlacedFootprints()
         {
             _tool.Activate();
             Click(_spot);
-            Assert.AreEqual(1, _tool.Plan.Count);
+            Assert.AreEqual(2, _tool.Plan.Count);
             _tool.Deactivate();
             _view.Generate();
             _tool.UpdateVisuals();
-            Assert.AreEqual(0, _tool.Plan.Count);
-            Assert.AreEqual(0, _tool.View.PlacedShown);
+            Assert.AreEqual(1, _tool.Plan.Count, "only the starter lodge on the new map");
+            Assert.AreEqual(1, _tool.View.PlacedShown);
         }
     }
 

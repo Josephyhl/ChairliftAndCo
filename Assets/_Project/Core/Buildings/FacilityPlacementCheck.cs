@@ -28,6 +28,12 @@ namespace ChairliftCo.Core.Buildings
 
         /// <summary>Ground and lines are sampled at most this far apart.</summary>
         public double SampleSpacingMeters { get; set; } = 2.0;
+
+        /// <summary>An approach this close to the base pad gets a walking path to the base (Step 7.3; as for lifts, D66).</summary>
+        public double BaseWalkMeters { get; set; } = 100.0;
+
+        /// <summary>An approach this close to a lift station gets a walking path to it (Step 7.3).</summary>
+        public double StationWalkMeters { get; set; } = 80.0;
     }
 
     public enum FacilityIssueSeverity
@@ -84,6 +90,9 @@ namespace ChairliftCo.Core.Buildings
 
         /// <summary>Whether the body stands on the base pad.</summary>
         public bool OnBasePad { get; internal set; }
+
+        /// <summary>The walking paths that would reach it (Step 7.3); empty when the base is unknown.</summary>
+        public IReadOnlyList<FacilityPath> Paths { get; internal set; } = Array.Empty<FacilityPath>();
 
         public IReadOnlyList<FacilityIssue> Issues => _issues;
 
@@ -174,6 +183,14 @@ namespace ChairliftCo.Core.Buildings
             if (mask != null) CheckProtected(report, body, mask, settings);
             if (starter != null && body.Overlaps(starter.Base.LowerStation) && !report.Has("lift"))
                 report.Add(FacilityIssueSeverity.Error, "reserved", "it overlaps the place reserved for the starter lift's lower station");
+            if (starter != null)
+            {
+                report.Paths = FacilityPaths.For(footprint, starter.Base.Pad, lifts, settings);
+                if (report.Paths.Count == 0)
+                    report.Add(FacilityIssueSeverity.Warning, "no-path", string.Format(c, "no walking path reaches it: more than {0:0} m from the base and {1:0} m from any lift station",
+                        settings.BaseWalkMeters, settings.StationWalkMeters));
+            }
+
             return report;
         }
 

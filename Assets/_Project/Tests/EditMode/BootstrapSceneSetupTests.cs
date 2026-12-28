@@ -330,6 +330,8 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreSame(panel.GetComponent<TerrainPickingMode>(), tool.Picking);
             Assert.AreSame(tool, panel.FacilityTool);
             Assert.AreEqual(BootstrapSceneSetup.PickMarkerMaterialPath, AssetDatabase.GetAssetPath(tool.MarkerMaterial));
+            Assert.AreSame(Managed(Active, BootstrapSceneSetup.SimulationRootId).GetComponent<ChairliftCo.Runtime.Simulation.ResortFunds>(), tool.FundsSource,
+                "Step 7.3: building spends the resort's cash");
         }
 
         [Test]

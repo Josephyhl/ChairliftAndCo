@@ -21,8 +21,11 @@ namespace ChairliftCo.Core.Buildings
     /// </summary>
     public sealed class FacilitySpec
     {
-        public FacilitySpec(FacilityKind kind, string name, double widthMeters, double depthMeters, double entranceWidthMeters, double approachMeters, string services)
+        public FacilitySpec(FacilityKind kind, string name, double widthMeters, double depthMeters, double entranceWidthMeters, double approachMeters, string services,
+            long buildDollars = 0, int seats = 0)
         {
+            if (buildDollars < 0) throw new ArgumentOutOfRangeException(nameof(buildDollars), "A build cost cannot be negative.");
+            if (seats < 0) throw new ArgumentOutOfRangeException(nameof(seats), "Seats cannot be negative.");
             if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A facility needs a name.", nameof(name));
             if (!(widthMeters > 0.0) || !(depthMeters > 0.0)) throw new ArgumentOutOfRangeException(nameof(widthMeters), "Footprint sizes must be positive.");
             if (!(entranceWidthMeters > 0.0) || entranceWidthMeters > widthMeters) throw new ArgumentOutOfRangeException(nameof(entranceWidthMeters), "The entrance must be positive and fit the entrance side.");
@@ -34,6 +37,8 @@ namespace ChairliftCo.Core.Buildings
             EntranceWidthMeters = entranceWidthMeters;
             ApproachMeters = approachMeters;
             Services = services ?? "";
+            BuildDollars = buildDollars;
+            Seats = seats;
         }
 
         public FacilityKind Kind { get; }
@@ -54,21 +59,30 @@ namespace ChairliftCo.Core.Buildings
         public string Services { get; }
 
         public double AreaSquareMeters => WidthMeters * DepthMeters;
+
+        /// <summary>What building it costs (Step 7.3; provisional, balanced in M8).</summary>
+        public long BuildDollars { get; }
+
+        /// <summary>Dining-room seats (Step 7.3): the restaurant's real limit; 0 for a facility without one.</summary>
+        public int Seats { get; }
+
+        public bool HasDiningRoom => Seats > 0;
     }
 
     /// <summary>
     /// The facilities that can be placed (Step 7.1), in the order [C] cycles through them. The lodge and the parking lot keep
-    /// the sizes reserved on the base pad (Step 1.5: 32 × 20 m and 60 × 40 m); the others are provisional defaults.
+    /// the sizes reserved on the base pad (Step 1.5: 32 × 20 m and 60 × 40 m); the others are provisional defaults. Build
+    /// costs and seats (Step 7.3) are provisional too: the lodge is the largest building and seats the most.
     /// </summary>
     public static class FacilityCatalog
     {
         static readonly FacilitySpec[] Specs =
         {
-            new FacilitySpec(FacilityKind.Lodge, "Lodge", 32.0, 20.0, 6.0, 8.0, "ticket window · rental desk · kitchen · dining room"),
-            new FacilitySpec(FacilityKind.TicketOffice, "Ticket office", 8.0, 6.0, 3.0, 6.0, "ticket windows"),
-            new FacilitySpec(FacilityKind.RentalShop, "Rental shop", 16.0, 12.0, 4.0, 6.0, "rental counter and racks"),
-            new FacilitySpec(FacilityKind.Restaurant, "Restaurant", 24.0, 16.0, 4.0, 8.0, "kitchen · dining room"),
-            new FacilitySpec(FacilityKind.ParkingLot, "Parking lot", 60.0, 40.0, 8.0, 6.0, "car spaces; guests walk out through the gate"),
+            new FacilitySpec(FacilityKind.Lodge, "Lodge", 32.0, 20.0, 6.0, 8.0, "ticket window · rental desk · kitchen · dining room", 150_000, 96),
+            new FacilitySpec(FacilityKind.TicketOffice, "Ticket office", 8.0, 6.0, 3.0, 6.0, "ticket windows", 15_000),
+            new FacilitySpec(FacilityKind.RentalShop, "Rental shop", 16.0, 12.0, 4.0, 6.0, "rental counter and racks", 35_000),
+            new FacilitySpec(FacilityKind.Restaurant, "Restaurant", 24.0, 16.0, 4.0, 8.0, "kitchen · dining room", 60_000, 64),
+            new FacilitySpec(FacilityKind.ParkingLot, "Parking lot", 60.0, 40.0, 8.0, 6.0, "car spaces; guests walk out through the gate", 20_000),
         };
 
         public static IReadOnlyList<FacilitySpec> All => Specs;

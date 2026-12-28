@@ -30,6 +30,11 @@ namespace ChairliftCo.Runtime.Construction
         public static readonly Color AccessColor = new Color(0.10f, 0.78f, 0.88f, 1f);
         public static readonly Color ErrorColor = new Color(0.95f, 0.22f, 0.18f, 1f);
 
+        /// <summary>Walking paths (Step 7.3): packed, slightly brown snow.</summary>
+        public static readonly Color PathColor = new Color(0.74f, 0.66f, 0.56f, 1f);
+
+        public const double PathStepMeters = 3.0;
+
         public static Color KindColor(FacilityKind kind) => kind switch
         {
             FacilityKind.Lodge => LodgeColor,
@@ -56,6 +61,8 @@ namespace ChairliftCo.Runtime.Construction
         readonly FootprintVisual _candidate;
         readonly LineRenderer _access;
         readonly List<FootprintVisual> _placed = new List<FootprintVisual>();
+        readonly List<LineRenderer> _paths = new List<LineRenderer>();
+        GameObject _pathRoot;
 
         public FacilityFootprintView(Transform parent, Material material)
         {
@@ -96,6 +103,19 @@ namespace ChairliftCo.Runtime.Construction
         }
 
         public LineRenderer PlacedOutline(int i) => _placed[i].Outline;
+
+        /// <summary>How many walking paths are drawn.</summary>
+        public int PathsShown
+        {
+            get
+            {
+                int n = 0;
+                foreach (var p in _paths) if (p.gameObject.activeSelf) n++;
+                return n;
+            }
+        }
+
+        public LineRenderer PathLine(int i) => _paths[i];
         public LineRenderer PlacedEntrance(int i) => _placed[i].Entrance;
 
         /// <summary>Draws the candidate footprint (null hides it), red when <paramref name="valid"/> is false, and its way to the base.</summary>
@@ -146,6 +166,40 @@ namespace ChairliftCo.Runtime.Construction
                 var frame = query.Field.Frame;
                 _placed[i].Root.name = sites[i].Name;
                 Draw(_placed[i], f, KindColor(f.Kind), frame, query, Width(camera, Ground(frame, query, f.Center)));
+            }
+        }
+
+        /// <summary>Draws the walking paths of the built facilities (Step 7.3), draped on the snow.</summary>
+        public void ShowPaths(IReadOnlyList<FacilityPath> paths, TerrainQuery query, Camera camera)
+        {
+            int count = paths != null && query != null && camera != null && _material != null ? paths.Count : 0;
+            if (_pathRoot == null && count > 0)
+            {
+                _pathRoot = new GameObject("Walking paths") { hideFlags = HideFlags.DontSave };
+                _pathRoot.transform.SetParent(Root.transform, false);
+            }
+
+            while (_paths.Count < count) _paths.Add(CreateLine(_pathRoot.transform, "Path " + _paths.Count));
+            for (int i = 0; i < _paths.Count; i++)
+            {
+                bool show = i < count;
+                var line = _paths[i];
+                if (line.gameObject.activeSelf != show) line.gameObject.SetActive(show);
+                if (!show) continue;
+                var p = paths[i];
+                var frame = query.Field.Frame;
+                _buffer.Clear();
+                var a = p.From;
+                var b = p.To;
+                int steps = Mathf.Clamp(Mathf.CeilToInt((float)(p.LengthMeters / PathStepMeters)), 1, 256);
+                for (int k = 0; k <= steps; k++)
+                    _buffer.Add(Ground(frame, query, new MapPoint(a.East + (b.East - a.East) * k / steps, a.North + (b.North - a.North) * k / steps)) + Vector3.up * (OutlineLiftMeters * 0.6f));
+                line.name = "Path to " + p.ToName;
+                line.loop = false;
+                line.positionCount = _buffer.Count;
+                line.SetPositions(_buffer.ToArray());
+                line.widthMultiplier = Mathf.Max(2.0f, Width(camera, Ground(frame, query, a)) * 1.5f);
+                Tint(line, PathColor);
             }
         }
 

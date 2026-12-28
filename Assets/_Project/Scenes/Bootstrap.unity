@@ -430,6 +430,7 @@ MonoBehaviour:
   picking: {fileID: 605959332}
   markerMaterial: {fileID: 2100000, guid: 8a949c8be4e1744bdbb40a099bc38d91, type: 2}
   clickSlopPixels: 6
+  funds: {fileID: 227673603}
 --- !u!1 &740222333
 GameObject:
   m_ObjectHideFlags: 0

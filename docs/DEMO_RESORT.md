@@ -76,7 +76,7 @@ lift bottom and can be reached from a lift top; every lift has a run from its to
 
 | # | Trail | Rating | Width | Length | Drop | From → to |
 |---|---|---|---|---|---|---|
-| 1 | Birch Run | ■ blue | 24 m | 651 m | 120 m | Lift 1 top → Lift 1 bottom |
+| 1 | Birch Run | ■ blue | 24 m | 650 m | 120 m | Lift 1 top → Lift 1 bottom (its last stretch ends east of the Base Lodge, Step 7.3) |
 | 2 | Pine Hollow | ■ blue | 20 m | 628 m | 119 m | Lift 1 top → Lift 1 bottom |
 | 3 | Ridgeline | ■ blue | 20 m | 2,155 m | 294 m | summit → Pine Hollow (long eastern route) |
 | 4 | Westward | ■ blue | 16 m | 2,043 m | 307 m | summit → Lift 3 bottom (western route) |
@@ -112,7 +112,8 @@ From the base: walk to Lift 4, ski Express Link to the Summit Express, and on al
 Ridge Quad. Back: Lodge Link to Lift 4, then walk.
 
 Totals: 14,326 m of trails; 8 blue, 10 green (7 runs, 3 connectors), 6 black, no double black. Construction
-worth $690,577 (sandbox money; the starter double alone is $48,879).
+worth $690,568 (sandbox money; the starter double alone is $48,879). The Base Lodge stands on its reserved place on the
+base pad from the start (Step 7.3); no trail or lift runs into it.
 
 ## Differences from the reference
 

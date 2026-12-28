@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 7.2 — Validate grounding and overlap (batch)
+- **Last verified step:** 7.3 — Create the base lodge (batch)
 - **Milestone:** M7 · Facilities — In progress (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 7.3 — Create the base lodge (awaiting the owner's go-ahead)
+- **Next assignment:** Step 7.4 — Serve meals (awaiting the owner's go-ahead)
 - **Owner change 2026-12-27:** grooming is the owner's choice per trail (corduroy only when groomed, guests react by skill, nightly charge by area), planned in Step 10.8 (`Chairlift_and_Co.md` §5)
 - **Owner change 2026-12-27:** restaurants are kept simple: build cost, fixed daily cost, seats by size, the day's food set by the owner (leftovers wasted); a full dining room sends guests to another restaurant; capacity only by building more; meal price fixed at $20 for now. The base lodge holds the ticket window, rental desk and a restaurant (`Chairlift_and_Co.md` §4; Steps 7.3, 7.4, 8.5)
 - **Priority:** gameplay loop first (M3–M8), art polish later (D29)
@@ -105,6 +105,57 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 7.3 · Create the base lodge — Verified (batch) · not yet looked at in the editor
+- The resort now starts with the **Base Lodge** on its reserved place on the base pad, entrance facing south onto the
+  pad, already paid for: 96 seats, a walking path to the base (23 m on the demo) and one to the Starter Double's bottom
+  station (39 m). Backspace cannot remove it ("Base Lodge came with the resort and stays"). Design: D76.
+- Placing a facility now **builds** it: it costs money (lodge $150,000, restaurant $60,000, rental shop $35,000, parking
+  lot $20,000, ticket office $15,000; provisional), clears the trees under it and along its paths, and Backspace
+  demolishes the latest one without a refund, giving the trees back. Without the money the preview is red and the panel
+  says "Restaurant needs $60,000, have $50,000".
+- **Walking paths** are drawn as packed-snow lines from each building's approach to the base (when within 100 m of the
+  pad) and to lift stations within 80 m. A building no path reaches gets a warning; it can still be built (a lift may
+  come later). Guests start using the paths with meals in 7.4.
+- **Seats**: the lodge has 96 and a restaurant 64, laid out in rows inside the room; each guest takes one seat and gives
+  it back, and a full room refuses the next guest (for 7.4, where a full room sends guests to another restaurant).
+- **Buildings stand in the way**: a trail drawn into the Base Lodge is refused ("can't build: it runs into Base
+  Lodge"), and so is a lift terminal on a building or a lift line passing over one.
+- Owner decision, carried out: Birch Run's last stretch in the demo moved about 12 m east so it reaches the starter
+  lift's station clear of the lodge (650 m instead of 651 m; demo construction $690,568 instead of $690,577).
+- Panel while building, for example:
+
+  ```
+  Facility  Restaurant needs $60,000, have $50,000
+  Kind      Restaurant 24 × 16 m · entrance 4 m · kitchen · dining room · facing SW (210°)
+  Build     $60,000 · 64 seats · have $50,000
+  Ground    368.7–371.7 m under it (3.0 m)
+  Paths     Lift 4 top station 49 m
+            ! the ground under it varies by 3.0 m; it will need grading
+  Built     Base Lodge (starter), Restaurant 1 · 160 seats · 3 paths
+  ```
+
+- Acceptance ("connect walking paths and seating"):
+  - `FacilityLodgeTests` (7, Core): the lodge is the largest building and costs and seats the most; the starter
+    lodge's place, facing and check, and that only player buildings are removed; paths to the base, to a lift's top
+    station and none (with the warning) for a far building; seats taken one a guest until full and given back without
+    loss, inside the room, front row by the entrance; dining rooms follow the plan and keep their guests; trails
+    blocked by a building but not by its approach; lift terminals and lines over a building refused.
+  - `FacilityPlacementToolTests` (14, default seed): the starter lodge with its path and seats from the start, and it
+    stays; building spends the cash and clears the trees, demolishing gives them back without a refund; an unaffordable
+    lodge is red and refused while a ticket office is not; the trail and lift tools refuse the starter lodge; the 7.1
+    and 7.2 tests now count the starter lodge and say "built".
+  - `DemoResortFixture` now has the facility tool, so the whole demo is built with the Base Lodge standing (all 24
+    trails and 5 lifts still build). `BootstrapSceneSetupTests`: the tool is linked to the resort's funds.
+- Batch render of the demo (temporary capture script, not committed): the Base Lodge with its two paths; a restaurant
+  beside the Lift 4 top station, first unaffordable with the demo's $50,000, then built with cash given for the picture
+  (17 trees cleared, a 49 m path to the station). The first build drew its path straight through the trees; paths now
+  clear a 3 m strip.
+- `tools/verify.sh setup all`: setup linked the facility tool to the funds in both scenes; after the path clearing, a
+  second run (both scenes already up to date): EditMode 702/702 (`20261228T000833Z-editmode`), PlayMode 6/6, macOS
+  build, 0 warnings.
+- Not done here: guests walking to the lodge and sitting (7.4); the lodge's model, terrace and packed snow come from the
+  building-models work in another session.
 
 ### 7.2 · Validate grounding and overlap — Verified (batch) · not yet looked at in the editor
 - Every facility preview is now checked; one that cannot go there is drawn red, the panel lists why, and a click is
