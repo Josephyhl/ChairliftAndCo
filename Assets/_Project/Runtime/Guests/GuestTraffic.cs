@@ -657,27 +657,41 @@ namespace ChairliftCo.Runtime.Guests
             if (!LiftsCarryGuests) return default;
             int lifts = 0;
             double riders = 0.0;
-            var runs = new HashSet<int>();
+            foreach (var lift in liftTool.Lifts.Lifts)
+            {
+                if (lift.Operation.State != LiftState.Open || OptionsFromTop(lift.Id).Count == 0) continue;
+                lifts++;
+                riders += lift.Capacity.IdealRidersPerHour;
+            }
+
+            int runs = 0;
             var levels = new HashSet<DifficultyLevel>();
+            foreach (int id in OpenTrails())
+            {
+                var trail = trailTool.Network.Find(id);
+                if (trail.IsConnector) continue;
+                runs++;
+                levels.Add(trail.Difficulty.Level);
+            }
+
+            return new ResortOffer(lifts, riders, runs, levels.Count);
+        }
+
+        /// <summary>The trails skiable from the top of an open lift, connectors included: those groomed for the day (Step 8.8).</summary>
+        public HashSet<int> OpenTrails()
+        {
+            var open = new HashSet<int>();
+            if (!LiftsCarryGuests || trailTool == null) return open;
             foreach (var lift in liftTool.Lifts.Lifts)
             {
                 if (lift.Operation.State != LiftState.Open) continue;
-                var options = OptionsFromTop(lift.Id);
-                if (options.Count == 0) continue;
-                lifts++;
-                riders += lift.Capacity.IdealRidersPerHour;
-                foreach (var option in options)
-                {
-                    foreach (int id in option.TrailIds)
-                    {
-                        var trail = trailTool != null ? trailTool.Network.Find(id) : null;
-                        if (trail == null || trail.IsConnector || !runs.Add(id)) continue;
-                        levels.Add(trail.Difficulty.Level);
-                    }
-                }
+                foreach (var option in OptionsFromTop(lift.Id))
+                foreach (int id in option.TrailIds)
+                    if (trailTool.Network.Find(id) != null)
+                        open.Add(id);
             }
 
-            return new ResortOffer(lifts, riders, runs.Count, levels.Count);
+            return open;
         }
 
         /// <summary>
@@ -1619,6 +1633,7 @@ namespace ChairliftCo.Runtime.Guests
                 foreach (var r in restaurants.All)
                 foreach (var path in facilityTool.PathsOf(r.Site))
                 {
+                    if (!r.Site.IsOpen) continue;
                     var place = (path.LiftId, path.Upper);
                     if (!_restaurantsAt.TryGetValue(place, out var list)) _restaurantsAt[place] = list = new List<RestaurantChoice>();
                     list.Add(new RestaurantChoice(r, path.LengthMeters));

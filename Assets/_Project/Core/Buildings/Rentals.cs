@@ -200,7 +200,7 @@ namespace ChairliftCo.Core.Buildings
                 foreach (var site in plan.Sites)
                 {
                     int sets = SetsOf(site.Spec);
-                    if (sets == 0) continue;
+                    if (sets == 0 || !site.IsOpen) continue;
                     RentalDesk desk = null;
                     foreach (var d in _desks)
                         if (ReferenceEquals(d.Site, site))

@@ -559,8 +559,8 @@ namespace ChairliftCo.Runtime.Inspection
                 string.Format(c, "Trail     {0} {1} — {2} · {3} · traffic — skiers/h", trail.Difficulty.Symbol, trail.Name, trail.Difficulty.Name,
                     trail.IsOpen ? "open" : service != null ? "closed until skiers arrive · " + service : "closed (no lift serves it yet)"),
                 TrailDrawingTool.DescribeProfile(trail.Profile),
-                string.Format(c, "Width     {0:0} m · built for {1} · upkeep {2}/day · {3} tree{4} cleared", trail.WidthMeters,
-                    Funds.Format(trail.Quote.Total), Funds.Format(trail.Quote.DailyMaintenance), trail.TreesCleared, trail.TreesCleared == 1 ? "" : "s"),
+                string.Format(c, "Width     {0:0} m · built for {1} · upkeep {2} + grooming {5}/day · {3} tree{4} cleared", trail.WidthMeters,
+                    Funds.Format(trail.Quote.Total), Funds.Format(trail.Quote.DailyMaintenance), trail.TreesCleared, trail.TreesCleared == 1 ? "" : "s", Funds.Format(trail.Quote.NightlyGrooming)),
                 "Ends      " + TrailDrawingTool.DescribeEnd(trail.Start, true, network) + " · " + TrailDrawingTool.DescribeEnd(trail.End, false, network),
             };
             return lines;

@@ -126,6 +126,17 @@ namespace ChairliftCo.Core.Economy
         /// <summary>Trail construction and upkeep.</summary>
         public TrailCostSettings Trails { get; set; } = new TrailCostSettings();
 
+        /// <summary>The resort's own fixed costs each day (Step 8.8): administration, insurance, the access road.</summary>
+        public long OverheadDollars { get; set; } = 2_500;
+
+        /// <summary>Operating days over which a lift, a trail or a facility built by the player loses its price (Step 8.8); a season has 60.</summary>
+        public int LiftLifeDays { get; set; } = 600;
+
+        public int TrailLifeDays { get; set; } = 900;
+        public int FacilityLifeDays { get; set; } = 900;
+
+        public int LifeDaysOf(LedgerSourceKind kind) => kind == LedgerSourceKind.Lift ? LiftLifeDays : kind == LedgerSourceKind.Trail ? TrailLifeDays : FacilityLifeDays;
+
         /// <summary>One employee's day (Step 8.7). Staff come with each facility's size and are paid through its daily cost: nobody is hired and there is no payroll.</summary>
         public long WageDollars { get; set; } = 120;
 
@@ -177,6 +188,8 @@ namespace ChairliftCo.Core.Economy
             Lifts.Validate();
             Trails.Validate();
             if (Facilities == null || Facilities.Length != FacilityCatalog.Count) throw new ArgumentException("A cost is needed for each of the " + FacilityCatalog.Count + " facility kinds.");
+            if (OverheadDollars < 0) throw new ArgumentException("Overhead must not be negative.");
+            if (LiftLifeDays < 1 || TrailLifeDays < 1 || FacilityLifeDays < 1) throw new ArgumentException("A useful life is at least one day.");
             if (WageDollars < 0) throw new ArgumentException("Wages must not be negative.");
             for (int i = 0; i < Facilities.Length; i++)
             {

@@ -70,7 +70,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(7_200, q.Grading);
             Assert.AreEqual(2_560, q.Clearing);
             Assert.AreEqual(10_760, q.Total);
-            Assert.AreEqual(240, q.DailyMaintenance);
+            Assert.AreEqual((96L, 144L), (q.DailyMaintenance, q.NightlyGrooming));
 
             var settings = new TrailCostSettings { BaseDollars = 0, GradingPerSquareMeter = 1, ClearingPerTree = 0, MaintenancePerSquareMeterPerDay = 0 };
             Assert.AreEqual(1_000, TrailCost.Quote(100, 10, 5, settings).Total);

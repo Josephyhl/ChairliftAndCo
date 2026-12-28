@@ -1,28 +1,74 @@
+using System;
+using System.Collections.Generic;
 using System.Globalization;
 using ChairliftCo.Core.Buildings;
+using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Trails;
 
 namespace ChairliftCo.Core.Economy
 {
     /// <summary>
-    /// What running the resort costs each day, charged automatically (Step 8.7): the player builds, enlarges and prices; wages
-    /// and routine costs follow. Every charge has its own key, so asking twice for the same day charges once.
+    /// What running the resort costs each day, charged automatically (Steps 8.7 and 8.8): the player builds, enlarges, prices,
+    /// opens and closes; wages and routine costs follow. Fixed costs are owed at opening, whatever happens that day; what
+    /// depends on use is owed at closing. Every charge has its own key, so asking twice for the same day charges once, and asking
+    /// again at closing charges only what was built or enlarged meanwhile.
     /// </summary>
     public static class OperatingExpenses
     {
+        static string Id(int id) => id.ToString(CultureInfo.InvariantCulture);
+
         /// <summary>
-        /// Charges each facility its day (Step 8.7): wages, energy and upkeep in one amount by its kind and size. Called at opening
-        /// and again at closing, when only what was built or enlarged meanwhile is still owed: its day, or the difference.
+        /// Charges each facility its day (Step 8.7): wages, energy and upkeep in one amount by its kind and size; a closed one its
+        /// fixed part only (Step 8.8). At closing a building enlarged meanwhile owes the difference.
         /// </summary>
         public static void ChargeFacilities(FacilityPlan plan, Funds funds, FacilityOperationsSettings ops, RestaurantSettings food, double seconds)
         {
             foreach (var site in plan.Sites)
             {
-                string key = "operations:" + site.Id.ToString(CultureInfo.InvariantCulture) + ":";
-                long owed = Money.Cents(FacilityUpgrades.DayCost(site, funds.Settings, ops, food).Open);
-                for (int level = 1; level <= site.Level; level++) owed -= funds.Ledger.Find(funds.Ledger.Today(key + level.ToString(CultureInfo.InvariantCulture)))?.Cents ?? 0;
+                string key = "operations:" + Id(site.Id) + ":";
+                var day = FacilityUpgrades.DayCost(site, funds.Settings, ops, food);
+                long owed = Money.Cents(site.IsOpen ? day.Open : day.Closed);
+                for (int level = 1; level <= site.Level; level++) owed -= funds.Ledger.Find(funds.Ledger.Today(key + Id(level)))?.Cents ?? 0;
                 if (owed <= 0) continue;
-                funds.Charge(LedgerCategory.FacilityOperations, Money.Dollars(owed), LedgerSource.Of(site), site.Name + ": the day's wages, energy and upkeep",
-                    funds.Ledger.Today(key + site.Level.ToString(CultureInfo.InvariantCulture)), seconds);
+                funds.Charge(LedgerCategory.FacilityOperations, Money.Dollars(owed), LedgerSource.Of(site),
+                    site.Name + (site.IsOpen ? ": the day's wages, energy and upkeep" : ": closed, upkeep only"), funds.Ledger.Today(key + Id(site.Level)), seconds);
+            }
+        }
+
+        /// <summary>The upkeep of every lift and trail, running or not, and the resort's own fixed costs (Step 8.8).</summary>
+        public static void ChargeUpkeep(IEnumerable<BuiltLift> lifts, IEnumerable<BuiltTrail> trails, Funds funds, double seconds)
+        {
+            var ledger = funds.Ledger;
+            foreach (var lift in lifts)
+                if (ledger.Find(ledger.Today("lift upkeep:" + Id(lift.Id))) == null)
+                    funds.Charge(LedgerCategory.LiftMaintenance, lift.Quote.DailyUpkeep, LedgerSource.Lift(lift.Id, lift.Name), lift.Name + ": inspection and service", ledger.Today("lift upkeep:" + Id(lift.Id)), seconds);
+            foreach (var trail in trails)
+                if (ledger.Find(ledger.Today("trail upkeep:" + Id(trail.Id))) == null)
+                    funds.Charge(LedgerCategory.TrailMaintenance, trail.Quote.DailyMaintenance, LedgerSource.Trail(trail.Id, trail.Name), trail.Name + ": fences, signs and patrol", ledger.Today("trail upkeep:" + Id(trail.Id)), seconds);
+            if (ledger.Find(ledger.Today("overhead")) == null)
+                funds.Charge(LedgerCategory.Overhead, funds.Settings.OverheadDollars, LedgerSource.Resort, "Administration, insurance and access road", ledger.Today("overhead"), seconds);
+        }
+
+        /// <summary>
+        /// Last night's grooming of the trails that open this morning (Step 8.8), by area. Every open trail is groomed until the owner
+        /// chooses trail by trail (Step 10.8); a trail no open lift reaches is left alone and costs nothing.
+        /// </summary>
+        public static void ChargeGrooming(IEnumerable<BuiltTrail> trails, ICollection<int> open, Funds funds, double seconds)
+        {
+            foreach (var trail in trails)
+                if (open.Contains(trail.Id))
+                    funds.Charge(LedgerCategory.Grooming, trail.Quote.NightlyGrooming, LedgerSource.Trail(trail.Id, trail.Name), trail.Name + ": groomed overnight", funds.Ledger.Today("grooming:" + Id(trail.Id)), seconds);
+        }
+
+        /// <summary>Electricity and crew of every lift for the time its rope ran today (Step 8.8); at closing. A lift left closed costs nothing here.</summary>
+        public static void ChargeLiftRunning(IEnumerable<BuiltLift> lifts, Funds funds, double seconds)
+        {
+            foreach (var lift in lifts)
+            {
+                double hours = lift.Operation.RunningSeconds / 3600.0;
+                if (!(hours > 0.0)) continue;
+                funds.Charge(LedgerCategory.LiftEnergy, (long)Math.Round(hours * lift.Quote.HourlyRunning, MidpointRounding.AwayFromZero), LedgerSource.Lift(lift.Id, lift.Name),
+                    string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.0} h of electricity and crew", lift.Name, hours), funds.Ledger.Today("lift running:" + Id(lift.Id)), seconds);
             }
         }
     }

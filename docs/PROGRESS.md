@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Last verified step:** 8.7 — Facility upgrades and automatic costs (batch)
+- **Last verified step:** 8.8 — Resort operating expenses (batch)
 - **Milestone:** M7 · Facilities — Verified 2026-12-28 (batch), gate met, committed on the owner's word after the balancing pass (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Now:** M8 · Business simulation, all steps on the owner's brief of 2026-12-28 (each step committed and pushed; stop after the M8 gate)
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -127,6 +127,18 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 8.8 · Resort operating expenses — Verified (batch)
+
+- Lifts, trails and the resort itself now cost money every day without the player doing anything: **fixed** (buildings, lift and
+  trail maintenance, $2,500 overhead) at opening, **by use** (lift energy and crew by the hour, grooming of open trails) as used.
+- **Depreciation** of what the player built: lifts over 600 days, trails and buildings over 900, exact to the cent, no cash; a
+  demolished building is written off at once. Inherited assets lose nothing.
+- The player can **close a building** from the next opening on: it serves nobody and costs only its upkeep. The only ticket window
+  and the only parking lot stay open.
+- The starter resort's day costs about $7,400 with 103 guests ($4,900 of it fixed).
+- Tests: `OperatingExpenseTests` (4), every category checked in the two-day run and on a day with the lift closed. Full EditMode:
+  795 passed, 0 failed.
 
 ### 8.7 · Facility upgrades and automatic costs — Verified (batch)
 

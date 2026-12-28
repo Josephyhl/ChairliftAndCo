@@ -122,6 +122,7 @@ namespace ChairliftCo.Runtime.Inspection
             Restaurants();
             foreach (string line in ServiceLines()) GUILayout.Label(line, _style);
             Facilities();
+            foreach (string line in UpkeepLines()) GUILayout.Label(line, _style);
             GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
@@ -157,6 +158,9 @@ namespace ChairliftCo.Runtime.Inspection
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(FacilityLine(site), _style);
                 GUILayout.FlexibleSpace();
+                if (!site.OpensNext || tool.Plan.ClosingBlocker(site) == null)
+                    if (GUILayout.Button(site.OpensNext ? "Close" : "Open", GUILayout.Width(60)))
+                        tool.SetOpen(site, !site.OpensNext);
                 var quote = tool.UpgradeOf(site);
                 if (quote != null)
                 {
@@ -170,14 +174,42 @@ namespace ChairliftCo.Runtime.Inspection
             }
         }
 
+        /// <summary>What lifts, trails and the resort itself cost a day besides the buildings (Step 8.8).</summary>
+        public List<string> UpkeepLines()
+        {
+            var lines = new List<string>();
+            var traffic = business.Traffic;
+            if (traffic.LiftTool != null)
+                foreach (var lift in traffic.LiftTool.Lifts.Lifts)
+                    lines.Add(string.Format(CultureInfo.InvariantCulture, "{0}: {1} a day, and {2:$0} for each hour it runs", lift.Name, Funds.Format(lift.Quote.DailyUpkeep), lift.Quote.HourlyRunning));
+            if (traffic.TrailTool != null)
+            {
+                long upkeep = 0, grooming = 0;
+                var open = traffic.OpenTrails();
+                foreach (var trail in traffic.TrailTool.Network.Trails)
+                {
+                    upkeep += trail.Quote.DailyMaintenance;
+                    if (open.Contains(trail.Id)) grooming += trail.Quote.NightlyGrooming;
+                }
+
+                lines.Add("Trails: upkeep " + Funds.Format(upkeep) + " a day, grooming " + Funds.Format(grooming) + " a night for those open");
+            }
+
+            lines.Add("Resort: " + Funds.Format(business.Economy.OverheadDollars) + " a day for administration, insurance and the access road");
+            if (business.Assets.BookCents > 0) lines.Add("What you built is worth " + Money.Format(business.Assets.BookCents) + " and loses a part each day");
+            return lines;
+        }
+
         /// <summary>"Base Lodge, small: $1,700 a day, 10 staff · 1 ticket window · …".</summary>
         public string FacilityLine(FacilitySite site)
         {
             var tool = business.Traffic.FacilityTool;
             var ops = tool.TicketWindows.Operations;
             var food = tool.Restaurants.Settings;
+            var day = tool.DayCostOf(site);
+            if (!site.OpensNext) return site.Name + ", closed from the next opening: " + Funds.Format(day.Closed) + " a day instead of " + Funds.Format(day.Open);
             return string.Format(CultureInfo.InvariantCulture, "{0}, {1}: {2} a day, {3} staff · {4}", site.Name, tool.Funds.Settings.Of(site.Kind).At(site.Level).Name.ToLowerInvariant(),
-                Funds.Format(tool.DayCostOf(site).Open), FacilityStaffing.Of(site, ops, food).Total, FacilityLevels.Of(site, ops, food).Describe(site.Kind));
+                Funds.Format(day.Open), FacilityStaffing.Of(site, ops, food).Total, FacilityLevels.Of(site, ops, food).Describe(site.Kind));
         }
 
         /// <summary>Each rental desk and parking lot: how much of it was used, and what the day (or the last one) brought.</summary>

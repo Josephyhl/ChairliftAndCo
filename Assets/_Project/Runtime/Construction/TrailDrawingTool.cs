@@ -781,7 +781,7 @@ namespace ChairliftCo.Runtime.Construction
         }
 
         /// <summary>
-        /// Cost readout of the draft for the panel: "Cost      $10,760 (base $1,000 · grading $7,200 · 64 trees $2,560) · upkeep $240/day · cash $50,000";
+        /// Cost readout of the draft for the panel: "Cost      $10,760 (base $1,000 · grading $7,200 · 64 trees $2,560) · upkeep $96 + grooming $144/day · cash $50,000";
         /// empty without a two-point draft.
         /// </summary>
         public string QuoteLine()
@@ -791,10 +791,10 @@ namespace ChairliftCo.Runtime.Construction
             if (!quote.HasValue) return "";
             var q = quote.Value;
             var funds = Funds;
-            return string.Format(CultureInfo.InvariantCulture, "Cost      {0} (base {1} · grading {2} · {3} tree{4} {5}) · upkeep {6}/day · cash {7}{8}",
+            return string.Format(CultureInfo.InvariantCulture, "Cost      {0} (base {1} · grading {2} · {3} tree{4} {5}) · upkeep {6} + grooming {9}/day · cash {7}{8}",
                 Funds.Format(q.Total), Funds.Format(q.BaseCost), Funds.Format(q.Grading), q.Trees, q.Trees == 1 ? "" : "s", Funds.Format(q.Clearing),
                 Funds.Format(q.DailyMaintenance), funds.Unlimited ? "unlimited (sandbox)" : Funds.Format(funds.Balance),
-                !funds.CanAfford(q.Total) ? "  · not enough cash" : "");
+                !funds.CanAfford(q.Total) ? "  · not enough cash" : "", Funds.Format(q.NightlyGrooming));
         }
 
         /// <summary>"Build     Enter to build" or "Build     not yet: …" for the panel; empty without a two-point draft.</summary>

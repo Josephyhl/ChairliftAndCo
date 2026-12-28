@@ -137,6 +137,18 @@ namespace ChairliftCo.Tests.EditMode
             // Step 8.7: each building's day charged once, at its size.
             Assert.AreEqual(Money.Cents(_resort.Facilities.Plan.Sites.Sum(s => _resort.Facilities.DayCostOf(s).Open)), Posted(LedgerCategory.FacilityOperations));
             Assert.AreEqual(_resort.Facilities.Plan.Count, ledger.Entries.Count(e => e.Day == day.Day && e.Category == LedgerCategory.FacilityOperations));
+
+            // Step 8.8: fixed costs whatever happened, running costs by use, wear only of what the player paid for.
+            var lifts = _resort.Lifts.Lifts.Lifts;
+            var trails = _resort.Trails.Network.Trails;
+            Assert.AreEqual(Money.Cents(lifts.Sum(l => l.Quote.DailyUpkeep)), Posted(LedgerCategory.LiftMaintenance));
+            Assert.AreEqual(Money.Cents(lifts.Sum(l => (long)System.Math.Round(l.Operation.RunningSeconds / 3600.0 * l.Quote.HourlyRunning))), Posted(LedgerCategory.LiftEnergy));
+            Assert.AreEqual(Money.Cents(trails.Sum(t => t.Quote.DailyMaintenance)), Posted(LedgerCategory.TrailMaintenance));
+            Assert.AreEqual(Money.Cents(trails.Sum(t => t.Quote.NightlyGrooming)), Posted(LedgerCategory.Grooming), "all three trails were open");
+            Assert.AreEqual(Money.Cents(_resort.Funds.Settings.OverheadDollars), Posted(LedgerCategory.Overhead));
+            Assert.AreEqual(day.Day == 1 ? 0 : 30_000_00 / 900, Posted(LedgerCategory.Depreciation), "the larger lodge wears; what was inherited does not");
+            foreach (var category in System.Enum.GetValues(typeof(LedgerCategory)).Cast<LedgerCategory>().Where(c => LedgerCategories.Section(c) == LedgerSection.OperatingExpense))
+                TestContext.WriteLine("  " + LedgerCategories.Name(category) + " " + Money.Format(Posted(category)));
             Assert.That(traffic.LiftSeconds, Is.InRange(traffic.Day.CloseSeconds, traffic.Day.NightSeconds));
             Assert.IsTrue(ledger.Entries.Where(e => e.Day == day.Day).All(e => e.Seconds >= 0.0 && e.Seconds <= traffic.LiftSeconds + 0.1));
             foreach (var lift in _resort.Lifts.Lifts.Lifts)
@@ -187,6 +199,11 @@ namespace ChairliftCo.Tests.EditMode
             lift.Operation.Close();
             Assert.AreEqual(LiftState.Closed, lift.Operation.State);
             Assert.AreEqual(0, business.RunDay().Visitors.Visitors);
+            // Step 8.8: with the lift closed all day nothing runs and nothing is groomed, but the upkeep is owed all the same.
+            long Posted(LedgerCategory category) => _resort.Funds.Ledger.Entries.Where(e => e.Day == business.LastDay.Day && e.Category == category).Sum(e => e.Cents);
+            Assert.AreEqual((0L, 0L), (Posted(LedgerCategory.LiftEnergy), Posted(LedgerCategory.Grooming)));
+            Assert.AreEqual(Money.Cents(lift.Quote.DailyUpkeep), Posted(LedgerCategory.LiftMaintenance));
+            Assert.Greater(Posted(LedgerCategory.TrailMaintenance), 0);
             lift.Operation.Open();
             Assert.Greater(business.Forecast().Expected, 20.0);
             Assert.IsNull(_resort.Funds.Ledger.Check());

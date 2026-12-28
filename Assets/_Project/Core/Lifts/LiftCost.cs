@@ -44,12 +44,18 @@ namespace ChairliftCo.Core.Lifts
         public double UpkeepPerChairPerDay { get; set; } = 1.0;
         public double UpkeepPerCabinPerDay { get; set; } = 2.0;
 
+        /// <summary>Each hour the rope runs (Step 8.8): the crew, the drive turning, and electricity by the seats on the rope.</summary>
+        public double CrewPerHour { get; set; } = 60.0;
+        public double DrivePerHour { get; set; } = 10.0;
+        public double PowerPerSeatPerHour { get; set; } = 0.25;
+
         public void Validate()
         {
             foreach (double v in new[]
             {
                 LowerTerminalDollars, UpperTerminalDollars, DetachableTerminalFactor, CabinTerminalFactor, TowerDollars, TowerPerMeterDollars, CabinTowerFactor,
                 RopePerMeterDollars, ChairPerSeatDollars, DetachableChairFactor, CabinPerSeatDollars, ClearingPerTree, UpkeepPerRopeMeterPerDay, UpkeepPerChairPerDay, UpkeepPerCabinPerDay,
+                CrewPerHour, DrivePerHour, PowerPerSeatPerHour,
             })
                 if (!(v >= 0.0) || double.IsInfinity(v)) throw new ArgumentException("Lift costs must be finite and not negative.");
             if (!(ClearingWidthMeters > 0.0) || double.IsInfinity(ClearingWidthMeters)) throw new ArgumentException("The lift line needs a width.");
@@ -60,8 +66,9 @@ namespace ChairliftCo.Core.Lifts
     public readonly struct LiftQuote
     {
         public LiftQuote(long terminals, long towers, long rope, long chairs, long clearing, long dailyUpkeep,
-            int towerCount, double ropeMeters, int chairCount, int trees)
+            int towerCount, double ropeMeters, int chairCount, int trees, double hourlyRunning = 0.0)
         {
+            HourlyRunning = hourlyRunning;
             Terminals = terminals;
             Towers = towers;
             Rope = rope;
@@ -80,7 +87,12 @@ namespace ChairliftCo.Core.Lifts
         public long Chairs { get; }
         public long Clearing { get; }
         public long Total => Terminals + Towers + Rope + Chairs + Clearing;
+        /// <summary>Inspection and service each day, running or not.</summary>
         public long DailyUpkeep { get; }
+
+        /// <summary>Crew and electricity for each hour the rope runs (Step 8.8).</summary>
+        public double HourlyRunning { get; }
+
         public int TowerCount { get; }
         public double RopeMeters { get; }
         public int ChairCount { get; }
@@ -108,8 +120,9 @@ namespace ChairliftCo.Core.Lifts
             double perSeat = cabins ? settings.CabinPerSeatDollars : settings.ChairPerSeatDollars * (detachable ? settings.DetachableChairFactor : 1.0);
             double chairCost = chairs.Count * chairs.Preset.Seats * perSeat;
             double upkeep = ropeMeters * settings.UpkeepPerRopeMeterPerDay + chairs.Count * (cabins ? settings.UpkeepPerCabinPerDay : settings.UpkeepPerChairPerDay);
+            double running = settings.CrewPerHour + settings.DrivePerHour + settings.PowerPerSeatPerHour * chairs.Count * chairs.Preset.Seats;
             return new LiftQuote(Dollars(terminals), Dollars(towers), Dollars(ropeMeters * settings.RopePerMeterDollars), Dollars(chairCost),
-                Dollars(trees * settings.ClearingPerTree), Dollars(upkeep), report.Towers.Towers.Count, ropeMeters, chairs.Count, trees);
+                Dollars(trees * settings.ClearingPerTree), Dollars(upkeep), report.Towers.Towers.Count, ropeMeters, chairs.Count, trees, running);
         }
 
         static long Dollars(double value) => (long)Math.Round(Math.Max(0.0, value), MidpointRounding.AwayFromZero);

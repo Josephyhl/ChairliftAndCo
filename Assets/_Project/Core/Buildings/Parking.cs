@@ -151,7 +151,7 @@ namespace ChairliftCo.Core.Buildings
                 foreach (var site in plan.Sites)
                 {
                     int spaces = SpacesOf(site.Spec);
-                    if (spaces == 0) continue;
+                    if (spaces == 0 || !site.IsOpen) continue;
                     ParkingLotSpaces lot = null;
                     foreach (var l in _lots)
                         if (ReferenceEquals(l.Site, site))

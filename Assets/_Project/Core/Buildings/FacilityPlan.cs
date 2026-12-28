@@ -35,6 +35,12 @@ namespace ChairliftCo.Core.Buildings
         /// <summary>Capacity its upgrades added to what its kind starts with.</summary>
         public FacilityCapacity Added { get; private set; }
 
+        /// <summary>Whether it operates today (Step 8.8): what the owner had chosen when the day opened.</summary>
+        public bool IsOpen { get; internal set; } = true;
+
+        /// <summary>The owner's choice, in force from the next opening: a closed building serves nobody and costs only its upkeep.</summary>
+        public bool OpensNext { get; internal set; } = true;
+
         internal void Enlarge(FacilityCapacity adds)
         {
             Level++;
@@ -63,7 +69,7 @@ namespace ChairliftCo.Core.Buildings
         public IReadOnlyList<FacilitySite> Sites => _sites;
         public int Count => _sites.Count;
 
-        /// <summary>Changes whenever a footprint is placed or removed, or a facility enlarged.</summary>
+        /// <summary>Changes whenever a footprint is placed or removed, or a facility enlarged, opened or closed.</summary>
         public int Version { get; private set; }
 
         /// <summary>The id the next facility placed will get.</summary>
@@ -127,6 +133,45 @@ namespace ChairliftCo.Core.Buildings
                 if (_sites[i].Footprint.Contains(point))
                     return _sites[i];
             return null;
+        }
+
+        /// <summary>
+        /// Why the owner cannot close a facility (Step 8.8), or null: without a ticket window or a parking lot nobody could come in
+        /// at all, so the last of each stays open.
+        /// </summary>
+        public string ClosingBlocker(FacilitySite site)
+        {
+            if (site == null || !ReferenceEquals(Find(site.Id), site)) return "it is not in the resort";
+            bool tickets = TicketWindows.SellsTickets(site.Spec), parking = site.Kind == FacilityKind.ParkingLot;
+            foreach (var s in _sites)
+            {
+                if (ReferenceEquals(s, site) || !s.OpensNext) continue;
+                tickets &= !TicketWindows.SellsTickets(s.Spec);
+                parking &= s.Kind != FacilityKind.ParkingLot;
+            }
+
+            return tickets ? "it is the only place that sells tickets" : parking ? "it is the only parking lot" : null;
+        }
+
+        /// <summary>The owner opens or closes a facility from the next opening on; false when that is not possible.</summary>
+        public bool SetOpen(FacilitySite site, bool open)
+        {
+            if (site == null || !ReferenceEquals(Find(site.Id), site) || !open && ClosingBlocker(site) != null) return false;
+            site.OpensNext = open;
+            return true;
+        }
+
+        /// <summary>A day opens: what the owner chose for each facility comes into force.</summary>
+        public void OpenDay()
+        {
+            bool changed = false;
+            foreach (var s in _sites)
+            {
+                changed |= s.IsOpen != s.OpensNext;
+                s.IsOpen = s.OpensNext;
+            }
+
+            if (changed) Version++;
         }
 
         /// <summary>Raises a facility by one size (Step 8.7): it stands where it stood, with <paramref name="adds"/> more capacity. Returns it.</summary>

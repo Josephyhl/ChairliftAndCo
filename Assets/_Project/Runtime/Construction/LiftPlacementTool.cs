@@ -779,7 +779,7 @@ namespace ChairliftCo.Runtime.Construction
         }
 
         /// <summary>
-        /// "Cost      $65,780 (terminals $13,000 · 6 towers $9,612 · rope 1,310 m $7,860 · 88 chairs $35,200 · 12 trees $480) · upkeep $154/day · cash $50,000";
+        /// "Cost      $65,780 (terminals $13,000 · 6 towers $9,612 · rope 1,310 m $7,860 · 88 chairs $35,200 · 12 trees $480) · upkeep $154/day, $89 an hour running · cash $50,000";
         /// empty without a quote.
         /// </summary>
         public string QuoteLine()
@@ -789,10 +789,10 @@ namespace ChairliftCo.Runtime.Construction
             if (!quote.HasValue) return "";
             var q = quote.Value;
             var funds = Funds;
-            return string.Format(CultureInfo.InvariantCulture, "Cost      {0} (terminals {1} · {2} tower{3} {4} · rope {5:#,0} m {6} · {7} {15}s {8} · {9} tree{10} {11}) · upkeep {12}/day · cash {13}{14}",
+            return string.Format(CultureInfo.InvariantCulture, "Cost      {0} (terminals {1} · {2} tower{3} {4} · rope {5:#,0} m {6} · {7} {15}s {8} · {9} tree{10} {11}) · upkeep {12}/day, {16} an hour running · cash {13}{14}",
                 Funds.Format(q.Total), Funds.Format(q.Terminals), q.TowerCount, q.TowerCount == 1 ? "" : "s", Funds.Format(q.Towers), q.RopeMeters, Funds.Format(q.Rope),
                 q.ChairCount, Funds.Format(q.Chairs), q.Trees, q.Trees == 1 ? "" : "s", Funds.Format(q.Clearing), Funds.Format(q.DailyUpkeep),
-                funds.Unlimited ? "unlimited (sandbox)" : Funds.Format(funds.Balance), !funds.CanAfford(q.Total) ? "  · not enough cash" : "", _preset.CarrierName);
+                funds.Unlimited ? "unlimited (sandbox)" : Funds.Format(funds.Balance), !funds.CanAfford(q.Total) ? "  · not enough cash" : "", _preset.CarrierName, Funds.Format((long)System.Math.Round(q.HourlyRunning)));
         }
 
         /// <summary>"Build     ready — Enter builds Lift 1" or "Build     not yet: …" (the first blocking reason); empty while the tool is off.</summary>

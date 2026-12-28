@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Guests;
 using UnityEngine;
@@ -42,6 +44,7 @@ namespace ChairliftCo.Runtime.Simulation
         Reputation _reputation;
         SeasonPasses _passes;
         bool _held;
+        readonly AssetRegister _assets = new AssetRegister();
 
         public SimulationClockDriver Clock { get => clock; set => clock = value; }
         public ResortGuests Guests { get => guests; set => guests = value; }
@@ -69,6 +72,9 @@ namespace ChairliftCo.Runtime.Simulation
 
         /// <summary>Season passes: who holds one, what they cost and what they have earned (Step 8.4).</summary>
         public SeasonPasses Passes => _passes ??= new SeasonPasses(Economy.Passes, guests.Seed);
+
+        /// <summary>What the player built and what it is still worth (Step 8.8).</summary>
+        public AssetRegister Assets => _assets;
 
         /// <summary>What the calendar and the weather do to demand: neutral until M9.</summary>
         public DemandModifiers Modifiers { get; set; } = DemandModifiers.Neutral;
@@ -124,6 +130,7 @@ namespace ChairliftCo.Runtime.Simulation
             if (Phase == DayPhase.Open || traffic == null || guests == null || Funds == null) return false;
             _held = true;
             var economy = Economy;
+            traffic.FacilityTool.Plan.OpenDay(); // buildings the owner opened or closed
             Posted = Prices.Copy();
             guests.Settings.Needs.Prices = Posted;
             guests.Settings.Needs.ReferencePrices = economy.ReferencePrices;
@@ -134,6 +141,7 @@ namespace ChairliftCo.Runtime.Simulation
             guests.StartDay(day, new VisitorDay(visitors, passholders, Posted.TicketDollars, Posted.RentalDollars, economy.ReferencePrices.TicketDollars, economy.LunchMoneyDollars, TodaysForecast.RenterFactor));
             traffic.StartDay();
             ChargeTheDay(0.0);
+            OperatingExpenses.ChargeGrooming(Trails, traffic.OpenTrails(), Funds, 0.0);
             Phase = DayPhase.Open;
             if (clock != null)
             {
@@ -154,6 +162,8 @@ namespace ChairliftCo.Runtime.Simulation
             if (Phase != DayPhase.Open || !traffic.DayOver) return false;
             var visitors = traffic.Visitors();
             ChargeTheDay(traffic.ServiceSeconds);
+            OperatingExpenses.ChargeLiftRunning(Lifts, Funds, traffic.ServiceSeconds);
+            _assets.CloseDay(Funds.Ledger, Economy, Stands, traffic.ServiceSeconds);
             Passes.CloseDay(Day, Funds.Ledger);
             Reputation.EndDay(visitors.Opinions);
             _days.Add(new BusinessDay(Day, Posted, TodaysForecast, visitors, Reputation.Score, Passes.SoldToday, Passes.Holders));
@@ -166,11 +176,27 @@ namespace ChairliftCo.Runtime.Simulation
             return true;
         }
 
-        /// <summary>The day's running costs (Step 8.7): all of them at opening, and at closing what was built or enlarged meanwhile.</summary>
+        IReadOnlyList<BuiltLift> Lifts => traffic.LiftTool != null ? traffic.LiftTool.Lifts.Lifts : Array.Empty<BuiltLift>();
+        IReadOnlyList<BuiltTrail> Trails => traffic.TrailTool != null ? traffic.TrailTool.Network.Trails : Array.Empty<BuiltTrail>();
+
+        /// <summary>Whether what was paid for is still there.</summary>
+        bool Stands(LedgerSource source) => source.Kind switch
+        {
+            LedgerSourceKind.Facility => traffic.FacilityTool.Plan.Find(source.Id) != null,
+            LedgerSourceKind.Lift => traffic.LiftTool != null && traffic.LiftTool.Lifts.Find(source.Id) != null,
+            LedgerSourceKind.Trail => traffic.TrailTool != null && traffic.TrailTool.Network.Find(source.Id) != null,
+            _ => true,
+        };
+
+        /// <summary>
+        /// The day's fixed costs (Steps 8.7, 8.8): facilities, lift and trail upkeep and overhead. All of them at opening, and at
+        /// closing those of what was built or enlarged meanwhile.
+        /// </summary>
         void ChargeTheDay(double seconds)
         {
             var tool = traffic.FacilityTool;
             OperatingExpenses.ChargeFacilities(tool.Plan, Funds, tool.TicketWindows.Operations, tool.Restaurants.Settings, seconds);
+            OperatingExpenses.ChargeUpkeep(Lifts, Trails, Funds, seconds);
         }
 
         /// <summary>Runs one whole day at once without the clock (tests and simulations); returns it.</summary>

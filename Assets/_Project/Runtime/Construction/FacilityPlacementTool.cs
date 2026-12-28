@@ -182,6 +182,23 @@ namespace ChairliftCo.Runtime.Construction
             return restaurant.MealsPerDay;
         }
 
+        /// <summary>
+        /// The owner opens or closes a building from the next opening on (Step 8.8): closed it serves nobody and costs only its
+        /// upkeep. The last ticket window and the last parking lot stay open. False, with <see cref="LastMessage"/> saying why.
+        /// </summary>
+        public bool SetOpen(FacilitySite site, bool open)
+        {
+            if (site == null) return false;
+            if (!Plan.SetOpen(site, open))
+            {
+                LastMessage = site.Name + " can't close: " + Plan.ClosingBlocker(site);
+                return false;
+            }
+
+            LastMessage = site.Name + (open ? " opens" : " stays closed") + " from the next opening";
+            return true;
+        }
+
         /// <summary>The building under the pointer, or null (Step 7.8: whose operations the panel shows).</summary>
         public FacilitySite OpsTarget
         {
@@ -256,6 +273,7 @@ namespace ChairliftCo.Runtime.Construction
             long day = 0;
             foreach (var site in Plan.Sites)
             {
+                if (!site.IsOpen) continue;
                 var s = FacilityStaffing.Of(site, ops, food);
                 a += s.Administrators;
                 t += s.TicketClerks;

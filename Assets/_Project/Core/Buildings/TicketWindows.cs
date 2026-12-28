@@ -187,7 +187,7 @@ namespace ChairliftCo.Core.Buildings
             _windows.Clear();
             if (plan != null)
                 foreach (var site in plan.Sites)
-                    if (SellsTickets(site.Spec))
+                    if (site.IsOpen && SellsTickets(site.Spec))
                         _windows.Add(site);
 
             var open = new List<TicketPoint>();

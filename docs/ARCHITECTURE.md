@@ -348,7 +348,7 @@ reference; every model, palette and interface stays original (design doc §1). R
     list, `Unlimited` sandbox. `Runtime/Simulation/ResortFunds` on `SimulationRoot` owns the session's
     `Funds` (starting cash and sandbox in the Inspector); the tool's `funds` link, else its own default.
   - `Core/Trails/TrailCost`: `TrailQuote` = base $1,000 + grading $0.60/m² (surface length × width) +
-    $40 per cleared tree; upkeep $0.02/m² per day (proposed defaults in `TrailCostSettings`).
+    $40 per cleared tree; upkeep $0.008/m² per day and grooming $0.012/m² per night, charged since 8.8 (proposed defaults in `TrailCostSettings`).
   - `Core/Trails/TrailNetwork`: built trails with ids, names (`TrailNames`: trimmed, ≤ 32 characters,
     unique ignoring case; suggestions from an original list, then "Trail N"), `FindAt`, junctions
     (`TryFindJunction`: nearest centerline point of a trail whose surface covers the point),
@@ -1416,6 +1416,32 @@ reference; every model, palette and interface stays original (design doc §1). R
   a day $1,700 → $2,600". The business panel lists every building with it and an Enlarge button; the facility tool's Build line
   shows capacity and daily cost before building.
 
+### Operating expenses, depreciation and closing a building (Step 8.8: `Core/Economy/OperatingExpenses.cs`, `AssetRegister.cs`, `LiftCost.cs`, `TrailCost.cs`)
+- **Fixed, at opening** (what was built meanwhile owes its day at closing):
+
+| Cost | Rule | Starter resort a day |
+|---|---|---|
+| Facilities | Kind and size, wages included (8.7) | $1,800 |
+| Lift maintenance | $0.05 per meter of rope loop + $1 a chair ($2 a cabin), running or not | $153 |
+| Trail maintenance | $0.008 per m², open or not | $455 |
+| Overhead | $2,500 for the whole resort | $2,500 |
+
+- **By use**: lift energy and crew at closing, by the hours its rope ran × ($60 crew + $10 drive + $0.25 per seat on the rope):
+  about $830 for the starter double's 7¼ hours; grooming $0.012 per m² a night for every trail an open lift reaches ($681); food
+  and rental upkeep with each meal and set (8.5, 8.6). A lift left closed costs its maintenance only, a trail nobody can reach
+  its upkeep only. Grooming trail by trail is the owner's choice from Step 10.8; snowmaking and weather wait for M9–M10.
+- **Not twice**: wages, energy and upkeep of a building are one entry; lift crews are in the lift's running cost; patrol is in trail
+  maintenance; the kitchen's ingredients and the rental sets' tuning are the only costs a building has besides its day.
+- **Depreciation** (`AssetRegister`, read from the ledger's Construction and Upgrades entries): each investment loses an equal part
+  of its price per day over 600 days (lifts) or 900 (trails, facilities), one entry per building, lift or trail and day, no cash. The
+  parts are cumulative, so they add up to the price to the cent; what is demolished is written off that evening. The register's
+  book value equals the ledger's assets. Inherited assets cost nothing and lose nothing.
+- **Open or closed** (`FacilityPlan.SetOpen`, `FacilitySite.OpensNext` → `IsOpen` at the next opening): a closed building sells, rents,
+  parks and cooks nothing and is charged its fixed part only (lodge $250, restaurant $100, shop $80, office $40, lot $60). Its size and
+  the owner's settings are kept. The last ticket window and the last parking lot cannot close.
+- Panel: Close/Open beside each building, and what lifts, trails and the resort cost a day. The trail tool quotes upkeep and
+  grooming, the lift tool upkeep and the cost of an hour running.
+
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
   since the art pass (owner A5, D53): capsule limbs, ellipsoid hips, body, boots and gloves, round helmet,
@@ -1612,6 +1638,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D88 | 2026-12-28 | Food is an expense when a meal is handed over or thrown away, not when bought (Step 8.5); guests have a limit of their own for a meal, and visitors bring lunch money | The design's settlement table. A limit per guest makes the price a choice with an optimum above the usual price and a cost in satisfaction; without lunch money most could not pay more than $20 after ticket and gear, and the price would have had no room at all |
 | D89 | 2026-12-28 | The rental price moves only visitors who need gear, and a parking fee is noticed little when small and nearly in full when large (Step 8.6) | With one flat price for everyone, a dearer set would also keep away people with their own skis. A fee weighed in full never pays against the ticket price and one weighed by half always does; a rising weight leaves a sensible fee to find, and free parking as a fair choice |
 | D90 | 2026-12-28 | Facilities grow in three sizes that add to their starting figures; wages are inside one daily cost per building (Step 8.7, owner's M8 brief). New lots open 200 of their 400 marked spaces | One place per figure and one entry per building and day: nothing to staff, no wage counted twice. A lot of 400 never filled at M8's visitor numbers, so its size would have been no decision |
+| D91 | 2026-12-28 | Fixed costs are charged at opening, costs of use at closing; depreciation comes from the ledger's own investments, in equal cumulative parts (Step 8.8) | The player sees in the morning what the day costs before a guest comes. A register fed by the ledger cannot hold an asset nobody paid for or miss one, and cumulative parts leave no cents over |
 | D79 | 2026-12-28 | Rental desks (Step 7.6): the lodge's desk (60 sets) and each rental shop (120) own sets; a guest without gear rents one on admission at the desk with most left, paying once, and returns it to the same desk when it departs, free; with no set left guests who need one are turned away before buying a ticket; a demolished shop still takes its sets back | The design asks to conserve available, rented and returned sets, and 8.6 that a return makes no second sale; counting each set in exactly one place makes both checks hold by construction. Renting at admission, after the other checks, keeps a turned-away guest from paying for anything. Returning to the same desk keeps each desk's stock its own when there are several; a desk with the most left spreads guests without lines, which arrive in 7.8 |
 | D82 | 2026-12-28 | Balancing before the M7 commit (owner 2026-12-28): each guest has its own lunchtime around noon (kept to 11:00–14:00) from which a little hunger is enough to want a meal, and hungry guests ski toward a restaurant they can reach; waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20) from the guest's own patience; giving up on a restaurant sends the guest to another one or back to skiing, never home | The owner asked for a natural lunch peak without fixed quotas, and patience that fits each facility. A drawn lunchtime per guest gives the peak and keeps variation and determinism; hunger alone spread meals evenly from noon to closing. Reusing the guest's patience keeps one attribute meaning "patient" everywhere. A restaurant line is a small matter in a day of skiing, so it costs a review, not the visit |
 | D81 | 2026-12-28 | **Automatic staffing** and service lines (Step 7.8, approved by the owner 2026-12-28): staff is derived from each building's configuration (ticket office 1 administrator and its machines; lodge 1 window clerk, 2 rental attendants, 4 cooks and 1 floor attendant per 32 seats; restaurant 3 cooks plus floor; rental shop 4 attendants; parking automated), with no hiring, scheduling, individual employees or staff screen. Tickets, rentals and meals go through first-in, first-out lines with several servers at once (`ServiceQueue`), exact event times, a 20 min longest wait, payment at completion, and redirects once at most | The owner decided that the player manages infrastructure, capacity, guest experience and profit, and that staffing is automatic. The design's 7.8 acceptance ("show how an extra server changes throughput") then becomes "an extra machine": machines are the ticket office's servers, the one setting the owner has, and the throughput test shows it. Exact event times make the result independent of tick size, as lift queues are. Taking the set at the start of a fitting and the station at the start of an order makes a double promise impossible; paying at completion follows the design's service rule ("charge once at fulfillment; a guest who abandons pays nothing"). Kitchens are fixed by building size so restaurants stay simple (owner 2026-12-27). Counts by role prepare M8's wages without designing them |

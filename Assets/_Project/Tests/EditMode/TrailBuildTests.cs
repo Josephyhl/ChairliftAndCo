@@ -160,7 +160,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(_tool.ClearingPreview.Count, quote.Trees);
             Assert.Greater(quote.Clearing, 0, "the run goes through forest");
             StringAssert.StartsWith("Cost      " + Funds.Format(quote.Total) + " (base $1,000", _tool.QuoteLine());
-            StringAssert.Contains("upkeep " + Funds.Format(quote.DailyMaintenance) + "/day · cash $50,000", _tool.QuoteLine());
+            StringAssert.Contains("upkeep " + Funds.Format(quote.DailyMaintenance) + " + grooming " + Funds.Format(quote.NightlyGrooming) + "/day · cash $50,000", _tool.QuoteLine());
             Assert.AreEqual("Ends      top on open snow · bottom on open snow", _tool.EndsLine());
             Assert.AreEqual(TrailNames.Suggestions[0], _tool.EffectiveDraftName);
             StringAssert.Contains("ready — Enter builds " + TrailNames.Suggestions[0], _tool.BuildLine());

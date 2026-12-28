@@ -654,13 +654,15 @@ namespace ChairliftCo.Core.Buildings
             foreach (var r in _all) r.Drop(guestId, _funds, _now);
         }
 
-        /// <summary>Opens the day: every restaurant prepares its meals and pays their ingredients (charged to <paramref name="funds"/>).</summary>
+        /// <summary>Opens the day: every restaurant the owner has open (Step 8.8) prepares its meals and pays their ingredients (charged to <paramref name="funds"/>).</summary>
         public void OpenDay(Funds funds, double now = 0.0)
         {
             _funds = funds;
             _now = now;
             DayOpen = true;
-            foreach (var r in _all) r.Open(Economy, funds, now);
+            foreach (var r in _all)
+                if (r.Site.IsOpen)
+                    r.Open(Economy, funds, now);
         }
 
         /// <summary>Closes the day: the food left is wasted and the lines go home hungry (returned as events).</summary>
