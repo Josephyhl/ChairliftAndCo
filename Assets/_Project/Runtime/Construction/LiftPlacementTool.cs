@@ -78,7 +78,6 @@ namespace ChairliftCo.Runtime.Construction
         Funds _ownFunds;
         Funds _fundsOverride;
         readonly LiftNetwork _lifts = new LiftNetwork();
-        readonly LiftCostSettings _costs = new LiftCostSettings();
         readonly List<LiftProposalView> _builtViews = new List<LiftProposalView>();
         readonly List<int> _clearingPreview = new List<int>();
         IReadOnlyList<PlacedTree> _previewTrees;
@@ -131,8 +130,8 @@ namespace ChairliftCo.Runtime.Construction
         /// <summary>Lifts built so far (Step 4.9).</summary>
         public LiftNetwork Lifts => _lifts;
 
-        /// <summary>Lift prices (proposed defaults).</summary>
-        public LiftCostSettings CostSettings => _costs;
+        /// <summary>Lift prices: those of the cash building spends (Step 8.0).</summary>
+        public LiftCostSettings CostSettings => Funds.Settings.Lifts;
 
         /// <summary>What the last build attempt did ("Lift 1 built for …" or "can't build: …"); null before any.</summary>
         public string LastBuildMessage { get; private set; }
@@ -159,7 +158,7 @@ namespace ChairliftCo.Runtime.Construction
             double back = _settings.LowerLengthMeters / 2, ahead = _settings.UpperLengthMeters / 2;
             var start = new MapPoint(lo.East - a.DirectionEast * back, lo.North - a.DirectionNorth * back);
             var end = new MapPoint(up.East + a.DirectionEast * ahead, up.North + a.DirectionNorth * ahead);
-            return ExclusionZone.Corridor(BuiltLift.ClearingName(id), ExclusionKind.Clearing, start, end, _costs.ClearingWidthMeters, 0.0);
+            return ExclusionZone.Corridor(BuiltLift.ClearingName(id), ExclusionKind.Clearing, start, end, CostSettings.ClearingWidthMeters, 0.0);
         }
 
         /// <summary>Trees the lift line would clear (indices into the forest's trees); empty without a complete line or forest.</summary>
@@ -188,7 +187,7 @@ namespace ChairliftCo.Runtime.Construction
             get
             {
                 if (Proposal == null || !Proposal.IsComplete) return null;
-                return LiftCost.Quote(Report, Chairs, ClearingPreview.Count, _costs);
+                return LiftCost.Quote(Report, Chairs, ClearingPreview.Count, CostSettings);
             }
         }
 
@@ -204,7 +203,7 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             if (!_quotes.TryGetValue(preset, out var quote))
-                _quotes[preset] = quote = LiftCost.Quote(Report, LiftChairSet.Place(Report.Cable, preset), _quotesTrees, _costs);
+                _quotes[preset] = quote = LiftCost.Quote(Report, LiftChairSet.Place(Report.Cable, preset), _quotesTrees, CostSettings);
             return quote;
         }
 

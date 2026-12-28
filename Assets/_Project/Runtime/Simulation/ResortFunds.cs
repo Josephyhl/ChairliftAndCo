@@ -19,6 +19,14 @@ namespace ChairliftCo.Runtime.Simulation
         [SerializeField] bool sandbox;
 
         Funds _funds;
+        EconomySettings _economy;
+
+        /// <summary>The balance of this game: prices and costs (Step 8.0); defaults unless set. Takes effect at the next <see cref="ResetFunds"/>.</summary>
+        public EconomySettings Economy
+        {
+            get => _economy ??= new EconomySettings();
+            set => _economy = value;
+        }
 
         public long StartingCash
         {
@@ -37,9 +45,9 @@ namespace ChairliftCo.Runtime.Simulation
         }
 
         /// <summary>The cash, created on first access.</summary>
-        public Funds Funds => _funds ??= new Funds(startingCash, sandbox);
+        public Funds Funds => _funds ??= new Funds(startingCash, sandbox, Economy);
 
         /// <summary>Starts over with the starting cash (and the current sandbox setting).</summary>
-        public void ResetFunds() => _funds = new Funds(startingCash, sandbox);
+        public void ResetFunds() => _funds = new Funds(startingCash, sandbox, Economy);
     }
 }

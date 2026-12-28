@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using ChairliftCo.Core.Buildings;
+using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
@@ -36,18 +37,18 @@ namespace ChairliftCo.Tests.EditMode
         public void TheLodgeIsTheLargestBuilding_CostsAndSeatsTheMost_OnlyLodgeAndRestaurantSeatGuests()
         {
             var lodge = FacilityCatalog.Get(FacilityKind.Lodge);
+            var costs = new EconomySettings();
             foreach (var spec in FacilityCatalog.All)
             {
-                Assert.Greater(spec.BuildDollars, 0, spec.Name);
+                Assert.Greater(costs.Of(spec.Kind).BuildDollars, 0, spec.Name);
                 if (spec.Kind == FacilityKind.ParkingLot || spec.Kind == FacilityKind.Lodge) continue;
                 Assert.Greater(lodge.AreaSquareMeters, spec.AreaSquareMeters, spec.Name);
-                Assert.Greater(lodge.BuildDollars, spec.BuildDollars, spec.Name);
+                Assert.Greater(costs.Of(FacilityKind.Lodge).BuildDollars, costs.Of(spec.Kind).BuildDollars, spec.Name);
                 Assert.GreaterOrEqual(lodge.Seats, spec.Seats, spec.Name);
             }
 
             CollectionAssert.AreEquivalent(new[] { FacilityKind.Lodge, FacilityKind.Restaurant }, FacilityCatalog.All.Where(s => s.HasDiningRoom).Select(s => s.Kind).ToArray());
             Assert.Throws<ArgumentOutOfRangeException>(() => new FacilitySpec(FacilityKind.Restaurant, "Negative", 10, 10, 4, 4, "", -1));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new FacilitySpec(FacilityKind.Restaurant, "Negative", 10, 10, 4, 4, "", 1, -1));
         }
 
         // Starter lodge

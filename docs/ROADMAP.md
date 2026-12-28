@@ -150,20 +150,21 @@ Milestone status: **Verified 2026-12-28 (batch)** · estimate 6–12 h · gate m
 
 ## M8 · Business simulation
 
-Milestone status: **Planned** · estimate 8–14 h
+Milestone status: **In progress** · estimate 8–14 h · owner's brief 2026-12-28: Economy & Business Simulation, each step committed and pushed on its own
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
-| 8.1 | Implement the ledger | Planned |  |
-| 8.2 | Load the inherited scenario and enforce construction budgets | Planned |  |
-| 8.3 | Sell day tickets | Planned |  |
-| 8.4 | Sell and scan passes | Planned |  |
-| 8.5 | Post food sales and costs | Planned |  |
-| 8.6 | Post rentals and parking | Planned |  |
-| 8.7 | Pay staff | Planned |  |
-| 8.8 | Meter lift energy, grooming, overhead and depreciation | Planned |  |
-| 8.9 | Settle and report periods | Planned |  |
-| 8.10 | Handle financing, recovery and scenario results | Planned |  |
+| 8.0 | Audit the economy and centralize its balance (owner, 2026-12-28) | Verified (batch) | `git log --grep 'Step 8.0'` |
+| 8.1 | Financial ledger | Planned |  |
+| 8.2 | Starting economy: inherited scenario and construction budgets | Planned |  |
+| 8.3 | Ticket pricing and demand | Planned |  |
+| 8.4 | Season passes | Planned |  |
+| 8.5 | Food and beverage | Planned |  |
+| 8.6 | Rental and parking | Planned |  |
+| 8.7 | Facility upgrades and automatic costs (owner, 2026-12-28; was "Pay staff") | Planned |  |
+| 8.8 | Resort operating expenses | Planned |  |
+| 8.9 | Financial reports | Planned |  |
+| 8.10 | Loans, bankruptcy and progression | Planned |  |
 
 ## M9 · Calendar and weather
 

@@ -43,6 +43,17 @@ namespace ChairliftCo.Core.Lifts
         public double UpkeepPerRopeMeterPerDay { get; set; } = 0.05;
         public double UpkeepPerChairPerDay { get; set; } = 1.0;
         public double UpkeepPerCabinPerDay { get; set; } = 2.0;
+
+        public void Validate()
+        {
+            foreach (double v in new[]
+            {
+                LowerTerminalDollars, UpperTerminalDollars, DetachableTerminalFactor, CabinTerminalFactor, TowerDollars, TowerPerMeterDollars, CabinTowerFactor,
+                RopePerMeterDollars, ChairPerSeatDollars, DetachableChairFactor, CabinPerSeatDollars, ClearingPerTree, UpkeepPerRopeMeterPerDay, UpkeepPerChairPerDay, UpkeepPerCabinPerDay,
+            })
+                if (!(v >= 0.0) || double.IsInfinity(v)) throw new ArgumentException("Lift costs must be finite and not negative.");
+            if (!(ClearingWidthMeters > 0.0) || double.IsInfinity(ClearingWidthMeters)) throw new ArgumentException("The lift line needs a width.");
+        }
     }
 
     /// <summary>What a lift costs to build and to keep, in whole dollars, with the counts it was priced on.</summary>

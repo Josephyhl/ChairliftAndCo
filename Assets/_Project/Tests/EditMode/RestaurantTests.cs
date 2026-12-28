@@ -53,9 +53,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(40, _small.MealsPerDay);
             Assert.IsFalse(_restaurants.DayOpen);
             Assert.Throws<ArgumentOutOfRangeException>(() => _lodge.MealsPerDay = -1);
-            Assert.Greater(FacilityCatalog.Get(FacilityKind.Lodge).DailyDollars, FacilityCatalog.Get(FacilityKind.Restaurant).DailyDollars);
-            Assert.AreEqual(0, FacilityCatalog.Get(FacilityKind.ParkingLot).DailyDollars);
-            Assert.Throws<ArgumentOutOfRangeException>(() => new FacilitySpec(FacilityKind.Restaurant, "Negative", 10, 10, 4, 4, "", 1, 1, -1));
+            Assert.Greater(_restaurants.Economy.Of(FacilityKind.Lodge).DailyDollars, _restaurants.Economy.Of(FacilityKind.Restaurant).DailyDollars);
         }
 
         [Test]
@@ -65,7 +63,10 @@ namespace ChairliftCo.Tests.EditMode
             _small.MealsPerDay = 0;
             var s = _restaurants.Settings;
             _restaurants.OpenDay(_funds);
-            long opening = 10 * s.IngredientDollars + FacilityCatalog.Get(FacilityKind.Lodge).DailyDollars + FacilityCatalog.Get(FacilityKind.Restaurant).DailyDollars;
+            var e0 = _restaurants.Economy;
+            Assert.AreSame(_funds.Settings, e0, "prices and costs come with the cash (Step 8.0)");
+            long mealPrice = e0.ReferencePrices.MealDollars;
+            long opening = 10 * e0.IngredientDollars + e0.Of(FacilityKind.Lodge).DailyDollars + e0.Of(FacilityKind.Restaurant).DailyDollars;
             Assert.AreEqual(10_000 - opening, _funds.Balance, "ingredients and a day's staff and energy are paid at opening");
             Assert.AreEqual(10, _lodge.Prepared);
             Assert.AreEqual(10, _lodge.Left);
@@ -77,8 +78,8 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(10_000 - opening, _funds.Balance, "nothing is paid before the meal is handed over (Step 7.8)");
             var served = _restaurants.Advance(100.0);
             Assert.AreEqual(4, served.Count(e => e.Kind == MealEventKind.Served));
-            Assert.AreEqual(10_000 - opening + 4 * s.MealDollars, _funds.Balance, "each meal is paid once, when it is handed over");
-            Assert.AreEqual(4 * s.MealDollars, _funds.Received);
+            Assert.AreEqual(10_000 - opening + 4 * mealPrice, _funds.Balance, "each meal is paid once, when it is handed over");
+            Assert.AreEqual(4 * mealPrice, _funds.Received);
 
             // The meal and the walks there and back: 2 × 20 m at 1.2 m/s, plus 30 minutes.
             Assert.AreEqual(100.0 + s.MealSeconds + 40.0 / s.WalkMetersPerSecond, _lodge.EndsAt(1), 1e-9);
@@ -91,7 +92,7 @@ namespace ChairliftCo.Tests.EditMode
             _restaurants.CloseDay(5000.0);
             Assert.AreEqual(6, _lodge.Wasted, "what was not sold is wasted at closing");
             Assert.AreEqual(_lodge.Prepared, _lodge.Sold + _lodge.Wasted);
-            Assert.AreEqual(4 * s.MealDollars - 10 * s.IngredientDollars - FacilityCatalog.Get(FacilityKind.Lodge).DailyDollars, _lodge.Profit);
+            Assert.AreEqual(4 * mealPrice - 10 * e0.IngredientDollars - e0.Of(FacilityKind.Lodge).DailyDollars, _lodge.Profit);
             Assert.AreEqual(0, _lodge.Left);
             StringAssert.Contains("6 wasted", _lodge.Describe());
         }

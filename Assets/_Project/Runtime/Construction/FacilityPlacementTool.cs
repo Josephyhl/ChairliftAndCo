@@ -295,7 +295,10 @@ namespace ChairliftCo.Runtime.Construction
         }
 
         /// <summary>Whether the cash covers the draft's build cost.</summary>
-        public bool DraftAffordable => Funds.CanAfford(Draft.Spec.BuildDollars);
+        public bool DraftAffordable => Funds.CanAfford(BuildDollars(Draft.Kind));
+
+        /// <summary>What building a facility costs (Step 8.0: from the economy settings of the cash it spends).</summary>
+        public long BuildDollars(FacilityKind kind) => Funds.Settings.Of(kind).BuildDollars;
 
         /// <summary>What the last placement attempt said ("Placed Lodge 1 facing S", or why not); null before any.</summary>
         public string LastMessage { get; private set; }
@@ -491,7 +494,7 @@ namespace ChairliftCo.Runtime.Construction
                 return null;
             }
 
-            long cost = footprint.Spec.BuildDollars;
+            long cost = BuildDollars(footprint.Kind);
             if (!Funds.TrySpend(cost, "Facility: " + footprint.Spec.Name))
             {
                 LastMessage = footprint.Spec.Name + " can't be built: needs " + Funds.Format(cost) + ", have " + Funds.Format(Funds.Balance);
@@ -639,7 +642,7 @@ namespace ChairliftCo.Runtime.Construction
                 return Plan.Count == 0 ? "Facility  mode off  [B]" : string.Format(CultureInfo.InvariantCulture, "Facility  mode off  [B] · {0} building{1}", Plan.Count, Plan.Count == 1 ? "" : "s");
             string state = Candidate is FacilityFootprint f
                 ? !CandidateFits ? f.Spec.Name + " can't go here — " + Report.FirstError
-                : !DraftAffordable ? f.Spec.Name + " needs " + Funds.Format(f.Spec.BuildDollars) + ", have " + Funds.Format(Funds.Balance)
+                : !DraftAffordable ? f.Spec.Name + " needs " + Funds.Format(BuildDollars(f.Kind)) + ", have " + Funds.Format(Funds.Balance)
                 : "building " + f.Spec.Name + " — click to build"
                 : "point at the terrain to build a " + Draft.Spec.Name.ToLowerInvariant();
             return "Facility  " + state + (LastMessage != null ? " · " + LastMessage : "");
@@ -660,7 +663,7 @@ namespace ChairliftCo.Runtime.Construction
         {
             if (!IsActive) return "";
             var s = Draft.Spec;
-            return "Build     " + Funds.Format(s.BuildDollars) + (s.HasDiningRoom ? " · " + s.Seats + " seats" : "") + " · have " + Funds.Format(Funds.Balance);
+            return "Build     " + Funds.Format(BuildDollars(s.Kind)) + (s.HasDiningRoom ? " · " + s.Seats + " seats" : "") + " · have " + Funds.Format(Funds.Balance);
         }
 
         /// <summary>"Walk      Base 23 m · Lift 1 bottom station 41 m" for the candidate; empty without one.</summary>

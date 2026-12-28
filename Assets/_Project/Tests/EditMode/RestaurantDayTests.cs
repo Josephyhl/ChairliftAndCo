@@ -66,7 +66,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsFalse(lodge.IsOpen, "closed with the day");
             Assert.AreEqual(lodge.Sold, served.Count, "one served request per meal sold");
             Assert.AreEqual(lodge.Sold, traffic.MealsServed);
-            Assert.AreEqual(lodge.Sold * traffic.Restaurants.Settings.MealDollars, funds.Entries.Where(e => e.Description.EndsWith(": meal")).Sum(e => -e.Amount), "each meal is paid once");
+            Assert.AreEqual(lodge.Sold * _demo.Guests.Roster.Settings.Needs.MealDollars, funds.Entries.Where(e => e.Description.EndsWith(": meal")).Sum(e => -e.Amount), "each meal is paid once");
             Assert.Greater(most[0], 0);
             foreach (var g in roster.Guests)
             {

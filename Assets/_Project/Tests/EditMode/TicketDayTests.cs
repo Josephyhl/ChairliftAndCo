@@ -57,7 +57,7 @@ namespace ChairliftCo.Tests.EditMode
             }
 
             Assert.IsTrue(admitted.Where(g => g.Admission == GuestAdmission.SeasonPass).All(g => windows.Of(g.Id).Dollars == 0));
-            long meals = traffic.Restaurants.Sold * traffic.Restaurants.Settings.MealDollars;
+            long meals = traffic.Restaurants.Sold * _demo.Guests.Roster.Settings.Needs.MealDollars;
             Assert.AreEqual(received + windows.TicketRevenue + meals + traffic.Rentals.Revenue, funds.Received, "tickets, meals and rentals are the only takings");
             var early = traffic.Departures.Where(d => d.Kind == DepartureKind.Left && d.Seconds < traffic.Day.CloseSeconds && windows.Of(d.GuestId)?.Paid == true).ToList();
             Assert.Greater(early.Count, 0, "some day guests leave before closing");

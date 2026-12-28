@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using ChairliftCo.Core.Economy;
 
 namespace ChairliftCo.Core.Guests
 {
@@ -65,7 +66,7 @@ namespace ChairliftCo.Core.Guests
 
     /// <summary>
     /// How guests' needs start and change (Step 6.6, D68), and the prices they plan with. Rates are per hour on a 0–1 scale.
-    /// A starting set, not tuned figures; the prices are the design's reference prices, fixtures until pricing (M8).
+    /// A starting set, not tuned figures; the prices are those of <see cref="Prices"/>.
     /// </summary>
     public sealed class GuestNeedsSettings
     {
@@ -132,14 +133,12 @@ namespace ChairliftCo.Core.Guests
         /// <summary>A met need wants again only after falling this far back past its threshold (no request every tick).</summary>
         public double Rearm { get; set; } = 0.15;
 
-        /// <summary>Day ticket price (the design's $75 reference price), until pricing (M8).</summary>
-        public long TicketDollars { get; set; } = 75;
+        /// <summary>The prices guests see and plan with today (Step 8.0: the one price list; the reference prices unless set).</summary>
+        public PriceList Prices { get; set; } = new PriceList();
 
-        /// <summary>Rental price, until pricing (M8).</summary>
-        public long RentalDollars { get; set; } = 40;
-
-        /// <summary>Meal price, until menus (M7–M8).</summary>
-        public long MealDollars { get; set; } = 20;
+        public long TicketDollars { get => Prices.TicketDollars; set => Prices.TicketDollars = value; }
+        public long RentalDollars { get => Prices.RentalDollars; set => Prices.RentalDollars = value; }
+        public long MealDollars { get => Prices.MealDollars; set => Prices.MealDollars = value; }
 
         public void Validate()
         {
@@ -156,7 +155,8 @@ namespace ChairliftCo.Core.Guests
             if (!(LunchEarliestHours >= 0.0) || !(LunchLatestHours >= LunchEarliestHours) || !(LunchSpreadHours >= 0.0) || double.IsInfinity(LunchLatestHours))
                 throw new ArgumentException("Lunchtime needs 0 ≤ earliest ≤ latest and a spread ≥ 0.");
             if (!(LunchHunger >= 0.0 && LunchHunger <= MealHunger)) throw new ArgumentException("The lunch hunger must be in [0, meal hunger].");
-            if (TicketDollars < 0 || RentalDollars < 0 || MealDollars < 0) throw new ArgumentException("Prices must not be negative.");
+            if (Prices == null) throw new ArgumentException("A price list is needed.");
+            Prices.Validate();
         }
 
         static void CheckRange(double min, double max, string name)

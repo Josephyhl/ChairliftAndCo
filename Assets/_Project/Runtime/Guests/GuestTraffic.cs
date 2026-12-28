@@ -1484,7 +1484,7 @@ namespace ChairliftCo.Runtime.Guests
             if (meal == null || meal.Status != GuestRequestStatus.Pending) return false;
             var choices = RestaurantsFrom(at);
             if (choices.Count == 0) return false;
-            var visit = Restaurants.Visit(guest.Id, choices, seconds, MealPatience(guest));
+            var visit = Restaurants.Visit(guest.Id, choices, seconds, MealPatience(guest), meal.Dollars);
             if (visit.PassedFull.Count > 0) SentToAnotherRestaurant++;
             switch (visit.Outcome)
             {
@@ -1549,7 +1549,7 @@ namespace ChairliftCo.Runtime.Guests
                 // The kitchen hands the meal over and it is paid (Step 7.8).
                 if (meal != null && meal.Status == GuestRequestStatus.Pending) guest.Needs.Serve(meal);
                 Log(guest, GuestVisitStage.Meal, e.Seconds, e.Restaurant.Name);
-                _completed.Add(new CompletedService(ServiceKind.Meal, guest.Id, e.Restaurant.Site, e.Seconds, Restaurants.Settings.MealDollars, e.WaitedSeconds));
+                _completed.Add(new CompletedService(ServiceKind.Meal, guest.Id, e.Restaurant.Site, e.Seconds, e.Dollars, e.WaitedSeconds));
                 return;
             }
 
@@ -1585,7 +1585,7 @@ namespace ChairliftCo.Runtime.Guests
                 if (!stop.Tried.Contains(c.Restaurant) && c.Restaurant.IsOpen && c.Restaurant.Left > 0)
                     others.Add(c);
             if (others.Count == 0) return false;
-            var visit = Restaurants.Visit(guest.Id, others, seconds, MealPatience(guest));
+            var visit = Restaurants.Visit(guest.Id, others, seconds, MealPatience(guest), guest.Needs.Latest(GuestRequestKind.Meal).Dollars);
             if (visit.Outcome != MealOutcome.Seated && visit.Outcome != MealOutcome.Queued) return false;
             SentToAnotherRestaurant++;
             if (visit.Outcome == MealOutcome.Seated) MealsServed++;

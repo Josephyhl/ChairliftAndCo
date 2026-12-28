@@ -28,18 +28,23 @@ namespace ChairliftCo.Core.Economy
     /// </summary>
     public sealed class Funds
     {
-        /// <summary>Starting cash from the design (an editable default).</summary>
-        public const long DefaultStartingCash = 50_000;
+        /// <summary>Starting cash from the design (<see cref="EconomySettings.DefaultStartingCash"/>).</summary>
+        public const long DefaultStartingCash = EconomySettings.DefaultStartingCash;
 
         readonly List<FundsEntry> _entries = new List<FundsEntry>();
 
-        public Funds(long startingCash = DefaultStartingCash, bool unlimited = false)
+        public Funds(long startingCash = DefaultStartingCash, bool unlimited = false, EconomySettings settings = null)
         {
+            Settings = settings ?? new EconomySettings();
+            Settings.Validate();
             if (startingCash < 0) throw new ArgumentOutOfRangeException(nameof(startingCash), startingCash, "Starting cash cannot be negative.");
             Balance = startingCash;
             StartingCash = startingCash;
             Unlimited = unlimited;
         }
+
+        /// <summary>The prices and costs in force: whoever spends or earns this money reads them here (Step 8.0).</summary>
+        public EconomySettings Settings { get; }
 
         public long StartingCash { get; }
         public long Balance { get; private set; }

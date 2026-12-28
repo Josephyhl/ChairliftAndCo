@@ -77,7 +77,6 @@ namespace ChairliftCo.Runtime.Construction
         TrailSigns _builtSigns;
         readonly List<GameObject> _builtSignObjects = new List<GameObject>();
         readonly TrailNetwork _network = new TrailNetwork();
-        readonly TrailCostSettings _costs = new TrailCostSettings();
         Funds _ownFunds;
         Funds _fundsOverride;
         readonly List<int> _clearingPreview = new List<int>();
@@ -141,7 +140,7 @@ namespace ChairliftCo.Runtime.Construction
         }
 
         /// <summary>Trail prices (proposed defaults from the design's economy section).</summary>
-        public TrailCostSettings CostSettings => _costs;
+        public TrailCostSettings CostSettings => Funds.Settings.Trails;
 
         /// <summary>Shortest trail that can be built (horizontal centerline length), meters.</summary>
         public const double MinimumLengthMeters = 30.0;
@@ -231,7 +230,7 @@ namespace ChairliftCo.Runtime.Construction
             {
                 var m = Metrics;
                 if (m == null || !m.IsValid || Draft == null || Draft.Count < 2) return null;
-                return TrailCost.Quote(m.SurfaceLengthMeters, Draft.WidthMeters, ClearingPreview.Count, _costs);
+                return TrailCost.Quote(m.SurfaceLengthMeters, Draft.WidthMeters, ClearingPreview.Count, CostSettings);
             }
         }
 

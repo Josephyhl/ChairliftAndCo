@@ -2,9 +2,10 @@
 
 ## Current state
 
-- **Last verified step:** 7.8 — Integrate staffing and queues, with the owner's balancing pass (batch)
+- **Last verified step:** 8.0 — Audit the economy and centralize its balance (batch)
 - **Milestone:** M7 · Facilities — Verified 2026-12-28 (batch), gate met, committed on the owner's word after the balancing pass (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** M8 · Business simulation, Step 8.1 — not started; awaiting the owner's go-ahead
+- **Now:** M8 · Business simulation, all steps on the owner's brief of 2026-12-28 (each step committed and pushed; stop after the M8 gate)
+- **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
 - **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
 - **Owner decision 2026-12-28 (approved, D81):** staffing is automatic. The player manages infrastructure, capacity, guest experience and profit; staff follow from each building's configuration (a ticket office has 1 administrator and its machines, 4 by default). No hiring, scheduling, individual employees or staff screen; wages wait for M8
 - **Owner change 2026-12-28:** when a parking lot is full, guests use the resort's other lots; when all are full the arrival is refused and leaves a bad review (Step 7.7)
@@ -126,6 +127,16 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 8.0 · Audit the economy and centralize its balance — Verified (batch)
+- **Audit**: every price, cost, budget and paying event of M3–M7 reviewed; the findings and the proposed model are in
+  `ARCHITECTURE.md` ("Economy settings and model"). Main ones: the meal price was kept twice, build and daily costs sat
+  in five classes, lift and trail upkeep was shown but never charged, `Funds` had no category, source, time or key.
+- **One configuration**: `EconomySettings` (starting cash, reference prices, ingredients, lift, trail and facility costs)
+  read through `Funds.Settings`; the catalog and the restaurants no longer keep money; a guest pays the price it was
+  quoted when it queued. No balance changed.
+- Acceptance: `EconomySettingsTests` (5): defaults, validation, the tools and restaurants read the settings in force, and a
+  source scan that no other Core class holds a price. Full EditMode: 754/754 (parallel clones).
 
 ### 7.8 · Integrate staffing and queues — Verified (batch) · committed after the owner's review and balancing pass · not yet looked at in the editor
 - **Automatic staffing** (owner decision 2026-12-28, D81): no hiring, schedules or employees to manage. Each building's

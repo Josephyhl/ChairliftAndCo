@@ -370,10 +370,11 @@ namespace ChairliftCo.Tests.EditMode
             var first = restaurants.Advance(s.OrderSeconds);
             Assert.AreEqual(lodge.Stations, first.Count(e => e.Kind == MealEventKind.Served));
             Assert.AreEqual(lodge.Stations, first.Count(e => e.Kind == MealEventKind.Seated), "the freed stations take the next orders");
-            Assert.AreEqual(opened + lodge.Stations * s.MealDollars, funds.Balance);
+            long price = funds.Settings.ReferencePrices.MealDollars;
+            Assert.AreEqual(opened + lodge.Stations * price, funds.Balance);
             for (double now = s.OrderSeconds; now <= 10 * s.OrderSeconds; now += 1.0) restaurants.Advance(now); // tick by tick, as in the game
             Assert.AreEqual(10, lodge.Served, "every guest got its meal");
-            Assert.AreEqual(opened + 10 * s.MealDollars, funds.Balance, "each paid once");
+            Assert.AreEqual(opened + 10 * price, funds.Balance, "each paid once");
             Assert.AreEqual(10, lodge.Sold);
         }
 

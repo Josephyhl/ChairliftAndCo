@@ -6,17 +6,11 @@ using ChairliftCo.Core.Economy;
 namespace ChairliftCo.Core.Buildings
 {
     /// <summary>
-    /// How restaurants serve (Step 7.4, D77). Provisional figures, balanced with the ledger in M8: a meal is $20 and its
-    /// ingredients $7, a guest sits for 30 minutes and waits in line at most 15 minutes before leaving hungry.
+    /// How restaurants serve (Step 7.4, D77): a guest sits for 30 minutes and waits in line 5 to 20 minutes before leaving
+    /// hungry. Prices and costs are not here but in <see cref="EconomySettings"/> (Step 8.0).
     /// </summary>
     public sealed class RestaurantSettings
     {
-        /// <summary>What a guest pays for a meal (the design's reference price).</summary>
-        public long MealDollars { get; set; } = 20;
-
-        /// <summary>What the ingredients of one prepared meal cost, paid when the food is prepared at opening.</summary>
-        public long IngredientDollars { get; set; } = 7;
-
         /// <summary>Time at the table, from sitting down to leaving.</summary>
         public double MealSeconds { get; set; } = 1800.0;
 
@@ -43,7 +37,6 @@ namespace ChairliftCo.Core.Buildings
 
         public void Validate()
         {
-            if (MealDollars < 0 || IngredientDollars < 0) throw new ArgumentException("Prices must not be negative.");
             if (!(MealSeconds > 0.0) || double.IsInfinity(MealSeconds)) throw new ArgumentException("The meal time must be positive.");
             if (!(MinWaitSeconds >= 0.0) || !(MaxWaitSeconds >= MinWaitSeconds) || double.IsInfinity(MaxWaitSeconds)) throw new ArgumentException("Waits need 0 ≤ shortest ≤ longest, finite.");
             if (!(WalkMetersPerSecond > 0.0) || double.IsInfinity(WalkMetersPerSecond)) throw new ArgumentException("The walking speed must be positive.");
@@ -93,8 +86,9 @@ namespace ChairliftCo.Core.Buildings
     /// <summary>A guest's visit to a restaurant changing (Step 7.4): seated from the line, finished, or gave up.</summary>
     public readonly struct MealEvent
     {
-        public MealEvent(MealEventKind kind, int guestId, Restaurant restaurant, double seconds, double waitedSeconds = 0.0)
+        public MealEvent(MealEventKind kind, int guestId, Restaurant restaurant, double seconds, double waitedSeconds = 0.0, long dollars = 0)
         {
+            Dollars = dollars;
             Kind = kind;
             GuestId = guestId;
             Restaurant = restaurant;
@@ -111,6 +105,9 @@ namespace ChairliftCo.Core.Buildings
 
         /// <summary>Time in line before it happened (0 when not from the line).</summary>
         public double WaitedSeconds { get; }
+
+        /// <summary>What the guest paid (served only).</summary>
+        public long Dollars { get; }
 
         /// <summary>The guest leaves without a meal.</summary>
         public bool Hungry => Kind == MealEventKind.SoldOut || Kind == MealEventKind.WaitedTooLong || Kind == MealEventKind.Closed;
@@ -195,7 +192,7 @@ namespace ChairliftCo.Core.Buildings
     {
         readonly List<InLineEntry> _line = new List<InLineEntry>();
         readonly Dictionary<int, double> _endsAt = new Dictionary<int, double>();
-        readonly Dictionary<int, (double at, double waited)> _handover = new Dictionary<int, (double at, double waited)>();
+        readonly Dictionary<int, (double at, double waited, long dollars)> _handover = new Dictionary<int, (double at, double waited, long dollars)>();
         readonly double[] _stationFree;
         int _mealsPerDay;
 
@@ -295,15 +292,15 @@ namespace ChairliftCo.Core.Buildings
             IsOpen ? Prepared : MealsPerDay, Sold, IsOpen ? Left + " left" : Wasted + " wasted", Seats, Room.InUse,
             _line.Count > 0 ? " · " + _line.Count + " waiting" : "", SentElsewhere > 0 ? " · " + SentElsewhere + " sent elsewhere" : "");
 
-        internal void Open(long operatingDollars, RestaurantSettings s, Funds funds)
+        internal void Open(EconomySettings economy, Funds funds)
         {
             IsOpen = true;
             Prepared = _mealsPerDay;
             Sold = Wasted = SentElsewhere = LeftHungry = 0;
             LongestWaitSeconds = 0.0;
             MealRevenue = 0;
-            IngredientCost = Prepared * s.IngredientDollars;
-            OperatingCost = operatingDollars;
+            IngredientCost = Prepared * economy.IngredientDollars;
+            OperatingCost = economy.Of(Site.Kind).DailyDollars;
             funds?.Charge(IngredientCost + OperatingCost, string.Format(CultureInfo.InvariantCulture, "{0}: {1} meals prepared, staff and energy", Name, Prepared));
         }
 
@@ -314,7 +311,7 @@ namespace ChairliftCo.Core.Buildings
         /// the station plates it for <see cref="RestaurantSettings.OrderSeconds"/>, then hands it over and the guest pays
         /// (<see cref="MealEventKind.Served"/>). The guest is back where it came from after the meal and the walks.
         /// </summary>
-        internal double Seat(int guestId, double now, double walkSeconds, RestaurantSettings s, double waited = 0.0)
+        internal double Seat(int guestId, double now, double walkSeconds, RestaurantSettings s, long dollars, double waited = 0.0)
         {
             int station = -1;
             for (int i = 0; i < _stationFree.Length; i++)
@@ -325,13 +322,14 @@ namespace ChairliftCo.Core.Buildings
             if (Room.Take(guestId) < 0) throw new InvalidOperationException(Name + " has no free seat.");
             Sold++;
             _stationFree[station] = now + s.OrderSeconds;
-            _handover[guestId] = (now + s.OrderSeconds, waited);
+            _handover[guestId] = (now + s.OrderSeconds, waited, dollars);
             double ends = now + s.OrderSeconds + s.MealSeconds + walkSeconds;
             _endsAt[guestId] = ends;
             return ends;
         }
 
-        internal void Queue(int guestId, double now, double walkSeconds, double patienceSeconds) => _line.Add(new InLineEntry(guestId, now, walkSeconds, patienceSeconds));
+        internal void Queue(int guestId, double now, double walkSeconds, double patienceSeconds, long dollars) =>
+            _line.Add(new InLineEntry(guestId, now, walkSeconds, patienceSeconds, dollars));
 
         internal void PassedOver() => SentElsewhere++;
 
@@ -351,9 +349,9 @@ namespace ChairliftCo.Core.Buildings
                     var h = _handover[id];
                     _handover.Remove(id);
                     Served++;
-                    MealRevenue += s.MealDollars;
-                    funds?.Receive(s.MealDollars, Name + ": meal");
-                    events.Add(new MealEvent(MealEventKind.Served, id, this, h.at, h.waited));
+                    MealRevenue += h.dollars;
+                    funds?.Receive(h.dollars, Name + ": meal");
+                    events.Add(new MealEvent(MealEventKind.Served, id, this, h.at, h.waited, h.dollars));
                 }
             }
 
@@ -386,7 +384,7 @@ namespace ChairliftCo.Core.Buildings
                 if (Room.IsFull || !HasStation(now)) break;
                 _line.RemoveAt(0);
                 LongestWaitSeconds = Math.Max(LongestWaitSeconds, waited);
-                Seat(w.GuestId, now, w.WalkSeconds, s, waited);
+                Seat(w.GuestId, now, w.WalkSeconds, s, w.Dollars, waited);
                 events.Add(new MealEvent(MealEventKind.Seated, w.GuestId, this, now, waited));
             }
 
@@ -440,8 +438,9 @@ namespace ChairliftCo.Core.Buildings
 
         readonly struct InLineEntry
         {
-            public InLineEntry(int guestId, double since, double walkSeconds, double patience)
+            public InLineEntry(int guestId, double since, double walkSeconds, double patience, long dollars)
             {
+                Dollars = dollars;
                 GuestId = guestId;
                 Since = since;
                 WalkSeconds = walkSeconds;
@@ -450,6 +449,9 @@ namespace ChairliftCo.Core.Buildings
 
             /// <summary>How long this guest waits (NaN: the settings' longest).</summary>
             public double Patience { get; }
+
+            /// <summary>The meal price when it joined: what it will pay.</summary>
+            public long Dollars { get; }
 
             public int GuestId { get; }
             public double Since { get; }
@@ -480,6 +482,12 @@ namespace ChairliftCo.Core.Buildings
         }
 
         public RestaurantSettings Settings { get; }
+
+        /// <summary>The prices and costs in force: those of the cash the day was opened with (Step 8.0).</summary>
+        public EconomySettings Economy => _funds?.Settings ?? (_defaults ??= new EconomySettings());
+
+        EconomySettings _defaults;
+
         public DiningRoomSet Rooms => _rooms;
         public IReadOnlyList<Restaurant> All => _all;
 
@@ -539,7 +547,7 @@ namespace ChairliftCo.Core.Buildings
                 if (r == null)
                 {
                     r = new Restaurant(room, DefaultMealsPerDay(room.Site.Spec), Settings.KitchenStationsOf(room.Site.Spec));
-                    if (DayOpen) r.Open(room.Site.Spec.DailyDollars, Settings, _funds);
+                    if (DayOpen) r.Open(Economy, _funds);
                 }
 
                 keep.Add(r);
@@ -558,7 +566,7 @@ namespace ChairliftCo.Core.Buildings
             _funds = funds;
             _now = now;
             DayOpen = true;
-            foreach (var r in _all) r.Open(r.Site.Spec.DailyDollars, Settings, funds);
+            foreach (var r in _all) r.Open(Economy, funds);
         }
 
         /// <summary>Closes the day: the food left is wasted and the lines go home hungry (returned as events).</summary>
@@ -576,10 +584,13 @@ namespace ChairliftCo.Core.Buildings
         /// A hungry guest looks for a meal among <paramref name="choices"/> (the restaurants it can reach and the walks there): a free
         /// seat at the nearest with food, else at the next with a free seat (the full ones it passed count as sending it
         /// elsewhere), else the line of the nearest with food; with no food anywhere it leaves hungry. In a line it waits at most
-        /// <paramref name="patienceSeconds"/> (the settings' longest when not given).
+        /// <paramref name="patienceSeconds"/> (the settings' longest when not given). It pays <paramref name="dollars"/> (the price it
+        /// was quoted; the reference price when not given) at the handover.
         /// </summary>
-        public MealVisit Visit(int guestId, IReadOnlyList<RestaurantChoice> choices, double now, double patienceSeconds = double.NaN)
+        public MealVisit Visit(int guestId, IReadOnlyList<RestaurantChoice> choices, double now, double patienceSeconds = double.NaN, long? dollars = null)
         {
+            long price = dollars ?? Economy.ReferencePrices.MealDollars;
+            if (price < 0) throw new ArgumentOutOfRangeException(nameof(dollars), dollars, "A price cannot be negative.");
             if (guestId <= 0) throw new ArgumentOutOfRangeException(nameof(guestId), guestId, "Guest ids start at 1.");
             _now = now;
             var order = new List<RestaurantChoice>();
@@ -606,11 +617,11 @@ namespace ChairliftCo.Core.Buildings
                 if (!c.Restaurant.HasStation(now))
                 {
                     // Seats and food, but every station is plating: a short wait in this line, not a walk to another restaurant.
-                    c.Restaurant.Queue(guestId, now, walk, patienceSeconds);
+                    c.Restaurant.Queue(guestId, now, walk, patienceSeconds, price);
                     return new MealVisit(MealOutcome.Queued, c.Restaurant, double.NaN, passed);
                 }
 
-                double ends = c.Restaurant.Seat(guestId, now, walk, Settings);
+                double ends = c.Restaurant.Seat(guestId, now, walk, Settings, price);
                 return new MealVisit(MealOutcome.Seated, c.Restaurant, ends, passed);
             }
 
@@ -623,7 +634,7 @@ namespace ChairliftCo.Core.Buildings
             var at = line.Value;
             passed.Remove(at.Restaurant);
             foreach (var p in passed) p.PassedOver();
-            at.Restaurant.Queue(guestId, now, 2.0 * at.WalkMeters / Settings.WalkMetersPerSecond, patienceSeconds);
+            at.Restaurant.Queue(guestId, now, 2.0 * at.WalkMeters / Settings.WalkMetersPerSecond, patienceSeconds, price);
             return new MealVisit(MealOutcome.Queued, at.Restaurant, double.NaN, passed);
         }
 

@@ -16,6 +16,12 @@ namespace ChairliftCo.Core.Trails
 
         /// <summary>Daily upkeep per square meter (grooming, snow fences) once built.</summary>
         public double MaintenancePerSquareMeterPerDay { get; set; } = 0.02;
+
+        public void Validate()
+        {
+            foreach (double v in new[] { BaseDollars, GradingPerSquareMeter, ClearingPerTree, MaintenancePerSquareMeterPerDay })
+                if (!(v >= 0.0) || double.IsInfinity(v)) throw new ArgumentException("Trail costs must be finite and not negative.");
+        }
     }
 
     /// <summary>What a trail costs to build and to keep, in whole dollars.</summary>
