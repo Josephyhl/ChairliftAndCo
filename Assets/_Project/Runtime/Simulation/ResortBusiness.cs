@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
@@ -192,11 +193,31 @@ namespace ChairliftCo.Runtime.Simulation
             if (CanStartOver) SceneManager.LoadScene(gameObject.scene.path);
         }
 
-        /// <summary>Set, every day has these instead of its own calendar and weather (tests and trials that compare like with like).</summary>
+        /// <summary>Set, every day has these instead of its own calendar and weather, and calm air (tests and trials that compare like with like).</summary>
         public DemandModifiers? FixedModifiers { get; set; }
 
-        /// <summary>What the calendar does to the demand of <paramref name="day"/> (Step 9.5).</summary>
-        public DemandModifiers ModifiersOn(int day) => FixedModifiers ?? new DemandModifiers(BusyDay(day).Factor, 1.0);
+        /// <summary>
+        /// What the calendar and the weather do to the demand of <paramref name="day"/> (Steps 9.5 and 9.8). The weather is known up to
+        /// today; what it will do later the player is not told here.
+        /// </summary>
+        public DemandModifiers ModifiersOn(int day)
+        {
+            var impact = day <= Day ? ImpactOn(day) : (WeatherImpact?)null;
+            if (!FixedModifiers.HasValue) return new DemandModifiers(BusyDay(day).Factor, impact?.Factor ?? 1.0);
+            return impact?.Closed == true ? new DemandModifiers(FixedModifiers.Value.Calendar, 0.0) : FixedModifiers.Value;
+        }
+
+        /// <summary>What the weather of <paramref name="day"/> does to its demand, and whether it closes the resort (Step 9.8).</summary>
+        public WeatherImpact ImpactOn(int day) => Economy.Weather.Of(WeatherOn(day), WeatherBefore(day));
+
+        /// <summary>What the wind of <paramref name="day"/> will do to <paramref name="lift"/> while it is open (Step 9.8).</summary>
+        public LiftWindDay WindOn(int day, BuiltLift lift) => LiftWindDay.Of(Economy.LiftWind, lift.Preset, GustsOf(WeatherOn(day)), traffic.Day.CloseSeconds);
+
+        Func<double, double> GustsOf(DayWeather weather)
+        {
+            double opens = traffic.Day.OpensAtHour;
+            return seconds => weather.GustAt(opens + seconds / 3600.0);
+        }
 
         /// <summary>What kind of day it is: its weekday or holiday, and how busy that is (Step 9.5).</summary>
         public CalendarDay BusyDay(int day) => Economy.Region.BusyDays.On(Calendar.DateOf(day));
@@ -205,10 +226,10 @@ namespace ChairliftCo.Runtime.Simulation
         public Func<int, DayWeather> FixedWeather { get; set; }
 
         /// <summary>The weather of operating day <paramref name="day"/> (Step 9.7). For days still to come it is what will be: the player is only shown a forecast.</summary>
-        public DayWeather WeatherOn(int day) => FixedWeather?.Invoke(day) ?? Weather.On(day);
+        public DayWeather WeatherOn(int day) => FixedWeather?.Invoke(day) ?? (FixedModifiers.HasValue ? DayWeather.Calm : Weather.On(day));
 
         /// <summary>The weather of the date before it, on a winter's first day too.</summary>
-        public DayWeather WeatherBefore(int day) => FixedWeather?.Invoke(day - 1) ?? Weather.Before(day);
+        public DayWeather WeatherBefore(int day) => FixedWeather?.Invoke(day - 1) ?? (FixedModifiers.HasValue ? DayWeather.Calm : Weather.Before(day));
 
         WeatherSequence Weather => _weather ??= new WeatherSequence(Economy.Region.Climate, guests.Seed, Calendar);
 
@@ -323,7 +344,7 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>
         /// Opens the day: locks the planned prices, draws the day's visitors from the demand they make and starts the clock at
         /// opening. False while a day is running, while bills are overdue, after a bankruptcy (Step 8.10), or between two winters
-        /// until the player goes on (Step 9.1).
+        /// until the player goes on (Step 9.1). A day the weather keeps the resort closed (Step 9.8) is over at once, without guests.
         /// </summary>
         public bool OpenDay()
         {
@@ -341,8 +362,18 @@ namespace ChairliftCo.Runtime.Simulation
             int passholders = Passes.OpenDay(day, TodaysForecast.Offer, Posted, Reputation.Score, economy, Funds.Ledger, TodaysForecast.Modifiers, Crowd, DemandModel.Swing(guests.Seed, day, economy.Demand));
             int visitors = DemandModel.Visitors(TodaysForecast, guests.Seed, day, economy.Demand, passholders);
             guests.StartDay(day, new VisitorDay(visitors, passholders, Posted.TicketDollars, Posted.RentalDollars, economy.ReferencePrices.TicketDollars, economy.LunchMoneyDollars, TodaysForecast.RenterFactor));
+            var weather = WeatherOn(day);
+            traffic.SetWind(GustsOf(weather), economy.LiftWind);
             traffic.StartDay();
-            ChargeTheDay(0.0);
+            bool shut = ImpactOn(day).Closed;
+            ChargeTheDay(0.0, shut);
+            if (shut)
+            {
+                // Nobody drives up and no rope turns: the upkeep is owed, the passes earn their day, the interest runs.
+                Settle(traffic.Visitors(), 0.0, true);
+                return true;
+            }
+
             OperatingExpenses.ChargeGrooming(Trails, traffic.OpenTrails(), Funds, 0.0);
             Phase = DayPhase.Open;
             if (clock != null)
@@ -362,17 +393,29 @@ namespace ChairliftCo.Runtime.Simulation
         public bool CloseDay()
         {
             if (Phase != DayPhase.Open || !traffic.DayOver) return false;
-            var visitors = traffic.Visitors();
-            ChargeTheDay(traffic.ServiceSeconds);
-            OperatingExpenses.ChargeLiftRunning(Lifts, Funds, traffic.ServiceSeconds);
-            _assets.CloseDay(Funds.Ledger, Economy, Stands, traffic.ServiceSeconds);
+            Settle(traffic.Visitors(), traffic.ServiceSeconds, false);
+            return true;
+        }
+
+        /// <summary>The evening's accounts of a day that ran, or of one the weather kept <paramref name="shut"/>.</summary>
+        void Settle(VisitorStats visitors, double seconds, bool shut)
+        {
+            ChargeTheDay(seconds, shut);
+            OperatingExpenses.ChargeLiftRunning(Lifts, Funds, seconds);
+            _assets.CloseDay(Funds.Ledger, Economy, Stands, seconds);
             Passes.CloseDay(Day, Funds.Ledger);
-            Bank.CloseDay(traffic.ServiceSeconds);
+            Bank.CloseDay(seconds);
             Reputation.EndDay(visitors.Opinions);
             Awareness.EndDay(Appeal.Target);
             Appeals.Add(Appeal);
             _days.Add(new BusinessDay(Day, Posted, TodaysForecast, visitors, Reputation.Score, Passes.SoldToday, Passes.Holders,
-                FinancialReport.Of(Funds.Ledger, Day, Day)));
+                FinancialReport.Of(Funds.Ledger, Day, Day))
+            {
+                Weather = WeatherOn(Day),
+                Impact = ImpactOn(Day),
+                HeldHours = Lifts.Sum(l => l.Operation.HeldSeconds) / 3600.0,
+                SlowHours = Lifts.Sum(l => l.Operation.SlowSeconds) / 3600.0,
+            });
             traffic.EndDay();
             Phase = DayPhase.Planning;
             if (clock != null) clock.Pause();
@@ -383,7 +426,6 @@ namespace ChairliftCo.Runtime.Simulation
             Funds.Ledger.StartDay(Day + 1);
             PhaseChanged?.Invoke(this);
             if (autoContinue && SeasonEnded == null && (Funds.Unlimited || _solvency.State == SolvencyState.Sound)) OpenDay(); // short of cash: the player decides
-            return true;
         }
 
         /// <summary>The accounts of a period (Step 8.9), read from the ledger; null when no day of it is finished yet.</summary>
@@ -419,10 +461,10 @@ namespace ChairliftCo.Runtime.Simulation
         /// The day's fixed costs (Steps 8.7, 8.8): facilities, lift and trail upkeep and overhead. All of them at opening, and at
         /// closing those of what was built or enlarged meanwhile.
         /// </summary>
-        void ChargeTheDay(double seconds)
+        void ChargeTheDay(double seconds, bool shut)
         {
             var tool = traffic.FacilityTool;
-            OperatingExpenses.ChargeFacilities(tool.Plan, Funds, tool.TicketWindows.Operations, tool.Restaurants.Settings, seconds);
+            OperatingExpenses.ChargeFacilities(tool.Plan, Funds, tool.TicketWindows.Operations, tool.Restaurants.Settings, seconds, shut);
             OperatingExpenses.ChargeUpkeep(Lifts, Trails, Funds, seconds);
         }
 
@@ -433,8 +475,12 @@ namespace ChairliftCo.Runtime.Simulation
             autoContinue = false;
             ContinueToNextSeason();
             if (Phase == DayPhase.Planning && !OpenDay()) throw new InvalidOperationException("The day cannot be opened.");
-            while (!traffic.DayOver) traffic.AdvanceTicks(ticksPerStep);
-            CloseDay();
+            if (Phase == DayPhase.Open) // else the weather kept the resort closed and the day is over already
+            {
+                while (!traffic.DayOver) traffic.AdvanceTicks(ticksPerStep);
+                CloseDay();
+            }
+
             autoContinue = auto;
             return LastDay;
         }

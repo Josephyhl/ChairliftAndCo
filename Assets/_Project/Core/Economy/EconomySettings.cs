@@ -3,6 +3,7 @@ using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Seasons;
 using ChairliftCo.Core.Trails;
+using ChairliftCo.Core.Weather;
 
 namespace ChairliftCo.Core.Economy
 {
@@ -163,6 +164,12 @@ namespace ChairliftCo.Core.Economy
         /// <summary>Where the map is and when its ski season runs (M9).</summary>
         public ResortRegion Region { get; set; } = new ResortRegion();
 
+        /// <summary>What the weather does to the demand, and when it closes the resort (Step 9.8).</summary>
+        public WeatherEffects Weather { get; set; } = new WeatherEffects();
+
+        /// <summary>What the wind does to each kind of lift (Step 9.8).</summary>
+        public LiftWindSettings LiftWind { get; set; } = new LiftWindSettings();
+
         /// <summary>How passes sell and how often their holders come (Step 8.4).</summary>
         public SeasonPassSettings Passes { get; set; } = new SeasonPassSettings();
 
@@ -245,6 +252,9 @@ namespace ChairliftCo.Core.Economy
             if (ReferencePrices.PassDollars == 0) throw new ArgumentException("The reference pass price must be positive: pass sales compare prices with it.");
             if (Region == null) throw new ArgumentException("A region is needed.");
             Region.Validate();
+            if (Weather == null || LiftWind == null) throw new ArgumentException("The weather needs its effects on demand and lifts.");
+            Weather.Validate();
+            LiftWind.Validate();
             if (Passes == null) throw new ArgumentException("Season pass settings are needed.");
             Passes.Validate();
             if (Financing == null || Goal == null) throw new ArgumentException("Financing and goal settings are needed.");

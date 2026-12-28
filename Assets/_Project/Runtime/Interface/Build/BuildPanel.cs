@@ -103,7 +103,7 @@ namespace ChairliftCo.Runtime.Interface
                 var details = Kit.Box("card__facts", new Icon("guests", 19f, Palette.SoftInk), Kit.Text(Kit.Number(preset.IdealRidersPerHour) + "/h", "card__fact"),
                     new Icon("speed", 19f, Palette.SoftInk).Margin(left: 8f), Kit.Text(Kit.Of("{0:0.0} m/s", preset.LineSpeedMetersPerSecond), "card__fact"));
                 var card = new BuildCard(Palette.Amber, preset.Name, details, () => ui.Lifts.Preset = preset);
-                ui.Tips.On(card, preset.Name, About(preset), "C");
+                ui.Tips.On(card, preset.Name, About(preset) + "\n" + WindWords.Limits(ui, preset), "C");
                 _cards[preset] = card;
                 Cards.Add(card);
             }

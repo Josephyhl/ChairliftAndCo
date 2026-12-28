@@ -13,7 +13,7 @@ namespace ChairliftCo.Runtime.Interface
     {
         readonly UiContext _ui;
         readonly Label _cash, _today, _guests, _mood, _reputation, _date, _season, _day, _clock, _openTitle, _openText;
-        readonly Icon _todayIcon;
+        readonly Icon _todayIcon, _openIcon = new Icon("sun", 46f);
         readonly VisualElement _todayPill, _running, _planning;
         readonly MoodFace _face;
         readonly DayTrack _track;
@@ -92,8 +92,8 @@ namespace ChairliftCo.Runtime.Interface
                 if (_ui.Business.SeasonEnded != null) seasonOver();
                 else OpenDay();
             }, 18f, 6f).Tall(78f);
-            _open.Holding(new Icon("sun", 46f), Kit.Column(_openTitle, _openText).Margin(left: 12f));
-            ui.Tips.On(_open, () => _ui.Business.SeasonEnded != null ? ("The winter is over", "Look back on it, then go on to the next one.") : ("Open the resort", OpenTip()), "N");
+            _open.Holding(_openIcon, Kit.Column(_openTitle, _openText).Margin(left: 12f));
+            ui.Tips.On(_open, () => _ui.Business.SeasonEnded != null ? ("The winter is over", "Look back on it, then go on to the next one.") : (WindWords.Shut(_ui) != null ? "Stay closed today" : "Open the resort", OpenTip()), "N");
             _planning = Kit.Column(_open).Class("status__time");
 
             _weather = new WeatherStrip(ui);
@@ -123,10 +123,11 @@ namespace ChairliftCo.Runtime.Interface
 
         public void OpenDay()
         {
-            string blocker = OpenBlocker(_ui);
+            string blocker = OpenBlocker(_ui), shut = WindWords.Shut(_ui), day = _ui.DateName(_ui.Business.Day);
             if (blocker == null && !_ui.Business.OpenDay()) blocker = OpenBlocker(_ui) ?? "The day cannot open now."; // the bills were looked at once more
             if (blocker != null) _ui.Say(blocker, ToastKind.Bad);
-            else _ui.Say("Open: " + _ui.DateName(_ui.Business.Day) + ". Good morning!", ToastKind.Good);
+            else if (shut != null) _ui.Say("Closed on " + day + ": " + shut + ".", ToastKind.Info);
+            else _ui.Say("Open: " + day + ". Good morning!", ToastKind.Good);
             Refresh();
         }
 
@@ -185,17 +186,20 @@ namespace ChairliftCo.Runtime.Interface
             _planning.Show(planning);
             if (planning)
             {
-                _openTitle.text = over ? "The winter is over" : "Open the resort";
-                string blocker = over ? null : OpenBlocker(_ui);
+                string blocker = over ? null : OpenBlocker(_ui), shut = WindWords.Shut(_ui);
+                _openTitle.text = over ? "The winter is over" : shut != null ? "Stay closed today" : "Open the resort";
+                _open.Tone = shut != null ? Palette.Amber : Palette.Green;
+                _openIcon.Show(shut != null ? Words.IconOf(business.WeatherOn(business.Day).Kind) : "sun");
                 _open.Blocked = blocker;
-                _openText.text = over ? "See how it went" : blocker != null ? MustPay(_ui) ? "Pay the bills first" : "Not ready yet" : "About " + Kit.Count((long)Math.Round(business.Forecast().Total), "guest") + " will come";
+                _openText.text = over ? "See how it went" : blocker != null ? MustPay(_ui) ? "Pay the bills first" : "Not ready yet" : shut != null ? shut + ": too much to open" : "About " + Kit.Count((long)Math.Round(business.Forecast().Total), "guest") + " will come";
             }
             else
             {
                 double now = _ui.Now;
                 var stage = _ui.Traffic.Stage;
-                _day.text = StageText(_ui.Traffic, stage);
-                _day.style.color = stage == OperatingStage.LastChair ? Palette.Hex(0xFFC75A) : stage == OperatingStage.Closing ? Palette.Hex(0xFF9E8A) : new StyleColor(StyleKeyword.Null);
+                bool held = _ui.Traffic.AdmissionsSuspended && stage != OperatingStage.Closing;
+                _day.text = held ? "Lifts on wind hold" : StageText(_ui.Traffic, stage);
+                _day.style.color = held || stage == OperatingStage.LastChair ? Palette.Hex(0xFFC75A) : stage == OperatingStage.Closing ? Palette.Hex(0xFF9E8A) : new StyleColor(StyleKeyword.Null);
                 _clock.text = _ui.Traffic.Day.TimeOfDay(now);
                 _track.Set(now / _ui.Traffic.Day.CloseSeconds, _ui.Traffic.Day.LastChairSeconds / _ui.Traffic.Day.CloseSeconds);
                 bool paused = _ui.Clock.IsPaused;
@@ -229,6 +233,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             var day = _ui.Traffic.Day;
             string close = day.TimeOfDay(day.CloseSeconds);
+            if (_ui.Traffic.AdmissionsSuspended && _ui.Traffic.Stage != OperatingStage.Closing) return "The wind is too strong for every lift. Nobody new is let in until one runs again; open until " + close + ".";
             return _ui.Traffic.Stage switch
             {
                 OperatingStage.NoMoreAdmissions => "Nobody new has been let in since " + day.TimeOfDay(day.LastAdmissionSeconds) + ". The lifts run until " + close + ".",
@@ -305,12 +310,15 @@ namespace ChairliftCo.Runtime.Interface
         string OpenTip()
         {
             if (OpenBlocker(_ui) != null) return "";
+            string shut = WindWords.Shut(_ui);
+            if (shut != null) return shut + ": no guests, no tickets and no lifts today. Buildings, lifts and trails still need their upkeep, and the bank its interest. Click to go on to the next day.";
             var f = _ui.Business.Forecast();
             var prices = _ui.Business.Prices;
             var day = _ui.Traffic.Day;
             string text = "The lifts run from " + day.TimeOfDay(0.0) + " to " + day.TimeOfDay(day.CloseSeconds) + ". Day ticket " + Funds.Format(prices.TicketDollars) + ". Prices stay as they are until evening.";
             if (f.PricedOut >= 1.0) text += "\n" + Kit.Count((long)Math.Round(f.PricedOut), "guest stays", "guests stay") + " away because of the prices.";
             if (f.PutOff >= 1.0) text += "\n" + Kit.Count((long)Math.Round(f.PutOff), "guest stays", "guests stay") + " away because of the reputation.";
+            if (f.ByWeather <= -1.0) text += "\n" + Kit.Count((long)Math.Round(-f.ByWeather), "guest stays", "guests stay") + " away because of the weather.";
             return text;
         }
 

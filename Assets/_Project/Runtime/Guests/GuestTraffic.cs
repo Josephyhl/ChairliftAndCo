@@ -460,7 +460,7 @@ namespace ChairliftCo.Runtime.Guests
                 if (!dropOff && !ways.TryGetValue(lift.Id, out way)) continue;
                 var op = lift.Operation;
                 candidates.Add(new LiftCandidate(lift.Id, lift.Name, way != null ? way.WalkMeters : 0.0, op.State == LiftState.Open, op.Queue.Count,
-                    HeadingTo(lift, way != null ? way.Seconds : 0.0), op.SeatsPerChair, op.Capacity.DispatchIntervalSeconds, op.Capacity.RideSeconds,
+                    HeadingTo(lift, way != null ? way.Seconds : 0.0), op.SeatsPerChair, op.IntervalSeconds, op.RideSeconds,
                     OptionsFromTop(lift.Id), way?.Path, way != null ? way.SkiSeconds : 0.0, way?.Note));
             }
 
@@ -542,6 +542,66 @@ namespace ChairliftCo.Runtime.Guests
         {
             DayByDay = true;
             DayEnded = true;
+            if (liftTool == null) return;
+            foreach (var lift in liftTool.Lifts.Lifts) lift.Operation.ClearWind();
+        }
+
+        /// <summary>The gusts by seconds after opening, km/h, and what lifts do in them (Step 9.8); null for a day without wind.</summary>
+        public System.Func<double, double> GustAt { get; private set; }
+
+        LiftWindSettings _windSettings;
+        bool _suspended, _heldAll;
+        long _heldStamp = -1;
+
+        /// <summary>The wind of the day about to start; it stays until the next.</summary>
+        public void SetWind(System.Func<double, double> gustAt, LiftWindSettings settings)
+        {
+            GustAt = settings != null ? gustAt : null;
+            _windSettings = settings;
+        }
+
+        /// <summary>Nobody new is let in: every lift guests could use is on wind hold (Step 9.8). It ends by itself.</summary>
+        public bool AdmissionsSuspended => _suspended;
+
+        const string AllHeld = "every lift was on wind hold";
+
+        /// <summary>Every lift follows the wind at the start of a tick; when none is left that guests could use, whoever waits for a ticket or gear is sent home.</summary>
+        void FeelTheWind(GuestRoster roster, double seconds, double tickSeconds)
+        {
+            if (GustAt == null) return;
+            double gust = GustAt(seconds), counts = seconds < Day.CloseSeconds ? tickSeconds : 0.0;
+            foreach (var lift in liftTool.Lifts.Lifts) lift.Operation.FeelWind(_windSettings, gust, seconds, counts);
+            bool suspended = HoldsAll();
+            if (suspended && !_suspended && roster != null && facilityTool != null)
+            {
+                foreach (var guest in roster.Guests)
+                {
+                    if (guest.State != GuestState.InService || _meals.ContainsKey(guest.Id)) continue; // whoever eats may finish
+                    bool ticket = facilityTool.TicketWindows.Of(guest.Id) != null;
+                    facilityTool.TicketWindows.Drop(guest.Id);
+                    facilityTool.Rentals.Drop(guest.Id);
+                    NotServed(roster, guest, ticket ? GuestRequestKind.Rental : GuestRequestKind.Ticket, seconds, AllHeld);
+                }
+            }
+
+            _suspended = suspended;
+        }
+
+        bool HoldsAll()
+        {
+            bool held = false;
+            long stamp = _graphs.Version;
+            foreach (var lift in liftTool.Lifts.Lifts)
+            {
+                var state = lift.Operation.State;
+                held |= state == LiftState.WindHold;
+                stamp = unchecked(stamp * 31 + (int)state);
+            }
+
+            if (!held) return false;
+            if (stamp == _heldStamp) return _heldAll;
+            _heldStamp = stamp;
+            return _heldAll = LiftsRunning().Count == 0 && LiftsInUse().Count > 0;
         }
 
         /// <summary>
@@ -555,6 +615,8 @@ namespace ChairliftCo.Runtime.Guests
             if (roster != null && roster.Present > 0) throw new System.InvalidOperationException(roster.Present + " guests are still at the resort.");
             DayByDay = true;
             DayEnded = DayOver = false;
+            _suspended = false;
+            _heldStamp = -1;
             _movement = null; // its time starts at 0 again
             _liftTimeOffset = 0.0;
             _liftTimeSet = true;
@@ -685,12 +747,17 @@ namespace ChairliftCo.Runtime.Guests
         /// there is a way down from its top. A lift out in the forest without one draws nobody.
         /// </summary>
         /// <param name="ifAllRan">As if every lift that stands were open (Step 9.6).</param>
-        public List<BuiltLift> LiftsInUse(bool ifAllRan = false)
+        public List<BuiltLift> LiftsInUse(bool ifAllRan = false) => LiftsWhere(l => ifAllRan || l.Operation.IsOpen);
+
+        /// <summary>Those of them that take guests at this moment: a lift on wind hold does not, nor one that only it leads to (Step 9.8).</summary>
+        public List<BuiltLift> LiftsRunning() => LiftsWhere(l => l.Operation.State == LiftState.Open);
+
+        List<BuiltLift> LiftsWhere(System.Func<BuiltLift, bool> runs)
         {
             var used = new List<BuiltLift>();
             if (!LiftsCarryGuests) return used;
             var graph = Graph;
-            bool Runs(BuiltLift lift) => lift != null && (ifAllRan || lift.Operation.State == LiftState.Open);
+            bool Runs(BuiltLift lift) => lift != null && runs(lift);
             var reach = ResortReach.FromBase(graph, e => e.Kind != ResortEdgeKind.Lift || Runs(liftTool.Lifts.Find(e.LiftId)));
             foreach (var lift in liftTool.Lifts.Lifts)
             {
@@ -720,7 +787,7 @@ namespace ChairliftCo.Runtime.Guests
             _ = Graph;
             long stamp = _graphs.Version;
             void Mix(long v) => stamp = unchecked(stamp * 1_000_003 + v);
-            foreach (var lift in liftTool.Lifts.Lifts) Mix(2 * lift.Id + (lift.Operation.State == LiftState.Open ? 1 : 0));
+            foreach (var lift in liftTool.Lifts.Lifts) Mix(2 * lift.Id + (lift.Operation.IsOpen ? 1 : 0));
             if (trailTool != null) foreach (var trail in trailTool.Network.Trails) Mix(trail.Id);
             if (FacilityTool != null) foreach (var site in FacilityTool.Plan.Sites) Mix(8 * (64 * site.Id + site.Level) + (site.IsOpen ? 1 : 0) + (site.OpensNext ? 2 : 0) + (DayEnded ? 4 : 0));
             return stamp;
@@ -770,6 +837,7 @@ namespace ChairliftCo.Runtime.Guests
                 if (lifts)
                 {
                     SyncLifts(roster, tickEnd - movement.TickSeconds);
+                    FeelTheWind(roster, tickEnd - movement.TickSeconds, movement.TickSeconds);
                     if (roster != null) DrainClosedQueues(roster, tickEnd - movement.TickSeconds);
                     foreach (var lift in liftTool.Lifts.Lifts) lift.Operation.AdvanceTo(tickEnd);
                     if (roster != null)
@@ -875,7 +943,7 @@ namespace ChairliftCo.Runtime.Guests
                 bool dropOff = graph.OutOf(graph.Base).Count == 0;
                 var choice = ChooseLift(guest, graph.Base, dropOff);
                 if (Go(roster, guest, choice, dropOff ? (MapPoint?)null : graph.Base.Point, seconds, afterDescent: false)) return;
-                reason = "nothing to ski" + (choice != null ? " (" + choice.Describe() + ")" : "");
+                reason = HoldsAll() ? AllHeld : "nothing to ski" + (choice != null ? " (" + choice.Describe() + ")" : "");
             }
 
             Depart(roster, guest, DepartureKind.Left, reason, seconds);
@@ -989,7 +1057,7 @@ namespace ChairliftCo.Runtime.Guests
                 }
 
                 // The lift stopped boarding or was removed on the way: choose again from its bottom station.
-                if (built) guest.Satisfaction.Add(SatisfactionDriver.Closures, -Day.ClosurePoints, seconds, to.Name + " closed while it was on its way");
+                if (built) guest.Satisfaction.Add(SatisfactionDriver.Closures, -Day.ClosurePoints, seconds, to.Name + (to.Operation.State == LiftState.WindHold ? " went on wind hold" : " closed") + " while it was on its way");
                 Continue(roster, guest, built ? Graph.LiftBottom(to.Id) : null, arrival.Route.End, seconds, trip.AfterDescent);
                 return;
             }
@@ -1153,7 +1221,7 @@ namespace ChairliftCo.Runtime.Guests
                 if (GoEat(roster, guest, at, null, standingAt, seconds, afterDescent)) return;
                 var choice = ChooseLift(guest, at);
                 if (Go(roster, guest, choice, standingAt, seconds, afterDescent)) return;
-                reason = "nothing to ski from " + at.Name + (choice != null ? " (" + choice.Describe() + ")" : "");
+                reason = HoldsAll() ? AllHeld : "nothing to ski from " + at.Name + (choice != null ? " (" + choice.Describe() + ")" : "");
             }
 
             GoHome(roster, guest, at, standingAt, seconds, reason);
@@ -1255,7 +1323,7 @@ namespace ChairliftCo.Runtime.Guests
             {
                 var op = lift.Operation;
                 if (op.State != LiftState.Open || !ways.TryGetValue(lift.Id, out var way) || HomeOptions(guest, lift.Id).Count == 0) continue;
-                double t = way.Seconds + LiftWaits.Seconds(op.Queue.Count, op.SeatsPerChair, op.Capacity.DispatchIntervalSeconds) + op.Capacity.RideSeconds;
+                double t = way.Seconds + LiftWaits.Seconds(op.Queue.Count, op.SeatsPerChair, op.IntervalSeconds) + op.RideSeconds;
                 if (t < bestSeconds - 1e-9 || System.Math.Abs(t - bestSeconds) <= 1e-9 && best != null && lift.Id < best.Id)
                 {
                     best = lift;
@@ -1314,7 +1382,7 @@ namespace ChairliftCo.Runtime.Guests
             {
                 var guest = _arrivalOrder[_nextArrival++];
                 if (guest.State != GuestState.Expected || guest.Needs.Arrived) continue;
-                string refused = Day.TooLate(seconds);
+                string refused = Day.TooLate(seconds) ?? (_suspended ? AllHeld : null);
                 var parking = Parking;
                 if (refused == null && parking != null && !parking.HasSpace)
                 {
@@ -1381,7 +1449,7 @@ namespace ChairliftCo.Runtime.Guests
                     guest.History.RecordWait(waited);
                     ClosureReroutes++;
                     guest.Satisfaction.Add(SatisfactionDriver.Closures, -Day.ClosurePoints, seconds,
-                        lift.Name + " closed while it queued (after " + GuestSatisfaction.Duration(waited) + ")");
+                        lift.Name + (op.State == LiftState.WindHold ? " went on wind hold" : " closed") + " while it queued (after " + GuestSatisfaction.Duration(waited) + ")");
                     Continue(roster, guest, at, entry, seconds, afterDescent: false);
                 }
             }
@@ -2175,7 +2243,7 @@ namespace ChairliftCo.Runtime.Guests
                     continue;
                 }
 
-                string part = lift.Name + " " + LiftWaits.Label(LiftWaits.Seconds(op.Queue.Count, op.SeatsPerChair, op.Capacity.DispatchIntervalSeconds));
+                string part = lift.Name + " " + LiftWaits.Label(LiftWaits.Seconds(op.Queue.Count, op.SeatsPerChair, op.IntervalSeconds));
                 if (op.Queue.Count > 0) part += " (" + op.Queue.Count.ToString(CultureInfo.InvariantCulture) + " in line)";
                 parts.Add(part);
             }

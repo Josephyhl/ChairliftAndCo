@@ -106,13 +106,13 @@ namespace ChairliftCo.Runtime.Interface
 
         protected override void Sum()
         {
-            var used = Ui.Traffic.LiftsInUse();
+            var used = Ui.Planning ? Ui.Traffic.LiftsInUse() : Ui.Traffic.LiftsRunning();
             double riders = 0.0, cost = 0.0, longest = -1.0;
             BuiltLift slowest = null;
             foreach (var lift in All)
             {
                 cost += LiftCard.DayCost(Ui, lift);
-                if (used.Contains(lift)) riders += lift.Capacity.IdealRidersPerHour;
+                if (used.Contains(lift)) riders += lift.Operation.RidersPerHourNow;
                 double wait = lift.Operation.State == LiftState.Open ? ResortWatch.WaitOf(lift) : -1.0;
                 if (wait <= longest) continue;
                 longest = wait;
@@ -160,8 +160,9 @@ namespace ChairliftCo.Runtime.Interface
                 if (picture != null && _picture.style.backgroundImage.value.texture != picture) _picture.style.backgroundImage = new StyleBackground(picture);
                 _name.text = lift.Name;
                 bool loop = LiftLoops.Find(lift, _ui.Trails.Network) != null, idle = _ui.Planning;
-                _kind.text = !loop ? "No run back down" : op.State == LiftState.Stopped ? "Stopped" : op.State == LiftState.Closing ? "Closing" : lift.Preset.Name;
-                _kind.style.color = !loop ? Palette.Bad : op.State == LiftState.Stopped ? Palette.Warn : Palette.SoftInk;
+                string wind = !loop || !op.IsOpen ? null : idle ? Ahead(lift) : op.State == LiftState.WindHold ? "On wind hold" : op.Wind == LiftWindState.Reduced ? "Reduced speed: wind" : null;
+                _kind.text = !loop ? "No run back down" : op.State == LiftState.Stopped ? "Stopped" : op.State == LiftState.Closing ? "Closing" : wind ?? lift.Preset.Name;
+                _kind.style.color = !loop ? Palette.Bad : op.State == LiftState.Stopped || wind != null ? Palette.Warn : Palette.SoftInk;
                 _line.text = idle ? "–" : Kit.Number(op.Queue.Count);
                 double wait = ResortWatch.WaitOf(lift);
                 bool runs = !idle && op.State == LiftState.Open;
@@ -169,11 +170,19 @@ namespace ChairliftCo.Runtime.Interface
                 _wait.style.color = runs && wait >= ResortWatch.LongWaitSeconds ? Palette.Bad : runs && wait >= MapViews.ShortWaitSeconds ? Palette.Warn : Palette.Ink;
                 _measured.text = op.Queue.TotalBoarded > 0 ? "measured " + Kit.Span(op.Queue.MeanWaitSeconds) : "";
                 _measured.Show(_measured.text.Length > 0);
-                double ideal = lift.Capacity.IdealRidersPerHour, window = Math.Max(60.0, Math.Min(1800.0, _ui.Now)), now = idle || _ui.Now < 60.0 ? 0.0 : op.Boardings.RidersPerHour(op.Seconds, window), share = now / ideal;
+                double ideal = op.State == LiftState.Open ? op.RidersPerHourNow : lift.Capacity.IdealRidersPerHour, window = Math.Max(60.0, Math.Min(1800.0, _ui.Now)), now = idle || _ui.Now < 60.0 ? 0.0 : op.Boardings.RidersPerHour(op.Seconds, window), share = now / ideal;
                 _full.Set(share, share > 0.92 ? Palette.Red.Main : share > 0.7 ? Palette.Amber.Main : Palette.Green.Main);
                 _load.text = Kit.Number(now) + " of " + Kit.Number(ideal) + " an hour";
                 _cost.text = Funds.Format((long)Math.Round(LiftCard.DayCost(_ui, lift)));
                 _open.Set(op.KeptOpen);
+            }
+
+            /// <summary>What the wind of the day that is planned will do to it, or null.</summary>
+            string Ahead(BuiltLift lift)
+            {
+                if (_ui.Business.SeasonEnded != null || WindWords.Shut(_ui) != null) return null;
+                var wind = _ui.Business.WindOn(_ui.Business.Day, lift);
+                return wind.Worst == LiftWindState.Normal ? null : (wind.Worst == LiftWindState.Hold ? "Wind hold " : "Slower ") + WindWords.Hours(_ui, wind);
             }
         }
     }

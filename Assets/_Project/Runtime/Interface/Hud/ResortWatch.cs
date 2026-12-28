@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Overview;
 using ChairliftCo.Core.Routing;
 using ChairliftCo.Core.Trails;
+using ChairliftCo.Core.Weather;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -19,12 +21,13 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>A lift whose guests waited this long on average is remembered the next morning.</summary>
         const double LongMeanWaitSeconds = 300.0;
 
-        public static double WaitOf(BuiltLift lift) => LiftWaits.Seconds(lift.Operation.Queue.Count, lift.Operation.SeatsPerChair, lift.Operation.Capacity.DispatchIntervalSeconds);
+        public static double WaitOf(BuiltLift lift) => LiftWaits.Seconds(lift.Operation.Queue.Count, lift.Operation.SeatsPerChair, lift.Operation.IntervalSeconds);
 
         public static void Look(UiContext ui, List<Alert> found)
         {
             Money(ui, found);
             Mountain(ui, found);
+            Weather(ui, found);
             if (ui.Planning) Yesterday(ui, found);
             else
             {
@@ -90,6 +93,55 @@ namespace ChairliftCo.Runtime.Interface
             else if (closed.Count > 1) found.Add(new Alert("closed", AlertLevel.Info, "lift", Kit.Number(closed.Count) + " lifts do not run", "Open them again before the day starts.", AlertTarget.Lifts));
             if (!anyRun && trails.Count == 0)
                 found.Add(new Alert("first-trail", AlertLevel.Info, "trail", "Draw your first trail", "From the top of " + lifts[0].Name + " back down to its bottom station.", AlertTarget.BuildTrail));
+        }
+
+        /// <summary>What the weather closes, stops, slows down or brings (Step 9.8): ahead of the day while planning, as it is while the lifts run.</summary>
+        static void Weather(UiContext ui, List<Alert> found)
+        {
+            var b = ui.Business;
+            if (b.SeasonEnded != null) return;
+            var weather = b.WeatherOn(b.Day);
+            var impact = b.ImpactOn(b.Day);
+            string gusts = "gusts of up to " + Kit.Number(weather.GustKmh) + " km/h";
+            if (ui.Planning)
+            {
+                string shut = WindWords.Shut(ui);
+                if (shut != null)
+                {
+                    found.Add(new Alert("storm", AlertLevel.Critical, Words.IconOf(weather.Kind), "The weather closes the resort", shut + " today: no guests, no tickets, no lifts. Only the fixed costs are owed.", AlertTarget.Lifts));
+                    return;
+                }
+
+                if (impact.PowderDay) found.Add(new Alert("powder", AlertLevel.Good, "snow", "Powder day!", Kit.Number(impact.PowderCm) + " cm fell yesterday: that draws " + WindWords.Effect(new WeatherImpact(WeatherClosure.None, 1.0, 1.0, 1.0, 1.0, impact.Powder, impact.PowderCm)).TrimStart('+') + " more guests."));
+                var ahead = WindWords.Ahead(ui);
+                var holds = ahead.FindAll(l => l.Wind.Worst == LiftWindState.Hold);
+                if (holds.Count == 1)
+                    found.Add(new Alert("wind-hold", AlertLevel.Warning, "wind", holds[0].Lift.Name + " will stand still", "Wind hold " + WindWords.Hours(ui, holds[0].Wind) + ": " + gusts + ", and it stops at " + Kit.Number(WindWords.LimitsOf(ui, holds[0].Lift.Preset).HoldKmh) + ".", AlertTarget.Lift, holds[0].Lift.Id));
+                else if (holds.Count > 1)
+                    found.Add(new Alert("wind-hold", AlertLevel.Warning, "wind", Kit.Number(holds.Count) + " lifts will stand still", "Wind hold in " + gusts + ".", AlertTarget.Lifts));
+                else if (ahead.Count == 1)
+                    found.Add(new Alert("wind-slow", AlertLevel.Info, "wind", ahead[0].Lift.Name + " will run slower", "Reduced speed " + WindWords.Hours(ui, ahead[0].Wind) + ": " + gusts + ".", AlertTarget.Lift, ahead[0].Lift.Id));
+                else if (ahead.Count > 1)
+                    found.Add(new Alert("wind-slow", AlertLevel.Info, "wind", Kit.Number(ahead.Count) + " lifts will run slower", "Reduced speed in " + gusts + ".", AlertTarget.Lifts));
+                return;
+            }
+
+            if (ui.Traffic.Stage == OperatingStage.Closing) return;
+            var held = new List<BuiltLift>();
+            var slow = new List<BuiltLift>();
+            foreach (var lift in ui.Lifts.Lifts.Lifts)
+                if (lift.Operation.State == LiftState.WindHold) held.Add(lift);
+                else if (lift.Operation.State == LiftState.Open && lift.Operation.Wind == LiftWindState.Reduced) slow.Add(lift);
+            if (ui.Traffic.AdmissionsSuspended)
+                found.Add(new Alert("all-held", AlertLevel.Critical, "wind", "Every lift is on wind hold", "Nobody new is let in until one runs again.", held.Count == 1 ? AlertTarget.Lift : AlertTarget.Lifts, held.Count == 1 ? held[0].Id : 0));
+            else if (held.Count == 1)
+                found.Add(new Alert("held-" + held[0].Id, AlertLevel.Warning, "wind", held[0].Name + " is on wind hold", "Its guests go to other lifts. It runs again once the gusts stay below " + Kit.Number(WindWords.LimitsOf(ui, held[0].Preset).HoldKmh) + " km/h.", AlertTarget.Lift, held[0].Id));
+            else if (held.Count > 1)
+                found.Add(new Alert("held", AlertLevel.Warning, "wind", Kit.Number(held.Count) + " lifts are on wind hold", "Their guests go to the lifts that still run.", AlertTarget.Lifts));
+            if (slow.Count == 1)
+                found.Add(new Alert("slow-" + slow[0].Id, AlertLevel.Info, "wind", slow[0].Name + " runs slower", "The wind lets it carry " + Kit.Number(slow[0].Operation.RidersPerHourNow) + " guests an hour instead of " + Kit.Number(slow[0].Capacity.IdealRidersPerHour) + ".", AlertTarget.Lift, slow[0].Id));
+            else if (slow.Count > 1)
+                found.Add(new Alert("slow", AlertLevel.Info, "wind", Kit.Number(slow.Count) + " lifts run slower", "Reduced speed because of the wind.", AlertTarget.Lifts));
         }
 
         static (int Ticket, int Fitting, int Gear) Lost(IEnumerable<KeyValuePair<string, int>> reasons)

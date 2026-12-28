@@ -101,8 +101,8 @@ namespace ChairliftCo.Runtime.Guests
         public static string WaitText(LiftOperation op)
         {
             if (op == null) return "";
-            if (op.State != LiftState.Open) return op.State == LiftState.Closed ? "Closed" : op.State.ToString();
-            double seconds = LiftWaits.Seconds(op.Queue.Count, op.SeatsPerChair, op.Capacity.DispatchIntervalSeconds);
+            if (op.State != LiftState.Open) return op.State == LiftState.WindHold ? "Wind hold" : op.State.ToString();
+            double seconds = LiftWaits.Seconds(op.Queue.Count, op.SeatsPerChair, op.IntervalSeconds);
             if (seconds < 60.0) return "Wait < 1 min";
             if (seconds < 3570.0) return "Wait ~" + Math.Round(seconds / 60.0).ToString(System.Globalization.CultureInfo.InvariantCulture) + " min";
             return "Wait " + LiftWaits.Label(seconds);

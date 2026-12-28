@@ -62,6 +62,22 @@ namespace ChairliftCo.Core.Economy
 
         public double GuestsPerDay => Days.Count > 0 ? Guests / (double)Days.Count : 0.0;
 
+        /// <summary>Snow and rain of the season's days (Step 9.8), cm and mm.</summary>
+        public int SnowCm { get; private set; }
+
+        public int RainMm { get; private set; }
+
+        /// <summary>Days the weather kept the resort closed.</summary>
+        public int ClosedDays { get; private set; }
+
+        public int PowderDays { get; private set; }
+
+        /// <summary>Hours the lifts stood on wind hold, all lifts together.</summary>
+        public double HeldHours { get; private set; }
+
+        /// <summary>Guests the weather brought, less those it kept away.</summary>
+        public double ByWeather { get; private set; }
+
         /// <summary>The day with the most guests admitted.</summary>
         public BusinessDay Busiest { get; private set; }
 
@@ -96,6 +112,12 @@ namespace ChairliftCo.Core.Economy
                 s.Guests += day.Visitors.Admitted;
                 s.Lost += day.Visitors.LostTotal;
                 s.PassesSold += day.PassesSold;
+                s.SnowCm += day.Weather?.SnowCm ?? 0;
+                s.RainMm += day.Weather?.RainMm ?? 0;
+                if (day.Closed) s.ClosedDays++;
+                if (day.Impact.PowderDay) s.PowderDays++;
+                s.HeldHours += day.HeldHours;
+                s.ByWeather += day.Forecast.ByWeather;
                 if (day.Visitors.Admitted > 0) happy += day.Visitors.AverageSatisfaction * day.Visitors.Admitted;
                 if (s.Busiest == null || day.Visitors.Admitted > s.Busiest.Visitors.Admitted) s.Busiest = day;
             }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using ChairliftCo.Core.Seasons;
+using ChairliftCo.Core.Weather;
 using ChairliftCo.Runtime.Simulation;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -150,6 +151,8 @@ namespace ChairliftCo.Runtime.Interface
                 _guests.text = Kit.Count(v.Admitted, "guest");
                 _guestsAbout.text = "got in" + (v.LostTotal > 0 ? "; " + Kit.Number(v.LostTotal) + " more did not." : ", and nobody was turned away.");
                 long profit = done.Report.OperatingProfitCents;
+                if (done.Closed) _notes.Say(NoteKind.Warning, "Closed: " + WindWords.Closure(done.Impact.Closure, done.Weather) + ". The weather kept about " + Kit.Number(done.KeptAway) + " guests away.");
+                else if (done.Weather != null) _notes.Say(NoteKind.Info, Weather(done.Weather) + (done.HeldHours >= 0.1 ? Kit.Of(" The lifts stood on wind hold for {0:0.0} hours.", done.HeldHours) : ""));
                 _notes.Say(profit < 0 ? NoteKind.Warning : NoteKind.Good, "The day " + (profit < 0 ? "lost " : "earned ") + Kit.Dollars(Math.Abs(profit)) + ".");
                 if (!double.IsNaN(v.AverageSatisfaction)) _notes.Say(NoteKind.Info, "Mood on the way home: " + Kit.Number(v.AverageSatisfaction) + " of 100.");
             }
@@ -159,6 +162,12 @@ namespace ChairliftCo.Runtime.Interface
                 var f = running ? b.TodaysForecast : b.ForecastFor(day);
                 _guests.text = "About " + Kit.Count((long)Math.Round(f.Total), "guest");
                 _guestsAbout.text = running ? "were expected this morning." : day == b.Day ? "with what is open now, at the prices you have set." : "if the resort, its prices and its reputation were as today.";
+                if (day == b.Day)
+                {
+                    string shut = WindWords.Shut(Ui);
+                    _notes.Say(shut != null ? NoteKind.Warning : NoteKind.Info, shut != null ? "Closed: " + shut + "." : Weather(b.WeatherOn(day)));
+                }
+
                 int ahead = day - b.Day;
                 if (ahead > 0) _notes.Say(NoteKind.Info, ahead == 1 ? "Tomorrow." : "In " + Kit.Number(ahead) + " days.");
             }
@@ -166,6 +175,9 @@ namespace ChairliftCo.Runtime.Interface
             if (b.Calendar.IsLastOfSeason(day)) _notes.Say(NoteKind.Info, "The last day of the winter.");
             _notes.End();
         }
+
+        /// <summary>"Snow, −6° to −1°, 12 cm of snow."</summary>
+        static string Weather(DayWeather w) => Words.Weather(w.Kind) + ", " + Words.Degrees(w.MinC) + " to " + Words.Degrees(w.MaxC) + (w.SnowCm > 0 ? ", " + Kit.Number(w.SnowCm) + " cm of snow" : "") + (w.RainMm > 0 ? ", " + Kit.Number(w.RainMm) + " mm of rain" : "") + ".";
 
         void ShowHolidays(ResortBusiness b, int season)
         {

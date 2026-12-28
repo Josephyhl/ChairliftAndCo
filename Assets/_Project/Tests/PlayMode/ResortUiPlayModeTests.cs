@@ -663,8 +663,8 @@ namespace ChairliftCo.Tests.PlayMode
             Business.FixedWeather = _ => new ChairliftCo.Core.Weather.DayWeather(-9, -1, 12, 0, 20, 41, 0.9);
             Click(Root.Q(className: "weather"));
             yield return Refreshed();
-            CollectionAssert.AreEquivalent(new[] { "−9°C", "−1°C", "12 cm", "0 mm", "41 km/h" }, Texts("weather__detail").Where((_, i) => i != 2), "low, snow, wind now, high, rain, strongest gust");
-            Assert.AreEqual("Snow", Text("weather__title"));
+            CollectionAssert.AreEquivalent(new[] { "−9°C", "−1°C", "12 cm", "0 mm", "41 km/h", "+56%", "no trouble expected" }, Texts("weather__detail").Where((_, i) => i != 2), "low, snow, wind now, high, rain, strongest gust, guests (12 cm the day before as well), lifts");
+            Assert.AreEqual("Powder day! Snow", Text("weather__title"));
             Assert.AreEqual(MainPanel.None, _ui.Current, "the row unfolds in its place");
             Assert.IsTrue(Business.OpenDay());
             _ui.Traffic.Clock.Pause();
@@ -678,6 +678,84 @@ namespace ChairliftCo.Tests.PlayMode
         }
 
         /// <summary>The gate of M11: a bottleneck is found, something is done about it, and the next evening shows that it worked, with what the player sees and clicks alone.</summary>
+        [UnityTest]
+        public IEnumerator TheWeather_ClosesTheResort_WithAReport_AndPowderFollows()
+        {
+            yield return Load();
+            Business.FixedWeather = day => day == 1 ? new ChairliftCo.Core.Weather.DayWeather(-9, -4, 70, 0, 35, 55, 1.0) : ChairliftCo.Core.Weather.DayWeather.Calm;
+            yield return Refreshed();
+            Assert.AreEqual(("Stay closed today", "70 cm of snow: too much to open"), (Text("status__open"), Text("status__opentext")));
+            Click(Root.Q(className: "weather"));
+            yield return Refreshed();
+            CollectionAssert.IsSubsetOf(new[] { "nobody comes", "closed" }, Texts("weather__detail"));
+            CollectionAssert.Contains(Texts("alert__title"), "The weather closes the resort");
+            Click(Up<Plate>(Root.Query<Label>(className: "alert__title").Build().Single(l => Showing(l) && l.text == "The weather closes the resort")));
+            yield return Refreshed();
+            Assert.AreEqual(MainPanel.Resort, _ui.Current, "the alert leads to the lifts");
+            _ui.Open(MainPanel.Resort);
+
+            long before = Business.Funds.BalanceCents;
+            Click(ButtonSaying("Stay closed today"));
+            yield return Refreshed();
+            Assert.AreEqual((2, DayPhase.Planning, true), (Business.Day, Business.Phase, _ui.Traffic.Clock.IsPaused), "the day is over at once");
+            Assert.Less(Business.Funds.BalanceCents, before);
+            Assert.AreEqual("Thu, Nov 26: closed by the weather", Texts("window__title").Single());
+            Assert.IsTrue(Texts("note__text").Any(t => t.Contains("kept the resort closed (70 cm of snow)")), string.Join(" | ", Texts("note__text")));
+            StringAssert.StartsWith("the weather kept about ", Texts("tile__small").First(t => t.Contains("weather")));
+            Assert.AreEqual("+60%", Texts("weather__detail").First(t => t.EndsWith("%")), "powder the day after");
+            CollectionAssert.Contains(Texts("alert__title"), "Powder day!");
+            Assert.AreEqual("Open the resort", Text("status__open"));
+
+            // The winter keeps the closed day on record.
+            Click(ButtonSaying("Plan first"));
+            _ui.OpenAt(MainPanel.Season, SeasonWindow.Calendar);
+            yield return Refreshed();
+            Click(Root.Query<Button>(className: "calendar__cell").Build().Single(c => c.visible && c.Q<Label>(className: "calendar__number").text == "26" && c.ClassListContains("calendar__cell--past")));
+            yield return Refreshed();
+            Assert.IsTrue(Texts("note__text").Any(t => t.StartsWith("Closed: 70 cm of snow.")), string.Join(" | ", Texts("note__text")));
+            yield return Leave();
+        }
+
+        [UnityTest]
+        public IEnumerator TheWind_StopsTheChair_TheAlertLeadsToIt_AndTheMarketCountsWhoWasLost()
+        {
+            yield return Load();
+            Business.FixedWeather = _ => new ChairliftCo.Core.Weather.DayWeather(-4, 2, windKmh: 35, gustKmh: 75, gustHour: 11.0, gustHours: 2.0);
+            var lift = _ui.Context.Lifts.Lifts.Lifts[0];
+            Label Alert(string title) => Root.Query<Label>(className: "alert__title").Build().Where(l => Showing(l) && l.text == title).ToList().SingleOrDefault();
+            yield return Refreshed();
+            Assert.IsNotNull(Alert(lift.Name + " will stand still"), string.Join(" | ", Texts("alert__title")));
+            _ui.Context.Selection.Select(lift);
+            yield return Refreshed();
+            Assert.IsTrue(Texts("note__text").Any(t => t.StartsWith("Wind hold today from ")), string.Join(" | ", Texts("note__text")));
+            string Of(string name) => Root.Query<Fact>().Build().Where(Showing).Select(f => f.Query<Label>().Build().Select(l => l.text).ToArray()).Single(t => t[0] == name)[1];
+            Assert.AreEqual(("45 km/h", "65 km/h"), (Of("Slows down at"), Of("Stops at")));
+            _ui.Context.Selection.Clear();
+
+            Assert.IsTrue(Business.OpenDay());
+            _ui.Traffic.Clock.Pause();
+            _ui.Traffic.AdvanceTicks(72_000);
+            for (int i = 0; i < 3; i++) yield return Refreshed();
+            Assert.AreEqual((LiftState.WindHold, true), (lift.Operation.State, _ui.Traffic.AdmissionsSuspended));
+            Assert.AreEqual("Lifts on wind hold", Text("status__day"));
+            Assert.IsNull(Alert(lift.Name + " is on wind hold"), "told once");
+            Click(Up<Plate>(Alert("Every lift is on wind hold")));
+            yield return Refreshed();
+            Assert.AreSame(lift, _ui.Context.Selection.Lift);
+            Assert.IsTrue(Texts("note__text").Any(t => t.StartsWith("Too much wind: nobody gets on.")), string.Join(" | ", Texts("note__text")));
+            Click(Root.Q(className: "weather"));
+            for (int i = 0; i < 2; i++) yield return Refreshed();
+            var camera = Root.Q(className: "camera-place").worldBound;
+            Assert.LessOrEqual(Root.Query(className: "side").Build().Single(Showing).worldBound.yMax, camera.yMin, "the unfolded weather covers nothing of the card");
+            Assert.LessOrEqual(camera.yMax, Root.Q(className: "status-place").worldBound.yMin, "nor the camera buttons");
+
+            _ui.OpenAt(MainPanel.Season, SeasonWindow.Market);
+            yield return Refreshed();
+            CollectionAssert.Contains(Texts("bold"), "Every lift was on wind hold");
+            Assert.IsTrue(Texts("line__name").Any(t => t.StartsWith("Strong wind, ×")), string.Join(" | ", Texts("line__name")));
+            yield return Leave();
+        }
+
         [UnityTest, Timeout(300_000)]
         public IEnumerator Bottleneck_IsSeenInTheEvening_PutRightFromItsAlert_AndGoneTheNextEvening()
         {

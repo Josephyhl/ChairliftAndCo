@@ -261,6 +261,7 @@ namespace ChairliftCo.Tests.EditMode
             economy.Region.Market = new RegionalMarket { StartingDemand = 40, MatureDemand = 240, DailyCap = 480 }; // a small region, so that days are short
             _resort = new DemoResortFixture(guests: 0, timed: true, restaurants: true, layout: ResortLayout.Starter, funds: new Funds(50_000, false, economy));
             var business = _resort.NewBusiness(ordinary: false);
+            business.FixedWeather = _ => ChairliftCo.Core.Weather.DayWeather.Calm; // the date alone is looked at here
             CollectionAssert.AreEqual(new[] { 1.50, 0.90, 0.65, 0.75, 0.80, 1.15, 2.20, 2.20, 2.20, 0.65 }, Enumerable.Range(1, 10).Select(d => business.ForecastFor(d).Modifiers.Calendar));
             Assert.AreEqual((1.0, "Sunday", "MLK Weekend"), (business.Forecast().Modifiers.Weather, business.BusyDay(1).Name, business.BusyDay(7).Name));
             Assert.AreEqual(1.5 * 40.0, business.Forecast().Total, 1e-6);

@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 9.7 (batch); 11.7 still lacks its snow view, which needs M10
+- **Last verified step:** 9.8 (batch); 11.7 still lacks its snow view, which needs M10
 - **Milestone:** M9 · Calendar, regional market and weather — In progress, scope revised by the owner on 2026-12-28 (D97): 9.1 to 9.9 one after the other, each with its part of the interface, its tests and its own commit and push; then the gate, and stop (M11 In progress: open for the snow view and the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Now:** 9.8 (what the weather does to demand and lifts) follows
+- **Now:** 9.9 (the seven-day forecast) follows, then the M9 gate
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
 - **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
@@ -235,6 +235,19 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### Step 9.8 · Weather impact and lift restrictions (D103, D104) — Verified (batch)
+
+- **The weather moves the demand**: snow, rain, cold or thaw, gusts, and yesterday's fresh snow, each from a table of the owner's; they multiply.
+- **From 60 cm of snow or 30 mm of rain on the resort stays closed**: no guests, tickets or lifts. The day is settled at once with its fixed costs, the
+  passes' share and the interest; who would have come is on record.
+- **Every kind of lift stands its own wind**: it runs at 60 % from one limit on and takes nobody from the next. Riders arrive, those in line go to other
+  lifts, and it goes on 20 minutes after the gusts drop. With no lift left that guests could use, nobody new is let in and everybody hears why.
+- **On the screen**: guests and lifts in the unfolded weather row; alerts ahead of the day and while it runs, which lead to the lift; the state, limits,
+  speed and capacity on the lift's card, in the lists, on the map and when building; the weather's share in the market, prices, evening report, calendar
+  and the winter's figures. Checked in rendered pictures at 1920 × 1080 and 1280 × 720. Found there and put right: the cards on the right and the camera buttons ran behind
+  the status panel since it had a weather row; they now end above it, however tall it is.
+- Tests: `WeatherEffectsTests` (7), `WeatherDayTests` (3: a closed day, one wind over two kinds of lift, the only lift on hold at two speeds) and two PlayMode tests. 311 EditMode tests of the classes concerned and all 16 PlayMode tests passed. `TheCalendar_DecidesHowManySetOut` now holds the weather still, since it looks at the date alone.
 
 ### Step 9.7 · Weather generation (D102) — Verified (batch)
 

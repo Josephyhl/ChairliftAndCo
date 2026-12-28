@@ -17,6 +17,9 @@ namespace ChairliftCo.Core.Lifts
 
         /// <summary>The rope is held where it is, riders stay aboard; resuming returns to the state before.</summary>
         Stopped,
+
+        /// <summary>Open, but in too much wind (Step 9.8): nobody boards, the riders aboard are brought up, and it goes on by itself.</summary>
+        WindHold,
     }
 
     /// <summary>A guest boarding or unloading a chair: who, when, which chair and which seat (Steps 5.8–5.9).</summary>
@@ -66,7 +69,11 @@ namespace ChairliftCo.Core.Lifts
         readonly List<int> _boarding = new List<int>();
         readonly List<ChairPass> _unloads = new List<ChairPass>();
         readonly List<ChairPass> _loads = new List<ChairPass>();
-        LiftState _resumeTo = LiftState.Open;
+        LiftState _state = LiftState.Open, _resumeTo = LiftState.Open;
+        readonly LiftWindWatch _wind = new LiftWindWatch();
+        LiftWindSettings _windSettings;
+        LiftWindLimits _windLimits;
+        double _reducedSpeed = 1.0;
         double _occupancy;
 
         public LiftOperation(LiftCapacity capacity, double startSeconds = 0.0, double simulatedOccupancy = 0.75)
@@ -81,11 +88,65 @@ namespace ChairliftCo.Core.Lifts
 
         public LiftCapacity Capacity { get; }
         public LiftChairSet Chairs => Capacity.Chairs;
-        public LiftState State { get; private set; } = LiftState.Open;
-        public bool RopeRunning => State == LiftState.Open || State == LiftState.Closing;
+
+        public LiftState State
+        {
+            get => _state == LiftState.Open && Wind == LiftWindState.Hold ? LiftState.WindHold : _state;
+            private set => _state = value;
+        }
+
+        /// <summary>Open as far as the owner is concerned: running, or only waiting for the wind to calm down (Step 9.8).</summary>
+        public bool IsOpen => _state == LiftState.Open;
+
+        /// <summary>The rope moves; on wind hold only until the last rider is up.</summary>
+        public bool RopeRunning => _state == LiftState.Closing || _state == LiftState.Open && (Wind != LiftWindState.Hold || RidersAboard > 0);
 
         /// <summary>Whether the owner keeps it open: open now, or stopped and open again on <see cref="Resume"/>.</summary>
-        public bool KeptOpen => State == LiftState.Open || State == LiftState.Stopped && _resumeTo == LiftState.Open;
+        public bool KeptOpen => IsOpen || _state == LiftState.Stopped && _resumeTo == LiftState.Open;
+
+        /// <summary>What the wind lets it do now (Step 9.8).</summary>
+        public LiftWindState Wind => _wind.State;
+
+        /// <summary>Rope speed against the usual: 1, or less in the wind.</summary>
+        public double SpeedFactor => Wind == LiftWindState.Normal ? 1.0 : _reducedSpeed;
+
+        /// <summary>Seconds between two chairs at the speed the rope has now. A slower rope brings them later, so it carries as many fewer riders an hour.</summary>
+        public double IntervalSeconds => Capacity.DispatchIntervalSeconds / SpeedFactor;
+
+        /// <summary>The ride at the speed the rope has now.</summary>
+        public double RideSeconds => Capacity.RideSeconds / SpeedFactor;
+
+        /// <summary>Riders an hour it can take now: none on wind hold.</summary>
+        public double RidersPerHourNow => Wind == LiftWindState.Hold ? 0.0 : Capacity.IdealRidersPerHour * SpeedFactor;
+
+        /// <summary>How long it stood on wind hold today, and how long it ran slower, while it would have been open (Step 9.8).</summary>
+        public double HeldSeconds { get; private set; }
+
+        public double SlowSeconds { get; private set; }
+
+        /// <summary>
+        /// Follows the wind (Step 9.8): called with the gusts of the moment before the lift runs on. Worse counts at once, better after the
+        /// recovery.
+        /// </summary>
+        /// <param name="countSeconds">How much of the day this stands for, for <see cref="HeldSeconds"/> and <see cref="SlowSeconds"/>; 0 outside opening hours.</param>
+        public void FeelWind(LiftWindSettings settings, double gustKmh, double seconds, double countSeconds)
+        {
+            if (settings == null) throw new ArgumentNullException(nameof(settings));
+            if (!ReferenceEquals(settings, _windSettings))
+            {
+                _windSettings = settings;
+                _windLimits = settings.Of(Chairs.Preset);
+            }
+
+            _reducedSpeed = settings.ReducedSpeed;
+            _wind.Next(_windLimits.At(gustKmh), seconds, 60.0 * settings.RecoveryMinutes);
+            if (!KeptOpen || Wind == LiftWindState.Normal) return;
+            if (Wind == LiftWindState.Hold) HeldSeconds += countSeconds;
+            else SlowSeconds += countSeconds;
+        }
+
+        /// <summary>Calm again: between two days nothing is held.</summary>
+        public void ClearWind() => _wind.Clear();
 
         /// <summary>Simulation time the operation has been advanced to.</summary>
         public double Seconds { get; private set; }
@@ -155,6 +216,7 @@ namespace ChairliftCo.Core.Lifts
                 case LiftState.Open: return "open";
                 case LiftState.Closing: return "closing — draining " + RidersAboard + (RidersAboard == 1 ? " rider" : " riders");
                 case LiftState.Closed: return "closed";
+                case LiftState.WindHold: return RidersAboard > 0 ? "on wind hold — bringing up " + RidersAboard + (RidersAboard == 1 ? " rider" : " riders") : "on wind hold";
                 default: return "stopped (rope held, " + RidersAboard + " aboard)";
             }
         }
@@ -169,7 +231,7 @@ namespace ChairliftCo.Core.Lifts
                 return true;
             }
 
-            if (State != LiftState.Open) return false;
+            if (!IsOpen) return false;
             State = RidersAboard > 0 ? LiftState.Closing : LiftState.Closed;
             return true;
         }
@@ -184,7 +246,7 @@ namespace ChairliftCo.Core.Lifts
                 return true;
             }
 
-            if (State == LiftState.Open) return false;
+            if (IsOpen) return false;
             State = LiftState.Open;
             return true;
         }
@@ -193,7 +255,7 @@ namespace ChairliftCo.Core.Lifts
         public bool Stop()
         {
             if (!RopeRunning) return false;
-            _resumeTo = State;
+            _resumeTo = _state;
             State = LiftState.Stopped;
             return true;
         }
@@ -243,12 +305,14 @@ namespace ChairliftCo.Core.Lifts
             TotalBoarded = TotalUnloaded = 0;
             Boardings.Clear();
             Queue.StartDay();
+            ClearWind();
+            HeldSeconds = SlowSeconds = 0.0;
         }
 
         /// <summary>
         /// Runs the lift up to simulation time <paramref name="seconds"/> (earlier times are ignored): the rope
         /// moves at line speed while open or closing; chairs passing the unload point empty, chairs passing the
-        /// load point board while open. A closing lift stops exactly when its last rider unloads.
+        /// load point board while open. A closing lift stops exactly when its last rider unloads, and so does one on wind hold.
         /// </summary>
         public void AdvanceTo(double seconds)
         {
@@ -259,7 +323,7 @@ namespace ChairliftCo.Core.Lifts
                 return;
             }
 
-            double speed = Chairs.LineSpeedMetersPerSecond;
+            double speed = Chairs.LineSpeedMetersPerSecond * SpeedFactor;
             double from = TravelMeters, to = TravelMeters + speed * (seconds - Seconds);
             double startSeconds = Seconds;
             Chairs.PassesBetween(Capacity.UnloadDistanceMeters, from, to, _unloads);
@@ -285,12 +349,12 @@ namespace ChairliftCo.Core.Lifts
                         if (guest > 0) Riders?.Unloaded(this, new LiftRider(guest, at, pass.ChairIndex, s));
                     }
 
-                    if (State == LiftState.Closing && RidersAboard == 0)
+                    if (!RopeRunning || State == LiftState.Closing && RidersAboard == 0)
                     {
                         // Drained: the rope stops right here.
                         TravelMeters = pass.TravelMeters;
                         RunningSeconds += at - startSeconds;
-                        State = LiftState.Closed;
+                        if (State == LiftState.Closing) State = LiftState.Closed;
                         Seconds = seconds;
                         return;
                     }

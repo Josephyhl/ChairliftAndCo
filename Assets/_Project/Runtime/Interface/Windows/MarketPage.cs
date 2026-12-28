@@ -18,7 +18,7 @@ namespace ChairliftCo.Runtime.Interface
         const int MostReasons = 5;
 
         readonly DemandStep _region, _ordinary, _expected;
-        readonly Line _prices, _reputation, _calendar, _swing;
+        readonly Line _prices, _reputation, _calendar, _weather, _swing;
         readonly Label _when, _came, _in, _split, _winter, _noneLost;
         readonly SplitBar _bar = new SplitBar(16f, Palette.Green.Main, Palette.Red.Main);
         readonly VisualElement _facts, _reasons = Kit.Column();
@@ -33,11 +33,12 @@ namespace ChairliftCo.Runtime.Interface
             _prices = new Line("Your prices");
             _reputation = new Line("Your reputation");
             _calendar = new Line("");
+            _weather = new Line("");
             _swing = new Line("A day is never quite as expected");
             ui.Tips.On(_region, () => ("What the region could give", "The best resort there could be here would have about this many guests on an ordinary day. No day ever brings more than " + Kit.Number(Ui.Business.Economy.Region.Market.DailyCap) + "."));
             ui.Tips.On(_ordinary, "An ordinary day", "How many people like the resort well enough to come: at the usual prices, with a fair reputation. Passholders are among them. Lifts, runs and more to choose from bring more, each step a little less than the one before.");
             ui.Tips.On(_expected, "Expected", "The same people once prices, reputation and the day itself have had their say.");
-            var wants = new Plate(PlateLook.Card, 18f).Class("forecast").With(_region, _ordinary.Margin(top: 16f), Kit.Box("table__divider").Margin(top: 18f, bottom: 10f), _prices, _reputation, _calendar, _swing, _expected.Margin(top: 14f));
+            var wants = new Plate(PlateLook.Card, 18f).Class("forecast").With(_region, _ordinary.Margin(top: 16f), Kit.Box("table__divider").Margin(top: 18f, bottom: 10f), _prices, _reputation, _calendar, _weather, _swing, _expected.Margin(top: 14f));
 
             _when = Heading("");
             _in = Kit.Text("", "forecast__guests");
@@ -72,6 +73,7 @@ namespace ChairliftCo.Runtime.Interface
             _prices.Set(Signed(f.ByPrices), Tint(f.ByPrices));
             _reputation.Set(Signed(f.ByReputation), Tint(f.ByReputation));
             _calendar.Set(DayLine(b.BusyDay(b.Day)), Signed(f.ByCalendar), Tint(f.ByCalendar));
+            _weather.Set(WindWords.DayLine(b, b.Day), Signed(f.ByWeather), Tint(f.ByWeather));
             _swing.Set("±" + Kit.Percent(b.Economy.Demand.DailyVariation), Palette.SoftInk);
             _expected.Named("Expected on " + Ui.DateName(b.Day));
             _expected.Set(Kit.Number(f.Total), Kit.Number(f.Expected) + " day guests and " + Kit.Number(f.PassVisits) + " passholders", f.Total / market.MatureDemand);
@@ -166,6 +168,7 @@ namespace ChairliftCo.Runtime.Interface
             "gave up waiting for a ticket" => new LostReason("ticket", "Gave up in the ticket line", "A ticket office has faster machines.", MainPanel.Buildings),
             "no ticket window" => new LostReason("ticket", "Nowhere to buy a ticket", "Build a lodge or a ticket office.", MainPanel.Buildings),
             "nothing to ski" => new LostReason("trail", "Nothing they could ski", "Easier runs, and lifts that are open.", MainPanel.Trails),
+            "every lift was on wind hold" => new LostReason("wind", "Every lift was on wind hold", "Lifts that stand more wind keep running.", MainPanel.Lifts),
             "came after the last admission" => new LostReason("clock", "Came too late", "Nobody new is let in during the last hour.", MainPanel.None),
             "the day was over" => new LostReason("clock", "Still in line at closing", "Shorter lines for tickets and gear.", MainPanel.Buildings),
             _ when cause.StartsWith("cannot afford", StringComparison.Ordinal) => new LostReason("money", "Too dear for them", "Lower the ticket or the rental price.", MainPanel.Money),

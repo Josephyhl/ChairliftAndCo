@@ -51,7 +51,7 @@ namespace ChairliftCo.Runtime.Interface
                     break;
                 case BuiltLift lift:
                     _icon.Show("lift").Tint(Palette.Hex(0xFFC04A));
-                    Say(lift.Name + " · " + lift.Preset.Name, lift.Operation.State != LiftState.Open ? "Not running"
+                    Say(lift.Name + " · " + lift.Preset.Name, lift.Operation.State == LiftState.WindHold ? "On wind hold" : lift.Operation.State != LiftState.Open ? "Not running"
                         : _ui.Planning || lift.Operation.Queue.Count == 0 ? "No line" : Kit.Number(lift.Operation.Queue.Count) + " in line, about " + Kit.Span(ResortWatch.WaitOf(lift)));
                     break;
                 case BuiltTrail trail:

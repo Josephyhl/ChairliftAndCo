@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using ChairliftCo.Core.Weather;
 
 namespace ChairliftCo.Core.Economy
 {
@@ -68,12 +69,22 @@ namespace ChairliftCo.Core.Economy
                     guests == 0 ? "as many guests" : N(Math.Abs(guests)) + (guests > 0 ? " more guests" : " fewer guests"), parts.Count > 0 ? ": " + string.Join(", ", parts) : ""));
             }
 
+            if (day.Closed)
+            {
+                lines.Add(string.Format(CultureInfo.InvariantCulture, "The weather kept the resort closed ({0}). About {1:0} guests would have come. The fixed costs of {2} are owed all the same.",
+                    day.Impact.Closure == WeatherClosure.Snow ? N(day.Weather.SnowCm) + " cm of snow" : N(day.Weather.RainMm) + " mm of rain", day.KeptAway, M(FixedCents(r))));
+                return lines;
+            }
+
             int needed = BreakEvenGuests(day);
             if (needed > 0)
                 lines.Add(string.Format(CultureInfo.InvariantCulture, "Fixed costs were {0}. A guest left {1} after food and gear, so about {2} guests pay for a day; {3} came in.", M(FixedCents(r)), M(PerGuestCents(day)), needed, v.Admitted));
             else if (v.Admitted == 0) lines.Add("Nobody came in, and the fixed costs of " + M(FixedCents(r)) + " are owed all the same.");
             else lines.Add("Guests left less than their food and gear cost: raise prices or prepare less food.");
 
+            if (day.KeptAway >= 1.0) lines.Add(string.Format(CultureInfo.InvariantCulture, "About {0:0} stayed away because of the weather.", day.KeptAway));
+            else if (day.Forecast.ByWeather >= 1.0) lines.Add(string.Format(CultureInfo.InvariantCulture, "The weather brought about {0:0} more{1}.", day.Forecast.ByWeather, day.Impact.PowderDay ? ": a powder day" : ""));
+            if (day.HeldHours >= 0.1) lines.Add(string.Format(CultureInfo.InvariantCulture, "The lifts stood on wind hold for {0:0.0} hours.", day.HeldHours));
             if (day.Forecast.PricedOut >= 1.0) lines.Add(string.Format(CultureInfo.InvariantCulture, "About {0:0} stayed away because of the prices.", day.Forecast.PricedOut));
             if (day.Forecast.PutOff >= 1.0) lines.Add(string.Format(CultureInfo.InvariantCulture, "About {0:0} stayed away because of the reputation ({1:0} of 100).", day.Forecast.PutOff, day.Forecast.Reputation));
             foreach (var lost in v.Lost) lines.Add(N(lost.Value) + " came and went home: " + lost.Key + ".");

@@ -42,7 +42,7 @@ namespace ChairliftCo.Runtime.Guests
         public static double SecondsToCabin(LiftOperation op)
         {
             double passes = (op.TravelMeters - op.Capacity.LoadDistanceMeters) / op.Chairs.SpacingMeters;
-            return (1.0 - (passes - System.Math.Floor(passes))) * op.Chairs.HeadwaySeconds;
+            return (1.0 - (passes - System.Math.Floor(passes))) * op.IntervalSeconds;
         }
 
         /// <summary>
@@ -52,7 +52,7 @@ namespace ChairliftCo.Runtime.Guests
         public static GuestPose Pose(BuiltLift lift, int place, MapPoint lane, double joinedSeconds, TerrainQuery query)
         {
             var op = lift.Operation;
-            double until = SecondsToCabin(op), since = op.Chairs.HeadwaySeconds - until;
+            double until = SecondsToCabin(op), since = op.IntervalSeconds - until;
             var spot = DeckSpot(lift, place);
             var corner = At(lift, -4.8, Doors(lift) + 0.75);
             double first = Distance(lane, corner), whole = first + Distance(corner, spot);

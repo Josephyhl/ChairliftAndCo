@@ -21,17 +21,19 @@ namespace ChairliftCo.Core.Economy
         /// Charges each facility its day (Step 8.7): wages, energy and upkeep in one amount by its kind and size; a closed one its
         /// fixed part only (Step 8.8). At closing a building enlarged meanwhile owes the difference.
         /// </summary>
-        public static void ChargeFacilities(FacilityPlan plan, Funds funds, FacilityOperationsSettings ops, RestaurantSettings food, double seconds)
+        /// <param name="shut">The weather keeps the whole resort closed (Step 9.8): every building owes its fixed part only.</param>
+        public static void ChargeFacilities(FacilityPlan plan, Funds funds, FacilityOperationsSettings ops, RestaurantSettings food, double seconds, bool shut = false)
         {
             foreach (var site in plan.Sites)
             {
                 string key = "operations:" + Id(site.Id) + ":";
                 var day = FacilityUpgrades.DayCost(site, funds.Settings, ops, food);
-                long owed = Money.Cents(site.IsOpen ? day.Open : day.Closed);
+                bool open = site.IsOpen && !shut;
+                long owed = Money.Cents(open ? day.Open : day.Closed);
                 for (int level = 1; level <= site.Level; level++) owed -= funds.Ledger.Find(funds.Ledger.Today(key + Id(level)))?.Cents ?? 0;
                 if (owed <= 0) continue;
                 funds.Charge(LedgerCategory.FacilityOperations, Money.Dollars(owed), LedgerSource.Of(site),
-                    site.Name + (site.IsOpen ? ": the day's wages, energy and upkeep" : ": closed, upkeep only"), funds.Ledger.Today(key + Id(site.Level)), seconds);
+                    site.Name + (open ? ": the day's wages, energy and upkeep" : shut ? ": closed by the weather, upkeep only" : ": closed, upkeep only"), funds.Ledger.Today(key + Id(site.Level)), seconds);
             }
         }
 

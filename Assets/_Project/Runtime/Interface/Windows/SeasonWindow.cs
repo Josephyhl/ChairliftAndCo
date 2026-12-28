@@ -67,6 +67,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly UiContext _ui;
         readonly Tile _profit, _guests, _busiest, _mood, _cash, _passes;
         readonly VisualElement _rows = Kit.Column();
+        readonly Label _weather = Kit.Text("", "soft wrap");
 
         public SeasonFigures(UiContext ui)
         {
@@ -83,7 +84,8 @@ namespace ChairliftCo.Runtime.Interface
             for (int i = 0; i < Heads.Length; i++) head.Add(i == 0 ? Kit.Text(Heads[i], "soft small").Grow() : Kit.Text(Heads[i], "soft small right").Wide(HeadWidths[i]));
             this.With(Kit.Row(_profit.Grow(), Kit.Gap(12f), _guests.Grow(), Kit.Gap(12f), _busiest.Grow()),
                 Kit.Row(_mood.Grow(), Kit.Gap(12f), _cash.Grow(), Kit.Gap(12f), _passes.Grow()).Margin(top: 12f),
-                new Plate(PlateLook.Card, 16f).Class("table").With(head, _rows).Margin(top: 16f));
+                new Plate(PlateLook.Card, 16f).Class("table").With(head, _rows).Margin(top: 16f),
+                Kit.Row(new Icon("snow", 24f, Palette.SoftInk), _weather.Grow().Margin(left: 10f)).Margin(top: 12f));
         }
 
         public void Set(SeasonSummary s)
@@ -96,6 +98,11 @@ namespace ChairliftCo.Runtime.Interface
             _mood.Set(double.IsNaN(s.Satisfaction) ? "—" : Kit.Number(s.Satisfaction), "reputation " + Kit.Number(s.Reputation));
             _cash.Set(Kit.Dollars(r.ClosingCashCents), s.DebtCents > 0 ? Kit.Dollars(s.DebtCents) + " owed to the bank" : "no debt", r.ClosingCashCents < 0 ? Palette.Bad : (Color?)null);
             _passes.Set(Kit.Number(s.PassesSold), Kit.Count(s.Holders, "holder"));
+            var said = new List<string> { Kit.Number(s.SnowCm) + " cm of snow and " + Kit.Number(s.RainMm) + " mm of rain" };
+            if (s.PowderDays > 0) said.Add(Kit.Count(s.PowderDays, "powder day"));
+            if (s.ClosedDays > 0) said.Add(Kit.Count(s.ClosedDays, "day") + " closed by the weather");
+            if (s.HeldHours >= 0.5) said.Add(Kit.Count((long)Math.Round(s.HeldHours), "hour") + " of wind holds");
+            _weather.text = string.Join(", ", said) + ". The weather " + (s.ByWeather < 0.0 ? "kept about " + Kit.Number(-s.ByWeather) + " guests away." : "brought about " + Kit.Number(s.ByWeather) + " guests more.");
             _rows.Clear();
             foreach (var m in s.Months) Row(m.Name, m.Days.Count, m.Guests, m.Report, false);
             if (s.Months.Count < 2) return;

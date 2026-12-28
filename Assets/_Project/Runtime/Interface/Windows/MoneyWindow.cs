@@ -203,7 +203,7 @@ namespace ChairliftCo.Runtime.Interface
     {
         readonly List<PriceCard> _cards = new List<PriceCard>();
         readonly Label _when, _guests, _holders, _income;
-        readonly Line _draw, _priced, _put, _date;
+        readonly Line _draw, _priced, _put, _date, _weather;
         readonly Label _offer, _pay;
         readonly Tile _sales, _owed;
         readonly Notes _notes = new Notes();
@@ -233,11 +233,12 @@ namespace ChairliftCo.Runtime.Interface
             _priced = new Line("Prices");
             _put = new Line("Reputation");
             _date = new Line("");
+            _weather = new Line("");
             _income = Kit.Text("", "bold");
             _pay = Kit.Text("", "wrap soft small").Margin(top: 6f);
             var forecast = new Plate(PlateLook.Card, 18f).Class("forecast").With(
                 Kit.Row(new Badge("guests", Palette.Green, 58f, 18f), Kit.Column(_guests, _holders).Grow().Margin(left: 15f)),
-                Kit.Box("table__divider").Margin(top: 14f, bottom: 10f), _draw, _offer, _priced.Margin(top: 8f), _put, _date,
+                Kit.Box("table__divider").Margin(top: 14f, bottom: 10f), _draw, _offer, _priced.Margin(top: 8f), _put, _date, _weather,
                 Kit.Row(Kit.Text("Tickets will bring", "bold"), Kit.Spring(), _income).Class("line--total line"), _pay);
             _sales = new Tile("pass", Palette.Blue, "Season passes");
             _owed = new Tile("clock", Palette.Slate, "Still to be earned");
@@ -267,6 +268,7 @@ namespace ChairliftCo.Runtime.Interface
             _priced.Set(MarketPage.Signed(f.ByPrices), MarketPage.Tint(f.ByPrices));
             _put.Set(MarketPage.Signed(f.ByReputation), MarketPage.Tint(f.ByReputation));
             _date.Set(MarketPage.DayLine(b.BusyDay(b.PlannedDay)), MarketPage.Signed(f.ByCalendar), MarketPage.Tint(f.ByCalendar));
+            _weather.Set(WindWords.DayLine(b, b.PlannedDay), MarketPage.Signed(f.ByWeather), MarketPage.Tint(f.ByWeather));
             _income.text = "about " + Kit.Dollars((long)Math.Round(f.Expected) * Money.Cents(b.Prices.TicketDollars));
             _pay.text = "from day tickets if everybody gets in; passholders have paid already.";
             _sales.Set(Kit.Number(p.Holders), "about " + Kit.Number(p.Sales) + " more a day");

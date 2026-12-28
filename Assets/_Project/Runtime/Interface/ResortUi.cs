@@ -64,6 +64,7 @@ namespace ChairliftCo.Runtime.Interface
         CursorTag _cursor;
         HoverTag _hover;
         InspectorCard[] _cards;
+        CameraButtons _camera;
         QuestionBox _question;
         WorldMarks _marks;
         WorldPicker _picker;
@@ -155,6 +156,7 @@ namespace ChairliftCo.Runtime.Interface
             _picker.Clicked += ui.Selection.Select;
             _bar = new MainBar(ui.Tips, Open);
             _status = new StatusPanel(ui, () => OpenAt(MainPanel.Money, MoneyWindow.Overview), () => Open(MainPanel.Guests), () => OpenAt(MainPanel.Money, MoneyWindow.Prices), () => OpenAt(MainPanel.Season, SeasonWindow.Calendar), ShowWinter);
+            _status.RegisterCallback<GeometryChangedEvent>(e => KeepClear(e.newRect.height));
             _status.TimeChosen += () => _pausedByMenu = false; // what the player sets stays as it is when the menu goes
             _goal = new GoalCard(ui);
             _sign = new ResortSign(ui);
@@ -177,7 +179,7 @@ namespace ChairliftCo.Runtime.Interface
             _report = new DayReportWindow(ui, () => _report.Close(), NextDay, ShowAccounts);
             _winter = new SeasonReportWindow(ui, () => _winter.Close(), () => ShowAccounts(0), NextWinter);
             _welcome = new WelcomeWindow(ui, EndWelcome);
-            hud.With(_cursor, _hover, _sign, _alerts, _goal, _draft).With(_cards).With(_bar, new CameraButtons(ui), _status).With(_builders).With(_map);
+            hud.With(_cursor, _hover, _sign, _alerts, _goal, _draft).With(_cards).With(_bar, _camera = new CameraButtons(ui), _status).With(_builders).With(_map);
             foreach (var window in _windows.Values) hud.Add(window);
             hud.With(_report, _winter, _welcome, _toasts, _question);
             _root.With(_marks, hud, tips);
@@ -433,11 +435,12 @@ namespace ChairliftCo.Runtime.Interface
 
             var day = b.LastDay;
             if (day == null) return;
+            EndWelcome(); // a storm on the very first day leaves no morning to end it
             _ui.Selection.Clear();
             if (b.AutoContinue && b.SeasonEnded == null && (b.Funds.Unlimited || b.Solvency.State == SolvencyState.Sound))
             {
                 long profit = day.Report.OperatingProfitCents;
-                _ui.Say(_ui.DateName(day.Day) + ": " + Kit.Change(profit) + ", " + Kit.Count(day.Visitors.Admitted, "guest") + (double.IsNaN(day.Visitors.AverageSatisfaction) ? "" : ", mood " + Kit.Number(day.Visitors.AverageSatisfaction)) + ".", profit < 0 ? ToastKind.Bad : ToastKind.Good);
+                _ui.Say(_ui.DateName(day.Day) + ": " + Kit.Change(profit) + ", " + (day.Closed ? "closed by the weather, " : "") + Kit.Count(day.Visitors.Admitted, "guest") + (double.IsNaN(day.Visitors.AverageSatisfaction) ? "" : ", mood " + Kit.Number(day.Visitors.AverageSatisfaction)) + ".", profit < 0 ? ToastKind.Bad : ToastKind.Good);
                 return;
             }
 
@@ -514,6 +517,15 @@ namespace ChairliftCo.Runtime.Interface
         {
             _ui.Places.Forget(trail);
             if (_ui.Selection.Trail == trail) _ui.Selection.Clear();
+        }
+
+        /// <summary>The camera buttons stand on the status panel, however tall it is (the weather in it unfolds), and the cards on the right end above them.</summary>
+        void KeepClear(float statusHeight)
+        {
+            const float Below = 20f, Snow = 18f, Buttons = 54f; // the panel's distance from the edge, the snow on it, and the buttons with some air
+            _camera.style.bottom = Below + statusHeight + Snow;
+            foreach (var card in _cards) card.style.bottom = Below + statusHeight + Snow + Buttons;
+            _draft.style.bottom = Below + statusHeight + Snow + Buttons;
         }
 
         void ShowAlert(Alert alert)

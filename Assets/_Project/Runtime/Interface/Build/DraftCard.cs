@@ -132,6 +132,7 @@ namespace ChairliftCo.Runtime.Interface
             {
                 _notes.Say(NoteKind.Info, "Every lift needs a trail from its top back to its bottom.");
                 _notes.Say(NoteKind.Info, "Start near the base, where the guests are.");
+                _notes.Say(NoteKind.Info, WindWords.Limits(_ui, preset));
             }
             else if (report != null)
             {

@@ -136,8 +136,8 @@ namespace ChairliftCo.Runtime.Interface
             {
                 bool good = used.Contains(lift);
                 _colored.Add((_ui.Places.Of(lift), good ? Fine : Trouble, true));
-                string why = good ? null : lift.Operation.State != LiftState.Open ? "Not open" : LiftLoops.Find(lift, _ui.Trails.Network) == null ? "No run back down" : "Guests cannot get to it";
-                _signs.Add(new Sign { At = _ui.Places.StationOf(lift, true).center, Icon = "lift", Color = good ? Palette.Hex(0xFFCF5A) : Trouble, Text = lift.Name, Small = why, Always = !good });
+                string why = good ? lift.Operation.State == LiftState.WindHold ? "On wind hold" : null : !lift.Operation.IsOpen ? "Not open" : LiftLoops.Find(lift, _ui.Trails.Network) == null ? "No run back down" : "Guests cannot get to it";
+                _signs.Add(new Sign { At = _ui.Places.StationOf(lift, true).center, Icon = "lift", Color = !good ? Trouble : why != null ? Careful : Palette.Hex(0xFFCF5A), Text = lift.Name, Small = why, Always = why != null });
             }
         }
 
@@ -166,8 +166,8 @@ namespace ChairliftCo.Runtime.Interface
                 _colored.Add((_ui.Places.Of(lift), color, true));
                 _signs.Add(new Sign
                 {
-                    At = _ui.Places.StationOf(lift, false).max, Icon = open ? "wait" : "pause", Color = color, Always = open && wait >= LongWaitSeconds,
-                    Text = !open ? lift.Name + " is not running" : lift.Name + ": " + Kit.Wait(wait),
+                    At = _ui.Places.StationOf(lift, false).max, Icon = open ? "wait" : op.State == LiftState.WindHold ? "wind" : "pause", Color = color, Always = open && wait >= LongWaitSeconds,
+                    Text = op.State == LiftState.WindHold ? lift.Name + " is on wind hold" : !open ? lift.Name + " is not running" : lift.Name + ": " + Kit.Wait(wait),
                     Small = op.Queue.TotalBoarded > 0 ? Kit.Number(op.Queue.Count) + " in line · measured today " + Kit.Span(op.Queue.MeanWaitSeconds) : Kit.Number(op.Queue.Count) + " in line",
                 });
             }

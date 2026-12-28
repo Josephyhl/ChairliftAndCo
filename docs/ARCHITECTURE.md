@@ -1470,6 +1470,40 @@ reference; every model, palette and interface stays original (design doc §1). R
 - **On the screen**: one row in the status panel (sign, temperature now, range, snow or rain, average wind and gusts, amber from 45 km/h and red from
   65); a click unfolds all of it above the row.
 
+### What the weather does (Step 9.8: `Core/Weather/WeatherEffects.cs`, `Core/Lifts/LiftWind.cs`, `Interface/Kit/WindWords.cs`)
+- **Demand** (`EconomySettings.Weather`): the day's factor is snow × rain × lowest temperature × strongest gust × powder, and it multiplies the calendar's
+  (D103). Only days up to today have one; `ImpactOn(day)` gives the parts.
+
+| Table | Factors |
+|---|---|
+| Snow today, cm | 0: 1.00 · over 0: 1.05 · 3: 1.15 · 8: 1.30 · 15: 0.95 · 25: 0.80 · 40: 0.45 · 60: closed |
+| Rain, mm | 0: 1.00 · over 0: 0.85 · 2: 0.70 · 5: 0.45 · 15: 0.20 · 30: closed |
+| Lowest temperature, °C | below −30: 0.50 · −30: 0.80 · −20: 0.95 · −15: 1.05 · −5: 1.00 · over 0: 0.90 · 2: 0.75 · 5: 0.55 · 10: 0.30 |
+| Strongest gust, km/h | 0: 1.00 · 35: 0.95 · 50: 0.85 · 65: 0.65 · 80: 0.40 |
+| Powder: snow of the day before, cm | 5: 1.10 · 10: 1.20 · 20: 1.35 · 30: 1.50 · 50: 1.60; gone with 5 mm of rain or a high above 6 °C; one day only |
+
+- **A closed day** (`ResortBusiness.OpenDay`): the player still presses the button, the day is charged and settled in the same call, and the next one is
+  planned. Fixed costs, the passes' share and the interest are posted as on any day; no grooming, food, lift power, guests or opinions. The forecast's
+  weather factor is 0 whatever else would have drawn guests, so `BusinessDay.KeptAway` is the whole demand of the day.
+- **Lifts** (`EconomySettings.LiftWind`, D104): limits by kind for the gusts, the same everywhere on the map.
+
+| Kind | Reduced speed from, km/h | Wind hold from, km/h |
+|---|---|---|
+| Magic carpet · T-bar | 70 · 65 | 90 · 85 |
+| Double, triple | 45 | 65 |
+| Fixed quad, gondola | 50 | 70 |
+| Express quad | 55 | 75 |
+| Express six and eight | 60 | 80 |
+| 3S gondola | 80 | 100 |
+
+- **Reduced speed** is 60 % of the rope's speed: chairs come and arrive that much slower, so 60 % of the guests an hour follow from it and are not taken off
+  a second time. **Wind hold** (`LiftState.WindHold`) lets nobody on; the rope goes on until the last rider is up. A lift returns to more only after the
+  gusts have allowed it for 20 minutes. What the owner set (open, closed, stopped) is kept underneath.
+- **Guests** (`GuestTraffic.FeelTheWind`, at the start of a tick): the line of a held lift looks for another; `LiftsRunning` are the lifts that can be reached
+  over running ones. With none left (`AdmissionsSuspended`) arrivals turn around, those waiting for tickets or gear are sent home, and skiers go home; diners
+  finish. The reason is "every lift was on wind hold". Arrivals are let in again once a lift runs.
+- **`LiftWindDay`** works out the same rules for a day ahead, minute by minute, for planning and the forecast.
+
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
 - **Season**: that of the calendar (Step 9.1). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.
@@ -1741,7 +1775,6 @@ reference; every model, palette and interface stays original (design doc §1). R
 | IMGUI terrain inspection and business panels, hidden behind the menu's "Developer readouts" switch since D96 | — (the interface took their place for players) | Kept for development |
 | Flat terrain (`HeightField.Flat`) | Generated mountain, in mesh tests only | Kept as a test fixture; no longer shown in the scene since Step 1.3 |
 | Terrain visible only in Play Mode | Edit-mode terrain preview | When an editing tool needs it (inspection works in Play Mode) |
-| The calendar and weather factors of demand stay at 1 | Weekends, holidays, weather | M9 (9.5, 9.8) |
 | Guest roster of a set size generated up front, still used by scenes and tests without `ResortBusiness` | The day's demand (`DemandModel`, 8.3) | Kept for tests of single systems |
 | The ledger is not saved | Saved games | M10 (saving) |
 | Trail removal keeps the clearing and refunds nothing | Regrowth or replanting, salvage | If playtests ask for it |
@@ -1861,6 +1894,8 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D99 | 2026-12-28 | Demand saturates toward a regional market (250 on an ordinary day at the start, 1,500 at best, never more than 3,000), and passholders are part of it instead of coming on top | Adding a fixed number of visitors per lift and run had no end, and selling passes made skiers out of nothing. The owner asked for the three figures; the curve that meets them needs no other |
 | D100 | 2026-12-28 | A holiday takes the place of the weekday instead of multiplying it, and both act on the whole crowd, passholders included | A Christmas Saturday at 1.8 × 2.0 would be a day no resort is built for. One factor a day can be read off the calendar |
 | D101 | 2026-12-28 | A resort's appeal is a sum of saturating measures of what guests can really use, compared with the inherited resort; the region learns of it a fifth of the way each day; closed lifts, prices, date and weather act at once | Points for each lift and run (D86) paid for stubs, runs on top of each other and lifts to nowhere. Ground counted once, a network counted by new ground and services counted against need leave nothing to gain from building the same thing again. Reputation stays outside, so that it counts once |
+| D104 | 2026-12-28 | Wind limits belong to the kind of lift, without exposure or one limit for all; a hold sends the line on and closes the door only when no lift is left. These are the game's numbers, not safety standards | The owner's table. It makes the choice between a cheap double and a six-seater matter on a windy day, and one wind give different answers side by side |
+| D103 | 2026-12-28 | The weather's parts multiply, and each comes from a table of steps in the settings; extreme snow or rain closes the resort for the day, which is settled in one go | The owner's tables. Multiplying lets a powder day in strong wind be both. A closed day has nothing to watch, so it does not run; its bills, passes and interest go through the same evening as any other day, so nothing is counted twice or forgotten |
 | D102 | 2026-12-28 | Weather is one set of whole numbers a day for the whole map, from the climate, the date and the day before, on a random stream of its own | The owner wants no exposure or direction, and lifts to differ by type only. Whole numbers leave no doubt about which side of a limit a day is on. A winter worked out in one go is the same however and whenever it is asked for, which the forecast (9.9) needs |
 | D97 | 2026-12-28 | M9 with the owner's revised scope. Its calendar: operating days keep their running number, dates are calculated from rules that belong to the map, a season is as long as its dates make it. Summers are skipped and free of cost, and the player says when the next winter begins | The ledger, the random streams and the passes already count by day number; a date worked out from it cannot disagree with them. Free summers need no made-up policy for upkeep and interest in months nobody plays, and leave the winter's result as it was |
 | D96 | 2026-12-28 | The player's interface: M11 taken before M9 and M10 (owner's request A13), laid out like Two Point Hospital, drawn in this game's own look, every function a button. UI Toolkit with vector-drawn panels; it reads the simulation and calls the same tools, and keeps no state of its own. A new game starts at 10×, with buttons for pause and 1, 10, 30, 100×. The developer readouts are hidden behind a switch in the menu; the − and = keys no longer change meals, since they also zoom. The built game starts in full screen; the menu's switch puts it into a window of four fifths of the screen, which can be resized | The owner found the game ready to show but not the panels. Buttons that call the tested tools cannot make a second set of rules. At speed 1 a day lasts seven hours, so the speed had to be in the player's hands (this delivers 9.2). Vector drawing is sharp on every screen and needs no outside art |

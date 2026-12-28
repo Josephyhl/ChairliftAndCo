@@ -581,7 +581,7 @@ namespace ChairliftCo.Runtime.Inspection
                 var op = lift.Operation;
                 GUILayout.BeginHorizontal();
                 GUILayout.Space(80);
-                if (op.State == LiftState.Open && GUILayout.Button("Close", GUILayout.Width(80))) liftTool.CloseLift(lift.Id);
+                if (op.IsOpen && GUILayout.Button("Close", GUILayout.Width(80))) liftTool.CloseLift(lift.Id);
                 if ((op.State == LiftState.Closing || op.State == LiftState.Closed) && GUILayout.Button("Open", GUILayout.Width(80))) liftTool.OpenLift(lift.Id);
                 if (op.RopeRunning && GUILayout.Button("Stop", GUILayout.Width(80))) liftTool.StopLift(lift.Id);
                 if (op.State == LiftState.Stopped && GUILayout.Button("Resume", GUILayout.Width(80))) liftTool.ResumeLift(lift.Id);

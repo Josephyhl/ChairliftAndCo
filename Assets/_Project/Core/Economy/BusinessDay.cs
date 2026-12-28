@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Weather;
 
 namespace ChairliftCo.Core.Economy
 {
@@ -40,6 +41,22 @@ namespace ChairliftCo.Core.Economy
 
         /// <summary>People with a valid pass that day.</summary>
         public int Passholders { get; }
+
+        /// <summary>The day's weather and what it did to the demand (Step 9.8); null and neutral for a day made up without.</summary>
+        public DayWeather Weather { get; set; }
+
+        public WeatherImpact Impact { get; set; } = new WeatherImpact(WeatherClosure.None, 1.0, 1.0, 1.0, 1.0, 1.0, 0);
+
+        /// <summary>The weather kept the resort closed: nobody came, and only the fixed costs were owed.</summary>
+        public bool Closed => Impact.Closed;
+
+        /// <summary>Guests who would have come in ordinary weather; 0 when the weather drew more.</summary>
+        public double KeptAway => Math.Max(0.0, -Forecast.ByWeather);
+
+        /// <summary>Hours the lifts stood on wind hold and ran slower, all lifts together (Step 9.8).</summary>
+        public double HeldHours { get; set; }
+
+        public double SlowHours { get; set; }
 
         /// <summary>"Day 3: 118 came · … · 2 season passes sold · reputation 76".</summary>
         public string Describe() => string.Format(CultureInfo.InvariantCulture, "Day {0}: {1}{2} · reputation {3:0}", Day, Visitors.Describe(),
