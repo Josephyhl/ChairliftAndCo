@@ -38,7 +38,7 @@ namespace ChairliftCo.Runtime.Construction
         [SerializeField] Material markerMaterial;
         [SerializeField, Min(0f)] float clickSlopPixels = 6f;
 
-        public const string HintLine = "          click build · [C] facility · [ ] turn 15° · − = meals · Backspace demolish last · Esc or B exit";
+        public const string HintLine = "          click build · [C] facility · [ ] turn 15° · − = meals (machines on a ticket office) · Backspace demolish last · Esc or B exit";
 
         [Tooltip("The resort's cash; building spends from it (optional: the tool keeps its own otherwise).")]
         [SerializeField] ResortFunds funds;
@@ -182,6 +182,83 @@ namespace ChairliftCo.Runtime.Construction
             return restaurant.MealsPerDay;
         }
 
+        /// <summary>The building under the pointer, or null (Step 7.8: whose operations the panel shows).</summary>
+        public FacilitySite OpsTarget
+        {
+            get
+            {
+                if (!_hover.Pick.IsValid) return null;
+                var p = _hover.Pick.Point;
+                foreach (var site in Plan.Sites)
+                    if (site.Footprint.Contains(p))
+                        return site;
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// The owner sets a ticket office's automated machines (Step 7.8, D81): by <paramref name="delta"/>, from 1 to the most
+        /// allowed; its one administrator stays. Returns the new count (0 when the site is not a ticket office).
+        /// </summary>
+        public int AdjustMachines(FacilitySite office, int delta)
+        {
+            var point = office != null ? TicketWindows.PointOf(office.Id) : null;
+            if (point == null || !point.IsOffice) return 0;
+            int machines = TicketWindows.SetMachines(point, point.Machines + delta);
+            LastMessage = string.Format(CultureInfo.InvariantCulture, "{0} runs {1} ticket machine{2}", office.Name, machines, machines == 1 ? "" : "s");
+            return machines;
+        }
+
+        /// <summary>− and = on a ticket office change its machines; anywhere else the nearest restaurant's meals.</summary>
+        void Adjust(int sign)
+        {
+            var site = OpsTarget;
+            if (site != null && site.Kind == FacilityKind.TicketOffice) AdjustMachines(site, sign);
+            else AdjustMeals(FoodTarget, sign * MealsStep);
+        }
+
+        /// <summary>
+        /// "Ops       Ticket office 1 · staff 1 administrator · 4 machines · 2 serving · 3 waiting · next wait 1 min · …" (Step 7.8):
+        /// the automatic staff and the lines of the building under the pointer at simulation time <paramref name="now"/>; empty
+        /// when the pointer is on none.
+        /// </summary>
+        public string OpsLine(double now)
+        {
+            var site = OpsTarget;
+            if (site == null) return "";
+            var staff = FacilityStaffing.Of(site, TicketWindows.Operations, Restaurants.Settings);
+            var parts = new System.Collections.Generic.List<string> { site.Name, staff.Total > 0 ? "staff " + staff.Describe() : "automated, no staff" };
+            var point = TicketWindows.PointOf(site.Id);
+            if (point != null) parts.Add((point.IsOffice ? "tickets (− =) " : "tickets ") + point.Describe(now));
+            var desk = Rentals.Of(site.Id);
+            if (desk != null && desk.IsOpen) parts.Add("rentals " + desk.DescribeLine(now) + " · " + desk.Available + "/" + desk.Sets + " sets");
+            var food = Restaurants.Of(site.Id);
+            if (food != null) parts.Add(string.Format(CultureInfo.InvariantCulture, "kitchen {0}/{1} stations busy · {2} served · {3}/{4} seats", food.StationsBusy(now), food.Stations, food.Served, food.Room.InUse, food.Room.Seats));
+            var lot = Parking.Of(site.Id);
+            if (lot != null) parts.Add(string.Format(CultureInfo.InvariantCulture, "{0}/{1} spaces used", lot.Used, lot.Spaces));
+            return "Ops       " + string.Join(" · ", parts);
+        }
+
+        /// <summary>"Staff     automatic 10 (1 ticket clerk, 2 rental, 4 kitchen, 3 floor) · wages from M8" (Step 7.8): every building's automatic staff.</summary>
+        public string StaffLine()
+        {
+            var ops = TicketWindows.Operations;
+            var food = Restaurants.Settings;
+            int a = 0, t = 0, r = 0, k = 0, f = 0;
+            foreach (var site in Plan.Sites)
+            {
+                var s = FacilityStaffing.Of(site, ops, food);
+                a += s.Administrators;
+                t += s.TicketClerks;
+                r += s.RentalAttendants;
+                k += s.KitchenStaff;
+                f += s.FloorStaff;
+            }
+
+            var all = new FacilityStaff(a, t, r, k, f);
+            return all.Total == 0 ? "" : "Staff     automatic " + all.Describe() + " · wages from M8";
+        }
+
         /// <summary>"Food      Base Lodge 60 meals/day (− =) · 60 meals · 12 sold · 48 left · 96 seats, 9 in use"; empty without a restaurant.</summary>
         public string FoodLine()
         {
@@ -317,8 +394,8 @@ namespace ChairliftCo.Runtime.Construction
             if (IsActive)
             {
                 if (keys && keyboard.cKey.wasPressedThisFrame) CycleKind(keyboard.shiftKey.isPressed ? -1 : 1);
-                if (keys && keyboard.minusKey.wasPressedThisFrame) AdjustMeals(FoodTarget, -MealsStep);
-                if (keys && keyboard.equalsKey.wasPressedThisFrame) AdjustMeals(FoodTarget, MealsStep);
+                if (keys && keyboard.minusKey.wasPressedThisFrame) Adjust(-1);
+                if (keys && keyboard.equalsKey.wasPressedThisFrame) Adjust(1);
                 Step(PointerInput.Read(ActiveCamera, panel));
             }
 

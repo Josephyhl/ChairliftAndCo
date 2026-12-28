@@ -136,6 +136,9 @@ namespace ChairliftCo.Runtime.Guests
         readonly Dictionary<(int lift, bool upper), List<RestaurantChoice>> _restaurantsAt = new Dictionary<(int lift, bool upper), List<RestaurantChoice>>();
         (int plan, int lifts) _restaurantsKey = (-1, -1);
         bool _foodDayOpened, _foodDayClosed;
+        readonly Dictionary<int, GuestVisit> _visits = new Dictionary<int, GuestVisit>();
+        readonly List<CompletedService> _completed = new List<CompletedService>();
+        double _serviceSeconds;
 
         public SimulationClockDriver Clock { get => clock; set => clock = value; }
         public ResortGuests Guests { get => guests; set => guests = value; }
@@ -163,6 +166,52 @@ namespace ChairliftCo.Runtime.Guests
 
         /// <summary>The parking lots guests park at (Step 7.7): the facility tool's, or null without one.</summary>
         public Parking Parking => facilityTool != null ? facilityTool.Parking : null;
+
+        /// <summary>Every service completed today, in order (Step 7.8): tickets, pass scans, rentals, returns and meals, for M8 to post.</summary>
+        public IReadOnlyList<CompletedService> CompletedServices => _completed;
+
+        /// <summary>The guest's visit so far (Step 7.8), or null before it arrived.</summary>
+        public GuestVisit VisitOf(int guestId) => _visits.TryGetValue(guestId, out var v) ? v : null;
+
+        /// <summary>The simulation time the service lines were last run to (Step 7.8).</summary>
+        public double ServiceSeconds => _serviceSeconds;
+
+        /// <summary>Guests who gave up in a ticket or rental line, or found no set anywhere, and went home (Step 7.8).</summary>
+        public int GaveUpWaiting { get; private set; }
+
+        double _leastPatience = double.NaN, _mostPatience = double.NaN;
+
+        /// <summary>
+        /// How long <paramref name="guest"/> waits in a line whose waits run from <paramref name="least"/> to <paramref name="most"/>
+        /// (Step 7.8 balancing): its own patience placed within the guests' range (every profile's least to most).
+        /// </summary>
+        public double WaitFor(Guest guest, double least, double most)
+        {
+            if (double.IsNaN(_leastPatience))
+            {
+                var profiles = guests != null ? guests.Roster.Settings.Profiles : GuestProfile.Defaults();
+                _leastPatience = double.PositiveInfinity;
+                _mostPatience = double.NegativeInfinity;
+                foreach (var p in profiles)
+                {
+                    _leastPatience = System.Math.Min(_leastPatience, p.MinPatienceSeconds);
+                    _mostPatience = System.Math.Max(_mostPatience, p.MaxPatienceSeconds);
+                }
+            }
+
+            return ServicePatience.Of(guest.PatienceSeconds, _leastPatience, _mostPatience, least, most);
+        }
+
+        double TicketPatience(Guest g) => WaitFor(g, TicketWindows.Operations.TicketMinWaitSeconds, TicketWindows.Operations.TicketMaxWaitSeconds);
+        double RentalPatience(Guest g) => WaitFor(g, Rentals.Operations.RentalMinWaitSeconds, Rentals.Operations.RentalMaxWaitSeconds);
+        double MealPatience(Guest g) => WaitFor(g, Restaurants.Settings.MinWaitSeconds, Restaurants.Settings.MaxWaitSeconds);
+
+        void Log(Guest guest, GuestVisitStage stage, double seconds, string detail = null)
+        {
+            if (!timedArrivals || facilityTool == null) return;
+            if (!_visits.TryGetValue(guest.Id, out var visit)) _visits[guest.Id] = visit = new GuestVisit();
+            visit.Add(stage, seconds, detail);
+        }
 
         /// <summary>Where the guest is eating or waiting to eat, or null.</summary>
         public Restaurant EatingAt(int guestId) => _meals.TryGetValue(guestId, out var stop) ? stop.Restaurant : null;
@@ -511,6 +560,9 @@ namespace ChairliftCo.Runtime.Guests
                 }
                 else if (roster != null) Depart(roster, movement.ElapsedSeconds);
 
+                // Ticket and rental lines run every tick, lifts or not, so nobody waits in one forever (Step 7.8).
+                if (roster != null && timedArrivals && facilityTool != null) AdvanceServices(roster, tickEnd);
+
                 int before = _arrivals.Count;
                 movement.Tick(_arrivals);
                 // Same tick: in order of arrival time, then guest id, so queue order never depends on processing order.
@@ -540,8 +592,9 @@ namespace ChairliftCo.Runtime.Guests
         }
 
         /// <summary>
-        /// An admitted guest (Step 7.5): it asks for its ticket and rental now, and with ticket windows a day guest buys its ticket
-        /// (the request served and paid once) and a passholder has its pass scanned, one admission record each.
+        /// An admitted guest (Step 7.5): it asks for its ticket and rental now. Without facilities that is all; with them (Step
+        /// 7.8) it parks, a passholder has its pass scanned at once and a day guest joins the ticket line with the shortest wait,
+        /// then a renter the rental line, and only then heads for the slopes (<see cref="AdvanceServices"/>).
         /// </summary>
         void Admit(GuestRoster roster, Guest guest, double seconds)
         {
@@ -550,17 +603,134 @@ namespace ChairliftCo.Runtime.Guests
                 for (int i = before; i < _requests.Count; i++) guest.Satisfaction.OverBudget(_requests[i], guest.Needs.BudgetLeft, roster.Settings.Satisfaction);
             var windows = TicketWindows;
             if (windows == null) return;
-            facilityTool.Parking.Park(guest.Id);
-            bool pass = guest.Admission == GuestAdmission.SeasonPass;
+            Log(guest, GuestVisitStage.Arrived, seconds, "by car");
+            var lot = facilityTool.Parking.Park(guest.Id);
+            Log(guest, GuestVisitStage.Parked, seconds, lot != null ? lot.Name : "nowhere");
+            roster.SetState(guest.Id, GuestState.InService);
+            if (guest.Admission == GuestAdmission.SeasonPass)
+            {
+                // Passholders scan at the gate: no line, nothing to pay.
+                var record = windows.Admit(guest.Id, AdmissionKind.SeasonPass, 0, seconds, facilityTool.Funds);
+                Log(guest, GuestVisitStage.Pass, seconds, record?.Window?.Name);
+                _completed.Add(new CompletedService(ServiceKind.PassScan, guest.Id, record?.Window, seconds, 0, 0.0));
+                AfterTicket(roster, guest, seconds);
+                return;
+            }
+
             var ticket = guest.Needs.Latest(GuestRequestKind.Ticket);
             long price = ticket != null ? ticket.Dollars : roster.Settings.Needs.TicketDollars;
-            windows.Admit(guest.Id, pass ? AdmissionKind.SeasonPass : AdmissionKind.DayTicket, price, seconds, facilityTool.Funds);
-            if (!pass && ticket != null && ticket.Status == GuestRequestStatus.Pending) guest.Needs.Serve(ticket);
-            if (!guest.NeedsRental) return;
-            var rental = guest.Needs.Latest(GuestRequestKind.Rental);
-            if (facilityTool.Rentals.Rent(guest.Id, rental != null ? rental.Dollars : roster.Settings.Needs.RentalDollars, facilityTool.Funds) != null
-                && rental != null && rental.Status == GuestRequestStatus.Pending)
-                guest.Needs.Serve(rental);
+            if (windows.Join(guest.Id, seconds, price, TicketPatience(guest)) == null) NotServed(roster, guest, GuestRequestKind.Ticket, seconds, "no ticket window");
+        }
+
+        /// <summary>With its ticket: a renter joins the rental line with the shortest wait (none with a set: it goes home), others ski.</summary>
+        void AfterTicket(GuestRoster roster, Guest guest, double seconds)
+        {
+            var rentals = Rentals;
+            if (guest.NeedsRental && rentals != null)
+            {
+                var rental = guest.Needs.Latest(GuestRequestKind.Rental);
+                if (rentals.Join(guest.Id, seconds, rental != null ? rental.Dollars : roster.Settings.Needs.RentalDollars, RentalPatience(guest)) == null)
+                    NotServed(roster, guest, GuestRequestKind.Rental, seconds, rentals.Desks.Count == 0 ? "no rental desk" : "no rental sets left");
+                return;
+            }
+
+            StartSkiing(roster, guest, seconds);
+        }
+
+        /// <summary>Through its services: from the base it chooses a lift and walks there, or goes home when it has none or the day is over.</summary>
+        void StartSkiing(GuestRoster roster, Guest guest, double seconds)
+        {
+            string reason = LeavingNow(guest, seconds);
+            if (reason == null && !LiftsCarryGuests) reason = "no lift to ski";
+            if (reason == null)
+            {
+                var graph = Graph;
+                bool dropOff = graph.OutOf(graph.Base).Count == 0;
+                var choice = ChooseLift(guest, graph.Base, dropOff);
+                if (Go(roster, guest, choice, dropOff ? (MapPoint?)null : graph.Base.Point, seconds, afterDescent: false)) return;
+                reason = "nothing to ski" + (choice != null ? " (" + choice.Describe() + ")" : "");
+            }
+
+            Depart(roster, guest, DepartureKind.Left, reason, seconds);
+        }
+
+        /// <summary>
+        /// The guest goes home without the service it waited for (Step 7.8): that request and any it has not reached yet are
+        /// unserved (nothing charged for them), a bad review, and it leaves from the base.
+        /// </summary>
+        void NotServed(GuestRoster roster, Guest guest, GuestRequestKind kind, double seconds, string reason)
+        {
+            foreach (var k in new[] { kind, GuestRequestKind.Rental })
+            {
+                var request = guest.Needs.Latest(k);
+                if (request != null && request.Status == GuestRequestStatus.Pending) guest.Needs.Unserved(request);
+            }
+
+            GaveUpWaiting++;
+            guest.Satisfaction.Unserved(seconds, reason, roster.Settings.Satisfaction);
+            Log(guest, GuestVisitStage.GaveUp, seconds, reason);
+            Depart(roster, guest, DepartureKind.Left, reason, seconds);
+        }
+
+        /// <summary>
+        /// Runs the ticket lines, then the rental lines, to <paramref name="now"/> (Step 7.8). A sale or fitting is served and paid
+        /// at the second it completes and the guest moves on from then; a guest who waited the longest, or whose service point
+        /// closed with nowhere else to go, goes home unserved.
+        /// </summary>
+        void AdvanceServices(GuestRoster roster, double now)
+        {
+            _serviceSeconds = now;
+            var windows = TicketWindows;
+            if (windows == null) return;
+            var mood = roster.Settings.Satisfaction;
+            foreach (var e in windows.Advance(now, facilityTool.Funds))
+            {
+                var guest = roster.Find(e.GuestId);
+                if (guest == null || guest.State == GuestState.Departed) continue;
+                string at = e.Site != null ? e.Site.Name : "the ticket window";
+                if (e.Kind == PointEventKind.Served)
+                {
+                    var ticket = guest.Needs.Latest(GuestRequestKind.Ticket);
+                    if (ticket != null && ticket.Status == GuestRequestStatus.Pending) guest.Needs.Serve(ticket);
+                    guest.Satisfaction.Waited(e.Seconds, e.WaitedSeconds, TicketPatience(guest), "a ticket at " + at, mood);
+                    Log(guest, GuestVisitStage.Ticket, e.Seconds, string.Format(CultureInfo.InvariantCulture, "{0} (waited {1}, {2})", at, ServiceQueue.Wait(e.WaitedSeconds), Funds.Format(e.Dollars)));
+                    _completed.Add(new CompletedService(ServiceKind.DayTicket, guest.Id, e.Site, e.Seconds, e.Dollars, e.WaitedSeconds));
+                    AfterTicket(roster, guest, e.Seconds);
+                    continue;
+                }
+
+                if (e.Kind == PointEventKind.Abandoned) guest.Satisfaction.Waited(e.Seconds, e.WaitedSeconds, TicketPatience(guest), "a ticket at " + at, mood);
+                NotServed(roster, guest, GuestRequestKind.Ticket, e.Seconds, e.Kind == PointEventKind.Abandoned
+                    ? "gave up waiting " + GuestSatisfaction.Duration(e.WaitedSeconds) + " for a ticket at " + at
+                    : "its ticket window closed");
+            }
+
+            var rentals = Rentals;
+            if (rentals == null) return;
+            foreach (var e in rentals.Advance(now, facilityTool.Funds))
+            {
+                var guest = roster.Find(e.GuestId);
+                if (guest == null || guest.State == GuestState.Departed) continue;
+                string at = e.Site != null ? e.Site.Name : "the rental desk";
+                if (e.Kind == PointEventKind.Served)
+                {
+                    var rental = guest.Needs.Latest(GuestRequestKind.Rental);
+                    if (rental != null && rental.Status == GuestRequestStatus.Pending) guest.Needs.Serve(rental);
+                    guest.Satisfaction.Waited(e.Seconds, e.WaitedSeconds, RentalPatience(guest), "rental gear at " + at, mood);
+                    Log(guest, GuestVisitStage.Rental, e.Seconds, string.Format(CultureInfo.InvariantCulture, "{0} (waited {1}, {2})", at, ServiceQueue.Wait(e.WaitedSeconds), Funds.Format(e.Dollars)));
+                    _completed.Add(new CompletedService(ServiceKind.Rental, guest.Id, e.Site, e.Seconds, e.Dollars, e.WaitedSeconds));
+                    StartSkiing(roster, guest, e.Seconds);
+                    continue;
+                }
+
+                if (e.Kind == PointEventKind.Abandoned) guest.Satisfaction.Waited(e.Seconds, e.WaitedSeconds, RentalPatience(guest), "rental gear at " + at, mood);
+                NotServed(roster, guest, GuestRequestKind.Rental, e.Seconds, e.Kind switch
+                {
+                    PointEventKind.Abandoned => "gave up waiting " + GuestSatisfaction.Duration(e.WaitedSeconds) + " for rental gear at " + at,
+                    PointEventKind.NothingLeft => "no rental sets left (" + at + " ran out)",
+                    _ => "its rental desk closed",
+                });
+            }
         }
 
         void Arrive(GuestRoster roster, GuestArrival arrival)
@@ -602,6 +772,7 @@ namespace ChairliftCo.Runtime.Guests
             {
                 _descents.Remove(arrival.Route);
                 var run = guest?.History.LastChoice?.Chosen;
+                if (guest != null) Log(guest, GuestVisitStage.Run, seconds, run?.Option.Describe(trailTool != null ? trailTool.Network : null));
                 if (run != null)
                     guest.Satisfaction.Run(seconds, run.Option.Describe(trailTool != null ? trailTool.Network : null), run.Preference, run.Novelty, guest.Variety, roster.Settings.Satisfaction);
                 if (guest != null && LiftsCarryGuests)
@@ -882,8 +1053,15 @@ namespace ChairliftCo.Runtime.Guests
         {
             _leaving.Remove(guest.Id);
             _joinedAt.Remove(guest.Id);
-            Rentals?.Return(guest.Id); // the set goes back to its desk: no second sale
+            var desk = Rentals?.Return(guest.Id); // the set goes back to its desk: no second sale
+            if (desk != null)
+            {
+                Log(guest, GuestVisitStage.Returned, seconds, desk.Name);
+                _completed.Add(new CompletedService(ServiceKind.RentalReturn, guest.Id, desk.Site, seconds, 0, 0.0));
+            }
+
             Parking?.Leave(guest.Id); // its car drives off
+            if (_visits.ContainsKey(guest.Id)) Log(guest, GuestVisitStage.Departed, seconds, kind.ToString().ToLowerInvariant() + ": " + reason);
             roster.SetState(guest.Id, GuestState.Departed);
             _departures.Add(new GuestDeparture(guest, seconds, kind, reason, where));
         }
@@ -934,6 +1112,13 @@ namespace ChairliftCo.Runtime.Guests
                     var graph = Graph;
                     bool dropOff = graph.OutOf(graph.Base).Count == 0;
                     choice = ChooseLift(guest, graph.Base, dropOff);
+                    if (windows != null && choice?.Chosen != null)
+                    {
+                        // With facilities (Step 7.8) it parks and goes through its services first; it chooses again after them.
+                        Admit(roster, guest, seconds);
+                        continue;
+                    }
+
                     if (Go(roster, guest, choice, dropOff ? (MapPoint?)null : graph.Base.Point, seconds, afterDescent: false))
                     {
                         Admit(roster, guest, seconds);
@@ -1160,6 +1345,7 @@ namespace ChairliftCo.Runtime.Guests
             var guest = roster?.Find(rider.GuestId);
             if (guest == null) return;
             roster.SetState(rider.GuestId, GuestState.Riding);
+            if (_liftOf.TryGetValue(op, out var boarded)) Log(guest, GuestVisitStage.Boarded, rider.Seconds, boarded.Name);
             if (_joinedAt.Remove(guest.Id, out double joined) && _liftOf.TryGetValue(op, out var lift))
             {
                 guest.History.RecordWait(rider.Seconds - joined);
@@ -1178,6 +1364,24 @@ namespace ChairliftCo.Runtime.Guests
             SkiDown(roster, guest, lift, ride, rider.Seconds);
         }
 
+        /// <summary>A hungry guest with a meal it can still pay for (pending).</summary>
+        bool WantsMeal(Guest guest)
+        {
+            if (!guest.Needs.Hungry || Restaurants == null) return false;
+            var meal = guest.Needs.Latest(GuestRequestKind.Meal);
+            return meal != null && meal.Status == GuestRequestStatus.Pending;
+        }
+
+        /// <summary>The ways down among <paramref name="options"/> the guest can ski that end where a restaurant can be reached on foot.</summary>
+        List<RunOption> FoodOptions(Guest guest, IReadOnlyList<RunOption> options)
+        {
+            var list = new List<RunOption>();
+            foreach (var option in options)
+                if (RunChooser.Rejection(guest, option) == null && RestaurantsFrom(option.Destination).Count > 0)
+                    list.Add(option);
+            return list;
+        }
+
         /// <summary>A guest at <paramref name="lift"/>'s top chooses a way down and skis it (or is stranded).</summary>
         void SkiDown(GuestRoster roster, Guest guest, BuiltLift lift, int ride, double seconds)
         {
@@ -1187,6 +1391,11 @@ namespace ChairliftCo.Runtime.Guests
             {
                 var home = HomeOptions(guest, lift.Id);
                 if (home.Count > 0) options = home; // heading home: a way down that leads there
+            }
+            else if (timedArrivals && WantsMeal(guest))
+            {
+                var food = FoodOptions(guest, options);
+                if (food.Count > 0) options = food; // hungry: a way down to somewhere it can eat (Step 7.8 balancing)
             }
 
             var choice = RunChooser.Choose(guest, options, roster.Seed, ride, Graph.LiftTop(lift.Id));
@@ -1225,6 +1434,9 @@ namespace ChairliftCo.Runtime.Guests
             public MapPoint? StandingAt;
             public bool AfterDescent;
             public Restaurant Restaurant;
+
+            /// <summary>Restaurants it has already tried this time (Step 7.8 balancing): it tries each at most once.</summary>
+            public readonly HashSet<Restaurant> Tried = new HashSet<Restaurant>();
         }
 
         /// <summary>
@@ -1272,13 +1484,12 @@ namespace ChairliftCo.Runtime.Guests
             if (meal == null || meal.Status != GuestRequestStatus.Pending) return false;
             var choices = RestaurantsFrom(at);
             if (choices.Count == 0) return false;
-            var visit = Restaurants.Visit(guest.Id, choices, seconds);
+            var visit = Restaurants.Visit(guest.Id, choices, seconds, MealPatience(guest));
             if (visit.PassedFull.Count > 0) SentToAnotherRestaurant++;
             switch (visit.Outcome)
             {
                 case MealOutcome.Seated:
-                    guest.Needs.Serve(meal);
-                    MealsServed++;
+                    MealsServed++; // served (and paid) at the handover, a moment later
                     break;
                 case MealOutcome.Queued:
                     break;
@@ -1291,7 +1502,9 @@ namespace ChairliftCo.Runtime.Guests
                     return false;
             }
 
-            _meals[guest.Id] = new MealStop { At = at, Top = top, StandingAt = standingAt, AfterDescent = afterDescent, Restaurant = visit.Restaurant };
+            var stop = new MealStop { At = at, Top = top, StandingAt = standingAt, AfterDescent = afterDescent, Restaurant = visit.Restaurant };
+            stop.Tried.Add(visit.Restaurant);
+            _meals[guest.Id] = stop;
             roster.SetState(guest.Id, GuestState.InService);
             return true;
         }
@@ -1327,10 +1540,21 @@ namespace ChairliftCo.Runtime.Guests
             var meal = guest.Needs.Latest(GuestRequestKind.Meal);
             if (e.Kind == MealEventKind.Seated)
             {
-                if (meal != null && meal.Status == GuestRequestStatus.Pending) guest.Needs.Serve(meal);
                 MealsServed++;
                 return;
             }
+
+            if (e.Kind == MealEventKind.Served)
+            {
+                // The kitchen hands the meal over and it is paid (Step 7.8).
+                if (meal != null && meal.Status == GuestRequestStatus.Pending) guest.Needs.Serve(meal);
+                Log(guest, GuestVisitStage.Meal, e.Seconds, e.Restaurant.Name);
+                _completed.Add(new CompletedService(ServiceKind.Meal, guest.Id, e.Restaurant.Site, e.Seconds, Restaurants.Settings.MealDollars, e.WaitedSeconds));
+                return;
+            }
+
+            if (e.Hungry) Log(guest, GuestVisitStage.GaveUp, e.Seconds, e.Reason);
+            if (e.Hungry && meal != null && meal.Status == GuestRequestStatus.Pending && TryAnotherRestaurant(roster, guest, stop, e.Seconds)) return;
 
             if (e.Hungry)
             {
@@ -1348,6 +1572,26 @@ namespace ChairliftCo.Runtime.Guests
             }
 
             Continue(roster, guest, stop.Top != null ? null : stop.At, stop.StandingAt, e.Seconds, stop.AfterDescent);
+        }
+
+        /// <summary>
+        /// A guest who gave up on a restaurant's line (or found it sold out or closing) tries another restaurant it can reach
+        /// from where it went to eat, one it has not tried (Step 7.8 balancing); true when it is seated or in line there.
+        /// </summary>
+        bool TryAnotherRestaurant(GuestRoster roster, Guest guest, MealStop stop, double seconds)
+        {
+            var others = new List<RestaurantChoice>();
+            foreach (var c in RestaurantsFrom(stop.At))
+                if (!stop.Tried.Contains(c.Restaurant) && c.Restaurant.IsOpen && c.Restaurant.Left > 0)
+                    others.Add(c);
+            if (others.Count == 0) return false;
+            var visit = Restaurants.Visit(guest.Id, others, seconds, MealPatience(guest));
+            if (visit.Outcome != MealOutcome.Seated && visit.Outcome != MealOutcome.Queued) return false;
+            SentToAnotherRestaurant++;
+            if (visit.Outcome == MealOutcome.Seated) MealsServed++;
+            stop.Restaurant = visit.Restaurant;
+            stop.Tried.Add(visit.Restaurant);
+            return true;
         }
 
         sealed class Riders : ILiftRiders
@@ -1529,6 +1773,19 @@ namespace ChairliftCo.Runtime.Guests
                     }
 
                     break;
+                case GuestState.InService:
+                {
+                    var eating = EatingAt(guest.Id);
+                    if (eating != null)
+                        return (eating.IsSeated(guest.Id) ? "eating at " + eating.Name : "in line for a meal at " + eating.Name, "back to the slopes");
+                    var point = TicketWindows?.InLineAt(guest.Id);
+                    if (point != null)
+                        return ((point.Queue.IsWaiting(guest.Id) ? "in line for a ticket at " : "buying a ticket at ") + point.Name + " (" + point.Queue.Waiting + " waiting)", "the rental desk or the slopes");
+                    var desk = Rentals?.InLineAt(guest.Id);
+                    if (desk != null)
+                        return ((desk.Queue.IsWaiting(guest.Id) ? "in line for rental gear at " : "being fitted at ") + desk.Name + " (" + desk.Queue.Waiting + " waiting)", "the slopes");
+                    break;
+                }
                 case GuestState.Skiing:
                 case GuestState.Walking:
                     if (_movement == null || !_movement.TryGetProgress(guest.Id, out var p)) break;
@@ -1582,6 +1839,8 @@ namespace ChairliftCo.Runtime.Guests
 
             if (other.Count > 0) lines.Add("Before    " + other[0]);
             lines.Add("Needs     " + guest.Needs.Describe());
+            var visit = VisitOf(guest.Id);
+            if (visit != null) lines.Add("Visit     " + visit.Describe());
             lines.Add("Mood      " + guest.Satisfaction.Explain());
             int shown = 0;
             var events = guest.Satisfaction.Events;

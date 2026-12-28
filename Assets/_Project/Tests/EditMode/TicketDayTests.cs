@@ -40,11 +40,11 @@ namespace ChairliftCo.Tests.EditMode
             var admitted = roster.Guests.Where(g => g.Needs.Arrived && !turnedAway.Contains(g.Id)).ToList();
             Assert.Greater(admitted.Count, 50);
             Assert.Greater(turnedAway.Count, 0, "some could not afford a ticket");
-            Assert.AreEqual(admitted.Count, windows.Records.Count, "one record per admitted guest");
+            Assert.AreEqual(admitted.Count - windows.GaveUp, windows.Records.Count, "one record per admitted guest served at a window (Step 7.8: a guest who gave up in line has none)");
             Assert.AreEqual(windows.Records.Count, windows.Records.Select(r => r.GuestId).Distinct().Count(), "never two for one visit");
             Assert.IsTrue(turnedAway.All(id => windows.Of(id) == null), "turned away: no record");
 
-            var dayGuests = admitted.Where(g => g.Admission == GuestAdmission.DayTicket).ToList();
+            var dayGuests = admitted.Where(g => g.Admission == GuestAdmission.DayTicket && windows.Of(g.Id) != null).ToList();
             Assert.AreEqual(dayGuests.Count, windows.PaidVisits, "one paid record per day guest");
             Assert.AreEqual(admitted.Count - dayGuests.Count, windows.PassesScanned);
             foreach (var g in dayGuests)
@@ -52,7 +52,8 @@ namespace ChairliftCo.Tests.EditMode
                 var ticket = g.Needs.Requests.Single(r => r.Kind == GuestRequestKind.Ticket);
                 Assert.AreEqual(GuestRequestStatus.Served, ticket.Status, g.ToString());
                 Assert.AreEqual(ticket.Dollars, windows.Of(g.Id).Dollars);
-                Assert.AreEqual(g.Needs.ArrivedSeconds, windows.Of(g.Id).Seconds);
+                // Step 7.8: the sale is recorded when it completes, a ticket-time after the guest reached a window.
+                Assert.GreaterOrEqual(windows.Of(g.Id).Seconds, g.Needs.ArrivedSeconds + windows.Operations.TicketSeconds - 1e-6);
             }
 
             Assert.IsTrue(admitted.Where(g => g.Admission == GuestAdmission.SeasonPass).All(g => windows.Of(g.Id).Dollars == 0));

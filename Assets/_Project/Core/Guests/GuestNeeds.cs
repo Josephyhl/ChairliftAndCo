@@ -103,6 +103,29 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Hunger at which a guest wants a meal.</summary>
         public double MealHunger { get; set; } = 0.65;
 
+        /// <summary>
+        /// Lunchtime (Step 7.8 balancing): each guest has its own time for lunch, in hours after the lifts open, drawn around
+        /// this peak (3 h: noon with a 9:00 opening) with <see cref="LunchSpreadHours"/> spread and kept between
+        /// <see cref="LunchEarliestHours"/> and <see cref="LunchLatestHours"/> (11:00–14:00).
+        /// </summary>
+        public double LunchPeakHours { get; set; } = 3.0;
+
+        /// <summary>Half-width of the lunchtime spread (10:30–13:30 before clamping): the sum of three even draws, so about two in three come within 30 min of the peak.</summary>
+        public double LunchSpreadHours { get; set; } = 1.5;
+
+        public double LunchEarliestHours { get; set; } = 2.0;
+        public double LunchLatestHours { get; set; } = 5.0;
+
+        /// <summary>From its lunchtime on, a guest that has not had lunch wants a meal once its hunger reaches this (below <see cref="MealHunger"/>).</summary>
+        public double LunchHunger { get; set; } = 0.30;
+
+        /// <summary>A guest's lunchtime in seconds after opening from three even draws (deterministic).</summary>
+        public double DrawLunchSeconds(double u1, double u2, double u3)
+        {
+            double hours = LunchPeakHours + LunchSpreadHours * (u1 + u2 + u3 - 1.5) / 1.5;
+            return 3600.0 * Math.Clamp(hours, LunchEarliestHours, LunchLatestHours);
+        }
+
         /// <summary>Energy at or below which a guest wants a rest.</summary>
         public double RestEnergy { get; set; } = 0.30;
 
@@ -130,6 +153,9 @@ namespace ChairliftCo.Core.Guests
             if (!(MealHunger > 0.0 && MealHunger <= 1.0)) throw new ArgumentException("The meal hunger must be in (0, 1].");
             if (!(RestEnergy >= 0.0 && RestEnergy < 1.0)) throw new ArgumentException("The rest energy must be in [0, 1).");
             if (!(Rearm >= 0.0 && Rearm < 1.0)) throw new ArgumentException("The rearm margin must be in [0, 1).");
+            if (!(LunchEarliestHours >= 0.0) || !(LunchLatestHours >= LunchEarliestHours) || !(LunchSpreadHours >= 0.0) || double.IsInfinity(LunchLatestHours))
+                throw new ArgumentException("Lunchtime needs 0 ≤ earliest ≤ latest and a spread ≥ 0.");
+            if (!(LunchHunger >= 0.0 && LunchHunger <= MealHunger)) throw new ArgumentException("The lunch hunger must be in [0, meal hunger].");
             if (TicketDollars < 0 || RentalDollars < 0 || MealDollars < 0) throw new ArgumentException("Prices must not be negative.");
         }
 
@@ -154,12 +180,19 @@ namespace ChairliftCo.Core.Guests
         readonly List<GuestRequest> _requests = new List<GuestRequest>();
         bool _wantsMeal, _wantsRest;
 
-        internal GuestNeeds(Guest guest, double hunger, double energy)
+        internal GuestNeeds(Guest guest, double hunger, double energy, double lunchSeconds = double.PositiveInfinity)
         {
             _guest = guest;
+            LunchSeconds = lunchSeconds;
             Hunger = StartHunger = hunger;
             Energy = StartEnergy = energy;
         }
+
+        /// <summary>The guest's own lunchtime, seconds after opening (Step 7.8 balancing); ∞ when it has none.</summary>
+        public double LunchSeconds { get; }
+
+        /// <summary>Whether it has eaten a meal today.</summary>
+        public bool HadLunch { get; private set; }
 
         /// <summary>0 (just ate) to 1 (starving).</summary>
         public double Hunger { get; private set; }
@@ -202,6 +235,7 @@ namespace ChairliftCo.Core.Guests
             {
                 Hunger = 0.0;
                 _wantsMeal = false;
+                HadLunch = true;
             }
         }
 
@@ -276,12 +310,14 @@ namespace ChairliftCo.Core.Guests
                 Energy = Math.Clamp(Energy + EnergyRate(state, _guest.Skill, s) * dtSeconds / 3600.0, 0.0, 1.0);
             }
 
-            if (!_wantsMeal && Hunger >= s.MealHunger)
+            // Hungry enough, or lunchtime and peckish enough (no lunch yet): lunch comes around noon, by guest.
+            bool lunch = !HadLunch && now >= LunchSeconds && Hunger >= s.LunchHunger;
+            if (!_wantsMeal && (Hunger >= s.MealHunger || lunch))
             {
                 _wantsMeal = true;
                 count += Request(GuestRequestKind.Meal, now, s.MealDollars, made);
             }
-            else if (_wantsMeal && Hunger < s.MealHunger - s.Rearm) _wantsMeal = false;
+            else if (_wantsMeal && !lunch && Hunger < s.MealHunger - s.Rearm) _wantsMeal = false;
 
             if (!_wantsRest && Energy <= s.RestEnergy)
             {

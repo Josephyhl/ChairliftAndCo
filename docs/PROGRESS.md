@@ -2,9 +2,11 @@
 
 ## Current state
 
-- **Last verified step:** 7.7 — Handle parking (batch)
-- **Milestone:** M7 · Facilities — In progress (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Next assignment:** Step 7.8 — Integrate staffing and queues (awaiting the owner's go-ahead; the run of 7.4–7.7 is done)
+- **Last verified step:** 7.8 — Integrate staffing and queues, with the owner's balancing pass (batch)
+- **Milestone:** M7 · Facilities — Verified 2026-12-28 (batch), gate met, committed on the owner's word after the balancing pass (M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Next assignment:** M8 · Business simulation, Step 8.1 — not started; awaiting the owner's go-ahead
+- **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
+- **Owner decision 2026-12-28 (approved, D81):** staffing is automatic. The player manages infrastructure, capacity, guest experience and profit; staff follow from each building's configuration (a ticket office has 1 administrator and its machines, 4 by default). No hiring, scheduling, individual employees or staff screen; wages wait for M8
 - **Owner change 2026-12-28:** when a parking lot is full, guests use the resort's other lots; when all are full the arrival is refused and leaves a bad review (Step 7.7)
 - **Owner change 2026-12-27:** grooming is the owner's choice per trail (corduroy only when groomed, guests react by skill, nightly charge by area), planned in Step 10.8 (`Chairlift_and_Co.md` §5)
 - **Owner change 2026-12-27:** restaurants are kept simple: build cost, fixed daily cost, seats by size, the day's food set by the owner (leftovers wasted); a full dining room sends guests to another restaurant; capacity only by building more; meal price fixed at $20 for now. The base lodge holds the ticket window, rental desk and a restaurant (`Chairlift_and_Co.md` §4; Steps 7.3, 7.4, 8.5)
@@ -76,6 +78,23 @@ the screen through the lift and trail tools, as a player would; sandbox cash, se
 | Visual check | Batch renders (temporary capture script, not committed; `Logs/Verification/m4-gate-loop.png`): draft ending at the lift, overview, top-down loop, run start beside the top station, run end beside the bottom station | Verified (batch) |
 | Not checked | Doing it by hand in the editor; other seeds; skiers actually using the loop (M5–M6) | — |
 
+### M7 gate (closed): "Observe an arrival, a lift ride, lunch and departure in one visit"
+
+Checked by `M7GateTests` (Unity EditMode) on the demo resort with a timed day (9:00–16:00, 100 potential visitors,
+the Base Lodge and Base Lot of the inherited resort; Steps 6.6–7.8 running), and by `FacilityOperationsTests` (Core).
+
+| Part | Evidence | Status |
+|---|---|---|
+| A whole visit | Guest 28 (intermediate, day ticket, no gear of its own): 10:02 arrived by car · 10:02 parked Base Lot · 10:04 ticket Base Lodge (waited 47 s, $75) · 10:06 rental Base Lodge (waited 0 s, $40) · 10:09 boarded Lift 2 · 10:18 first run (Ridgeline → Cascade → Pine Hollow) · 31 rides and runs · 12:34 lunch at Base Lodge (15:03 before the balancing pass) · 16:01 last run · 16:02 returned its set at Base Lodge · 16:02 departed ("the day is over"). Each stage after the one before; the sale took 45 s, the fitting 120 s, and only then the lift | Met |
+| Arrival → departure for everyone | Every guest who came left (87 admitted, all departed; their visits end with the departure); at the end every car drove off (400 of 400 free), every set came back (60 of 60), no ticket, rental or restaurant line holds anyone | Met |
+| Services recorded once | Completed services match the takings: 46 ticket sales $3,450, 41 pass scans, 22 rentals $880 and 22 returns, 52 meals handed over (every meal sold was handed over); each at most once per guest | Met |
+| Lunch at lunchtime | Meals by hour 11h 10 · 12h 29 · 13h 9 · 14h 3 · 15h 1: 48 of 52 between 11:00 and 14:00, most at noon. Before the balancing pass: 12h 9 · 13h 9 · 14h 9 · 15h 9 (36 meals, half after 14:00). Lunchtimes of 2,000 guests: 18 % before 11:30, 65 % 11:30–12:30, 17 % after, all 11:00–14:00 | Met |
+| Restaurant lines | Both restaurants full at lunch: 24 guests gave up after 5–20 min, 6 went to the other restaurant and ate there, the rest skied on hungry; none went home for it | Met |
+| Queues and patience | A window that sells nothing all day: 46 day guests waited the longest (20 min) and went home, each with no ticket, the request unserved, nothing paid, a wait deduction and a bad review; passholders still skied | Met |
+| More machines, more throughput | Capacity is servers × 80 an hour at 45 s: with demand waiting at opening, the lodge window and 4 machines sold exactly 400 in the first hour, with 8 machines exactly 720. A rush of a guest every 6 s for an hour (600): 4 machines sold 396 in the hour and 204 more draining the line by 90 min, 8 machines 593 in the hour (7 after, done by 61 min, no wait). The 535 first reported was 396 in the hour plus 139 sold afterwards over a three-hour run, with 65 giving up at a 20 min limit | Met |
+| Automatic staff | The demo resort: automatic 10 (1 ticket clerk, 2 rental, 4 kitchen, 3 floor); a ticket office adds 1 administrator; counts ready for M8's wages | Met |
+| Not checked | Watching it in the editor by hand; only one guest of 100 had every stage (rental and a meal); a guest who went without a meal does not look again that day | — |
+
 ### M6 gate (closed): "Close a popular route mid-day and account for every affected visitor"
 
 Checked by `M6GateTests` (Unity EditMode) on the demo resort with a timed day (9:00–16:00, 250 potential visitors
@@ -107,6 +126,59 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### 7.8 · Integrate staffing and queues — Verified (batch) · committed after the owner's review and balancing pass · not yet looked at in the editor
+- **Automatic staffing** (owner decision 2026-12-28, D81): no hiring, schedules or employees to manage. Each building's
+  staff follows from what it is: a ticket office has 1 administrator and its automated ticket machines (4 to start, 1–12,
+  − and = over the office change them); the lodge 1 ticket clerk, 2 rental attendants, 4 cooks and floor staff by seats;
+  a restaurant 3 cooks and floor staff; a rental shop 4 attendants; parking lots are automated. No wages yet (M8).
+- **Lines**: tickets (45 s a sale, one server per window or machine), rentals (120 s a fitting, 2 lodge and 4 shop
+  counters) and meals (a kitchen station plates each order for 60 s; 4 in the lodge, 3 in a restaurant) go first in,
+  first out, several at once, at exact simulated times. A guest joins the line with the shortest expected wait, waits at
+  most 20 min, and pays only when served; a guest who gives up pays nothing, has the request unserved and leaves a bad
+  review. A set is taken off the rack when the fitting starts, so it is never promised twice; a dry desk sends guests to
+  another desk with sets once, else away. A removed ticket office or desk passes its line on. Kitchens are fixed by
+  size, so a busier restaurant still means building another (owner 2026-12-27).
+- **Guest flow**: arrival checks → park → ticket line (passholders scan at once) → rental line → lifts and runs →
+  meals → set returned → departure. Each guest's visit is recorded and shown in the guest inspector; "Now" says which
+  line it stands in.
+- **For M8**: every completed service (ticket, pass scan, rental, return, meal) is listed once with guest, building,
+  time, dollars and wait; staff counts by role.
+- Panel: "Ops" line for the building under the pointer (staff, its lines, kitchen and seats, spaces), "Staff" line for
+  the resort, "N in line" and "N gave up waiting" in the Tickets and Rentals lines.
+- Acceptance:
+  - `FacilityOperationsTests` (8, Core): two servers serve in arrival order at exact times with the estimated and actual
+    waits; small ticks or one big step give the same events, nobody left waiting; a guest gives up at the limit, is never
+    in a line twice, a refused start is unavailable; **4 vs 8 ticket machines under a rush** (535 vs 600 sold, 65 vs 0
+    gave up, 745 s vs 0 s average wait); machine limits, the fixed lodge window, a removed office's line moved to the
+    lodge; rental counters conserve sets, a dry lodge sends its last ten to a new shop, no set anywhere sends two away
+    unpaid; a kitchen starts only as many meals as it has stations and is paid at the handover; staff counts.
+  - `M7GateTests` (3, demo, timed day of 100): the whole visit above; a ticket office with the owner's machines takes
+    part of the morning; a window that sells nothing sends day guests home after 20 min, unserved and unhappy.
+  - `RestaurantTests` now give kitchens room to spare and pay at the handover; `TicketDayTests` record the sale when it
+    completes and count guests who gave up.
+- `tools/verify.sh setup all` before the balancing pass: setup, EditMode 745/745 (`20261228T023132Z-editmode`), PlayMode 6/6, macOS build, 0 warnings, exit 0.
+- **Balancing pass (owner, 2026-12-28, D82)**:
+  - *Ticket throughput checked, no error found.* 45 s a sale is 80 an hour per server: 320 for 4 machines, 400 with
+    the lodge window. The 535 of the first report counted every sale of a three-hour run: 396 within the first hour
+    (the four machines' first guests came at 2–8 s, so each one's 80th sale ended just after the hour) and 139 sold
+    afterwards draining the line; 65 gave up. With guests already waiting at opening the first hour sells exactly 400
+    (8 machines: 720). The test now reports arrivals, sales within the hour and sales while draining.
+  - *Lunch peak*: each guest has its own lunchtime around noon (11:00–14:00) from which a little hunger (0.30) is
+    enough; hungry guests at a lift's top ski toward a restaurant they can reach. Demo day, before → after: meals
+    12h 9 · 13h 9 · 14h 9 · 15h 9 (36) → 11h 10 · 12h 29 · 13h 9 · 14h 3 · 15h 1 (52); food wasted 24 → 8 of 60;
+    lodge profit −$100 → $220.
+  - *Patience by facility*, from each guest's own patience: tickets 15–30 min (was 20 for everyone), rentals 20–40
+    (was 20), restaurants 5–20 (was 15). A less patient guest further back can give up before those ahead. Rush of
+    600 with 4 machines, before → after: 65 → 0 gave up, average wait 745 → 893 s, last sale at 81 → 90 min.
+  - *Restaurant abandonment*: a guest who gives up tries another restaurant it can reach, or skis on hungry with the
+    review, and carries on with its day; leaving over a restaurant line is now checked never to happen.
+  - Tests: `FacilityOperationsTests` 11 (new: exact capacity 400/720, per-guest patience, lunchtimes), `M7GateTests` 4
+    (new: giving up on a restaurant line), `RestaurantTests` keep a fixed 15 min line; the gate's meal and wait checks
+    updated.
+- `tools/verify.sh setup all` after the balancing pass: setup, EditMode 749/749 (`20261228T030908Z-editmode`), PlayMode 6/6, macOS build, 0 warnings, exit 0.
+- Not done here (left for M8 and later): wages and financial posting of the completed services; guests drawn standing in
+  lines; balanced service times and staff ratios (all provisional); lunch timing.
 
 ### 7.7 · Handle parking — Verified (batch) · not yet looked at in the editor
 - **The Base Lot**: the resort now starts with a parking lot as well as the lodge, on the place reserved for it beside

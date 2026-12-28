@@ -31,7 +31,9 @@ namespace ChairliftCo.Tests.EditMode
             _plan.PlaceStarter(F(FacilityKind.Lodge, 1000, 1000), "Base Lodge");
             _plan.Place(F(FacilityKind.TicketOffice, 1100, 1000));
             _plan.Place(F(FacilityKind.Restaurant, 1200, 1000));
-            _restaurants = new Restaurants();
+            // Kitchens big and quick enough never to hold anyone up: seats and food are what these tests are about (Step 7.8
+            // kitchens are tested in KitchenTests).
+            _restaurants = new Restaurants(new RestaurantSettings { LodgeKitchenStations = 1000, RestaurantKitchenStations = 1000, OrderSeconds = 0.0, MinWaitSeconds = 900.0, MaxWaitSeconds = 900.0 });
             _restaurants.Sync(_plan);
             _funds = new Funds(10_000);
             _lodge = _restaurants.All[0];
@@ -72,7 +74,10 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(4, _lodge.Sold);
             Assert.AreEqual(6, _lodge.Left);
             Assert.AreEqual(4, _lodge.Room.InUse);
-            Assert.AreEqual(10_000 - opening + 4 * s.MealDollars, _funds.Balance, "each meal is paid when the guest sits down");
+            Assert.AreEqual(10_000 - opening, _funds.Balance, "nothing is paid before the meal is handed over (Step 7.8)");
+            var served = _restaurants.Advance(100.0);
+            Assert.AreEqual(4, served.Count(e => e.Kind == MealEventKind.Served));
+            Assert.AreEqual(10_000 - opening + 4 * s.MealDollars, _funds.Balance, "each meal is paid once, when it is handed over");
             Assert.AreEqual(4 * s.MealDollars, _funds.Received);
 
             // The meal and the walks there and back: 2 × 20 m at 1.2 m/s, plus 30 minutes.
@@ -152,14 +157,14 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(MealOutcome.Queued, _restaurants.Visit(500, lodgeOnly, 210.0).Outcome);
             Assert.AreEqual(MealOutcome.Queued, _restaurants.Visit(501, lodgeOnly, 900.0).Outcome);
             var waited = _restaurants.Advance(210.0 + _restaurants.Settings.MaxWaitSeconds);
-            var tooLong = waited.Single();
+            var tooLong = waited.Single(e => e.Kind != MealEventKind.Served);
             Assert.AreEqual(MealEventKind.WaitedTooLong, tooLong.Kind);
             Assert.AreEqual(500, tooLong.GuestId);
             Assert.IsTrue(tooLong.Hungry);
             StringAssert.Contains("waited 15 min for a seat at Base Lodge", tooLong.Reason);
 
             var closing = _restaurants.CloseDay(1200.0);
-            var closed = closing.Single();
+            var closed = closing.Single(e => e.Kind != MealEventKind.Served);
             Assert.AreEqual(MealEventKind.Closed, closed.Kind);
             Assert.AreEqual(501, closed.GuestId);
             Assert.AreEqual(_lodge.Prepared, _lodge.Sold + _lodge.Wasted, "prepared = sold + wasted");

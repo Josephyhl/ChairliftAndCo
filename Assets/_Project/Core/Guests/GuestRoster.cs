@@ -45,7 +45,7 @@ namespace ChairliftCo.Core.Guests
     {
         internal Guest(int id, GuestProfileKind profile, GuestSkill skill, GuestEquipment equipment, GuestAdmission admission,
             bool ownsGear, long budget, double patienceSeconds, double variety, int jacket, double hunger = 0.0, double energy = 1.0,
-            double satisfaction = 70.0, double arrivalSeconds = 0.0)
+            double satisfaction = 70.0, double arrivalSeconds = 0.0, double lunchSeconds = double.PositiveInfinity)
         {
             Id = id;
             Profile = profile;
@@ -57,7 +57,7 @@ namespace ChairliftCo.Core.Guests
             PatienceSeconds = patienceSeconds;
             Variety = variety;
             Jacket = jacket;
-            Needs = new GuestNeeds(this, hunger, energy);
+            Needs = new GuestNeeds(this, hunger, energy, lunchSeconds);
             Satisfaction = new GuestSatisfaction(satisfaction);
             ArrivalSeconds = arrivalSeconds;
         }
@@ -223,10 +223,11 @@ namespace ChairliftCo.Core.Guests
             var n = settings.Needs;
             double hunger = n.MinStartHunger + needs.NextDouble() * (n.MaxStartHunger - n.MinStartHunger);
             double energy = n.MinStartEnergy + needs.NextDouble() * (n.MaxStartEnergy - n.MinStartEnergy);
+            double lunch = n.DrawLunchSeconds(needs.NextDouble(), needs.NextDouble(), needs.NextDouble()); // drawn after, so hunger and energy keep their values
             var arrivals = DeterministicRandom.ForItem(seed, RandomStreams.GuestArrivals, (ulong)id);
             double arrival = settings.Arrivals.Draw(arrivals.NextDouble(), arrivals.NextDouble());
             return new Guest(id, profile.Kind, skill, equipment, admission, ownsGear, budget, patience, variety, jacket, hunger, energy,
-                settings.Satisfaction.Start, arrival);
+                settings.Satisfaction.Start, arrival, lunch);
         }
 
         /// <summary>Rounds to the nearest <see cref="GuestProfile.BudgetStepDollars"/> inside the profile's bounds.</summary>

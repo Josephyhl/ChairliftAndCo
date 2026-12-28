@@ -11,12 +11,20 @@ namespace ChairliftCo.Core.Buildings
     /// </summary>
     public sealed class RentalDesk
     {
-        internal RentalDesk(FacilitySite site, int sets)
+        internal RentalDesk(FacilitySite site, int sets, int counters = 1, FacilityOperationsSettings ops = null)
         {
             Site = site;
             Sets = sets;
             Available = sets;
+            ops = ops ?? new FacilityOperationsSettings();
+            Queue = new ServiceQueue(Math.Max(1, counters), ops.RentalSeconds, ops.RentalMaxWaitSeconds);
         }
+
+        /// <summary>The line at its counters (Step 7.8): one server per counter, a fitting takes <see cref="FacilityOperationsSettings.RentalSeconds"/>.</summary>
+        public ServiceQueue Queue { get; }
+
+        /// <summary>Counters fitting guests at once (automatic staff, one attendant each).</summary>
+        public int Counters => Queue.Servers;
 
         public FacilitySite Site { get; }
         public string Name => Site.Name;
@@ -53,6 +61,9 @@ namespace ChairliftCo.Core.Buildings
             Returned++;
         }
 
+        /// <summary>"2 counters · 1 serving · 3 waiting · next wait 4 min · …": its line.</summary>
+        public string DescribeLine(double now) => Queue.Describe(now, Counters == 1 ? "counter" : "counters");
+
         /// <summary>"38 of 60 sets available · 22 rented · 4 returned".</summary>
         public string Describe() => string.Format(CultureInfo.InvariantCulture, "{0} of {1} sets available · {2} rented · {3} returned", Available, Sets, RentedToday, Returned);
     }
@@ -62,9 +73,42 @@ namespace ChairliftCo.Core.Buildings
     /// without its own gear rents a set on arrival at the desk with the most sets left (the lodge first on a tie), paying once,
     /// and brings it back to the same desk when it leaves; a return is never a second sale. When every open desk is out of
     /// sets, guests who need one cannot be admitted.
+    /// Step 7.8 (D81) gives each desk a line at its counters: a guest joins the desk with sets and the shortest expected wait,
+    /// a set is taken off the rack when a counter starts fitting it (so a set is never promised twice), and it pays when the
+    /// fitting is done. A desk that runs dry sends the guests reaching its counter to another desk with sets (once), or away.
     /// </summary>
     public sealed class Rentals
     {
+        public Rentals(FacilityOperationsSettings ops = null)
+        {
+            Operations = ops ?? new FacilityOperationsSettings();
+            Operations.Validate();
+        }
+
+        public FacilityOperationsSettings Operations { get; }
+
+        /// <summary>Counters a desk has by building (lodge <see cref="FacilityOperationsSettings.LodgeRentalCounters"/>, shop <see cref="FacilityOperationsSettings.ShopRentalCounters"/>).</summary>
+        public int CountersOf(FacilitySpec spec) => spec.Kind == FacilityKind.Lodge ? Operations.LodgeRentalCounters : Operations.ShopRentalCounters;
+
+        readonly Dictionary<int, long> _prices = new Dictionary<int, long>();
+        readonly HashSet<int> _redirected = new HashSet<int>();
+        readonly List<(int guest, double joined, double patience)> _displaced = new List<(int guest, double joined, double patience)>();
+        readonly Dictionary<int, double> _patience = new Dictionary<int, double>();
+
+        /// <summary>Guests waiting at every desk.</summary>
+        public int Waiting => Sum(d => d.Queue.Waiting);
+
+        /// <summary>Guests who left a rental line without a set today (waited too long, or no set anywhere).</summary>
+        public int GaveUp { get; private set; }
+
+        /// <summary>The desk the guest is in line at or being fitted by, or null.</summary>
+        public RentalDesk InLineAt(int guestId)
+        {
+            foreach (var d in _desks)
+                if (d.Queue.Contains(guestId))
+                    return d;
+            return null;
+        }
         /// <summary>Sets a desk owns by building (provisional: lodge 60, rental shop 120).</summary>
         public static int SetsOf(FacilitySpec spec) => spec.Kind == FacilityKind.Lodge ? 60 : spec.Kind == FacilityKind.RentalShop ? 120 : 0;
 
@@ -129,14 +173,17 @@ namespace ChairliftCo.Core.Buildings
                     foreach (var d in _desks)
                         if (ReferenceEquals(d.Site, site))
                             desk = d;
-                    open.Add(desk ?? new RentalDesk(site, sets));
+                    open.Add(desk ?? new RentalDesk(site, sets, CountersOf(site.Spec), Operations));
                 }
             }
 
             var closed = new List<RentalDesk>();
             foreach (var d in _desks)
-                if (!open.Contains(d) && d.Out > 0)
-                    closed.Add(d);
+            {
+                if (open.Contains(d)) continue;
+                _displaced.AddRange(d.Queue.TakeLine());
+                if (d.Out > 0 || d.Queue.InService > 0) closed.Add(d);
+            }
             foreach (var d in open) d.IsOpen = true;
             foreach (var d in closed) d.IsOpen = false;
             _desks.Clear();
@@ -154,6 +201,7 @@ namespace ChairliftCo.Core.Buildings
             if (guestId <= 0) throw new ArgumentOutOfRangeException(nameof(guestId), guestId, "Guest ids start at 1.");
             if (dollars < 0) throw new ArgumentOutOfRangeException(nameof(dollars), dollars, "A price cannot be negative.");
             if (_rentedToday.Contains(guestId)) throw new InvalidOperationException("Guest " + guestId + " already rented a set today.");
+            if (InLineAt(guestId) != null) throw new InvalidOperationException("Guest " + guestId + " is in a rental line.");
             RentalDesk best = null;
             foreach (var d in _desks)
                 if (d.IsOpen && d.Available > 0 && (best == null || d.Available > best.Available))
@@ -168,6 +216,121 @@ namespace ChairliftCo.Core.Buildings
             return best;
         }
 
+        /// <summary>
+        /// The guest joins the rental line with the shortest expected wait among open desks with sets on the rack (the most sets
+        /// on a tie) to rent for <paramref name="dollars"/>, paid when the fitting is done. Returns the desk, or null when no open
+        /// desk has a set. A guest rents at most one set a day and stands in one line.
+        /// </summary>
+        public RentalDesk Join(int guestId, double now, long dollars, double patienceSeconds = double.NaN)
+        {
+            if (guestId <= 0) throw new ArgumentOutOfRangeException(nameof(guestId), guestId, "Guest ids start at 1.");
+            if (dollars < 0) throw new ArgumentOutOfRangeException(nameof(dollars), dollars, "A price cannot be negative.");
+            if (_rentedToday.Contains(guestId)) throw new InvalidOperationException("Guest " + guestId + " already rented a set today.");
+            if (InLineAt(guestId) != null) throw new InvalidOperationException("Guest " + guestId + " is already in a rental line.");
+            var best = Best(now, null);
+            if (best == null) return null;
+            best.Queue.Join(guestId, now, patienceSeconds);
+            _prices[guestId] = dollars;
+            _patience[guestId] = patienceSeconds;
+            return best;
+        }
+
+        RentalDesk Best(double now, RentalDesk not)
+        {
+            RentalDesk best = null;
+            double bestWait = double.PositiveInfinity;
+            foreach (var d in _desks)
+            {
+                if (!d.IsOpen || d.Available <= 0 || ReferenceEquals(d, not)) continue;
+                double wait = d.Queue.EstimatedWait(now);
+                if (best == null || wait < bestWait || (wait == bestWait && d.Available > best.Available))
+                {
+                    best = d;
+                    bestWait = wait;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>
+        /// Runs every rental line to <paramref name="now"/> (Step 7.8): a counter that comes free takes a set off its rack for the
+        /// next guest; a finished fitting is paid into <paramref name="funds"/>; a guest who waited the longest leaves without a
+        /// set; a guest reaching a dry desk (or one whose desk was removed) moves once to another desk with sets, keeping the time
+        /// it joined, or leaves when there is none. Events in time order.
+        /// </summary>
+        public List<PointEvent> Advance(double now, Funds funds)
+        {
+            var events = new List<PointEvent>();
+            foreach (var d in _displaced)
+                Move(d.guest, d.joined, now, null, events);
+            _displaced.Clear();
+
+            // A desk processed earlier may take a guest moved from a later one: go round until nothing moves.
+            for (int pass = 0; pass < 4; pass++)
+            {
+                bool moved = false;
+                foreach (var desk in new List<RentalDesk>(_desks))
+                {
+                    var d = desk;
+                    foreach (var e in d.Queue.Advance(now, g => Take(d, g)))
+                    {
+                        if (e.Kind == ServiceEventKind.Completed)
+                        {
+                            long price = _prices.TryGetValue(e.GuestId, out long p) ? p : 0;
+                            _prices.Remove(e.GuestId);
+                            Revenue += price;
+                            funds?.Receive(price, "Rental: " + d.Name);
+                            events.Add(new PointEvent(PointEventKind.Served, e.GuestId, d.Site, e.Seconds, e.WaitedSeconds, price));
+                        }
+                        else if (e.Kind == ServiceEventKind.Abandoned)
+                        {
+                            _prices.Remove(e.GuestId);
+                            GaveUp++;
+                            events.Add(new PointEvent(PointEventKind.Abandoned, e.GuestId, d.Site, e.Seconds, e.WaitedSeconds));
+                        }
+                        else if (e.Kind == ServiceEventKind.Unavailable)
+                        {
+                            moved |= Move(e.GuestId, e.Seconds - e.WaitedSeconds, e.Seconds, d, events);
+                        }
+                    }
+
+                    if (!d.IsOpen && d.Out == 0 && d.Queue.InService == 0 && d.Queue.Waiting == 0) _desks.Remove(d);
+                }
+
+                if (!moved) break;
+            }
+
+            events.Sort((a, b) => a.Seconds != b.Seconds ? a.Seconds.CompareTo(b.Seconds) : a.GuestId.CompareTo(b.GuestId));
+            return events;
+        }
+
+        bool Take(RentalDesk desk, int guestId)
+        {
+            if (!desk.IsOpen || desk.Available <= 0) return false;
+            desk.RentOne();
+            RentedToday++;
+            _rentedFrom[guestId] = desk;
+            _rentedToday.Add(guestId);
+            return true;
+        }
+
+        bool Move(int guestId, double joined, double at, RentalDesk from, List<PointEvent> events)
+        {
+            var to = _redirected.Contains(guestId) ? null : Best(at, from);
+            if (to != null)
+            {
+                _redirected.Add(guestId);
+                to.Queue.Join(guestId, joined, _patience.TryGetValue(guestId, out double patience) ? patience : double.NaN);
+                return true;
+            }
+
+            _prices.Remove(guestId);
+            GaveUp++;
+            events.Add(new PointEvent(from != null && from.IsOpen ? PointEventKind.NothingLeft : PointEventKind.Closed, guestId, from?.Site, at, Math.Max(0.0, at - joined)));
+            return false;
+        }
+
         /// <summary>The guest brings its set back to the desk it came from (free: no second sale). Returns that desk, or null without a set out.</summary>
         public RentalDesk Return(int guestId)
         {
@@ -175,7 +338,7 @@ namespace ChairliftCo.Core.Buildings
             _rentedFrom.Remove(guestId);
             desk.ReturnOne();
             Returned++;
-            if (!desk.IsOpen && desk.Out == 0) _desks.Remove(desk);
+            if (!desk.IsOpen && desk.Out == 0 && desk.Queue.InService == 0 && desk.Queue.Waiting == 0) _desks.Remove(desk);
             return desk;
         }
 
@@ -188,6 +351,8 @@ namespace ChairliftCo.Core.Buildings
                 string.Format(CultureInfo.InvariantCulture, "{0} rented {1} · {2} out · {3} returned · {4} of {5} sets available",
                     RentedToday, Funds.Format(Revenue), Out, Returned, Available, Sets),
             };
+            if (Waiting > 0) parts.Add(Waiting + " in line");
+            if (GaveUp > 0) parts.Add(GaveUp + " left without a set");
             foreach (var d in _desks) parts.Add(d.Name + " " + d.Available.ToString(CultureInfo.InvariantCulture) + "/" + d.Sets.ToString(CultureInfo.InvariantCulture) + (d.IsOpen ? "" : " (closed)"));
             return string.Join(" · ", parts);
         }

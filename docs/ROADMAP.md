@@ -135,7 +135,7 @@ Milestone status: **Verified** (gate checked 2026-12-27 in batch, see PROGRESS.m
 
 ## M7 · Facilities
 
-Milestone status: **In progress** · estimate 6–12 h
+Milestone status: **Verified 2026-12-28 (batch)** · estimate 6–12 h · gate met by `M7GateTests` (see PROGRESS.md), after the owner's balancing pass (D82)
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
@@ -146,7 +146,7 @@ Milestone status: **In progress** · estimate 6–12 h
 | 7.5 | Process ticket requests | Verified (batch) |  |
 | 7.6 | Rent equipment | Verified (batch) |  |
 | 7.7 | Handle parking | Verified (batch) |  |
-| 7.8 | Integrate staffing and queues | Planned |  |
+| 7.8 | Integrate staffing and queues (automatic staffing, owner 2026-12-28, D81) | Verified (batch) |  |
 
 ## M8 · Business simulation
 

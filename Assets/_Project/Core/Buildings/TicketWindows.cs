@@ -54,6 +54,37 @@ namespace ChairliftCo.Core.Buildings
     }
 
     /// <summary>
+    /// One place that sells tickets (Step 7.8, D81): the base lodge's staffed window(s), or a ticket office whose automated
+    /// machines sell (one administrator looks after them). Its line is a <see cref="ServiceQueue"/>: one server per window or
+    /// machine, <see cref="FacilityOperationsSettings.TicketSeconds"/> per sale, so the machine count sets the throughput.
+    /// </summary>
+    public sealed class TicketPoint
+    {
+        internal readonly Dictionary<int, long> Prices = new Dictionary<int, long>();
+
+        internal TicketPoint(FacilitySite site, int servers, FacilityOperationsSettings ops)
+        {
+            Site = site;
+            Queue = new ServiceQueue(servers, ops.TicketSeconds, ops.TicketMaxWaitSeconds);
+        }
+
+        public FacilitySite Site { get; }
+        public string Name => Site.Name;
+        public ServiceQueue Queue { get; }
+
+        /// <summary>A ticket office's machines (or the lodge's windows): the servers of its line.</summary>
+        public int Machines => Queue.Servers;
+
+        public bool IsOffice => Site.Kind == FacilityKind.TicketOffice;
+
+        /// <summary>Whether its building still stands (a removed one finishes the sales it started, then goes).</summary>
+        public bool IsOpen { get; internal set; } = true;
+
+        /// <summary>"4 machines · 2 serving · 3 waiting · next wait 1 min · 34 served · avg wait 38 s".</summary>
+        public string Describe(double now) => Queue.Describe(now, IsOffice ? (Machines == 1 ? "machine" : "machines") : (Machines == 1 ? "window" : "windows"));
+    }
+
+    /// <summary>
     /// The resort's ticket windows (Step 7.5, D78): one in the base lodge and one in each ticket office, kept in step with the
     /// plan. Every admitted guest gets exactly one admission record for its visit, at the window that has admitted the fewest
     /// so far (the lodge first on a tie): a day guest buys its ticket there (paid once, never refunded), a passholder has its
@@ -65,8 +96,60 @@ namespace ChairliftCo.Core.Buildings
         readonly List<AdmissionRecord> _records = new List<AdmissionRecord>();
         readonly Dictionary<int, AdmissionRecord> _byGuest = new Dictionary<int, AdmissionRecord>();
         readonly Dictionary<int, int> _admittedAt = new Dictionary<int, int>();
+        readonly List<TicketPoint> _points = new List<TicketPoint>();
+        readonly List<(int guest, double joined, double patience, long price)> _displaced = new List<(int guest, double joined, double patience, long price)>();
         FacilityPlan _plan;
         int _planVersion = -1;
+
+        public TicketWindows(FacilityOperationsSettings ops = null)
+        {
+            Operations = ops ?? new FacilityOperationsSettings();
+            Operations.Validate();
+        }
+
+        public FacilityOperationsSettings Operations { get; }
+
+        /// <summary>Every ticket point with a line (Step 7.8): open ones in plan order, then removed ones still finishing a sale.</summary>
+        public IReadOnlyList<TicketPoint> Points => _points;
+
+        public TicketPoint PointOf(int siteId)
+        {
+            foreach (var p in _points)
+                if (p.Site.Id == siteId)
+                    return p;
+            return null;
+        }
+
+        /// <summary>Guests waiting in every ticket line.</summary>
+        public int Waiting
+        {
+            get
+            {
+                int n = 0;
+                foreach (var p in _points) n += p.Queue.Waiting;
+                return n;
+            }
+        }
+
+        /// <summary>Guests who left a ticket line without being served today.</summary>
+        public int GaveUp { get; private set; }
+
+        /// <summary>The ticket point the guest is in line at or being served by, or null.</summary>
+        public TicketPoint InLineAt(int guestId)
+        {
+            foreach (var p in _points)
+                if (p.Queue.Contains(guestId))
+                    return p;
+            return null;
+        }
+
+        /// <summary>Sets an office's machine count (the owner's setting, 1 to the most allowed); the lodge's windows are fixed. Returns the count.</summary>
+        public int SetMachines(TicketPoint point, int machines)
+        {
+            if (point == null || !point.IsOffice) return point?.Machines ?? 0;
+            point.Queue.Servers = Math.Max(1, Math.Min(Operations.MaxTicketMachines, machines));
+            return point.Machines;
+        }
 
         /// <summary>Buildings with a ticket window, in plan order.</summary>
         public IReadOnlyList<FacilitySite> Windows => _windows;
@@ -99,10 +182,105 @@ namespace ChairliftCo.Core.Buildings
             _plan = plan;
             _planVersion = plan != null ? plan.Version : -1;
             _windows.Clear();
-            if (plan == null) return;
-            foreach (var site in plan.Sites)
-                if (SellsTickets(site.Spec))
-                    _windows.Add(site);
+            if (plan != null)
+                foreach (var site in plan.Sites)
+                    if (SellsTickets(site.Spec))
+                        _windows.Add(site);
+
+            var open = new List<TicketPoint>();
+            foreach (var site in _windows)
+            {
+                var point = _points.Find(p => ReferenceEquals(p.Site, site))
+                            ?? new TicketPoint(site, site.Kind == FacilityKind.Lodge ? Operations.LodgeTicketWindows : Operations.DefaultTicketMachines, Operations);
+                point.IsOpen = true;
+                open.Add(point);
+            }
+
+            var closing = new List<TicketPoint>();
+            foreach (var p in _points)
+            {
+                if (open.Contains(p)) continue;
+                p.IsOpen = false;
+                foreach (var w in p.Queue.TakeLine()) _displaced.Add((w.guest, w.joined, w.patience, p.Prices.TryGetValue(w.guest, out long d) ? d : 0));
+                if (p.Queue.InService > 0) closing.Add(p);
+            }
+
+            _points.Clear();
+            _points.AddRange(open);
+            _points.AddRange(closing);
+        }
+
+        /// <summary>
+        /// A day guest joins the ticket line with the shortest expected wait (Step 7.8; plan order on a tie) to buy a ticket for
+        /// <paramref name="dollars"/>, paid when the sale completes. Returns the point, or null without an open one. A guest
+        /// already admitted or in a line is refused.
+        /// </summary>
+        public TicketPoint Join(int guestId, double now, long dollars, double patienceSeconds = double.NaN)
+        {
+            if (_byGuest.ContainsKey(guestId)) throw new InvalidOperationException("Guest " + guestId + " was already admitted today.");
+            if (InLineAt(guestId) != null) throw new InvalidOperationException("Guest " + guestId + " is already in a ticket line.");
+            TicketPoint best = null;
+            double bestWait = double.PositiveInfinity;
+            foreach (var p in _points)
+            {
+                if (!p.IsOpen) continue;
+                double wait = p.Queue.EstimatedWait(now);
+                if (best == null || wait < bestWait)
+                {
+                    best = p;
+                    bestWait = wait;
+                }
+            }
+
+            if (best == null) return null;
+            best.Queue.Join(guestId, now, patienceSeconds);
+            best.Prices[guestId] = dollars;
+            return best;
+        }
+
+        /// <summary>
+        /// Runs every ticket line to <paramref name="now"/> (Step 7.8): a completed sale makes the guest's admission record and is
+        /// paid into <paramref name="funds"/>; a guest who waited the longest leaves unpaid; guests of a removed point move to the
+        /// line with the shortest wait (keeping their place in time), or leave when there is none. Events in time order.
+        /// </summary>
+        public List<PointEvent> Advance(double now, Funds funds)
+        {
+            var events = new List<PointEvent>();
+            if (_displaced.Count > 0)
+            {
+                foreach (var d in _displaced)
+                {
+                    var to = Join(d.guest, d.joined, d.price, d.patience);
+                    if (to == null) events.Add(new PointEvent(PointEventKind.Closed, d.guest, null, now, Math.Max(0.0, now - d.joined)));
+                }
+
+                _displaced.Clear();
+            }
+
+            foreach (var p in new List<TicketPoint>(_points))
+            {
+                foreach (var e in p.Queue.Advance(now))
+                {
+                    if (e.Kind == ServiceEventKind.Completed)
+                    {
+                        long price = p.Prices.TryGetValue(e.GuestId, out long d) ? d : 0;
+                        p.Prices.Remove(e.GuestId);
+                        var record = Record(e.GuestId, AdmissionKind.DayTicket, price, e.Seconds, p.Site, funds);
+                        events.Add(new PointEvent(PointEventKind.Served, e.GuestId, p.Site, e.Seconds, e.WaitedSeconds, record.Dollars));
+                    }
+                    else if (e.Kind == ServiceEventKind.Abandoned)
+                    {
+                        p.Prices.Remove(e.GuestId);
+                        GaveUp++;
+                        events.Add(new PointEvent(PointEventKind.Abandoned, e.GuestId, p.Site, e.Seconds, e.WaitedSeconds));
+                    }
+                }
+
+                if (!p.IsOpen && p.Queue.InService == 0 && p.Queue.Waiting == 0) _points.Remove(p);
+            }
+
+            events.Sort((a, b) => a.Seconds != b.Seconds ? a.Seconds.CompareTo(b.Seconds) : a.GuestId.CompareTo(b.GuestId));
+            return events;
         }
 
         /// <summary>
@@ -116,10 +294,17 @@ namespace ChairliftCo.Core.Buildings
             if (ticketDollars < 0) throw new ArgumentOutOfRangeException(nameof(ticketDollars), ticketDollars, "A price cannot be negative.");
             if (_byGuest.ContainsKey(guestId)) throw new InvalidOperationException("Guest " + guestId + " was already admitted today (" + _byGuest[guestId].Describe() + ").");
             if (_windows.Count == 0) return null;
+            if (InLineAt(guestId) != null) throw new InvalidOperationException("Guest " + guestId + " is in a ticket line.");
             FacilitySite window = null;
             foreach (var w in _windows)
                 if (window == null || AdmittedAt(w.Id) < AdmittedAt(window.Id))
                     window = w;
+            return Record(guestId, kind, ticketDollars, seconds, window, funds);
+        }
+
+        AdmissionRecord Record(int guestId, AdmissionKind kind, long ticketDollars, double seconds, FacilitySite window, Funds funds)
+        {
+            if (_byGuest.ContainsKey(guestId)) throw new InvalidOperationException("Guest " + guestId + " was already admitted today.");
             long dollars = kind == AdmissionKind.DayTicket ? ticketDollars : 0;
             var record = new AdmissionRecord(_records.Count + 1, guestId, kind, dollars, seconds, window);
             _records.Add(record);
@@ -146,6 +331,8 @@ namespace ChairliftCo.Core.Buildings
                     Funds.Format(TicketRevenue), PassesScanned, PassesScanned == 1 ? "" : "es"),
             };
             foreach (var w in _windows) parts.Add(w.Name + " " + AdmittedAt(w.Id).ToString(CultureInfo.InvariantCulture));
+            if (Waiting > 0) parts.Add(Waiting + " in line");
+            if (GaveUp > 0) parts.Add(GaveUp + " gave up waiting");
             return string.Join(" · ", parts);
         }
     }
