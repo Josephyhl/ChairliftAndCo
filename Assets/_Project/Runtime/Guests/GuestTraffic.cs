@@ -6,6 +6,7 @@ using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Routing;
+using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Construction;
@@ -604,6 +605,11 @@ namespace ChairliftCo.Runtime.Guests
             return _heldAll = LiftsRunning().Count == 0 && LiftsInUse().Count > 0;
         }
 
+        /// <summary>The mountain whose snow the guests ski (M10); its hours pass with the ticks of the day. Null: always groomed.</summary>
+        public MountainOperations Mountain { get; set; }
+
+        double _openedAtHours;
+
         /// <summary>
         /// Starts an operating day at opening (Step 8.3) with the roster's guests, all still expected: time counts from 0 again for
         /// the lifts, the services and the guests, and every figure of the day before is cleared. Trails, lifts, buildings and what
@@ -615,6 +621,7 @@ namespace ChairliftCo.Runtime.Guests
             if (roster != null && roster.Present > 0) throw new System.InvalidOperationException(roster.Present + " guests are still at the resort.");
             DayByDay = true;
             DayEnded = DayOver = false;
+            _openedAtHours = Mountain?.Hours ?? 0.0;
             _suspended = false;
             _heldStamp = -1;
             _movement = null; // its time starts at 0 again
@@ -833,6 +840,7 @@ namespace ChairliftCo.Runtime.Guests
             for (long t = 0; t < ticks; t++)
             {
                 double tickEnd = _liftTimeOffset + movement.ElapsedSeconds + movement.TickSeconds;
+                if (DayByDay) Mountain?.RunTo(_openedAtHours + tickEnd / 3600.0);
                 bool lifts = LiftsCarryGuests;
                 if (lifts)
                 {

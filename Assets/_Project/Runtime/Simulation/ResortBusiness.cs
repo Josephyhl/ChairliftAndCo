@@ -63,6 +63,8 @@ namespace ChairliftCo.Runtime.Simulation
         [SerializeField] bool openAtStart = true;
         [Tooltip("Open the next day as soon as one closes, without a planning period.")]
         [SerializeField] bool autoContinue;
+        [Tooltip("Snow falls, melts and wears, and trails need enough of it (M10). Off: every trail is always well covered and groomed.")]
+        [SerializeField] bool simulateSnow = true;
 
         readonly List<BusinessDay> _days = new List<BusinessDay>();
         PriceList _prices;
@@ -80,7 +82,8 @@ namespace ChairliftCo.Runtime.Simulation
         bool _sandboxUsed;
         SeasonCalendar _calendar;
         WeatherSequence _weather;
-        IMountainConditions _mountain;
+        MountainOperations _operations;
+        IMountainConditions _always;
         WeatherForecast _forecast;
         Func<int, DayWeather> _fixedWeather;
         DemandModifiers? _fixedModifiers;
@@ -118,8 +121,27 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>Which date each operating day is, and when the winters begin and end (Step 9.1).</summary>
         public SeasonCalendar Calendar => _calendar ??= new SeasonCalendar(Economy.Region.Season);
 
-        /// <summary>What the mountain is like now, for whatever draws it (M10, D109). A made-up one until the snow is simulated.</summary>
-        public IMountainConditions Mountain => _mountain ??= new SampleMountainConditions(traffic.TrailTool.Network, p => traffic.Terrain.Query.HeightAt(p));
+        /// <summary>Whether there is real snow (M10); set before the first day. Without it every trail is always groomed and nothing melts.</summary>
+        public bool SimulateSnow { get => simulateSnow; set => simulateSnow = value; }
+
+        /// <summary>
+        /// The mountain by day and night: its snow and all that is done to it (M10). Null without <see cref="SimulateSnow"/> and until the map is up; the
+        /// first winter begins when it is first asked for.
+        /// </summary>
+        public MountainOperations Operations
+        {
+            get
+            {
+                if (_operations != null || !simulateSnow || traffic == null || traffic.TrailTool == null || traffic.Terrain == null || traffic.Terrain.Query == null) return _operations;
+                var query = traffic.Terrain.Query;
+                _operations = new MountainOperations(Economy, traffic.TrailTool.Network, query, query.HeightAt(traffic.Graph.Base.Point), Calendar, WeatherOfDate, traffic.Day.OpensAtHour);
+                _operations.StartSeason(Day);
+                return _operations;
+            }
+        }
+
+        /// <summary>What the mountain is like now, for whatever draws it (M10, D109).</summary>
+        public IMountainConditions Mountain => Operations ?? (_always ??= new SampleMountainConditions(traffic.TrailTool.Network, p => traffic.Terrain.Query.HeightAt(p)) { Everywhere = SnowCondition.Groomed });
 
         /// <summary>The winter the day being planned or run is in, from 1.</summary>
         public int Season => Calendar.SeasonOf(Day);
@@ -135,12 +157,13 @@ namespace ChairliftCo.Runtime.Simulation
 
         /// <summary>
         /// Goes on to the next winter (Step 9.1): the resort, the cash, the loans, the reputation and everything built stay as they
-        /// are; last winter's passes have run out. False when no season has just ended.
+        /// are; last winter's passes have run out and its snow is gone. False when no season has just ended.
         /// </summary>
         public bool ContinueToNextSeason()
         {
             if (SeasonEnded == null) return false;
             SeasonEnded = null;
+            _operations?.StartSeason(Day);
             return true;
         }
 
@@ -211,7 +234,7 @@ namespace ChairliftCo.Runtime.Simulation
             set
             {
                 _fixedModifiers = value;
-                _forecast = null;
+                WeatherChanged();
             }
         }
 
@@ -248,8 +271,14 @@ namespace ChairliftCo.Runtime.Simulation
             set
             {
                 _fixedWeather = value;
-                _forecast = null;
+                WeatherChanged();
             }
+        }
+
+        void WeatherChanged()
+        {
+            _forecast = null;
+            if (_days.Count == 0 && Phase == DayPhase.Planning) _operations?.StartSeason(Day); // the first winter with this weather from its start
         }
 
         /// <summary>
@@ -263,6 +292,9 @@ namespace ChairliftCo.Runtime.Simulation
 
         /// <summary>The weather of the date before it, on a winter's first day too.</summary>
         public DayWeather WeatherBefore(int day) => FixedWeather?.Invoke(day - 1) ?? (FixedModifiers.HasValue ? DayWeather.Calm : Weather.Before(day));
+
+        DayWeather WeatherOfDate(int day, int daysBefore) =>
+            daysBefore <= 0 ? WeatherOn(day) : FixedWeather?.Invoke(day - daysBefore) ?? (FixedModifiers.HasValue ? DayWeather.Calm : Weather.Before(day, daysBefore));
 
         WeatherSequence Weather => _weather ??= new WeatherSequence(Economy.Region.Climate, guests.Seed, Calendar);
 
@@ -385,6 +417,8 @@ namespace ChairliftCo.Runtime.Simulation
             _sandboxUsed |= Funds.Unlimited;
             if (!Funds.Unlimited && !_solvency.MayOpen(Funds.BalanceCents, WithinReach)) return false;
             _held = true;
+            Operations?.RunTo(Operations.OpeningOf(Day)); // the night, or a day the resort stayed shut
+            traffic.Mountain = Operations;
             var economy = Economy;
             traffic.FacilityTool.Plan.OpenDay(); // buildings the owner opened or closed
             Posted = Prices.Copy();
@@ -517,6 +551,8 @@ namespace ChairliftCo.Runtime.Simulation
             autoContinue = auto;
             return LastDay;
         }
+
+        void OnDestroy() => _operations?.Dispose();
 
         void Awake() => Hold();
 
