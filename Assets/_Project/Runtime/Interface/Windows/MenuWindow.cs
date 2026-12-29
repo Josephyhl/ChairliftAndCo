@@ -56,7 +56,7 @@ namespace ChairliftCo.Runtime.Interface
                     ui.Say("The sandbox is open. Build away!", ToastKind.Good);
                 },
             }));
-            ui.Tips.On(_sandbox, () => ("Sandbox", _sandbox.Blocked));
+            ui.Tips.On(_sandbox, "Sandbox");
             var sandbox = new Plate(PlateLook.Ice, 15f).Class("row option").With(Kit.Column(Kit.Text("Sandbox", "bold"), Kit.Text("Go on without counting the money.", "soft small wrap")).Grow().Margin(right: 14f), _sandbox);
             _version = Kit.Text("", "soft small");
             foreach (var line in new[] { _level, _played }) line.Show(saves);

@@ -95,7 +95,7 @@ namespace ChairliftCo.Runtime.Interface
             if (ui.Campaign != null)
                 games.With(Heading("SAVING"), Option("Automatic saves", "Every morning and evening, on leaving, and while you play.", _save), Option("Minutes between them", null, _minutes));
             if (ui.Business != null)
-                games.With(Heading("THIS RESORT").Margin(top: games.childCount > 0 ? 14f : 0f), Option("The next day opens by itself", "Without the evening's report and time to plan.", _auto), Option("Waiting times at the lifts", "The boards beside every lift line.", _boards));
+                games.With(Heading("THIS RESORT").Margin(top: games.childCount > 0 ? 14f : 0f), Option("The next day opens by itself", "Without the evening's report and time to plan. Kept with this game.", _auto), Option("Waiting times at the lifts", "The boards beside every lift line.", _boards));
             screen.With(Heading("THE SCREEN"), Option("Size of buttons and text", null, _size), Option("Reduced motion", "Panels come at once, and nothing moves that need not.", _calm),
                 Option("Moving mountain behind the main menu", null, _living));
             if (ui.Options.HasReadouts) screen.Add(Option("Developer readouts", "Raw figures of the simulation, for testing.", _readouts));

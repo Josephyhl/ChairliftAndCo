@@ -40,7 +40,7 @@ namespace ChairliftCo.Runtime.Interface
             _pictures = pictures;
             _load = load;
             _main = Kit.Push(Palette.Green, "play", "Load this game", Act, 54f).Class("menu__foot");
-            ui.Tips.On(_main, () => (null, _main.Blocked));
+            ui.Tips.On(_main, () => (null, null)); // only why it cannot be used
             _state = Kit.Text("", "soft wrap menu__summary");
             Body.Add(Kit.Row(Kit.Push(Palette.Snow, "left", "Back", close, 54f).Class("menu__foot"), _state, _main).Class("menu__footrow"));
             shelf.Changed += Refresh;

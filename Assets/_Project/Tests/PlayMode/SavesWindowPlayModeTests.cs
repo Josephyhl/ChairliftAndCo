@@ -64,6 +64,24 @@ namespace ChairliftCo.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator WhatCannotBeRead_ComesLast_AndIsNotTheFirstChoice()
+        {
+            yield return OpenSaves(c =>
+            {
+                var latest = c.Saves[0];
+                (latest.Condition, latest.Name, latest.CompanyId, latest.CompanyName, latest.ResortName) = (SaveCondition.Damaged, "Unreadable save", null, null, null);
+            });
+            Assert.AreEqual("Unreadable save", Rows().Last());
+            Assert.AreEqual(SaveCondition.Good, Root.Query<SaveRow>(className: "listrow--on").Build().Single().Save.Condition);
+            Assert.IsNull(Button("Load this game").Blocked);
+
+            Choose("Unreadable save");
+            Click(Button("Export"));
+            Assert.AreEqual(Button("Export").Blocked, Root.Query<Label>(className: "tip__text").Build().Single(Showing).text, "why not, said once");
+            yield return Leave();
+        }
+
+        [UnityTest]
         public IEnumerator ASave_IsDeletedOnlyAfterAsking_RenamedExportedAndBroughtIn()
         {
             yield return OpenSaves();

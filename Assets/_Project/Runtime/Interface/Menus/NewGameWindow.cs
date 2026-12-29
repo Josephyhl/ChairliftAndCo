@@ -34,8 +34,12 @@ namespace ChairliftCo.Runtime.Interface
             _back = Kit.Push(Palette.Snow, "left", "Back", Back, 54f).Class("menu__foot");
             _next = Kit.Push(Palette.Green, "right", "Choose the difficulty", Next, 54f).Class("menu__foot");
             _summary = Kit.Text("", "soft wrap menu__summary");
-            ui.Tips.On(_next, () => (null, _next.Blocked));
+            ui.Tips.On(_next, () => (null, null)); // only why it cannot be used
             Body.Add(Kit.Row(_back, _summary, _next).Class("menu__footrow"));
+            RegisterCallback<ChangeEvent<string>>(e =>
+            {
+                if (e.target is TextField) Refresh(); // the button is ready as soon as the name is
+            });
         }
 
         /// <summary>What would be started.</summary>
@@ -85,7 +89,11 @@ namespace ChairliftCo.Runtime.Interface
                 _choice = choice;
                 _company = Name(choice.CompanyName, "", text => choice.CompanyName = text);
                 _resort = Name(choice.ResortName, "For example Birch Hill", text => choice.ResortName = text);
-                _year = new Stepper(d => choice.Year = Mathf.Clamp(choice.Year + d, NewCompany.FirstYear, NewCompany.LastYear), 122f, 42f);
+                _year = new Stepper(d =>
+                {
+                    choice.Year = Mathf.Clamp(choice.Year + d, NewCompany.FirstYear, NewCompany.LastYear);
+                    Refresh();
+                }, 122f, 42f);
                 var left = Kit.Column(Heading("COMPANY"), _company, Heading("FIRST RESORT").Margin(top: 24f), _resort, Heading("FIRST WINTER").Margin(top: 24f), _year,
                     Kit.Text("A company can own more than one resort one day. It begins with this one.", "soft small wrap").Margin(top: 26f)).Wide(360f);
 

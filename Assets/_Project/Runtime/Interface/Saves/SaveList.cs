@@ -10,6 +10,8 @@ namespace ChairliftCo.Runtime.Interface
     {
         readonly SavePictures _pictures;
         readonly List<SaveRow> _rows = new List<SaveRow>();
+        string _marked;
+        SaveRow _sought;
 
         public SaveList(SavePictures pictures) : base(ScrollViewMode.Vertical)
         {
@@ -34,17 +36,31 @@ namespace ChairliftCo.Runtime.Interface
                 foreach (var save in saves)
                 {
                     var row = new SaveRow(save, () => choose(save), twice == null ? (Action)null : () => twice(save));
-                    row.RegisterCallback<GeometryChangedEvent>(e => ShowPicture(row)); // as soon as it has its place
+                    row.RegisterCallback<GeometryChangedEvent>(e => // as soon as it has its place
+                    {
+                        ShowPicture(row);
+                        if (row == _sought) schedule.Execute(Reach); // the scrollbar knows the new length by then
+                    });
                     _rows.Add(row);
                     Add(row);
                 }
             }
         }
 
-        /// <summary>Marks the chosen one.</summary>
+        /// <summary>Marks the chosen one, and brings it into view when it is another than before.</summary>
         public void Mark(string id)
         {
             foreach (var row in _rows) row.On = row.Save.Id == id;
+            if (_marked == id) return;
+            _marked = id;
+            _sought = _rows.Find(r => r.Save.Id == id);
+            if (_sought != null && _sought.layout.height > 0f) Reach();
+        }
+
+        void Reach()
+        {
+            if (_sought != null && _rows.Contains(_sought)) ScrollTo(_sought);
+            _sought = null;
         }
 
         /// <summary>Asks for the pictures of the rows that can be seen.</summary>

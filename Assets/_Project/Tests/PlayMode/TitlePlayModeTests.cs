@@ -130,11 +130,9 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.IsNotNull(Button("Choose the difficulty"), "nothing happens without a name");
 
             Field(1).value = new string('x', NewCompany.LongestName + 1);
-            _title.Open.Refresh();
             Assert.IsNotNull(next.Blocked, "too long");
             Field(1).value = "  雪山度假村 ";
-            _title.Open.Refresh();
-            Assert.IsNull(next.Blocked);
+            Assert.IsNull(next.Blocked, "at once, not with the next refresh");
             foreach (string line in WorldRegion.All[0].StartsWith) Assert.IsTrue(Says(line), line);
             Click(next);
             yield return null;
@@ -173,7 +171,6 @@ namespace ChairliftCo.Tests.PlayMode
             Click(Button("New Game"));
             yield return null;
             Field(1).value = "Birch Hill";
-            _title.Open.Refresh();
             Click(Button("Choose the difficulty"));
             Click(Button("Back"));
             Assert.AreEqual(0, _title.Open.Current);

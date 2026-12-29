@@ -69,12 +69,12 @@ namespace ChairliftCo.Runtime.Interface
             Settle();
         }
 
-        /// <summary>Looks at the saves again; the choice stays as long as it is there, then goes to the one that took its place.</summary>
+        /// <summary>Looks at the saves again; the choice stays as long as it is there, then goes to the one that took its place. The first choice is one that can be loaded.</summary>
         public void Settle()
         {
             var list = Listed().SelectMany(g => g.Saves).ToList();
             int before = Chosen != null ? _places.IndexOf(Chosen.Id) : -1;
-            Chosen = list.Find(s => s.Id == _chosen) ?? (list.Count == 0 ? null : list[Math.Clamp(before, 0, list.Count - 1)]);
+            Chosen = list.Find(s => s.Id == _chosen) ?? (list.Count == 0 ? null : before >= 0 ? list[Math.Min(before, list.Count - 1)] : list.Find(s => s.Condition == SaveCondition.Good) ?? list[0]);
             _chosen = Chosen?.Id;
             _places = list.Select(s => s.Id).ToList();
             Changed?.Invoke();
@@ -82,7 +82,7 @@ namespace ChairliftCo.Runtime.Interface
 
         List<string> _places = new List<string>();
 
-        /// <summary>The saves to show, by company. The companies stand in the order of the first of their saves.</summary>
+        /// <summary>The saves to show, by company. The companies stand in the order of the first of their saves, what cannot be read at all at the end.</summary>
         public List<(string Company, List<SaveSummary> Saves)> Listed()
         {
             string company = OnlyOf?.Invoke();
@@ -91,7 +91,7 @@ namespace ChairliftCo.Runtime.Interface
             saves = _order == SaveOrder.Name ? saves.OrderBy(s => SaveWords.Company(s), names).ThenBy(s => s.Name, names)
                 : _order == SaveOrder.Progress ? saves.OrderByDescending(s => s.Day).ThenByDescending(s => s.GameTime)
                 : saves.OrderByDescending(s => s.SavedAtUtc);
-            return saves.GroupBy(s => s.CompanyId ?? "").Select(g => (SaveWords.Company(g.First()), g.ToList())).ToList();
+            return saves.GroupBy(s => s.CompanyId ?? "").OrderBy(g => string.IsNullOrWhiteSpace(g.First().CompanyName)).Select(g => (SaveWords.Company(g.First()), g.ToList())).ToList();
         }
 
         public void Rename()

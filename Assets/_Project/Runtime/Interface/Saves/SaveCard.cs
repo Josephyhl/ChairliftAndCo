@@ -40,9 +40,9 @@ namespace ChairliftCo.Runtime.Interface
             _rename = Kit.Push(Palette.Snow, "pencil", "Rename", shelf.Rename).Grow();
             _export = Kit.Push(Palette.Snow, "door", "Export", shelf.Export).Grow();
             _delete = Kit.Push(Palette.Snow, "trash", "Delete", shelf.Delete).Grow();
-            ui.Tips.On(_rename, () => ("Rename", _rename.Blocked));
-            ui.Tips.On(_export, () => ("Export", _export.Blocked ?? "Writes this save to a file you can take to another computer."));
-            ui.Tips.On(_delete, () => ("Delete", _delete.Blocked));
+            ui.Tips.On(_rename, "Rename");
+            ui.Tips.On(_export, () => ("Export", _export.Blocked == null ? "Writes this save to a file you can take to another computer." : null));
+            ui.Tips.On(_delete, "Delete");
             Add(Kit.Row(_rename, Kit.Gap(9f), _export, Kit.Gap(9f), _delete));
         }
 
@@ -61,7 +61,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             if (save == null) return;
             _pictures.Show(_picture, save);
-            _kind.Show(true);
+            _kind.Show(!string.IsNullOrWhiteSpace(save.ResortName));
             Tell(save);
         }
 
@@ -71,7 +71,7 @@ namespace ChairliftCo.Runtime.Interface
             _name.text = save.Name;
             bool known = !string.IsNullOrWhiteSpace(save.ResortName);
             _company.text = known ? SaveWords.Company(save) + ", " + save.ResortName : SaveWords.Company(save);
-            _when.text = known ? save.RegionName + ", " + save.WorldName + " · " + SaveWords.GameTime(save) : "";
+            _when.text = known && !string.IsNullOrWhiteSpace(save.RegionName) ? save.RegionName + ", " + save.WorldName + " · " + SaveWords.GameTime(save) : "";
             _facts.Show(known && save.Condition != SaveCondition.Damaged);
             _cash.Set(SaveWords.Cash(save), save.CashCents < 0 && !save.UnlimitedCash ? Palette.Bad : Palette.Ink);
             _loans.Set(SaveWords.Loans(save));

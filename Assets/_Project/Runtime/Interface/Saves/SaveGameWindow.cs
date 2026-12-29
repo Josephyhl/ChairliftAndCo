@@ -46,7 +46,7 @@ namespace ChairliftCo.Runtime.Interface
             both.style.flexBasis = 0f;
             _last = Kit.Text("", "soft wrap menu__summary");
             _save = Kit.Push(Palette.Green, "save", "Save", Save, 54f).Class("menu__foot");
-            ui.Tips.On(_save, () => (null, _save.Blocked));
+            ui.Tips.On(_save, () => (null, null)); // only why it cannot be used
             Body.With(both, Kit.Row(Kit.Push(Palette.Snow, "left", "Back", close, 54f).Class("menu__foot"), _last, _save).Class("menu__footrow"));
             _shelf.Changed += Fill;
             _reading = schedule.Execute(_pictures.Step).Every(0);
