@@ -17,6 +17,7 @@ TEXTURE2D(_WinterTrails);   // r: row of the trail (0 none), g: segment coordina
 TEXTURE2D(_WinterSegments); // three rows a trail: (depth cm, segment m, groomed, hardpack), (icy, slush, thin, moguls), map view color
 TEXTURE2D(_WinterTrace);    // 1 where a groomer has just been
 TEXTURE2D(_WinterRamp);     // colors of the depth view
+Texture2D<float> _LampCells; // which lamps reach a cell of the ground, one bit each
 
 // ---- Light ----
 
@@ -33,7 +34,9 @@ half3 SunLight(half3 sun, half3 shade)
 }
 
 #define WINTER_LAMPS 24
+#define WINTER_LAMP_CELLS 64
 float _LampCount;
+float4 _LampGrid;                // xy: corner of the lit part of the world (m), z: cells per meter
 float4 _LampPlace[WINTER_LAMPS]; // position, reach (m)
 float4 _LampLight[WINTER_LAMPS]; // color, cosine of the cone's edge (-2: all round)
 float4 _LampAim[WINTER_LAMPS];   // direction of the cone, cosine of its bright middle
@@ -41,9 +44,12 @@ float4 _LampAim[WINTER_LAMPS];   // direction of the cone, cosine of its bright 
 half3 LampLight(float3 positionWS, half3 normalWS)
 {
     half3 sum = 0.0h;
-    int count = (int)_LampCount;
-    for (int i = 0; i < count; i++)
+    float2 cell = (positionWS.xz - _LampGrid.xy) * _LampGrid.z;
+    if (any(cell < 0.0) || any(cell >= WINTER_LAMP_CELLS)) return sum;
+    // Most of the mountain has no lamp near it, and no spot has all of them.
+    for (uint left = (uint)_LampCells.Load(int3((int2)cell, 0)); left != 0u; left &= left - 1u)
     {
+        uint i = firstbitlow(left);
         float3 to = _LampPlace[i].xyz - positionWS;
         float reach = _LampPlace[i].w, squared = dot(to, to);
         float near = saturate(1.0 - squared / (reach * reach));

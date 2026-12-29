@@ -392,10 +392,11 @@ Newest first. Logs referenced below live in `Logs/Verification/` of the machine 
 Built on `feature/m10-art`, beside the gameplay of M10, and joined with it since (see the entry above); everything about it is in `docs/M10_ART.md`. It reads the contract of D109 and changes no simulation, price, saved game or production scene.
 
 - **Built**: snow that comes and goes, seven surfaces with real mogul mounds, three snow guns, three groomers, three reservoirs, day and night, the resort's lights, snow and rain, map colors and icons; `WinterStage.prefab` drives it all.
-- **Tests**: EditMode 940 of 940 (913 before, 5 of the contract, 22 new), run in two halves; PlayMode 29 of 29. Opt-in tests were not run, apart from the pictures. Each of the nine commits compiles by itself without errors or warnings.
+- **Tests**: EditMode 941 of 941 (913 before, 5 of the contract, 23 new); PlayMode 29 of 29. Opt-in tests were not run, apart from the pictures and measurements. Each of the nine commits 10.1 to 10.10 compiles by itself without errors or warnings.
 - **Pictures**: preview scene with fixed conditions, every scenario at 1920 × 1080 and 1280 × 720 (`tools/winter_art.sh gallery`); forty of them in `docs/images/m10`.
-- **Cost**: not measured yet.
-- **Not checked yet**: the macOS build; Windows; the look in the game in play.
+- **Cost** (demo resort without guests and interface, 1920 × 1080, in the editor on the M1 Pro; table in `docs/M10_ART.md`): 2 to 3 ms more of the graphics card, up to 6 ms on bare autumn ground, under 1 ms of CPU, 8 MB more of textures. Lamps at night cost up to 5 ms at first; now every spot looks only at those that reach it, and the pictures are the same. The goal of 30 FPS with 500 guests in view is **not** proven by this.
+- **macOS build**: succeeds, no shader errors. No scene of the game holds the stage on this branch, so the shaders of mist, falling snow, water and grooming are not in it yet.
+- **Not checked**: Windows; the look in the game in play; speed with guests.
 
 ### M11 · The pointer and the drag of the map (A14, D110) — Verified (batch)
 

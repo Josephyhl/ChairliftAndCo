@@ -204,15 +204,36 @@ tools/winter_art.sh small             # the starter resort
 tools/winter_art.sh measure           # what it costs, Logs/WinterGallery/measure.csv
 ```
 
-Tests: `WinterArtTests` (EditMode, 22) and `WinterGalleryTests.Stage_ShowsEveryScenario_ReadsOnly_AndGoesWithoutATrace` (PlayMode), both
+Tests: `WinterArtTests` (EditMode, 23) and `WinterGalleryTests.Stage_ShowsEveryScenario_ReadsOnly_AndGoesWithoutATrace` (PlayMode), both
 part of `tools/verify.sh test`.
 
 ## Cost
 
-Not measured yet: the comparison with the version before the art follows.
+The demo resort without guests and interface, in the editor on an Apple M1 Pro, 2026-12-28: `tools/winter_art.sh measure`, and the same test on a copy of the
+version before the art. Three views: the whole resort (home) / 700 m away / 170 m away.
+
+| 1920 × 1080, 4× MSAA | CPU + GPU, ms | of it CPU, ms | Draw calls | Triangles, million |
+|---|---|---|---|---|
+| Before the art (`3c95951`) | 18.2 / 30.4 / 28.2 | 5.4 / 9.1 / 8.5 | 950 / 1,919 / 1,502 | 9.8 / 22.3 / 21.9 |
+| With the art, stage switched off | 19.0 / 30.9 / 28.5 | 5.5 / 9.1 / 8.5 | 950 / 1,919 / 1,502 | 9.8 / 22.3 / 21.8 |
+| Midwinter, noon | 19.9 / 32.8 / 31.0 | 5.5 / 9.4 / 9.0 | 959 / 2,501 / 2,275 | 9.8 / 23.1 / 23.4 |
+| Early November | 23.4 / 36.8 / 33.2 | 5.6 / 9.7 / 9.1 | 959 / 2,486 / 2,322 | 9.8 / 23.9 / 23.3 |
+| Snowmaking at dusk | 23.6 / 36.3 / 30.9 | 5.6 / 9.3 / 8.6 | 963 / 1,746 / 1,348 | 9.8 / 22.3 / 20.5 |
+| Grooming at night | 20.2 / 34.0 / 30.4 | 5.6 / 9.7 / 8.8 | 984 / 2,481 / 2,071 | 9.8 / 23.8 / 22.5 |
+| Snowstorm | 20.2 / 33.6 / 31.3 | 5.7 / 9.7 / 9.0 | 962 / 2,486 / 2,312 | 9.9 / 23.9 / 23.4 |
+
+- Means of two runs in turn, each within 0.4 ms of the mean. Two other programs kept a processor core busy each. Every picture was drawn and waited for by itself, so
+  CPU and GPU never overlapped; the player's frame is shorter than their sum.
+- The winter takes 2 to 3 ms of the graphics card, and up to 6 ms where the ground is bare or half covered (November, and snowmaking in it). It takes under 1 ms of CPU for drawing,
+  and `WinterStage` itself 0.01 to 0.13 ms. Set-pass calls go from 229 / 315 / 238 to at most 235 / 351 / 269. Texture memory grows from 54 to 62 MB. A frame allocates nothing.
+- The goal of the design (30 FPS at 1080p, with 500 guests in view) leaves 33 ms a frame. **It is not proven by this**: guests, interface and player build were not measured.
+- Each spot looks only at the lamps that reach it (`ResortLamps.Reach`), which saved up to 5 ms at night. If autumn has to be faster, bake the pattern
+  of the bare ground (`Ground` in `WinterGround.hlsl`, about 3 ms) into a texture, as `TerrainRelief` does with the relief. Skipping cells in its search made it slower.
 
 ## Known limits
 
+- The macOS build of this branch does not hold the stage, since no scene of the game has it yet: it proves the changed shaders, not those of mist, falling snow,
+  water and grooming. They have to be looked at in a build once the stage is in the scenes.
 - Guests ski on the ground, not on the mounds: close up, skis can sink into a mogul by up to half a meter. Raising them would be for the guests' view.
 - Wind always comes from the same side.
 - 24 pools of light and 128 sources of mist are drawn at once, the most important first. A very large resort at night leaves out far ones.
@@ -295,5 +316,6 @@ On `feature/m10-art`, on top of `3c95951` (the shared contract). Each compiles b
 | `74bb131` | M10 art 10.8: Let it snow and rain |
 | `124b4d9` | M10 art 10.9: Draw icons for snow conditions and equipment |
 | `3de1a8d` | M10 art 10.10: Put the winter on one stage, with preview, tests and tools |
+| `e5c67b0` | M10 art 10.10: Light every spot only by the lamps that reach it |
 
-This document and its pictures follow in commits of their own.
+This document and its pictures have commits of their own.

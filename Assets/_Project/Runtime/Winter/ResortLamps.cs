@@ -13,7 +13,11 @@ namespace ChairliftCo.Runtime.Winter
         /// <summary>WINTER_LAMPS in Winter.hlsl.</summary>
         public const int Most = 24;
 
-        static readonly int CountId = Shader.PropertyToID("_LampCount"), PlaceId = Shader.PropertyToID("_LampPlace"), LightId = Shader.PropertyToID("_LampLight"), AimId = Shader.PropertyToID("_LampAim");
+        /// <summary>WINTER_LAMP_CELLS: the lit part of the world is cut into so many cells each way, and each knows the lamps that reach it.</summary>
+        public const int Cells = 64;
+
+        static readonly int CountId = Shader.PropertyToID("_LampCount"), PlaceId = Shader.PropertyToID("_LampPlace"), LightId = Shader.PropertyToID("_LampLight"), AimId = Shader.PropertyToID("_LampAim"),
+            CellsId = Shader.PropertyToID("_LampCells"), GridId = Shader.PropertyToID("_LampGrid");
 
         struct Lamp
         {
@@ -24,6 +28,8 @@ namespace ChairliftCo.Runtime.Winter
         readonly List<Lamp> _lamps = new List<Lamp>();
         readonly System.Comparison<Lamp> _byWorth = (a, b) => b.Worth.CompareTo(a.Worth);
         readonly Vector4[] _place = new Vector4[Most], _light = new Vector4[Most], _aim = new Vector4[Most];
+        readonly float[] _reached = new float[Cells * Cells]; // a whole number of 24 bits, which a float holds exactly
+        Texture2D _cells;
 
         /// <summary>Lamps drawn since the last <see cref="Commit"/>.</summary>
         public int Count { get; private set; }
@@ -81,6 +87,38 @@ namespace ChairliftCo.Runtime.Winter
             Shader.SetGlobalVectorArray(PlaceId, _place);
             Shader.SetGlobalVectorArray(LightId, _light);
             Shader.SetGlobalVectorArray(AimId, _aim);
+
+            if (_cells == null) _cells = new Texture2D(Cells, Cells, TextureFormat.RFloat, false, true) { name = "Lamp cells", filterMode = FilterMode.Point, hideFlags = HideFlags.DontSave };
+            Shader.SetGlobalVector(GridId, Reach(_place, Count, _reached));
+            _cells.SetPixelData(_reached, 0);
+            _cells.Apply(false);
+            Shader.SetGlobalTexture(CellsId, _cells);
+        }
+
+        /// <summary>Marks in every cell the lamps that may reach it. Returns the west and south edge of the grid and its cells per meter.</summary>
+        /// <param name="places">Position and reach of each lamp.</param>
+        public static Vector4 Reach(IReadOnlyList<Vector4> places, int count, float[] reached)
+        {
+            var low = new Vector2(float.MaxValue, float.MaxValue);
+            var high = -low;
+            for (int i = 0; i < count; i++)
+            {
+                var (at, reach) = (new Vector2(places[i].x, places[i].z), Vector2.one * (places[i].w + 1f));
+                low = Vector2.Min(low, at - reach);
+                high = Vector2.Max(high, at + reach);
+            }
+
+            float perMeter = Cells / Mathf.Max(high.x - low.x, high.y - low.y);
+            System.Array.Clear(reached, 0, reached.Length);
+            for (int i = 0; i < count; i++)
+            {
+                int Cell(float along) => Mathf.Clamp((int)(along * perMeter), 0, Cells - 1);
+                float x = places[i].x - low.x, z = places[i].z - low.y, reach = places[i].w + 0.5f;
+                for (int row = Cell(z - reach); row <= Cell(z + reach); row++)
+                    for (int column = Cell(x - reach); column <= Cell(x + reach); column++) reached[row * Cells + column] += 1 << i;
+            }
+
+            return new Vector4(low.x, low.y, perMeter, 0f);
         }
 
         public void Off()
@@ -88,6 +126,8 @@ namespace ChairliftCo.Runtime.Winter
             _lamps.Clear();
             Count = 0;
             Shader.SetGlobalFloat(CountId, 0f);
+            SnowCoverView.Discard(_cells);
+            _cells = null;
         }
     }
 }

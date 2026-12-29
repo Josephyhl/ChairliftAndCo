@@ -210,12 +210,14 @@ namespace ChairliftCo.Tests.PlayMode
 
                     var cpu = new List<double>();
                     var all = new List<double>();
-                    for (int i = 0; i < 50; i++)
+                    for (int i = -100; i < 60; i++) // a graphics card takes a second or two of work to come up to speed
                     {
                         var clock = System.Diagnostics.Stopwatch.StartNew();
                         _camera.Render();
-                        cpu.Add(clock.Elapsed.TotalMilliseconds);
+                        double drawn = clock.Elapsed.TotalMilliseconds;
                         AsyncGPUReadback.Request(target, 0, 0, 1, 0, 1, 0, 1).WaitForCompletion();
+                        if (i < 0) continue;
+                        cpu.Add(drawn);
                         all.Add(clock.Elapsed.TotalMilliseconds);
                     }
 
