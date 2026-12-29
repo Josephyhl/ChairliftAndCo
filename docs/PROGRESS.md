@@ -2,10 +2,10 @@
 
 ## Current state
 
-- **Last verified step:** the game's own pointer and the drag of the map (batch, A14, D110), after the M11 interface fixes, 9.9 and the M9 gate; 11.7 still lacks its snow view, which needs M10
-- **Milestone:** M9 · Calendar, regional market and weather — Verified 2026-12-28 (batch), scope revised by the owner on 2026-12-28 (D97), gate met (M11 In progress: open for the snow view and the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **M10 in progress** (owner's revised scope of 2026-12-28, thirteen steps): gameplay on `feature/m10-gameplay`, visuals on `feature/m10-art`, both from `24b8603` (EditMode 913 passed, 54 explicit ones skipped; PlayMode passed). The contract between them is committed (D109)
-- **Now:** the first alpha, 0.1.0-alpha, is packed for macOS and Windows and not published (D108); the Windows package still has to be tried on a PC. M12 waits for the owner's word. Open for the owner: playing M9, whether the daily overhead of D106 feels right, and how the new drag feels in the hand (it came after the alpha was packed)
+- **Last verified step:** 10.13 (batch), with 10.1 to 10.12 and the winter's art joined to them; 11.7 has its snow views
+- **Milestone:** M10 · Snow operations — Verified 2026-12-29 (batch), scope revised by the owner on 2026-12-28, gate met (M9 Verified 2026-12-28 (batch), scope revised (D97), gate met; M11 In progress: open for the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **M10 · Snow operations** (owner's revised scope of 2026-12-28, thirteen steps, D109, D111): Verified 2026-12-29 (batch), gate met. Built on `feature/m10-gameplay` with `feature/m10-art` joined to it, and merged into `main` with the owner's approval of 2026-12-29
+- **Now:** the first alpha, 0.1.0-alpha, is packed for macOS and Windows and not published (D108); the Windows package still has to be tried on a PC. M12 waits for the owner's word. Open for the owner: playing M10 and M9, whether the preseason's overhead should fall from 25 to 15 % and larger reservoirs should tempt more (M10 gate, balance), whether the daily overhead of D106 feels right, and how the new drag feels in the hand (it came after the alpha was packed)
 - **Owner request 2026-12-28 (A14, D110):** a pointer in the style of the interface, and a map that answers a drag more readily
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -99,18 +99,138 @@ built macOS game with a virtual mouse and keyboard (temporary driver, not commit
 | 11.4 Arrivals, departures, present | On their way + here + gone home + turned away + brought down = everyone, by kind and by skill, equal to `GuestAccount` every half hour of a day; the table in the window shows the same numbers | Met |
 | 11.5 Estimates and observed waits | Named apart on the map and the cards: "about 20 s · 7 in line · measured today 5 s" | Met |
 | 11.6 Crowding by area | Skiers per hectare of each trail's own snow (19 guests on First Tracks: 7 a hectare); ten guests crowd a path and not a boulevard | Met |
-| 11.7 Terrain and connections with a legend | Steepness, difficulty and connections, each with its legend; the snow view waits for the snow grid (10.1) | Partly |
+| 11.7 Terrain, connections and snow with a legend | Steepness, difficulty and connections, each with its legend; since M10 also the snow's surface, its depth, the snow guns and the grooming | Met |
 | 11.8 Alerts once, and to the point | One alert however often it is seen, the worst first; a click opens the lift it is about; it goes when the matter is over | Met |
 | 9.2 Pause and speed | Every speed (1, 10, 30, 100×) runs the same ticks for the same simulated time; four buttons, pause, Space and 1–4 | Met |
 | Sizes of screen | A first start in full screen on a MacBook's 3024 × 1898, and windows of 1280 × 720, 1600 × 900, 1920 × 1080, 2420 × 1518 and 2560 × 1440: nothing cut off or overlapping; at 1920 × 1080 also with the largest interface (130 %) | Verified (built game) |
 | Speed of the game | M1 Pro, 1920 × 1080: 11.0 ms a frame with the interface, 10.7 ms without, 11.3 ms with a window open; full screen, 3024 × 1898: 16.6 ms (60 frames a second) | Measured |
 | Not checked | The owner playing it; the menu's switch out of full screen (macOS lets no program do that while the Mac is locked, as it was); other computers and systems (there the lettering falls back to another font); a screen reader | — |
 
+### M10 gate (closed): "Compare two identical warm spells with and without overnight snowmaking. Report extra operating hours, cost and resulting margin."
+
+Checked by `M10WarmSpell` (explicit, run by name) on the resort of a new game, by the tests named below (in every full run) and by the experiments of `M10Experiments.cs`. All figures
+measured on 2026-12-28 and 29 in batch mode.
+
+**The gate.** Fourteen days, twice the same: enough natural snow to open with, two frosty nights, nine days up to 6 °C whose nights just freeze (−2 °C), rain on two of them, then frost again. Demand is that
+of an ordinary day throughout, so everything that differs comes from the snow guns the resort starts with.
+
+| | Seed 8: guns by night | none | Seed 21: guns by night | none |
+|---|---:|---:|---:|---:|
+| Hours with a trail open (of 98) | 67 | 45 | 66 | 44 |
+| Trail hours (three trails) | 146 | 112 | 146 | 112 |
+| Days without any open trail | 3 | 7 | 4 | 7 |
+| Snowmaking | $7,601 | — | $7,602 | — |
+| Operating profit | $20,745 | −$9,044 | $17,371 | −$12,400 |
+| **What the guns were worth, their cost paid** | **$29,790** | | **$29,771** | |
+
+**22 more hours and about $29,800 for $7,600.** Until day 5 both resorts do equally well and the guns only cost money; then the bare one loses its trails one by one, is shut on day 8 and stays so to the end, while
+the other keeps its easy trail through day 9 and is open again on the first or second day of frost after the thaw, day 13 or 14. The guns do not make the resort safe: on days 10 to 12 it is shut as well. What holds
+them back is water: the small reservoir's 300 m³ a day are used up every night.
+
+| # | Check | Evidence | Status |
+|---|---|---|---|
+| 1 | The same seed gives the same snow, however time is cut | `SnowTests.TheSameSeedAndSteps_…`, `SnowmakingTests` and `SnowGroomingTests.TheSameNights_ComeToTheSame_…` | Met |
+| 2 | A day and a night at any speed, watched, skipped or slept through | `MountainDayTests.ADayAndItsNight_…_AtAnySpeed`, `ANight_ComesToTheSame_WatchedSkippedOrSleptThrough` (snow, water and ledger to the cent) | Met |
+| 3 | Water and snow are conserved | `SnowTests.NoWaterIsLost_…`, `SnowmakingTests.EveryDropIsAccountedFor_AndTheReservoirNeverRunsBelowEmpty` | Met |
+| 4 | Temperature boundaries: below 0 °C all day 100 %, thawing by day 70 %, no frost nothing | `SnowmakingTests.GunsRunFullyInFrost_…_WhereTheyStand` | Met |
+| 5 | Target, priority, water, limit and cash | `SnowmakingTests` (`TheyStopAtTheTarget`, `ThoseWithPriority_ComeFirst_…`, `NoDayCostsMoreThanItsLimit_NorMoreThanThereIsCash`) | Met |
+| 6 | An estimate tells what comes true | `SnowmakingTests.AnEstimate_TellsWhatComesTrue_WhileTheWeatherHolds` | Met |
+| 7 | Snow settles, melts, turns from rain, and made snow lasts longer | `SnowTests` (5) | Met |
+| 8 | Conditions follow from what happens; skiers wear the snow, more where it is busy and narrow | `SnowTests.ConditionsFollowFromWhatHappens`, `BusyAndNarrowTrails_WearFaster_…`, `MountainDayTests.Runs_WearTheSnow_…` | Met |
+| 9 | Grooming takes moguls and ice away, adds no snow, keeps the player's order, and is home by morning | `SnowGroomingTests` (8) | Met |
+| 10 | Closing and reopening by depth and by hand | `SnowOpeningTests` (4), `MountainDayTests.WhenTheLastTrailCloses_…_AndSnowOpensItAgain` | Met |
+| 11 | Nobody is stranded, and closed ways are not used | `ATrailClosedAtNoon_IsSkiedToItsEnd_…`, `ALift_WithoutAnOpenWayBackToTheBase_TakesNobody_…` | Met |
+| 12 | Every cost once, under its own name | `EverythingForTheSnow_IsInTheBooksOnce_UnderItsOwnNames`, `SnowmakingTests.WhatWasMade_IsPaidOnce_…`; the books of every winter below agree | Met |
+| 13 | Guests answer to the snow and to closed trails, and come back | `GoodSnow_MakesTheResortsName_AndIceSpoilsIt`, `ClosedTrails_CostGuestsAtOnce_AndTheSnowBringsThemBack` | Met |
+| 14 | From one winter to the next | `SummerTakesTheSnow_AndWhatIsBuiltStays`, `PreseasonTests` (5) | Met |
+| 15 | A resort can always reach its opening | `M10Preseason`: 20 winters of 20 with the guns, see below | Met |
+| 16 | The state can be stored, for M12 | `SnowStateTests` (5): ten more days to the last digit from four different hours | Met |
+| 17 | All of it through the interface | `ResortUiPlayModeTests.Mountain` (6) with clicks alone | Met |
+| 18 | The art on the running game | `WinterArtTests`, `BootstrapSceneSetupTests`; pictures looked at | Met |
+
+**When a new game can open** (20 winters, seeds 1 to 20, opening on the first morning it is possible)
+
+| | Opens (median) | Latest | Without a loan |
+|---|---|---|---:|
+| All water for the easy trail first | Nov 8 | Dec 8 | 19 of 20 |
+| Both trails with guns alike, as a new game stands | Nov 13 | Dec 9 | 13 of 20 |
+| No snowmaking (seeds 1 to 3 only) | Nov 21, Dec 17, Dec 21 | — | 1 of 3 |
+
+With the guns every winter opens before the bank's $75,000 are used up. Which trail gets the water is the first real decision: it is worth five days and, in six winters of twenty, a loan.
+The first possible morning is rarely the best one: the snow is just enough then, and a median of 9 to 10 of the following days are shut again. Waiting for a fair depth moves the opening to about November 18 and
+leaves none of those (worked out for 24 winters with a quick model of snow and costs, not played).
+
+**Whole winters, the inherited resort with real snow** (Nov 1 2026 to Mar 31 2027, `M10Season`). The owner gives the easy trail the water first, opens when it is covered to a fair depth, and builds nothing.
+Without snow guns the same owner waits for the sky. One that goes bankrupt goes on in the sandbox, so that its winter can be compared all the same
+
+| | Cold (seed 16, −5.6 °C) | | Ordinary (seed 2, −1.6 °C) | | Warm (seed 3, +0.7 °C) | |
+|---|---:|---:|---:|---:|---:|---:|
+| | **guns** | none | **guns** ¹ | none | **guns** | none |
+| Opened on | Nov 12 | Nov 27 | Nov 13 | Dec 18 | Dec 10 | Jan 20 |
+| Days open | 126 | 69 | 119 | 51 | 111 | 16 |
+| Days shut after the opening: no trail / weather | 14 / 0 | 56 / 0 | 7 / 1 | 53 / 0 | 1 / 0 | 55 / 0 |
+| Trails open in the evening, of 3 | 2.1 | 1.0 | 1.8 | 1.4 | 0.7 | 1.3 |
+| Guests | 22,165 | 12,019 | 20,467 | 8,241 | 17,041 | 2,307 |
+| Satisfaction / reputation at the end | 73 / 65 | 66 / 71 | 71 / 66 | 64 / 69 | 68 / 69 | 56 / 59 |
+| Snowmaking | $59,553 | — | $55,792 | — | $69,030 | — |
+| Snow made | 85,077 m³ | — | not kept | — | 98,615 m³ | — |
+| Hours guns were held back, of them for want of water | 1,436, 85 % | — | not kept | — | 3,081, 87 % | — |
+| Grooming | $26,400 | $12,000 | not kept | $8,700 | $21,900 | $2,700 |
+| Operating profit | $362,718 | −$135,394 | $387,679 | −$262,193 | $119,277 | −$515,118 |
+| Cash less loans at the end | $411,738 | −$117,943 | $388,687 | −$244,799 | $138,703 | −$494,922 |
+| Bankrupt | — | Mar 28 | — | Mar 1 | — | Dec 22 |
+
+¹ From the opening to March 19: the computer's battery ran out twelve days before the end of this winter, so its totals are missing, and its profit counts from the opening (the preseason cost $34,096 more, as the run below shows). It needed the bank's $75,000 on Nov 24, after six days without a trail.
+
+**The same ordinary winter with money put into snow** (seed 2, whole: Nov 13 to Mar 31). This owner buys what the cash allows: guns for Pine Hollow (about $31,000, Nov 25, with the bank's money), the medium reservoir ($60,000, Dec 26), a
+standard snowcat ($100,000, Jan 12) and the large reservoir ($150,000, Feb 9). Open 130 days, shut 8 for want of a trail and 1 for the weather; 2.5 trails open; 23,102 guests; satisfaction 72, reputation 71; snowmaking $78,437 for
+112,055 m³, guns held back 1,225 hours, 77 % of them for want of water; grooming $26,700; operating profit $424,536; $132,162 of its own at the end.
+
+| Nov 13 to Mar 19 | Buys nothing | Puts $341,000 into snow |
+|---|---:|---:|
+| Trails open in the evening, of 3 | 1.8 | 2.4 |
+| Guests | 20,467 | 20,805 |
+| Operating profit | $387,679 | $410,267 |
+
+**What real snow costs in speed** (`M10Speed`, M1 Pro, in the editor with a second Unity run beside it: the demo resort with 5 lifts and 21 trails, everybody on the mountain at once, one hour of a day)
+
+| Guests | With snow | Without | Runs skied |
+|---:|---:|---:|---:|
+| 250 | 367 times real time | 376 | 1,758 |
+| 1,000 | 72 times | 72 | 6,666 |
+| 3,000 | 45 times | 49 | 8,845 |
+
+An hour of the mountain itself (snow, guns, snowcats) takes 0.1 ms: snow is not what limits the speed, the guests are, as before. 100× therefore holds for the resorts the game has now, and not with 1,000 guests at once on the
+mountain. **What that did was a fault, older than M10 and now put right:** the clock asked every frame for all the time the last one had taken, so with more to do than 100× allows each frame was longer than the one before until the
+picture stood still. A frame now counts for 1/15 s at most: time runs slower than asked for, the picture goes on, and the results are the same (`WhenTheComputerCannotKeepUp_TimeRunsSlower_AndTheFramesStayShort`, failed before). The built game (1920 × 1080, in the background with two Unity runs beside it) kept 100× on its opening day: 9:00 to 12:00 in 108 s,
+14.1 ms a frame. A frame with the winter's looks takes 13.8 to 15.6 ms by day and 12.9 ms in the evening, 2 to 4 ms more than without them.
+
+**What it says about the balance** (nothing of this was changed)
+
+- **Snow guns decide the winter.** Without them the inherited resort goes bankrupt in every one of the three; with them it earns in every one. $60,000 to $69,000 of snow a winter are worth $498,000 in the cold one and $634,000 in
+  the warm one. That is more than a choice: a new player who switches them off loses. They are on when a game starts, so nobody loses by doing nothing.
+- **Can a new game always reach its opening?** Yes, with the guns: 20 winters of 20, 19 of them without a loan when the easy trail gets the water. The first open days are thin, though: in the ordinary winter the resort opened on Nov 13, lost
+  its trails for a week and lived on the bank until December.
+- **Water is what is short**, not frost or money: 85 % of the hours in which guns stood still. **But more water does not pay for itself in an ordinary winter:** $341,000 of reservoirs, guns
+  and a snowcat opened a third more trails and brought 338 guests and $23,000 in four months, because the guests who come on such days find room on two trails as well. What the resort has at the start is worth a fortune, what can be added
+  is insurance against a warm winter (there water held the guns back for 2,670 hours) and room for a larger crowd. One winter only, and most of it bought after Christmas. If it should tempt the player more: cheaper sizes, or guests who
+  come for the number of open trails. **For the owner to decide after playing.**
+- **Real snow took two fifths to four fifths of M9's profit** ($616,000 to $688,000 with trails that were always groomed): $363,000 are left in the cold winter, $119,000 in the warm one. The winter is a risk now, as asked for.
+- **The preseason's overhead, 25 %, is hard but passable** (worked out for 24 winters with a quick model): 13 of them need some loan, none more than $64,000 of the $75,000. At 15 % it would be 8, at 10 % 5. **Recommended: 15 %**,
+  if the owner finds the first weeks too tight. It is one number, `EconomySettings.PreseasonOverheadShare`.
+- **A bankruptcy without guns comes late or early by the weather alone** (Dec 22 to Mar 28); the bank's rules were not touched.
+
+**The whole suite on the final code** (2026-12-29): EditMode 1,032 passed, 0 failed (another 74 are experiments, run by name); PlayMode 37 passed, 0 failed, 3 skipped (picture galleries, run by name). macOS build: 0 compiler errors; the
+release build started and ran without an error. A build with a temporary driver (not committed) played from November 1 to the evening of the opening day by itself: preseason, opening on Nov 11, a day at 100×, the night; no exception.
+Its pictures were looked at: mist at the guns, snow that covers a trail in patches, falling snow, rain, the reservoir's water, lit cabins at night. After it only the clock's longest frame was added, and the whole suite run again on that.
+
+**Not checked.** The owner playing it; winters with snow in which lifts and trails are added; a cold or a warm winter with money put into snow; three winters in a row with snow; Windows and other computers; frame rate on a slower Mac.
+
 ### M9 gate (closed): "A storm changes operations, guest decisions and income in the same day; a whole winter is played and its books agree"
 
 Checked by the tests named below (in every full run) and by `M9Season` and `M9Comparison` (`M9Experiments.cs`, explicit, run by name) on the
 starter resort of a new game, everything built and paid through the player's tools with the player's money. Seeds 8, 21 and 34 give other
-visitors and other weather on the same map. All figures measured 2026-12-28 in batch mode.
+visitors and other weather on the same map. All figures measured on 2026-12-28 and 29 in batch mode.
 
 | # | Check | Evidence | Status |
 |---|---|---|---|
@@ -387,6 +507,57 @@ tools), 60 guests, one simulated hour.
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
 
+### M10 · A second pair of eyes — Verified (batch)
+
+An independent read of the whole change found seven faults and three suspicions. All were followed up and put right, those of the rules with a test of their own.
+
+- **"The next day opens by itself" went through the whole winter** in one go once no trail was open, at $6,900 a day. It waits for the player now.
+- **Watching the preseason** went on with the cash gone, through the day of grace into overdue bills. It stops on the first evening without cash.
+- **Giving a trail up** takes its snow guns with it; the question says so.
+- **The snow ahead** was counted too low before the opening and on days the weather closes the resort, when the guns run by day as well.
+- **A closed trail with 11 cm "needs 10 to open"**: while guests are here it needs 2 cm more, and the texts say that.
+- **A groomed trail kept its corduroy** in the picture until the next evening, whatever had become of it.
+- **Two snowcats that manage the ground together** could leave a stretch over; all but the last finish the one they are on.
+- **A lift that closed** took the ways down of the lift before it away from guests in the air, while every trail was open; and it lowered what the resort is known for, not only what is open.
+- Wording: the next winter "begins" on November 1; a line that breaks up says there is no way back to the base, not that no trail is open; the keys of the snow and winter windows are in the list of keys.
+### M10 · The winter's looks joined with the simulation — Verified (batch)
+
+- `feature/m10-art` (its Steps 10.1 to 10.10 of the visuals, up to `3de1a8d`) and `main` (the pointer, D110) are merged into `feature/m10-gameplay`. Nothing is merged into `main`.
+- **One stage** (`WinterStage.prefab`) stands in all three scenes, put there by the scene setup and linked to the game. The reservoir's size and level come from the simulation; the seven colors and icons have one definition.
+- **Looked at in pictures at 1920 × 1080**: a bare November, dusk, night with snow guns and snowcat, the reservoir, noon with guests, the map views, the snow window, the morning after a storm. A line of text in the
+  depth view ran out of its panel and was shortened.
+- **Left as they are**: the art's own icons for guns and snowcats (the interface has filled ones that read better when small); no picture for a gun out of use or for the wind's direction, because the
+  simulation has neither.
+
+### Steps 10.1 to 10.13 · Snow operations (D109, D111) — Verified (batch) · not yet played by the owner
+
+Scope revised by the owner on 2026-12-28: thirteen steps, simulation and interface on `feature/m10-gameplay`, visuals on `feature/m10-art`. How each works is described in
+ARCHITECTURE.md from "What the mountain looks like" on. Each step was committed after its own tests had passed (`git log --grep 'Step.* 10'`).
+
+- **The contract with the art** (`IMountainConditions`, D109): one read-only view of snow, light, weather and equipment, with a sample mountain that shows everything, so that both sides could be
+  built at the same time.
+- **10.1 Snow simulation**: natural and machine-made snow on every 50 m of every trail and on open ground by height and exposure, updated once a simulated hour. All water is accounted for.
+- **10.2 Snowfall and melting**: fed by M9's weather of every day and night; colder and snowier higher up, rain turns to snow where it freezes, sun and warmth melt, made snow lasts longest.
+- **10.3 Seven conditions**: groomed, powder, hardpack, moguls, icy, slush, thin cover, for each stretch; two map views, and both on the trail's card. This also closes 11.7.
+- **10.4 Wear**: every run counts on the stretches it crossed, more on narrow and busy trails; each skill has its own taste, which steers the choice of a trail and the mood after it.
+- **10.5 Snowmaking**: snow guns of three levels by the stretch, target depth, priority, daily limit. The day's temperatures at the stretch decide: 100 %, 70 % or nothing. Guns of an
+  open trail wait until 16:00.
+- **10.6 Reservoir**: three sizes, a refill every day; water, limit and cash are shared by priority, and no gun runs on credit.
+- **10.7 Grooming**: one used snowcat at the start, two better kinds to buy, how often and in which order by trail. It takes away moguls and ice and adds no snow. The $300 a night of the used one replace
+  the charge by area (about $680 a night for the inherited trails).
+- **10.8 Day and night**: the night passes watched (ten times as fast as the day), skipped, or with the next opening, always to the same snow and the same cent. No night skiing.
+- **10.9 Opening and closing**: by the thinnest stretch and the difficulty's minimum, by itself, during the day as well. Lifts without an open way back take nobody, everybody gets home, and without an open trail
+  the resort stays shut for the day.
+- **10.10 The mountain**: the reservoir has protected ground of its own east of the base. Trails, terrain and routes are as they were.
+- **10.11 Interface**: the *Snow* window (J) with four pages, four map views, costs ahead of time, five alerts that lead to the page that helps.
+- **10.12 Economy and guests**: two new cost lines, *Snowmaking* and *Grooming*; equipment is an asset. Tests hold every effect to one way into money and demand.
+- **10.13 Preseason** (D111): every winter begins on November 1, closed; the player opens it, for which a lift, an open trail back to the base, tickets, parking and the weather are needed.
+  A day before it costs $2,418 plus snow.
+- **For M12**: `MountainOperations.Capture()` and `Restore()` give and take the whole mountain as plain figures; what is kept, in which order it loads and what follows from the rest is written down in
+  ARCHITECTURE.md. No saving was built.
+- **Changed in older rules, because M10 needs it**: the calendar starts on November 1 instead of Thanksgiving; grooming is paid by the snowcat; closed trails count against what the resort offers. Prices,
+  demand, weather and the overhead of an open day are those of M9. The demo resort and the seeded map stay snowed in, without a preseason.
+
 ### M10 · Art and visual effects (10.1–10.10 of the art brief) — Verified in batch, not yet looked at by the owner
 
 Built on `feature/m10-art`, beside the gameplay of M10, and joined with it since (see the entry above); everything about it is in `docs/M10_ART.md`. It reads the contract of D109 and changes no simulation, price, saved game or production scene.
@@ -571,7 +742,7 @@ Six faults the owner asked to have put right, and those of the same kind found b
 - Tests: `SeasonCalendarTests` (7), pass reconciliation over 60, 126 and 128 days, the season's end on the starter resort (EditMode) and
   through the interface with clicks alone (PlayMode). All pass: 52 EditMode tests of the classes concerned, 14 PlayMode.
 
-### M11 · The game's interface (owner A13, D96) — Verified (batch and built game) but for the snow view · committed on the owner's word after seeing the pictures · the owner's own play still open
+### M11 · The game's interface (owner A13, D96) — Verified (batch and built game), the snow view with M10 · committed on the owner's word after seeing the pictures · the owner's own play still open
 
 - **One interface for everything the game can do**, all of it by mouse: main bar (Lifts, Trails, Buildings, Guests, Resort, Money,
   Map, Menu), status with the clock's speeds and "Open day", timber sign with the resort's stars, alerts, goal, camera buttons; cards for a guest, lift, trail and building;

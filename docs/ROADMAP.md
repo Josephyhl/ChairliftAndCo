@@ -186,7 +186,7 @@ and `M9Experiments`
 
 ## M10 · Snow operations
 
-Milestone status: **In progress** · scope revised by the owner on 2026-12-28 (thirteen steps; gameplay on `feature/m10-gameplay`, visuals on `feature/m10-art`, D109)
+Milestone status: **Verified** (2026-12-29, batch) · scope revised by the owner on 2026-12-28 (thirteen steps; gameplay on `feature/m10-gameplay`, visuals on `feature/m10-art`, D109) · gate met (see PROGRESS.md) · merged into `main` with the owner's approval of 2026-12-29 · open for the owner's own play
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
@@ -205,7 +205,7 @@ Milestone status: **In progress** · scope revised by the owner on 2026-12-28 (t
 | 10.12 | Economy and guest integration | Verified (batch) | `git log --grep '10.12'` |
 | 10.13 | Preseason and seasonal opening | Verified (batch) | `git log --grep '10.13'` |
 
-Art and visual effects of M10 (own numbering, `docs/M10_ART.md`): **Verified (batch)** on `feature/m10-art`, `git log --grep 'M10 art'`; merged into `feature/m10-gameplay`, not yet looked at by the owner.
+Art and visual effects of M10 (own numbering, `docs/M10_ART.md`): **Verified (batch)** on `feature/m10-art`, `git log --grep 'M10 art'`; merged with the gameplay, not yet looked at by the owner.
 
 ## M11 · Management interface
 

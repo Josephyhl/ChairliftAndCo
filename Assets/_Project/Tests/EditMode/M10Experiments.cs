@@ -109,7 +109,7 @@ namespace ChairliftCo.Tests.EditMode
 
         const long Reserve = 12_000;
 
-        /// <summary>Guns for the third trail, a larger reservoir for the three of them, a second snowcat, then one more size: a thing a day, with cash to spare and no loan.</summary>
+        /// <summary>Guns for the third trail, a larger reservoir for the three of them, a second snowcat, then one more size: a thing a day, with cash to spare.</summary>
         static string Invest(EconomyLab lab)
         {
             var (mountain, funds) = (lab.Business.Operations, lab.Funds);
@@ -252,12 +252,15 @@ namespace ChairliftCo.Tests.EditMode
         [Test]
         public void AnHourOnTheMountain([Values(250, 1000, 3000)] int guests, [Values] bool snow)
         {
-            using var resort = new DemoResortFixture(guests);
+            using var resort = new DemoResortFixture(guests, restaurants: true);
             var b = resort.NewBusiness(snow: snow);
             b.FixedWeather = day => day < 1 ? new DayWeather(-8, -3, snowCm: 12) : new DayWeather(-9, -4);
             var mountain = b.Operations;
             Assert.AreEqual(snow, mountain != null);
-            resort.Traffic.AdvanceTicks(18_000); // half an hour, until they are all over the place
+            resort.Traffic.StartDay();
+            resort.Traffic.AdvanceTicks(12_000 + 8 * guests); // until the last has come, one every 0.8 s, and they are all over the place
+            Assert.AreEqual(guests, resort.Guests.Roster.Present);
+            int runs = resort.Traffic.CompletedRuns;
             var watch = System.Diagnostics.Stopwatch.StartNew();
             double hour = 0.0;
             for (int minute = 1; minute <= 60; minute++)
@@ -270,8 +273,10 @@ namespace ChairliftCo.Tests.EditMode
             }
 
             double seconds = watch.Elapsed.TotalSeconds;
+            runs = resort.Traffic.CompletedRuns - runs;
+            Assert.Greater(runs, guests / 2);
             if (snow) Assert.Greater(mountain.Snow.WornCubicMeters, 0.0);
-            Say("SPEED|" + guests + " guests|" + (snow ? "snow" : "no snow") + "|" + N(seconds, "0.0") + " s for an hour|" + N(3600.0 / seconds) + " times real time|the mountain's hour " + N(hour, "0.0") + " ms");
+            Say("SPEED|" + guests + " guests|" + (snow ? "snow" : "no snow") + "|" + N(seconds, "0.0") + " s for an hour|" + N(3600.0 / seconds) + " times real time|" + N(runs) + " runs|the mountain's hour " + N(hour, "0.0") + " ms");
         }
     }
 }
