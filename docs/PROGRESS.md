@@ -2,10 +2,10 @@
 
 ## Current state
 
-- **Last verified step:** 10.13 (batch), with 10.1 to 10.12 and the winter's art joined to them; 11.7 has its snow views
-- **Milestone:** M10 · Snow operations — Verified 2026-12-29 (batch), scope revised by the owner on 2026-12-28, gate met (M9 Verified 2026-12-28 (batch), scope revised (D97), gate met; M11 In progress: open for the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Last verified step:** 12.11 (batch), with 12.1 to 12.10 and the menus joined to them, on `feature/m12-core`; in `main`: 10.13 and before
+- **Milestone:** M12 · Saves, companies and the main menu — Needs verification: everything is met in batch mode and in the built game, the owner has not played it (M10 · Snow operations — Verified 2026-12-29 (batch), scope revised by the owner on 2026-12-28, gate met; M9 Verified 2026-12-28 (batch), scope revised (D97), gate met; M11 In progress: open for the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **M10 · Snow operations** (owner's revised scope of 2026-12-28, thirteen steps, D109, D111): Verified 2026-12-29 (batch), gate met. Built on `feature/m10-gameplay` with `feature/m10-art` joined to it, and merged into `main` with the owner's approval of 2026-12-29
-- **Now:** the first alpha, 0.1.0-alpha, is packed for macOS and Windows and not published (D108); the Windows package still has to be tried on a PC. M12 waits for the owner's word. Open for the owner: playing M10 and M9, whether the preseason's overhead should fall from 25 to 15 % and larger reservoirs should tempt more (M10 gate, balance), whether the daily overhead of D106 feels right, and how the new drag feels in the hand (it came after the alpha was packed)
+- **Now:** the first alpha, 0.1.0-alpha, is packed for macOS and Windows and not published (D108); the Windows package still has to be tried on a PC. M12 is finished on `feature/m12-core`, with `feature/m12-ui` joined, and **waits for the owner's word to go into `main`**. Open for the owner: playing M12, playing M10 and M9, whether the preseason's overhead should fall from 25 to 15 % and larger reservoirs should tempt more (M10 gate, balance), whether the daily overhead of D106 feels right, and how the new drag feels in the hand (it came after the alpha was packed)
 - **Owner request 2026-12-28 (A14, D110):** a pointer in the style of the interface, and a map that answers a drag more readily
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -81,6 +81,32 @@ the screen through the lift and trail tools, as a player would; sandbox cash, se
 | No false loops | A run stopping on open snow half way makes no loop ("no run leads back to the Lift 1 bottom station"); `LiftLoopTests` (4): forks only downhill of the entry, merges, the same lift's bottom station required, 15 m reach | Met |
 | Visual check | Batch renders (temporary capture script, not committed; `Logs/Verification/m4-gate-loop.png`): draft ending at the lift, overview, top-down loop, run start beside the top station, run end beside the bottom station | Verified (batch) |
 | Not checked | Doing it by hand in the editor; other seeds; skiers actually using the loop (M5–M6) | — |
+
+### M12 gate (Core and menus joined on `feature/m12-core`, not in `main`): "A game can be saved at any moment and goes on exactly as if it had never been left"
+
+A game and its saved copy are played side by side; at every full hour, in the evening and the next evening **every field of both is compared to the last bit**: ledger, guests, lines, chairs, orders, stock, snow of every stretch, water, weather, forecast, demand
+(`SavedDayTests`, Unity EditMode, seed 7; every save goes through its bytes and the check for foreign files).
+
+| # | Asked for | Evidence | Status |
+|---|---|---|---|
+| 1 | Morning opening, first cars, morning, midday peak, afternoon, after closing | `ADayWithGuests_GoesOn`, six cases; those at opening and noon through another day | Met |
+| 2 | Long queues | `LongLines_KeepTheirOrder`: more than 100 people at the lift, the same order and waiting times | Met |
+| 3 | Lift shutdown in strong wind | `LiftsHeldByTheWind_StartAgainAtTheSameTick` | Met |
+| 4 | Heavy snowfall and closure | `ASnowstorm_ClosesTheResort_AndTheNextDayOpens`, saved in the night before and on the closed day | Met |
+| 5 | Overnight snowmaking and grooming | `ANightOfSnowmakingAndGrooming_GoesOnAtAnyHour`, saved every 2.4 hours of the night | Met |
+| 6 | Preseason | `GettingReady_GoesOn_AndOpensOnTheSameDay` | Met |
+| 7 | End of a season and the next | `TheEndOfAWinter_AndTheNextOne` | Met |
+| 8 | Bankruptcy and restart | `Bankruptcy_IsFinal_AlsoAfterLoading`; `ANewCompany_IsWhatWasChosen_AndCanBeStartedAgain` | Met |
+| 9 | Interrupted saves, corrupted files | `SaveStoreTests` (cut off at each of the three steps of writing, damage at nine places, cut and empty files), `CompanyFileTests` (some forty kinds of nonsense, random damage), `ASpoiledSave_…`; the built game killed five times while it was writing | Met |
+| 10 | Saved and loaded again and again | `LoadingAgainAndAgain_ChangesNothing`: twelve times in one day | Met |
+| 11 | Export and import, several companies | `Companies_StayApart_AlsoOneThatWasSentRound`, `SaveStoreTests`; also in the built game | Met |
+| 12 | Quit, start again and continue in the built game | A build of this code with a script in it: company begun, saved at 11:00, played to 12:00, quit (saved by itself), started again, the 11:00 save loaded and played to 12:00: the same bytes as the save made on leaving | Met |
+| 13 | Automatic saves | `TheGame_SavesItself` (evening, morning, leaving, end of a winter, five kept); every five minutes in the built game (left running for 319 s) | Met |
+| 14 | A failed save loses nothing | `ASaveThatFails_LosesNothing` | Met |
+| 15 | All tests | `tools/verify.sh`, 2026-12-29, on `6244878`: EditMode 1,164 passed, 0 failed (in three copies at once); PlayMode 65 passed, 0 failed, 14 for pictures and measurements only by name; macOS build | Met |
+
+**Not checked:** a whole winter on Hard (only the way to the first opening was played at every level); Windows (paths, file replacement and a file sent from a Mac to a PC are written for it, but were never run there); other processors than the M1 (a game loaded on another kind of computer goes on, but may differ in last digits from then on); the owner's own play.
+**Left out on purpose:** what is only on the screen or not decided yet is not saved: open windows, a lift or trail that is still being drawn, the selection.
 
 ### M11 gate (open): "Diagnose a bottleneck, act and verify the result without using developer tools"
 
@@ -507,7 +533,7 @@ tools), 60 guests, one simulated hour.
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
 
-### Steps 12.1 to 12.11 · Saves and companies: the core (D112–D115) — In progress on `feature/m12-core`
+### Steps 12.1 to 12.11 · Saves and companies: the core (D112–D115) — Verified (batch), on `feature/m12-core`
 
 Scope revised by the owner on 2026-12-29: eleven steps, worlds, saves and restoring on `feature/m12-core`, everything seen on `feature/m12-ui`. How it works is described in ARCHITECTURE.md from "Saves and the menus" on.
 
@@ -535,6 +561,33 @@ Scope revised by the owner on 2026-12-29: eleven steps, worlds, saves and restor
 
   Bankruptcy before the opening can therefore be avoided on Hard and nothing had to be changed. The one winter lost (seed 3) went to guns on all trails for a month; with one trail it opens on November 7 without a loan. In early November a resort with one trail
   is open on 3 to 11 days of 14, so the first weeks are thin at every level but Easy. How a whole winter goes on Hard was not measured.
+- **12.11 Performance** (M1 Pro, nothing else running; `M12Benchmark`: the demo resort at 12:30 with room for everybody, medians of five):
+
+  | Guests of the day (at the resort) | 241 (216) | 967 (880) | 2,902 (2,309) |
+  |---|---|---|---|
+  | Copying the game, main thread | 6 ms | 17 ms | 43 ms |
+  | Checking it and making bytes of it, worker | 98 ms | 373 ms | 954 ms |
+  | Packing, checksums, writing, reading back, worker | 46 ms | 167 ms | 414 ms |
+  | File (unpacked) | 0.6 MB (1.3) | 2.2 MB (5.0) | 5.5 MB (12.4) |
+  | Reading and checking, worker | 207 ms | 792 ms | 1,986 ms |
+  | Putting it back, behind the curtain | 664 ms | 664 ms | 719 ms |
+  | Memory held while writing, the most of two runs | 17 MB | 103 MB | 147 MB |
+
+  And in the real scene at 100× (`SaveStutterTests`, the starter resort, eight saves each, batch mode, so without the time a picture takes on the screen): with 165, 688 and 2,125 people at the resort an ordinary frame took 2.0, 2.4 and 4.6 ms, the
+  frame with the save 8, 13 and 23 ms (longest 14, 65 and 38), the frames while the worker was busy 1.8, 2.7 and 5.2 ms (longest 14, 68 and 31). After 0.2 to 0.5 s it was on the disk. Packing (Deflate) makes files less than half as large.
+- **A second pair of eyes**: an independent read of the whole change found twelve faults. All were put right, each with a test of its own:
+  - A restaurant sold with people at its tables and saved in the same moment made a save that could never be loaded. The guests' day no longer names buildings that are gone (`ARestaurantSoldWithPeopleAtItsTables_ComesBack`). And whatever fault of this kind may still be there: **the game now checks a state as strictly as a
+    foreign file before it writes it**, so it is a save that fails and is told, never one that is found out when it is loaded.
+  - A trail taken down right after loading, before time passed, was not missed by those on it (`ATrailTakenDownRightAfterLoading_…`).
+  - With the computer's clock set back, a new automatic save counted as the oldest and was removed at once (`AnAutomaticSaveMadeNow_StaysWhateverTheClockSaid`).
+  - One leftover file that another program holds on to kept all saves from being listed (`AFileThatCannotBeTouched_HindersNobody`).
+  - Half an emoji in a trail's name kept the company from being saved (`HalfALetter_KeepsNothingFromBeingWritten`).
+  - Deleting the save the game rests on left "nothing to lose" (`WhatWouldBeLost_IsKnown_…`); *The next day opens by itself* was not kept (`AGame_IsSavedAndLoaded_…`).
+  - After building at night the snowcats of a loaded game took other ways than those of the running one; now both follow what is there (`WhatIsBuiltAndTakenDownAtNight_…`).
+  - Foreign files: numbers without a limit and clocks far apart could have kept the game busy for hours; ten more kinds are refused (`CompanyFileTests`), lookups no longer grow with the square of the file, and a small picture that unpacks to a huge one is not shown (`APictureThatWouldFillTheMemory_IsNotShown`).
+  - A fault in a window that listens for saves could have left a task open and the curtain closed (`ATaskEnds_WhateverAListenerDoes`).
+- **Tests that counted frames**: in batch mode a frame of the menus takes 0.7 ms, so "300 frames" were over before the curtain had closed (0.35 s). The new play tests wait by the clock (`Wait.Until`).
+
 ### M10 · A second pair of eyes — Verified (batch)
 
 An independent read of the whole change found seven faults and three suspicions. All were followed up and put right, those of the rules with a test of their own.

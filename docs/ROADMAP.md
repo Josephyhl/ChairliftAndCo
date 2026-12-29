@@ -224,7 +224,7 @@ Milestone status: **In progress** · estimate 8–14 h · taken before M9 and M1
 
 ## M12 · Saves, companies and the main menu
 
-Milestone status: **In progress** · estimate 5–10 h · scope revised by the owner on 2026-12-29 (D112, D113). Built in two branches at once: worlds, saves and restoring on `feature/m12-core`,
+Milestone status: **Needs verification** (gate met in batch mode and in the built game; waits for the owner to play it and to let it into `main`) · estimate 5–10 h · scope revised by the owner on 2026-12-29 (D112, D113). Built in two branches at once: worlds, saves and restoring on `feature/m12-core`,
 the main menu and everything seen on `feature/m12-ui`, with `ICampaign` between them. Unlocking upgrades (12.6 of the old plan) is put off to a later milestone about progression.
 
 | Step | Title | Status | Commit |
@@ -239,7 +239,8 @@ the main menu and everything seen on `feature/m12-ui`, with `ICampaign` between 
 | 12.8 | Contract with the menus | Verified (batch) | `git log --grep 'M12 contract'` |
 | 12.9 | Difficulty and new company | Verified (batch); a whole winter on Hard not measured | `git log --grep '12.9'` |
 | 12.10 | Company finance | Verified (batch); one resort so far | `git log --grep 'Step 12.10'` |
-| 12.11 | Performance | Planned |  |
+| 12.11 | Performance | Verified (batch) | `git log --grep '12.11'` |
+| 12B.1–10 | The menus: title, new company, saves, settings, loading ([M12_UI.md](M12_UI.md)) | Verified (batch), joined | `git log --grep '12B'` |
 
 ## M13 · Scale and stability
 

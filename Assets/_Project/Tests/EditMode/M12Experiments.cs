@@ -91,11 +91,26 @@ namespace ChairliftCo.Tests.EditMode
     [Explicit("Minutes long: run by name."), Timeout(3_600_000)]
     public sealed class M12Benchmark : M10Experiment
     {
+        /// <summary>A lot, tickets, gear and tables for thousands, so that they are on the mountain and not on their way home.</summary>
         static EconomySettings RoomForAll()
         {
             var economy = new EconomySettings();
             economy.Facilities[(int)FacilityKind.ParkingLot].Levels[1].Adds = new FacilityCapacity(parkingSpaces: 3_000);
+            economy.Facilities[(int)FacilityKind.Lodge].Levels[1].Adds = new FacilityCapacity(seats: 800, kitchenStations: 60, ticketServers: 80, rentalCounters: 80, rentalSets: 3_000);
             return economy;
+        }
+
+        /// <summary>Makes the resort just as well known as so many visitors a day take.</summary>
+        static void Draw(ResortBusiness b, int visitors)
+        {
+            double low = 0.0, high = visitors * 4.0;
+            for (int i = 0; i < 30; i++)
+            {
+                double middle = (low + high) / 2.0;
+                b.Awareness.Restore(middle, 0.0);
+                if (b.Forecast().Total < visitors) low = middle;
+                else high = middle;
+            }
         }
 
         static DemoResortFixture Mountain(ResortLayout? layout, EconomySettings economy, long cash) => new DemoResortFixture(guests: 0, timed: true, restaurants: true, layout: layout, funds: new Funds(cash, false, economy));
@@ -128,9 +143,9 @@ namespace ChairliftCo.Tests.EditMode
             using var resort = Mountain(ResortLayout.Demo, RoomForAll(), 5_000_000);
             var b = Business(resort);
             for (int day = 0; day < 40 && !b.CanOpenSeason; day++) b.WaitADay();
-            Assert.IsTrue(resort.Facilities.TryUpgrade(resort.Facilities.Plan.Sites.First(s => s.Kind == FacilityKind.ParkingLot)), resort.Facilities.LastMessage);
-            b.Awareness.Restore(crowd * 1.6, 0.0);
+            foreach (var kind in new[] { FacilityKind.ParkingLot, FacilityKind.Lodge }) Assert.IsTrue(resort.Facilities.TryUpgrade(resort.Facilities.Plan.Sites.First(s => s.Kind == kind)), resort.Facilities.LastMessage);
             b.SetTicketPrice(20);
+            Draw(b, crowd);
             Assert.IsTrue(b.OpenSeason());
             while (b.Traffic.ServiceSeconds < 3.5 * 3600) b.Traffic.AdvanceTicks(600);
             int here = b.Guests.Roster.Guests.Count(g => g.State != GuestState.Expected && g.State != GuestState.Departed);
@@ -156,8 +171,10 @@ namespace ChairliftCo.Tests.EditMode
                 double write = Median(() => Milliseconds(() =>
                 {
                     company.Finance = new CompanyState.FinanceState { Ledger = books.ToState() };
+                    Assert.IsNull(CompanyFile.ProblemWith(company)); // as the game does before it writes
                     game = CompanyFile.Write(company);
                 }));
+                double check = Median(() => Milliseconds(() => CompanyFile.ProblemWith(company)));
                 long held = GC.GetTotalMemory(false) - before;
                 var store = new SaveStore(folder, CompanyFile.Problem);
                 SaveSummary save = null;
@@ -172,8 +189,8 @@ namespace ChairliftCo.Tests.EditMode
                     again.Restore(read.Resorts[0]);
                 });
                 Assert.IsNull(StateDiff.First(company.Resorts[0].Traffic, again.Capture().Traffic, "Traffic"));
-                Say("SAVE|visitors|at the resort|capture ms|write ms|disk ms|size KB|unpacked KB|read and check ms|restore ms|memory while writing MB");
-                Say(string.Join("|", new[] { "SAVE", N(b.Guests.Roster.Count), N(here), N(capture, "0.0"), N(write, "0.0"), N(disk, "0.0"), N(save.SizeBytes / 1024.0), N(game.Length / 1024.0), N(load, "0.0"), N(restore), N(held / 1048576.0, "0.0") }));
+                Say("SAVE|visitors|at the resort|capture ms|check and write ms|of it the check|disk ms|size KB|unpacked KB|read and check ms|restore ms|memory while writing MB");
+                Say(string.Join("|", new[] { "SAVE", N(b.Guests.Roster.Count), N(here), N(capture, "0.0"), N(write, "0.0"), N(check, "0.0"), N(disk, "0.0"), N(save.SizeBytes / 1024.0), N(game.Length / 1024.0), N(load, "0.0"), N(restore), N(held / 1048576.0, "0.0") }));
             }
             finally
             {
