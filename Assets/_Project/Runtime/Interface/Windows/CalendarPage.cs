@@ -215,7 +215,7 @@ namespace ChairliftCo.Runtime.Interface
         static string Long(DateTime date) => date.ToString("MMMM d", CultureInfo.InvariantCulture);
 
         /// <summary>One day of the month: its number and its guests; a click looks at it.</summary>
-        sealed class DayCell : Button
+        sealed class DayCell : Button, IIdleButton
         {
             readonly Label _number = Kit.Text("", "calendar__number"), _guests = Kit.Text("", "calendar__guests");
             readonly Icon _star = new Icon("star", 17f, Palette.Hex(0xD98A00));
@@ -231,6 +231,8 @@ namespace ChairliftCo.Runtime.Interface
                 hierarchy.Add(_guests);
                 clicked += () => { if (_day > 0) choose(_day); };
             }
+
+            bool IIdleButton.Idle => _day == 0;
 
             public void Blank()
             {

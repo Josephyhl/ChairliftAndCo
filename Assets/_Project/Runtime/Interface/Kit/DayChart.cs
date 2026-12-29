@@ -49,11 +49,12 @@ namespace ChairliftCo.Runtime.Interface
             _readout.RegisterCallback<GeometryChangedEvent>(e => PlaceReadout());
             RegisterCallback<PointerMoveEvent>(e => Over(At(e.localPosition.x)));
             RegisterCallback<PointerLeaveEvent>(e => Over(-1));
-            RegisterCallback<ClickEvent>(e =>
-            {
-                int at = At(e.localPosition.x);
-                if (at >= 0) choose?.Invoke(_points[at].Day);
-            });
+            if (choose != null)
+                this.OnClick(e =>
+                {
+                    int at = At(e.localPosition.x);
+                    if (at >= 0) choose(_points[at].Day);
+                });
         }
 
         /// <summary>Shows a figure by day, in order; <paramref name="up"/> colors a line or gains, <paramref name="down"/> losses.</summary>

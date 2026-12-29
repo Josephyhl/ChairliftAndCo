@@ -8,7 +8,7 @@ namespace ChairliftCo.Runtime.Interface
     /// The interface's button: a thick toy button that lifts under the pointer and sinks when pressed. A button that cannot be used
     /// now stays there, pale, and says why when pointed at or clicked.
     /// </summary>
-    public sealed class PuffButton : Button
+    public sealed class PuffButton : Button, IIdleButton
     {
         readonly VisualElement _face, _shine;
         readonly float _radius, _lip;
@@ -76,6 +76,8 @@ namespace ChairliftCo.Runtime.Interface
                 Redraw();
             }
         }
+
+        bool IIdleButton.Idle => _blocked != null;
 
         public PuffButton Holding(params VisualElement[] children)
         {

@@ -157,10 +157,85 @@ namespace ChairliftCo.Core.Viewing
         public void Pan(double rightMeters, double forwardMeters)
         {
             var focus = Pose.Focus + GroundRight * rightMeters + GroundForward * forwardMeters;
-            double ground = _groundHeight(focus.X, focus.Z);
-            if (!double.IsNaN(ground)) focus = new Vector3d(focus.X, ground, focus.Z);
-            Pose = new CameraPose(focus, Pose.YawDegrees, Pose.PitchDegrees, Pose.Distance);
+            Pose = new CameraPose(new Vector3d(focus.X, HeightAfterPan(focus.X, focus.Z), focus.Z), Pose.YawDegrees, Pose.PitchDegrees, Pose.Distance);
             Clamp();
+        }
+
+        /// <summary>
+        /// Height of the focus once it is panned to a place: on the ground. A zoom toward the far side of a valley leaves it in the air;
+        /// from there it comes down along the way, because a drop at the first step would jerk the whole view.
+        /// </summary>
+        double HeightAfterPan(double x, double z)
+        {
+            var f = Pose.Focus;
+            double ground = _groundHeight(x, z), here = _groundHeight(f.X, f.Z);
+            if (double.IsNaN(ground)) return f.Y;
+            double air = double.IsNaN(here) ? 0.0 : Math.Max(0.0, f.Y - here);
+            double way = Math.Sqrt((x - f.X) * (x - f.X) + (z - f.Z) * (z - f.Z));
+            return ground + air * Math.Exp(-way / (SettleShare * Pose.Distance));
+        }
+
+        /// <summary>Share of the camera's distance over which a focus in the air comes down to about a third of its height.</summary>
+        const double SettleShare = 0.25;
+
+        /// <summary>
+        /// How far to <see cref="Pan"/> so that the ground held in one line of sight comes to lie in another: a drag that keeps the
+        /// same piece of the mountain under the pointer (D110).
+        /// </summary>
+        /// <remarks>
+        /// The camera keeps its height over the ground at the focus, so while it pans it climbs and sinks with the slope there. Seen from
+        /// the camera, what is held then slides along a plane tilted like that slope; where the new line of sight meets this plane says how
+        /// far to go. Without the tilt the mountain would run ahead of the hand uphill and lag behind it downhill.
+        /// </remarks>
+        /// <param name="from">Unit vector from the camera through the pointer before.</param>
+        /// <param name="to">The same for the pointer now.</param>
+        /// <param name="reachMeters">
+        /// Distance from the camera to what is held; on return, what it will be after the pan, or NaN where the map ends and the ground
+        /// slips from the hand.
+        /// </param>
+        public (double RightMeters, double ForwardMeters) PanToHold(Vector3d from, Vector3d to, ref double reachMeters)
+        {
+            var f = Pose.Focus;
+            double step = Math.Max(4.0, Pose.Distance * 0.02);
+            var normal = new Vector3d(-Rise(f.X - step, f.Z, f.X + step, f.Z), 1.0, -Rise(f.X, f.Z - step, f.X, f.Z + step)).Normalized();
+
+            // Near the horizon a hair's breadth on the screen is a mile on the ground: there the drag goes no faster than the longest pull.
+            double reach = Math.Min(reachMeters, Pose.Distance * MaxHoldReach), least = reach / (Pose.Distance * MaxPull);
+            double before = Vector3d.Dot(normal, from), now = Vector3d.Dot(normal, to);
+            double next = Math.Max(reach * (1.0 + (before - now) / Math.Min(now, -least)), reach * 0.05);
+
+            // The ground is no plane: the camera will stand as high as the ground is where the focus really comes to lie.
+            if (before <= -least && now <= -least && reachMeters <= reach)
+            {
+                double trial = next, closest = double.MaxValue;
+                for (int i = 0; i < 6; i++)
+                {
+                    var place = f + from * reach - to * trial;
+                    double over = place.Y - HeightAfterPan(place.X, place.Z);
+                    if (!(Math.Abs(over) < closest)) break;
+                    closest = Math.Abs(over);
+                    next = trial;
+                    trial += over * normal.Y / now;
+                }
+            }
+
+            var way = from * reach - to * next;
+            double x = f.X + way.X, z = f.Z + way.Z;
+            bool slips = x < Settings.FocusMinX || x > Settings.FocusMaxX || z < Settings.FocusMinZ || z > Settings.FocusMaxZ;
+            reachMeters = slips ? double.NaN : next;
+            return (Vector3d.Dot(way, GroundRight), Vector3d.Dot(way, GroundForward));
+        }
+
+        /// <summary>What lies farther away than this many times the focus pulls no harder than what is as far away as this.</summary>
+        const double MaxHoldReach = 4.0;
+
+        /// <summary>The most a drag up or down the screen moves the map: this many times the camera's distance for a radian of the view.</summary>
+        const double MaxPull = 15.0;
+
+        double Rise(double x0, double z0, double x1, double z1)
+        {
+            double a = _groundHeight(x0, z0), b = _groundHeight(x1, z1);
+            return double.IsNaN(a) || double.IsNaN(b) ? 0.0 : (b - a) / Math.Max(1e-9, Math.Abs(x1 - x0) + Math.Abs(z1 - z0));
         }
 
         /// <summary>Turns around the focus: yaw clockwise seen from above, pitch downward.</summary>

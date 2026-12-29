@@ -88,17 +88,22 @@ namespace ChairliftCo.Runtime.Interface
         }
     }
 
-    /// <summary>A line of a list that opens what it is about.</summary>
-    public sealed class ListRow : Button
+    /// <summary>A line of a list that opens what it is about, or with nothing to open only says it.</summary>
+    public sealed class ListRow : Button, IIdleButton
     {
+        readonly bool _idle;
+
         public ListRow(Action click, params VisualElement[] cells)
         {
             focusable = false;
             ClearClassList();
             this.Class("listrow");
             foreach (var cell in cells) if (cell != null) hierarchy.Add(cell);
+            _idle = click == null;
             if (click != null) clicked += click;
         }
+
+        bool IIdleButton.Idle => _idle;
     }
 
     /// <summary>One whole split into parts: a thin bar beside the figures that name them.</summary>

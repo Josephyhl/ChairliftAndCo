@@ -353,8 +353,8 @@ MonoBehaviour:
   keyTurnDegreesPerSecond: 90
   keyTiltDegreesPerSecond: 45
   keyZoomRate: 1.2
-  dragTurnDegreesPerPixel: 0.25
-  dragTiltDegreesPerPixel: 0.2
+  dragTurnDegreesPerScreen: 110
+  dragTiltDegreesPerScreen: 90
   scrollZoomSensitivity: 0.0015
 --- !u!114 &763771934
 MonoBehaviour:

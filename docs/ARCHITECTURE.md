@@ -218,7 +218,14 @@ reference; every model, palette and interface stays original (design doc §1). R
   the horizon) and distance — the same angles as `Quaternion.Euler(pitch, yaw, 0)`. Pan moves the focus
   along the ground relative to the view and settles it on the terrain; rotate wraps yaw and clamps pitch
   to 10–85°; zoom scales distance (25–3,500 m), and with a target scales camera and focus about that
-  point so it stays under the pointer; reset returns to the home pose. The focus stays on the map.
+  point so it stays under the pointer; reset returns to the home pose. The focus stays on the map. A zoom
+  across a valley can leave it in the air: a pan brings it down along the way (to a third over a quarter
+  of the distance) instead of at the first step, which jerked the view.
+- `PanToHold` (D110): how far to pan so that the ground held in one line of sight comes to lie in another.
+  The camera keeps its height over the ground at the focus, so it climbs and sinks with the slope there: a
+  first guess on a plane tilted like that slope, then up to six corrections against the real ground. Toward
+  the horizon, where a pixel is a mile, a drag moves the map by at most 15 × the distance for a radian of
+  the view. Where the map ends the ground slips from the hand, and hold is taken anew.
 - No clipping: after every operation the camera is kept ≥ 6 m above the highest ground within 4 m of
   it (near plane 0.5 m), by raising it straight up — steepening the pitch, and moving in at 85° if
   needed — while keeping the focus. Ground comes from a delegate (NaN off the map).
@@ -227,11 +234,18 @@ reference; every model, palette and interface stays original (design doc §1). R
 - `CameraInput`: one frame of commands in meters/degrees (reset → rotate → pan → zoom), so tests drive
   the rig and controller without devices.
 - `OrbitCameraController` (Runtime, on `Main Camera`, `DefaultExecutionOrder(100)`): reads the Input
-  System directly. Pan: WASD / arrows (Shift faster), left- or middle-drag (grab the ground). Rotate:
-  right-drag, Option/Alt + left-drag, Q/E turn, R/F tilt. Zoom: scroll / two-finger swipe toward the
+  System directly. Pan: WASD / arrows (Shift faster), left- or middle-drag (the ground that is held stays
+  under the pointer). Rotate: right-drag, Option/Alt + left-drag (110° of turn and 90° of tilt for a drag as
+  long as the screen is high, whatever its resolution), Q/E turn, R/F tilt. Zoom: scroll / two-finger swipe toward the
   pointer, Z/X or +/− toward the screen centre. Reset: Home or H. Home view: focus at map (1,000, 900) m,
-  yaw 0, pitch 40°, distance 2,000 m — the whole mountain from the south. Camera drags are not blocked
-  over UI (only terrain picking is, Step 3.1). Heading/north and a scale reference are in the inspection panel (Step 1.8).
+  yaw 0, pitch 40°, distance 2,000 m — the whole mountain from the south. A drag belongs to where it began: one
+  that starts on the interface never moves the camera, one that starts on the mountain goes on across the interface.
+  Heading/north and a scale reference are in the inspection panel (Step 1.8).
+- **Never read `Mouse.delta`**: on macOS it is a quarter of the pointer's way in points, an eighth of it in the
+  pixels of a Retina screen (Unity UUM-148888, "as designed"). Drags take the difference of two `Mouse.position`s.
+  `Steer(CameraPointer)` is that part without the mouse, so tests can drag; `Dragging` and `Turning` tell the
+  game's pointer what is going on. `Mouse.scroll` is pixels of a swipe on a Mac's trackpad, but notches on Windows, 1
+  each since the input system evens them out; `Swipe` counts such a notch for the system's 120 (not tried on a PC).
 
 ### Slope overlay and inspection (`Core/Terrain/SlopeOverlay.cs`, `Runtime/Inspection`)
 - `SlopeBand` / `SlopeBands`: provisional bands from the design doc — gentle < 10°, moderate 10–20°,
@@ -1887,6 +1901,13 @@ structs, all `[Serializable]`), so any serializer can write it; `JsonUtility` is
   The tools lose their place under the pointer while it is on the interface, so the draft's card keeps what it told about that place (`DraftCard.Refresh`).
   What the pointer is on in the world is found by `WorldPicker`: guest, building, lift, trail, in that order; guests too small to see
   are not picked. Order of a frame: simulation 50–60, interface 90, camera 100, tools 200, marks over the mountain 300.
+- **Pointer** (A14, D110; `Runtime/Interface/Pointer`): `GamePointer` chooses each frame how it looks by what a click or a drag would do there: arrow,
+  pointing glove (buttons, and everything that can be picked), fist (the mountain, a window or something being built is dragged), turning rings,
+  text mark. It only shows and decides nothing. What takes a click without being a `Button` is registered with `Kit.OnClick`, which marks it for the
+  pointer; a button that has nothing to do at the moment is an `IIdleButton`. `PointerArt` cuts the pictures (40 points each, drawn at 4 pixels a point)
+  out of one strip that the style sheet names (`--pointer-pictures`); `tools/pointer/draw.sh` makes the strip from the SVG files beside it.
+  On a Mac `MacPointer` gives the system cursors of its own with a picture for each density, because `Cursor.SetCursor` hands over one pixel for a
+  point and is blurred on Retina screens; elsewhere `UnityPointer` uses the engine's cursor at the screen's scale. Tags and tips keep clear of the glove.
 - **Numbers**: what is counted for the screen lives in Core and is tested there against the simulation: `MoodSummary`, `MoodDrivers`,
   `GuestSegments` (everyone in exactly one place, by kind and by skill; adds up to `GuestAccount`), `TrailCrowds` (guests per
   hectare of a trail's own snow: busy from 12, crowded from 30), `GameSpeeds` (1, 10, 30, 100×; a new game starts at 10×),
@@ -2115,6 +2136,7 @@ structs, all `[Serializable]`), so any serializer can write it; `JsonUtility` is
 | D109 | 2026-12-28 | M10 with the owner's revised scope is built in two branches at once: simulation and interface on `feature/m10-gameplay`, visuals on `feature/m10-art`. Between them stands `IMountainConditions`, committed first and shared by both, with a sample that stands in until the simulation is there | The two sides change different files and can be tested apart. The contract is an interface of plain values, so the art cannot reach into the simulation, and saved games (M12) can restore what is behind it without touching what is drawn |
 | D111 | 2026-12-28 | A winter begins on November 1 with a preseason, and the player chooses the day it opens. Days before it are operating days without guests, settled the way a day closed by the weather is; a quarter of the overhead is owed | The owner's brief. One kind of day keeps the calendar, the weather, loans, reports and the skipped night as they are, and the snow needs no second clock. No date is promised, so that the weather and the snow guns decide together when a winter starts |
 | D106 | 2026-12-28 | The resort's daily overhead is $6,000 instead of $2,500; nothing else of the economy changed for M9 | Measured at the gate: the region brings the inherited resort nearly twice the guests of M8 and the winter has 126 days instead of the 60 assumed, so it earned $1.1 million untouched. With $6,000 an ordinary day earns what it did in M8, and a day's costs are close to those of the design's example day (§4). One fixed amount leaves prices, demand and what buildings and lifts are worth to the player alone, makes quiet and stormy days cost something, and is one number to turn back (`EconomySettings.OverheadDollars`) |
+| D110 | 2026-12-28 | The game has its own pointer in five looks, and a drag holds the ground under it instead of moving the map by a speed (A14, asked for by the owner). Turning goes by the share of the screen, about twice as far as before | The map lagged because `Mouse.delta` on a Mac tells a quarter of the way, and up and down the tilt was left out on top. A larger factor would have been right for one screen, one tilt and one slope only; ground that stays under the pointer is right for all of them and needs no setting. The system's cursor is used rather than a picture drawn by the game, which would trail the hand by a frame or more whenever the frame rate drops. (D109 is M10's and comes with its branches) |
 | D108 | 2026-12-28 | The first alpha, 0.1.0-alpha (asked for by the owner): releases have the starter resort as their only scene and lose the developer panels while the scene is built. Player settings: version `0.1.0-alpha`, company `Josephyhl`, bundle id `com.josephyhl.chairliftandco`. macOS universal, signed ad hoc; Windows x64 with Mono | A switch hidden in the menu would still ship the panels and their keys. Taking them out at build time leaves the scenes, the setup and the tests as they are. The template's `DefaultCompany` would have named the players' settings and log folders, and changing it later moves them. Notarizing needs a paid Apple developer account, and IL2CPP for Windows can only be built on Windows |
 | D107 | 2026-12-28 | M11 fixes, asked for by the owner. An alert put away comes back when its matter gets worse. A shortage of yesterday is told until enough was added for those who went without, not until anything was. A restaurant takes no order for meals the cash cannot pay for, and the day waits while the meals ordered cost more than there is; the usual number of meals stays a running cost, owed even without cash. The ends of a trail at a lift are in the open once the lift is taken down | "Out of cash" was hidden with "Cash is getting low" because both have one key, and any alert that gets worse had the same fault, so the rule belongs to the board and not to the cash. How much is enough can be counted for gear, spaces and meals; for lines it is known only that there are more counters, windows or seats than when guests gave up. The food was the only thing the owner could order beyond the cash without being told its price. Refusing the usual meals as well would have closed a resort that D93 lets go on for a day. Changing the trail itself puts right its card, the list, the map and the graph at once, instead of a check in each of them |
 | D105 | 2026-12-28 | The forecast is what will be, plus errors that belong to each date and shrink as it comes nearer; it is told as ranges and chances of 40 ways the day could go | The same evening has to tell the same however often it is opened, and must not touch the simulation. Errors fixed for each date do both, and let a forecast settle on the truth instead of jumping about. Ranges and chances come out of one set of days, so demand, closures, lifts and powder never contradict each other |

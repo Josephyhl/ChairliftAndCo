@@ -117,6 +117,9 @@ namespace ChairliftCo.Runtime.Interface
             else if (!Write()) Leave(_over);
         }
 
+        /// <summary>How far below its element a bubble clears the hand of the pointer that rests there (A14).</summary>
+        const float PastTheHand = 30f;
+
         /// <summary>Above the element if there is room, else below it, and always inside the screen.</summary>
         void Place()
         {
@@ -126,7 +129,7 @@ namespace ChairliftCo.Runtime.Interface
             if (float.IsNaN(w) || w <= 0f) return;
             float x = Mathf.Clamp(at.center.x - w * 0.5f, 12f, Mathf.Max(12f, all.width - w - 12f));
             float y = at.yMin - h - 14f;
-            if (y < 12f) y = Mathf.Min(at.yMax + 14f, all.height - h - 12f);
+            if (y < 12f) y = Mathf.Min(at.yMax + PastTheHand, all.height - h - 12f);
             _bubble.style.left = x;
             _bubble.style.top = y;
         }

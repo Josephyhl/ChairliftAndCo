@@ -40,7 +40,7 @@ namespace ChairliftCo.Runtime.Interface
             var money = Kit.Row(new Badge("money", Palette.Gold, 48f, 24f), _cash.Margin(left: 12f), Kit.Spring(), _todayPill);
             money.Class("status__money");
             ui.Tips.On(money, () => ("Cash", CashTip()));
-            money.RegisterCallback<ClickEvent>(e => openMoney());
+            money.OnClick(e => openMoney());
 
             // Guests, mood, reputation.
             _guests = Kit.Text("", "night status__value");
@@ -53,9 +53,9 @@ namespace ChairliftCo.Runtime.Interface
             ui.Tips.On(guests, () => ("Guests at the resort", GuestsTip()));
             ui.Tips.On(mood, () => ("Mood", MoodTip()));
             ui.Tips.On(reputation, () => ("Reputation", ReputationTip()));
-            guests.RegisterCallback<ClickEvent>(e => openGuests());
-            mood.RegisterCallback<ClickEvent>(e => openGuests());
-            reputation.RegisterCallback<ClickEvent>(e => openPrices());
+            guests.OnClick(e => openGuests());
+            mood.OnClick(e => openGuests());
+            reputation.OnClick(e => openPrices());
             var wells = Kit.Row(guests.Grow(), Kit.Gap(10f), mood.Grow(), Kit.Gap(10f), reputation.Grow()).Margin(top: 12f);
 
             // The date and how much of the winter is left.
@@ -63,7 +63,7 @@ namespace ChairliftCo.Runtime.Interface
             _season = Kit.Text("", "night-soft status__season");
             var date = new Plate(PlateLook.Well, 14f).Class("row status__datewell").With(new Icon("calendar", 28f, Palette.Hex(0x8FC7FF)), _date.Margin(left: 11f), Kit.Spring(), _season);
             ui.Tips.On(date, () => ("Winter " + _ui.Business.Calendar.NameOf(_ui.Business.SeasonEnded?.Season ?? _ui.Business.Season), SeasonTip()), "K");
-            date.RegisterCallback<ClickEvent>(e => openSeason());
+            date.OnClick(e => openSeason());
 
             // The day while it runs.
             _day = Kit.Text("", "night-soft status__day");
