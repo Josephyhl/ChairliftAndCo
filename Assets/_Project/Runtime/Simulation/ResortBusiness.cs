@@ -271,6 +271,7 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>Starts the scenario from its beginning by loading the scene again.</summary>
         public void StartOver()
         {
+            if (TryGetComponent<Campaign>(out var campaign) && campaign.StartAgain()) return;
             if (CanStartOver) SceneManager.LoadScene(gameObject.scene.path);
         }
 

@@ -131,6 +131,14 @@ namespace ChairliftCo.Runtime.Viewing
             ApplyPose();
         }
 
+        /// <summary>Looks from there at once (a loaded game).</summary>
+        public void Look(CameraPose pose)
+        {
+            if (!EnsureRig()) return;
+            _rig.Look(pose);
+            ApplyPose();
+        }
+
         /// <summary>Terrain height at world (x, z), or NaN off the map.</summary>
         public double GroundHeight(double x, double z)
         {

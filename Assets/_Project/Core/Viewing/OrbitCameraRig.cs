@@ -264,6 +264,13 @@ namespace ChairliftCo.Core.Viewing
             Clamp();
         }
 
+        /// <summary>Looks from there at once, as far as the ground and the map's edge allow (a loaded game).</summary>
+        public void Look(CameraPose pose)
+        {
+            Pose = pose;
+            Clamp();
+        }
+
         public void Reset()
         {
             Pose = Home;

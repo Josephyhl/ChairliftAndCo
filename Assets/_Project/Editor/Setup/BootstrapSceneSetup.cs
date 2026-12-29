@@ -819,6 +819,7 @@ namespace ChairliftCo.Editor.Setup
         static void EnsureDays(Scene scene, bool game, BootstrapSetupResult result)
         {
             var business = EnsureObject(scene, SimulationRootId, SimulationRootName, result, out bool isNew).GetComponent<ResortBusiness>();
+            if (game) EnsureComponent<Campaign>(business.gameObject, isNew, result, out _); // companies are started, saved and loaded here (M12)
             if (business.OpenAtStart != game && business.Preseason == game && business.SimulateSnow == game) return;
             var serialized = new SerializedObject(business);
             serialized.FindProperty("openAtStart").boolValue = !game;
