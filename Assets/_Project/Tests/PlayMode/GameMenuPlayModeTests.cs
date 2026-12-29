@@ -103,6 +103,27 @@ namespace ChairliftCo.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Menu_AsksOnceWhenItOpens_WhetherSomethingWouldBeLost()
+        {
+            yield return LoadWithSaves();
+            bool Says(string words) => _ui.Menus.Windows[MainPanel.Menu].Query<Label>().Build().Any(l => l.text.StartsWith(words));
+            _ui.Open(MainPanel.Menu);
+            yield return Refreshed();
+            Assert.IsTrue(Says("What happened since is not saved yet."));
+            _campaign.HasUnsavedProgress = false;
+            yield return Refreshed();
+            Assert.IsTrue(Says("What happened since is not saved yet."), "comparing the whole game is not for every refresh");
+            _ui.Open(MainPanel.Settings);
+            _ui.Open(MainPanel.Menu);
+            Assert.IsTrue(Says("Nothing has happened since."));
+            _campaign.HasUnsavedProgress = true;
+            _campaign.Rename(_campaign.Saves[0].Id, "Another name");
+            yield return Refreshed();
+            Assert.IsTrue(Says("What happened since is not saved yet."), "the saves have changed");
+            yield return Leave();
+        }
+
+        [UnityTest]
         public IEnumerator Leaving_AsksWhenSomethingWouldBeLost_AndSavesFirst()
         {
             yield return LoadWithSaves();

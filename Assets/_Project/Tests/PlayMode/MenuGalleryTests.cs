@@ -123,6 +123,26 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Shot("game-settings-keys");
         }
 
+        /// <summary>The very first start, without a save, and the curtain while a game is loaded.</summary>
+        [UnityTest, Explicit("Pictures for people to look at: run by name."), Timeout(180_000)]
+        public IEnumerator First()
+        {
+            PlayerPrefs.SetInt("title.moving", 0);
+            var campaign = WithPictures();
+            foreach (var save in campaign.Saves) campaign.Delete(save.Id);
+            yield return OpenTitle(1920, 1080, campaign);
+            yield return Shot("first-launch");
+            Press("Load Game");
+            yield return Shot("first-launch-load");
+            yield return OpenTitle(1920, 1080, campaign = WithPictures());
+            PlayerPrefs.DeleteKey("title.moving");
+            campaign.Hold = true;
+            Press("Continue");
+            while (campaign.Loading == null) yield return null;
+            campaign.Loading.Report(0.62);
+            yield return Shot("loading");
+        }
+
         static readonly (string Name, int Width, int Height)[] Screens = { ("720p", 1280, 720), ("1440x900", 1440, 900), ("1440p", 2560, 1440), ("retina", 3024, 1964), ("wide", 2560, 1080) };
 
         /// <summary>The largest windows on every screen the game is made for.</summary>

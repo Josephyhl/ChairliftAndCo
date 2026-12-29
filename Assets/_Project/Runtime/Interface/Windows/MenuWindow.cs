@@ -17,6 +17,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly Label _resort, _company, _last, _more, _version;
         readonly Icon _sign;
         readonly Line _date, _level, _cash, _played;
+        bool? _safe;
 
         public MenuWindow(UiContext ui, Departure departure, Action<MainPanel> open, Action help, Action close) : base("menu", "Menu", Palette.Slate, 860f, 640f, close)
         {
@@ -51,6 +52,7 @@ namespace ChairliftCo.Runtime.Interface
                 Do = () =>
                 {
                     ui.Business.EnterSandbox();
+                    AskAgain();
                     ui.Say("The sandbox is open. Build away!", ToastKind.Good);
                 },
             }));
@@ -62,6 +64,15 @@ namespace ChairliftCo.Runtime.Interface
             var row = Kit.Row(left, Kit.Column(card, saved, sandbox, Kit.Spring(), _version).Grow().Margin(left: 30f)).Class("stretch").Grow();
             Body.Add(row);
         }
+
+        public override void Open()
+        {
+            AskAgain();
+            base.Open();
+        }
+
+        /// <summary>The menu is new or the saves are: whether something would be lost is asked once more. While time stands still that compares the whole game, so it is not asked at every refresh.</summary>
+        public void AskAgain() => _safe = null;
 
         public override void Refresh()
         {
@@ -75,7 +86,7 @@ namespace ChairliftCo.Runtime.Interface
             _company.text = now.CompanyName;
             _level.Set(DifficultyPreset.Of(now.Difficulty).Name);
             _played.Set(SaveWords.Played(now.PlaytimeSeconds));
-            bool safe = !_ui.Campaign.HasUnsavedProgress;
+            bool safe = _safe ??= !_ui.Campaign.HasUnsavedProgress;
             _sign.Show(safe ? "check" : "save").Tint(safe ? Palette.Good : Palette.Amber.Dark);
             _last.text = SaveWords.Last(Departure.LastOf(_ui.Campaign));
             _more.text = (safe ? "Nothing has happened since." : "What happened since is not saved yet.")

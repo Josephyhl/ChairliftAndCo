@@ -6,7 +6,7 @@ settings, loading. Built on `feature/m12-ui` beside the worlds and saves of `fea
 
 This file is the menus' own until M12 is joined; then `ROADMAP.md`, `PROGRESS.md` and `ARCHITECTURE.md` take over what stays true.
 
-Contents: [style reference](#style-reference) · [rules for the menus](#rules-for-the-menus) · [the pieces](#the-pieces) · [progress](#progress)
+Contents: [style reference](#style-reference) · [rules for the menus](#rules-for-the-menus) · [the pieces](#the-pieces) · [joining](#joining-with-the-real-saves) · [progress](#progress)
 
 ## Style reference
 
@@ -171,6 +171,18 @@ matters. Invariant culture always, whatever the computer is set to.
 - **`KeyWalk`** walks over the buttons and fields of what is on top (question, window, menu) with arrows and Tab. In the game without a menu the keys belong to the camera. The ring shows only
   while the keys are used.
 - Looked at in 1280 × 720, 1440 × 900, 1920 × 1080, 2560 × 1440, 3024 × 1964 and 2560 × 1080: `tools/m12_menus.sh gallery size Sizes`.
+
+## Joining with the real saves
+
+What the menus need from `feature/m12-core`, beyond the contract itself:
+
+1. **A component in each scene that is the `ICampaign`**: beside `ResortBusiness` in `StarterResort.unity` (`ResortUi` looks there) and beside `TitleScreen` in `Title.unity`. The title
+   scene has no `ResortBusiness`, so the component has to work without one. `AtTitle` is true exactly in the title scene.
+2. **Changes of scene are the campaign's**: `StartNew` and `Load` go to the resort, `ReturnToTitle` to the title. The menus only close the curtain first.
+3. **`Loading` lives longer than a scene.** The new scene's curtain follows it until it is done. A load that fails after the old game is gone ends at the title with `Loading` still holding the
+   failed task, so the title can say why.
+4. **`Title.unity` first in the build**, then `StarterResort.unity` (`ReleaseBuild`), and `TitleSceneSetup.CreateOrUpdate` in `tools/verify.sh setup` after the demo resort, which it is made from.
+5. `TitleScreen` then loses its made-up saves (`SampleCampaign` stays for the tests).
 
 ## Progress
 

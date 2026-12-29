@@ -169,7 +169,7 @@ namespace ChairliftCo.Runtime.Interface
         }
 
         /// <summary>Loads a save behind the curtain. If it fails the title is still here and says why.</summary>
-        public void Load(SaveSummary save) => _curtain.Follow("Loading " + save.ResortName, () => Campaign.Load(save.Id), t =>
+        public void Load(SaveSummary save) => _curtain.Follow("Opening " + save.ResortName, () => Campaign.Load(save.Id), t =>
         {
             if (!t.Succeeded) _ui?.Say(SaveWords.Done(t), ToastKind.Bad);
         });

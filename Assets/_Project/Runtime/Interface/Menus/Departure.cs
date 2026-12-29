@@ -27,7 +27,7 @@ namespace ChairliftCo.Runtime.Interface
         public void Quit(SaveTask failed = null) => Ask("Quit the game?", "Save and exit", "Exit without saving", Campaign.Quit, failed);
 
         public void Load(SaveSummary save) => Ask("Load “" + save.Name + "”?", "Save and load", "Load without saving",
-            () => _curtain.Follow("Loading " + save.ResortName, () => Campaign.Load(save.Id), Told));
+            () => _curtain.Follow("Opening " + save.ResortName, () => Campaign.Load(save.Id), Told));
 
         void Ask(string title, string saveFirst, string without, Action go, SaveTask failed = null)
         {

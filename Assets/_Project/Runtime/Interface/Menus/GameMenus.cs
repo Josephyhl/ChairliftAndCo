@@ -22,6 +22,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly VisualElement _veil;
         readonly SaveSign _sign;
         readonly Departure _departure;
+        readonly MenuWindow _menu;
         readonly KeyWalk _walk;
         readonly Func<byte[]> _takePicture;
         SaveTask _loading;
@@ -37,7 +38,7 @@ namespace ChairliftCo.Runtime.Interface
             _veil.Show(false);
             _sign = new SaveSign();
             void Back() => open(MainPanel.Menu);
-            _windows[MainPanel.Menu] = new MenuWindow(ui, _departure, open, help, () => shut(MainPanel.Menu));
+            _windows[MainPanel.Menu] = _menu = new MenuWindow(ui, _departure, open, help, () => shut(MainPanel.Menu));
             _windows[MainPanel.Settings] = new SettingsWindow(ui, Back);
             _walk = new KeyWalk(root, () => Curtain.IsClosed ? null : ahead() ?? (IsOpen ? _windows[Panel] : null));
             if (ui.Campaign == null) return;
@@ -46,9 +47,10 @@ namespace ChairliftCo.Runtime.Interface
             _windows[MainPanel.LoadGame] = new SavesWindow(ui, _departure.Load, Back);
             ui.Campaign.TakePicture = _takePicture = picture.AsJpeg;
             ui.Campaign.SaveStarted += Saving;
+            ui.Campaign.SavesChanged += _menu.AskAgain;
             ui.Campaign.QuitAsked += _departure.Quit;
             _loading = ui.Campaign.Loading;
-            Curtain.Close(_loading != null ? "Loading" : "Opening " + ui.Campaign.Current?.ResortName, () => _loading?.Progress ?? double.NaN, true);
+            Curtain.Close("Opening " + ui.Campaign.Current?.ResortName, () => _loading?.Progress ?? double.NaN, true);
         }
 
         public IReadOnlyDictionary<MainPanel, Window> Windows => _windows;
@@ -106,6 +108,7 @@ namespace ChairliftCo.Runtime.Interface
             if (_ui.Campaign == null) return;
             if (_ui.Campaign.TakePicture == _takePicture) _ui.Campaign.TakePicture = null;
             _ui.Campaign.SaveStarted -= Saving;
+            _ui.Campaign.SavesChanged -= _menu.AskAgain;
             _ui.Campaign.QuitAsked -= _departure.Quit;
         }
     }
