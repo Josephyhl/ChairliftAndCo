@@ -140,7 +140,7 @@ namespace ChairliftCo.Runtime.Interface
             _resolution = Steps(d =>
             {
                 if (GraphicsOptions.Next(_sizes, Now, d) is Vector2Int size) Screen.SetResolution(size.x, size.y, Screen.fullScreenMode);
-            }, 132f);
+            }, 176f);
             _quality = new Pills(i => graphics.Quality = i, GraphicsOptions.Qualities);
             _shadows = new Pills(i => graphics.Shadows = i, GraphicsOptions.ShadowQualities);
             _weather = new Switch(on => graphics.Weather = on);

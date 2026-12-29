@@ -34,6 +34,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly LiftLine _line;
         Func<double> _progress;
         Action _then;
+        SaveTask _task;
         float _shade;
 
         public Curtain()
@@ -58,6 +59,9 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>Nothing moves that need not.</summary>
         public bool Calm { get; set; }
 
+        /// <summary>Something begun behind it has not ended yet.</summary>
+        bool Leaving => Stays && (_then != null || _task is { IsDone: false });
+
         /// <summary>It was closed to leave this scene, and only <see cref="Open"/> or the next scene ends that.</summary>
         public bool Stays { get; private set; }
 
@@ -66,6 +70,8 @@ namespace ChairliftCo.Runtime.Interface
         /// <param name="then">Done when nothing is seen any more; it leaves this scene, so the curtain stays.</param>
         public void Close(string title, Func<double> progress = null, bool atOnce = false, Action then = null)
         {
+            if (then != null && Leaving) return; // one way out at a time
+            panel?.focusController?.focusedElement?.Blur(); // Enter would press again what is behind it
             _title.text = title;
             _progress = progress;
             _then = then;
@@ -82,11 +88,10 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>Closes, begins a task when nothing is seen any more, and hands it over when it has ended. It opens again only if the task failed.</summary>
         public void Follow(string title, Func<SaveTask> begin, Action<SaveTask> ended)
         {
-            SaveTask task = null;
-            Close(title, () => task?.Progress ?? double.NaN, then: () =>
+            Close(title, () => _task?.Progress ?? double.NaN, then: () =>
             {
-                task = begin();
-                task.Finished += t =>
+                _task = begin();
+                _task.Finished += t =>
                 {
                     if (!t.Succeeded) Open();
                     ended(t);

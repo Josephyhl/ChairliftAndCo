@@ -130,6 +130,24 @@ namespace ChairliftCo.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ADoubleClickOnAFile_BringsItInOnce()
+        {
+            yield return OpenSaves(c => c.Hold = true);
+            int all = _campaign.Saves.Count;
+            _title.Open.Turn(1);
+            yield return null;
+            var file = Root.Query<ListRow>().Build().First(Showing);
+            Click(file);
+            Click(file);
+            _campaign.FinishTask();
+            _campaign.FinishTask();
+            Assert.AreEqual(all + 1, _campaign.Saves.Count);
+            Assert.IsTrue(HasToast("Import complete"));
+            Assert.IsFalse(HasToast("Import failed"));
+            yield return Leave();
+        }
+
+        [UnityTest]
         public IEnumerator Pictures_AreReadWhenSeen_AndGivenBack()
         {
             var picture = new Texture2D(16, 9);
@@ -165,6 +183,9 @@ namespace ChairliftCo.Tests.PlayMode
             yield return null;
             var shown = Root.Query<SavePicture>().Build().Where(p => p.style.backgroundImage.value.texture != null).ToList();
             Assert.AreEqual((1, 2), (Kept(), shown.Count), "and read again when it is opened again");
+            Pill("Name");
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.AreEqual(2, Root.Query<SavePicture>().Build().Where(p => p.style.backgroundImage.value.texture != null).ToList().Count, "and there in another order too");
             yield return Leave();
         }
 

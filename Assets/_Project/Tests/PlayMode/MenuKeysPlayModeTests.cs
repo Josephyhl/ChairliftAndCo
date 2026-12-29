@@ -51,7 +51,9 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.IsTrue(seen.Contains(Button("Load this game")) && seen.Contains(Button("Delete")) && seen.Contains(Button("Back")));
 
             // In front of a question only its answers, and the harmless one first.
+            Assert.IsNotNull(Ringed);
             Click(Button("Delete"));
+            Assert.IsNull(Ringed, "Enter does not press again what asked");
             yield return null;
             Move(NavigationMoveEvent.Direction.Next);
             Assert.AreSame(Button("Keep it"), Ringed);
@@ -61,6 +63,14 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.AreEqual(7, _campaign.Saves.Count);
             Click(Button("Back"));
             Assert.AreSame(opener, Ringed, "back where it came from");
+            _campaign.Hold = true;
+            Click(Button("Continue"));
+            Assert.IsNull(Ringed, "nothing behind the curtain has the keys");
+            yield return Until(() => _campaign.Loading != null);
+            var first = _campaign.Loading;
+            _title.Load(_campaign.Latest);
+            for (int i = 0; i < 40; i++) yield return null;
+            Assert.AreSame(first, _campaign.Loading, "one at a time");
             yield return Leave();
         }
 

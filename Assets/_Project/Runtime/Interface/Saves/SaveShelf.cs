@@ -122,12 +122,16 @@ namespace ChairliftCo.Runtime.Interface
         public void Recover() => Follow(Campaign.Recover(Chosen.Id));
 
         /// <summary>Brings a file in and chooses what came of it.</summary>
-        public void Import(string path, Action done = null) => Follow(Campaign.Import(path), t =>
+        public void Import(string path, Action done = null)
         {
-            _kind = null;
-            Choose(t.Save.Id);
-            done?.Invoke();
-        });
+            if (Doing != null) return; // a double click
+            Follow(Campaign.Import(path), t =>
+            {
+                _kind = null;
+                Choose(t.Save.Id);
+                done?.Invoke();
+            });
+        }
 
         /// <summary>Waits for a task, says how it ended, and goes on with <paramref name="then"/> when it ended well.</summary>
         void Follow(SaveTask task, Action<SaveTask> then = null)

@@ -34,6 +34,7 @@ namespace ChairliftCo.Runtime.Interface
                 foreach (var save in saves)
                 {
                     var row = new SaveRow(save, () => choose(save), twice == null ? (Action)null : () => twice(save));
+                    row.RegisterCallback<GeometryChangedEvent>(e => ShowPicture(row)); // as soon as it has its place
                     _rows.Add(row);
                     Add(row);
                 }
@@ -49,9 +50,12 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>Asks for the pictures of the rows that can be seen.</summary>
         public void ShowPictures()
         {
-            var seen = contentViewport.worldBound;
-            foreach (var row in _rows)
-                if (row.worldBound.Overlaps(seen)) _pictures.Show(row.Picture, row.Save);
+            foreach (var row in _rows) ShowPicture(row);
+        }
+
+        void ShowPicture(SaveRow row)
+        {
+            if (row.worldBound.Overlaps(contentViewport.worldBound)) _pictures.Show(row.Picture, row.Save);
         }
     }
 }

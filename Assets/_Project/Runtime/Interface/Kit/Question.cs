@@ -37,6 +37,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly VisualElement _buttons;
         PuffButton _yes;
         Question _question;
+        int _askedAt;
 
         public QuestionBox()
         {
@@ -59,6 +60,8 @@ namespace ChairliftCo.Runtime.Interface
         public void Ask(Question question)
         {
             _question = question;
+            _askedAt = Time.frameCount;
+            panel?.focusController?.focusedElement?.Blur(); // Enter answers now, and does not press again what is behind this
             _badge.Show(question.Icon ?? "info", question.Tone);
             _title.text = question.Title;
             _text.text = question.Text ?? "";
@@ -92,7 +95,7 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>Enter without a button chosen: the answer that does something, unless it takes something away.</summary>
         public void Enter()
         {
-            if (_question != null && _question.Write == null && _question.Tone != Palette.Red) Yes();
+            if (_question != null && _question.Write == null && _question.Tone != Palette.Red && Time.frameCount > _askedAt) Yes(); // not with the key press that asked it
         }
 
         void Yes()

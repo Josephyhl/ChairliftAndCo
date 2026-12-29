@@ -144,12 +144,40 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.IsTrue(Toasted("Save failed"));
             Assert.AreEqual((false, false, all), (_campaign.AtTitle, _ui.Menus.Curtain.IsClosed, _campaign.Saves.Count));
 
-            // It works: saved, then left.
+            // It works: saved, then left. Enter answers, but not the same press that asked.
             Click(ButtonSaying("Return to Main Menu"));
-            Click(ButtonSaying("Save and exit"));
+            asked.Enter();
+            Assert.IsTrue(asked.IsOpen);
+            yield return null;
+            asked.Enter();
+            Assert.IsFalse(asked.IsOpen);
             yield return Closed();
             Assert.AreEqual((true, all + 1), (_campaign.AtTitle, _campaign.Saves.Count));
             Assert.IsTrue(_ui.Menus.Curtain.IsClosed, "until the title is there");
+            yield return Leave();
+        }
+
+        [UnityTest]
+        public IEnumerator SavingBeforeLoading_NeverPushesOutTheSaveThatIsLoaded()
+        {
+            yield return LoadWithSaves();
+            var morning = _campaign.Saves.First(s => s.Kind == SaveKind.Automatic && s.CompanyId == _campaign.Current.CompanyId);
+            foreach (var save in new[] { morning, _campaign.Saves.First(s => s.Kind == SaveKind.Manual && s.Condition == SaveCondition.Good) })
+            {
+                _ui.Open(MainPanel.Menu);
+                _ui.Open(MainPanel.LoadGame);
+                yield return Refreshed();
+                Click(Root.Query<SaveRow>().Build().First(r => Showing(r) && r.Save.Id == save.Id));
+                Click(ButtonSaying("Load this game"));
+                Click(ButtonSaying("Save and load"));
+                int all = _campaign.Saves.Count;
+                for (int i = 0; i < 300 && _campaign.Saves.Count == all; i++) yield return null;
+                Assert.AreEqual(save == morning ? SaveKind.Manual : SaveKind.Automatic, _campaign.Saves[0].Kind, "only so many automatic saves are kept");
+                for (int i = 0; i < 10; i++) yield return null; // it loads behind the curtain
+                _ui.Menus.Curtain.Open(); // no scene comes after a made-up load
+                _campaign.HasUnsavedProgress = true;
+            }
+
             yield return Leave();
         }
 

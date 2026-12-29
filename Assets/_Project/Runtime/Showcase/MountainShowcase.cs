@@ -27,6 +27,9 @@ namespace ChairliftCo.Runtime.Showcase
         /// <summary>Half of the change from one picture to the next.</summary>
         const float FadeSeconds = 1.1f;
 
+        /// <summary>After a stop, as when the player was in another program, the people go on from where they were instead of catching up.</summary>
+        const float LongestFrame = 0.1f;
+
         /// <summary>The camera never comes nearer to the ground than this.</summary>
         const float LeastHeight = 5f;
 
@@ -66,6 +69,9 @@ namespace ChairliftCo.Runtime.Showcase
         public bool Dusk { get; private set; }
 
         public Camera View => view;
+
+        /// <summary>Falling snow is drawn.</summary>
+        public bool ShowsWeather { set => stage.ShowsWeather = value; }
 
         /// <summary>False: the first picture, and everything in it stands still.</summary>
         public bool Moving
@@ -136,7 +142,7 @@ namespace ChairliftCo.Runtime.Showcase
         void Update()
         {
             if (!Ready || !_moving) return;
-            Step(Time.unscaledDeltaTime);
+            Step(Mathf.Min(Time.unscaledDeltaTime, LongestFrame));
         }
 
         /// <summary>One frame of the drift and of the people.</summary>

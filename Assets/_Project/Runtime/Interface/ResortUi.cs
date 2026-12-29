@@ -322,13 +322,14 @@ namespace ChairliftCo.Runtime.Interface
                 return;
             }
 
+            if (_menus.Curtain.IsClosed) return;
             if (_menus.IsOpen)
             {
                 if (keyboard.escapeKey.wasPressedThisFrame) Back();
                 return; // time stands still, and the letters are for what is written there
             }
 
-            if (UiFocus.IsTyping || _menus.Curtain.IsClosed) return;
+            if (UiFocus.IsTyping) return;
             if (keyboard.escapeKey.wasPressedThisFrame) Back();
             if (keyboard.spaceKey.wasPressedThisFrame) _status.TogglePause();
             for (int i = 0; i < GameSpeeds.All.Count; i++)

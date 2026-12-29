@@ -46,6 +46,7 @@ namespace ChairliftCo.Runtime.Interface
         SettingsWindow _preferences;
         PuffButton _opener;
         Func<Vector2, bool> _covers;
+        SaveTask _failed;
         float _sinceRefresh = float.PositiveInfinity;
 
         public MountainShowcase Showcase { get => showcase; set => showcase = value; }
@@ -70,7 +71,8 @@ namespace ChairliftCo.Runtime.Interface
             _ui.Options.Step(showcase.View.pixelWidth, showcase.View.pixelHeight);
             _root.EnableInClassList("ui--still", _curtain.Calm = _ui.Options.ReducedMotion);
             showcase.Moving = _ui.Options.MovingBackground && !_ui.Options.ReducedMotion;
-            if (_curtain.IsClosed && !_curtain.Stays && showcase.Ready && !(_ui.Campaign.Loading is { IsDone: false })) _curtain.Open();
+            showcase.ShowsWeather = _ui.Options.Graphics.Weather;
+            if (_curtain.IsClosed && !_curtain.Stays && showcase.Ready && !(_ui.Campaign.Loading is { IsDone: false })) Reveal();
             _curtain.Step(seconds);
             _veil.style.opacity = showcase.Veil;
             if (showcase.Veil > 0f) _veil.style.backgroundColor = showcase.Dusk ? DuskVeil : SnowVeil;
@@ -125,9 +127,17 @@ namespace ChairliftCo.Runtime.Interface
             Campaign.SavesChanged += Refresh;
             if (Campaign.Loading is { IsDone: false } load) _curtain.Close("Loading", () => load.Progress, true);
             else _curtain.Close("Waking the mountain", () => showcase.Progress, true);
-            if (Campaign.Loading is { IsDone: true, Succeeded: false } failed) _ui.Say(SaveWords.Done(failed), ToastKind.Bad); // it failed when the old game was gone already
+            _failed = Campaign.Loading is { IsDone: true, Succeeded: false } failed ? failed : null; // when the old game was gone already
             Refresh();
             return true;
+        }
+
+        /// <summary>The mountain stands. Why a game could not be loaded is said now, when it can be read.</summary>
+        void Reveal()
+        {
+            _curtain.Open();
+            if (_failed != null) _ui.Say(SaveWords.Done(_failed), ToastKind.Bad);
+            _failed = null;
         }
 
         void TakeDown()
