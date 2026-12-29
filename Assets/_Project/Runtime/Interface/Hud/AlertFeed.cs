@@ -88,7 +88,7 @@ namespace ChairliftCo.Runtime.Interface
                 _plate = new Plate(PlateLook.Snow, 16f, false, 3).Class("alert__plate").Solid();
                 _plate.With(_badge, Kit.Column(_title, _detail).Class("alert__text"), away);
                 Add(_plate);
-                _plate.RegisterCallback<ClickEvent>(e =>
+                _plate.OnClick(e =>
                 {
                     if (_alert != null && !(e.target is VisualElement hit && (hit == away || away.Contains(hit)))) feed._show(_alert);
                 });

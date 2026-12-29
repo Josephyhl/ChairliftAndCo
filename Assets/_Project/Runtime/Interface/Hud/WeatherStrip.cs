@@ -23,14 +23,14 @@ namespace ChairliftCo.Runtime.Interface
             var ahead = ui.Tips.On(new PuffButton(Palette.Blue, () => ui.OpenAt(MainPanel.Season, SeasonWindow.Weather), 11f, 4f).Size(44f, 42f).Holding(new Icon("forecast", 25f)), "The next seven days", "The weather forecast, with what it may mean for guests and lifts.");
             ahead.name = "forecast";
             ui.Tips.On(row, () => (Words.Weather(Weather.Kind), Tip()));
-            row.RegisterCallback<ClickEvent>(e => Unfold(!Unfolded));
+            row.OnClick(e => Unfold(!Unfolded));
             _details = new Plate(PlateLook.Well, 14f).Class("weather__details").With(_title,
                 Kit.Row(Kit.Column(_low, _snow, _steady).Grow(), Kit.Gap(22f), Kit.Column(_high, _rain, _gust).Grow()).Margin(top: 5f),
                 Kit.Box("weather__divider"), _guests, _lifts);
             ui.Tips.On(_guests, () => ("What the weather does to the guests", WindWords.Parts(_ui.Business.ImpactOn(Shown), Weather)));
             ui.Tips.On(_lifts, () => ("The lifts in this wind", LiftsTip()));
-            _guests.RegisterCallback<ClickEvent>(e => ui.OpenAt(MainPanel.Season, SeasonWindow.Market));
-            _lifts.RegisterCallback<ClickEvent>(e => ui.OpenAt(MainPanel.Resort, ResortWindow.Lifts));
+            _guests.OnClick(e => ui.OpenAt(MainPanel.Season, SeasonWindow.Market));
+            _lifts.OnClick(e => ui.OpenAt(MainPanel.Resort, ResortWindow.Lifts));
             this.With(_details, Kit.Row(row.Grow(), ahead.Margin(left: 7f)));
             Unfold(false);
         }

@@ -26,7 +26,7 @@ namespace ChairliftCo.Runtime.Interface
             _title = Kit.Text("", "goal__title");
             _fold = new Icon("up", 24f);
             var head = Kit.Box("goal__head", new Icon("trophy", 34f), _title, Kit.Spring(), _fold).Solid();
-            head.RegisterCallback<ClickEvent>(e => Fold(!_folded));
+            head.OnClick(e => Fold(!_folded));
             _days = new Part("calendar");
             _profit = new Part("trend-up");
             _cash = new Part("money");

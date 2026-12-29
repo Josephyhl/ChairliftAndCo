@@ -7,13 +7,26 @@ using UnityEngine.InputSystem;
 
 namespace ChairliftCo.Runtime.Viewing
 {
+    /// <summary>One frame of the pointer as the camera needs it; apart from the mouse, so that tests can play it.</summary>
+    public struct CameraPointer
+    {
+        /// <summary>Pixels, origin bottom left.</summary>
+        public Vector2 Position;
+
+        /// <summary>A button went down in this frame: what follows is a new drag.</summary>
+        public bool Pressed;
+
+        /// <summary>The buttons held are those that drag the map, or those that turn the view.</summary>
+        public bool Drags, Turns;
+    }
+
     /// <summary>
     /// Mountain camera: reads mouse and keyboard, drives an <see cref="OrbitCameraRig"/> over the
     /// terrain shown by <see cref="terrain"/> and places this camera at the rig's pose.
     /// </summary>
     /// <remarks>
     /// Controls (all have a keyboard or trackpad alternative):
-    /// pan — WASD / arrow keys, left-drag or middle-drag (Shift = faster keys);
+    /// pan — WASD / arrow keys (Shift = faster), left-drag or middle-drag: the ground that is held stays under the pointer;
     /// rotate — right-drag, Option/Alt + left-drag, Q/E (turn) and R/F (tilt);
     /// zoom — scroll / two-finger swipe toward the pointer, or Z/X and +/− toward the screen center;
     /// reset — Home or H.
@@ -38,9 +51,11 @@ namespace ChairliftCo.Runtime.Viewing
         [SerializeField] float keyTiltDegreesPerSecond = 45f;
         [Tooltip("Keyboard zoom: distance changes by e^(rate·seconds).")]
         [SerializeField] float keyZoomRate = 1.2f;
-        [SerializeField] float dragTurnDegreesPerPixel = 0.25f;
-        [SerializeField] float dragTiltDegreesPerPixel = 0.2f;
-        [Tooltip("Scroll zoom: distance changes by e^(−sensitivity·scroll).")]
+        [Tooltip("Turn for a drag as long as the screen is high: across a wide screen, half round.")]
+        [SerializeField] float dragTurnDegreesPerScreen = 110f;
+        [Tooltip("Tilt for a drag as long as the screen is high: from the lowest to the steepest and a little more.")]
+        [SerializeField] float dragTiltDegreesPerScreen = 90f;
+        [Tooltip("Scroll zoom: distance changes by e^(−sensitivity·pixels swiped); a notch of the wheel on Windows counts for 120.")]
         [SerializeField] float scrollZoomSensitivity = 0.0015f;
 
         Camera _camera;
@@ -68,7 +83,16 @@ namespace ChairliftCo.Runtime.Viewing
         /// <summary>Whether the player moved the camera in the last frame; glides and following end then (D96).</summary>
         public bool Steered { get; private set; }
 
-        bool _dragOnUi;
+        /// <summary>The pointer is dragging the map along; not yet while a press may still be a click.</summary>
+        public bool Dragging { get; private set; }
+
+        /// <summary>The pointer is turning and tilting the view.</summary>
+        public bool Turning { get; private set; }
+
+        bool _held, _moved; // the buttons went down over the map; and the pointer has moved since
+        Vector2 _pointer, _pressedAt;
+        double _reach = double.NaN; // from the camera to the ground that is held; NaN: take hold anew
+        (double Yaw, double Pitch, double Distance) _view;
 
         void Awake() => _camera = GetComponent<Camera>();
 
@@ -158,42 +182,94 @@ namespace ChairliftCo.Runtime.Viewing
                 if (keyboard.homeKey.wasPressedThisFrame || keyboard.hKey.wasPressedThisFrame) input.Reset = true;
             }
 
-            if (mouse != null && Application.isFocused)
+            if (mouse == null || !Application.isFocused)
             {
-                Vector2 delta = mouse.delta.ReadValue(), at = mouse.position.ReadValue();
-                bool pressed = mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame;
-                if (pressed) _dragOnUi = ChairliftCo.Runtime.Inspection.UiFocus.IsOver(at); // a drag belongs to where it began
-                if (_dragOnUi) delta = Vector2.zero;
-                bool alt = keyboard != null && keyboard.altKey.isPressed;
-                bool rotating = mouse.rightButton.isPressed || (alt && mouse.leftButton.isPressed);
-                bool panning = !rotating && ((mouse.leftButton.isPressed && !PrimaryDragCaptured) || mouse.middleButton.isPressed);
-
-                if (rotating)
-                {
-                    input.YawDegrees += delta.x * dragTurnDegreesPerPixel;
-                    input.PitchDegrees += delta.y * dragTiltDegreesPerPixel;
-                }
-                else if (panning)
-                {
-                    // Grab the ground: one pixel moves about one pixel's worth of ground at the focus.
-                    double metersPerPixel = 2.0 * distance * System.Math.Tan(_camera.fieldOfView * 0.5 * Mathf.Deg2Rad) / Mathf.Max(1, Screen.height);
-                    input.PanRightMeters -= delta.x * metersPerPixel;
-                    input.PanForwardMeters -= delta.y * metersPerPixel;
-                }
-
-                float scroll = mouse.scroll.ReadValue().y;
-                if (scroll != 0f && !ChairliftCo.Runtime.Inspection.UiFocus.IsOver(at)) // over a list it scrolls the list
-                {
-                    double factor = System.Math.Exp(-scrollZoomSensitivity * scroll);
-                    input.ZoomFactor = input.ZoomFactor == 0.0 ? factor : input.ZoomFactor * factor;
-                    var ray = _camera.ScreenPointToRay(at);
-                    var picker = terrain.Picker;
-                    if (picker != null && picker.TryRaycast(ray.origin.ToVector3d(), ray.direction.ToVector3d(), _camera.farClipPlane, out var hit))
-                        input.ZoomTarget = hit;
-                }
+                LetGo();
+                return input;
             }
 
+            // Where the pointer is, and never mouse.delta: on a Mac that is a quarter of the pointer's way in points, which is an eighth of it
+            // in the pixels of a Retina screen (Unity's UUM-148888, "as designed"), and the map hardly moved (D110).
+            Vector2 at = mouse.position.ReadValue();
+            bool turns = mouse.rightButton.isPressed || (mouse.leftButton.isPressed && keyboard != null && keyboard.altKey.isPressed);
+            Steer(new CameraPointer
+            {
+                Position = at,
+                Pressed = mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame,
+                Turns = turns,
+                Drags = !turns && ((mouse.leftButton.isPressed && !PrimaryDragCaptured) || mouse.middleButton.isPressed),
+            }, ref input);
+
+            float scroll = Swipe(mouse.scroll.ReadValue().y, Application.platform);
+            if (scroll == 0f || ChairliftCo.Runtime.Inspection.UiFocus.IsOver(at)) return input; // over a list it scrolls the list
+            double factor = System.Math.Exp(-scrollZoomSensitivity * scroll);
+            input.ZoomFactor = input.ZoomFactor == 0.0 ? factor : input.ZoomFactor * factor;
+            if (terrain.Picker != null && terrain.Picker.TryRaycast(_rig.Position, Sight(at), _camera.farClipPlane, out var hit)) input.ZoomTarget = hit;
             return input;
         }
+
+        /// <summary>
+        /// The wheel's way in pixels of a swipe, as a trackpad tells it on a Mac. Windows tells notches of the wheel, and the input system turns
+        /// the system's 120 for each into a 1 (<see cref="InputSettings.ScrollDeltaBehavior"/>), with which a notch would zoom by a seven hundredth.
+        /// </summary>
+        public static float Swipe(float scroll, RuntimePlatform platform)
+        {
+            bool windows = platform == RuntimePlatform.WindowsPlayer || platform == RuntimePlatform.WindowsEditor;
+            return windows && InputSystem.settings.scrollDeltaBehavior == InputSettings.ScrollDeltaBehavior.UniformAcrossAllPlatforms ? scroll * 120f : scroll;
+        }
+
+        /// <summary>
+        /// Adds what the pointer does to a frame's commands. A drag takes hold of the ground under the pointer and moves the camera so
+        /// that it stays there; the turning buttons turn and tilt by the way across the screen.
+        /// </summary>
+        public void Steer(in CameraPointer pointer, ref CameraInput input)
+        {
+            if (!EnsureRig()) return;
+            if (pointer.Pressed)
+            {
+                _held = !ChairliftCo.Runtime.Inspection.UiFocus.IsOver(pointer.Position); // a drag belongs to where it began
+                _moved = false;
+                _pressedAt = _pointer = pointer.Position;
+                _reach = double.NaN;
+            }
+
+            var pose = _rig.Pose;
+            var view = (pose.YawDegrees, pose.PitchDegrees, pose.Distance);
+            if (!input.IsEmpty || view != _view) _reach = double.NaN; // something else moves the camera too
+            _view = view;
+
+            Vector2 before = _pointer, way = pointer.Position - before;
+            _pointer = pointer.Position;
+            bool drags = _held && pointer.Drags, turns = _held && pointer.Turns;
+            float screen = Mathf.Max(1, _camera.pixelHeight);
+            _moved = (drags || turns) && (_moved || Vector2.Distance(_pressedAt, pointer.Position) > ClickShare * screen);
+            Dragging = drags && _moved;
+            Turning = turns && _moved;
+            if (way == Vector2.zero) return;
+            if (turns)
+            {
+                input.YawDegrees += way.x / screen * dragTurnDegreesPerScreen;
+                input.PitchDegrees += way.y / screen * dragTiltDegreesPerScreen;
+            }
+            else if (drags)
+            {
+                if (double.IsNaN(_reach)) _reach = ReachAt(before);
+                var pan = _rig.PanToHold(Sight(before), Sight(pointer.Position), ref _reach);
+                input.PanRightMeters += pan.RightMeters;
+                input.PanForwardMeters += pan.ForwardMeters;
+            }
+        }
+
+        /// <summary>The pointer is lost to another window: nothing is held until a button goes down again.</summary>
+        public void LetGo() => _held = _moved = Dragging = Turning = false;
+
+        /// <summary>A press that has moved less than this share of the screen's height still looks like a click.</summary>
+        const float ClickShare = 0.003f;
+
+        Vector3d Sight(Vector2 pixel) => _camera.ScreenPointToRay(pixel).direction.ToVector3d().Normalized();
+
+        /// <summary>How far away the ground at a place on the screen is; beside the mountain, as far as what the camera looks at.</summary>
+        double ReachAt(Vector2 pixel) =>
+            terrain.Picker != null && terrain.Picker.TryRaycast(_rig.Position, Sight(pixel), _camera.farClipPlane, out var hit) ? (hit - _rig.Position).Length : _rig.Pose.Distance;
     }
 }

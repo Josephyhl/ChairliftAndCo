@@ -56,6 +56,9 @@ namespace ChairliftCo.Runtime.Interface
             Follow(this, _ui, screen);
         }
 
+        /// <summary>How far right of the place it points at a tag clears the pointer's hand and arrow (A14).</summary>
+        const float PastTheHand = 36f;
+
         /// <summary>Puts a tag beside the pointer (pixels, origin bottom left), on the side where there is room and no panel over it.</summary>
         public static void Follow(VisualElement tag, UiContext ui, Vector2 screen)
         {
@@ -65,9 +68,9 @@ namespace ChairliftCo.Runtime.Interface
             float w = tag.layout.width, h = tag.layout.height;
             bool Taken(float atX, float atY) => tag.panel != null && tag.panel.Pick(new Vector2(atX, atY)) != null;
             bool below = float.IsNaN(h) || y + 22f + h < all.height && !Taken(x, y + 22f + h);
-            float top = below ? y + 22f : y - 14f - h, middle = top + h * 0.5f, onRight = x + 26f + w, onLeft = x - 18f - w;
+            float top = below ? y + 22f : y - 14f - h, middle = top + h * 0.5f, onRight = x + PastTheHand + w, onLeft = x - 18f - w;
             bool right = float.IsNaN(w) || onRight < all.width && (!Taken(onRight, middle) || onLeft < 0f || Taken(onLeft, middle));
-            tag.style.left = right ? x + 26f : onLeft;
+            tag.style.left = right ? x + PastTheHand : onLeft;
             tag.style.top = top;
         }
 

@@ -109,6 +109,9 @@ namespace ChairliftCo.Runtime.Interface
 
         public bool IsOpen { get; private set; }
 
+        /// <summary>Whether the player holds a window by its header.</summary>
+        public static bool IsHeld(IPanel panel) => panel?.GetCapturingElement(PointerId.mousePointerId) is VisualElement held && held.ClassListContains("window__header");
+
         /// <summary>The page that shows, or −1 in a window without any.</summary>
         public int Current => Tabs?.Current ?? -1;
 

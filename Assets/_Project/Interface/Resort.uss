@@ -12,6 +12,7 @@
     bottom: 0;
     font-size: 18px;
     color: rgb(27, 46, 75);
+    --pointer-pictures: url("Pointer/pointers.png"); /* GamePointer cuts it up */
 }
 
 .layer {

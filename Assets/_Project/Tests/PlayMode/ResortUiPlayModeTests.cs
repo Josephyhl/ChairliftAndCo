@@ -593,6 +593,115 @@ namespace ChairliftCo.Tests.PlayMode
         }
 
         /// <summary>A release leaves the tools for development out of its scene (ReleaseScene, D108).</summary>
+        /// <summary>The pixel in the middle of a part of the interface.</summary>
+        Vector2 PixelOn(VisualElement e)
+        {
+            var pixels = _ui.Context.View.pixelRect;
+            var at = Root.WorldToLocal(e.worldBound.center);
+            return new Vector2(pixels.x + at.x / Root.layout.width * pixels.width, pixels.y + (1f - at.y / Root.layout.height) * pixels.height);
+        }
+
+        /// <summary>How the pointer looks at a place on the screen.</summary>
+        PointerLook LookAt(Vector2 pixel)
+        {
+            var frame = PointerFrame.At(pixel);
+            frame.OverUi = _ui.Covers(pixel);
+            _ui.Point(frame);
+            return _ui.Pointer.Look;
+        }
+
+        PointerLook LookOn(VisualElement e) => LookAt(PixelOn(e));
+
+        /// <summary>A place on the screen where the pointer is on nothing but snow.</summary>
+        Vector2 Snow()
+        {
+            var pixels = _ui.Context.View.pixelRect;
+            for (int i = 0; i < 400; i++)
+            {
+                var at = new Vector2(pixels.width * (0.3f + 0.4f * (i % 20) / 20f), pixels.height * (0.35f + 0.4f * (i / 20) / 20f));
+                if (!_ui.Covers(at) && new WorldPicker(_ui.Context).At(at) == null && _ui.Context.Terrain.Picker.TryRaycast(Exact(_ui.Context.View.ScreenPointToRay(at).origin), Exact(_ui.Context.View.ScreenPointToRay(at).direction), 9000, out _)) return at;
+            }
+
+            Assert.Fail("no bare snow in the middle of the screen");
+            return default;
+        }
+
+        static Vector3d Exact(Vector3 v) => new Vector3d(v.x, v.y, v.z);
+
+        [UnityTest]
+        public IEnumerator ThePointer_SaysWhatAClickWouldDo_AndClosesItsHandOnWhatItDrags()
+        {
+            yield return Load();
+            yield return Refreshed();
+            Assert.IsTrue(_ui.Pointer.HasPictures, "the style sheet names the pictures");
+            _ui.ShowWelcome(); // it lies over the middle of the screen
+            yield return Refreshed();
+            Assert.AreEqual(PointerLook.Hand, LookOn(ButtonSaying("Let's")));
+            Click(ButtonSaying("Let's"));
+            yield return null;
+            var snow = Snow();
+            Assert.AreEqual(PointerLook.Arrow, LookAt(snow), "nothing to click on bare snow");
+            Assert.AreEqual(PointerLook.Arrow, LookAt(new Vector2(-50f, -50f)));
+
+            // the interface: buttons, what opens something without being a button, and what is only there to be read
+            Assert.AreEqual(PointerLook.Hand, LookOn(ButtonSaying("Open the resort")));
+            Assert.AreEqual(PointerLook.Hand, LookOn(Find<VisualElement>("status__money")));
+            Assert.AreEqual(PointerLook.Hand, LookOn(Find<VisualElement>("status__datewell")));
+            Assert.AreEqual(PointerLook.Hand, LookOn(Find<VisualElement>("goal__head")));
+            Assert.AreEqual(PointerLook.Arrow, LookOn(Find<VisualElement>("goal__body")), "figures are only read");
+
+            // the world: a lift opens its card, its station can be found from the camera
+            var lift = _ui.Context.Lifts.Lifts.Lifts[0];
+            Vector2 station = _ui.Context.View.WorldToScreenPoint(_ui.Context.Places.StationOf(lift, false).center);
+            Assert.AreEqual(PointerLook.Hand, LookAt(station), "the lower station of " + lift.Name);
+
+            // dragging and turning the mountain, also when the pointer runs over a button
+            var camera = _ui.CameraController;
+            PointerLook Steered(Vector2 from, Vector2 to, bool turns)
+            {
+                var input = new Core.Viewing.CameraInput();
+                camera.Steer(new Runtime.Viewing.CameraPointer { Position = from, Pressed = true, Drags = !turns, Turns = turns }, ref input);
+                camera.Steer(new Runtime.Viewing.CameraPointer { Position = to, Drags = !turns, Turns = turns }, ref input);
+                return LookOn(ButtonSaying("Open the resort"));
+            }
+
+            Assert.AreEqual(PointerLook.Grab, Steered(snow, snow + new Vector2(60f, 10f), false));
+            Assert.AreEqual(PointerLook.Turn, Steered(snow, snow + new Vector2(60f, 10f), true));
+            camera.LetGo();
+            Assert.AreEqual(PointerLook.Hand, LookOn(ButtonSaying("Open the resort")));
+
+            // a window: its page is read, what it lists opens, and what cannot be used now promises nothing
+            _ui.OpenAt(MainPanel.Money, MoneyWindow.Bank);
+            yield return Refreshed();
+            var blocked = Root.Query<PuffButton>().Build().Where(b => Showing(b) && b.Blocked != null && b.worldBound.width > 1f).FirstOrDefault();
+            Assert.IsNotNull(blocked, "without a loan there is nothing to pay back");
+            Assert.AreEqual(PointerLook.Arrow, LookOn(blocked));
+            var header = Find<VisualElement>("window__header");
+            Assert.AreEqual(PointerLook.Arrow, LookOn(Find<Label>("window__title")));
+            header.CapturePointer(PointerId.mousePointerId);
+            Assert.AreEqual(PointerLook.Grab, LookAt(snow), "a window held by its header");
+            header.ReleasePointer(PointerId.mousePointerId);
+            _ui.Open(MainPanel.Money);
+
+            // building: what is drawn begins on the snow, so nothing is promised there
+            _ui.Open(MainPanel.Trails);
+            yield return Refreshed();
+            Assert.AreEqual(PointerLook.Arrow, LookAt(snow));
+            _ui.Open(MainPanel.Trails);
+
+            // a name to be typed
+            _ui.Context.Selection.Select(_ui.Context.Trails.Network.Trails[0]);
+            yield return Refreshed();
+            Click(Up<Button>(Find<VisualElement>("icon--pencil")));
+            yield return Refreshed();
+            Assert.AreEqual(PointerLook.Text, LookOn(Find<TextField>("field")), "the trail's name");
+
+            // switched off, the system has its own pointer back
+            _ui.enabled = false;
+            Assert.IsNull(_ui.Pointer);
+            yield return Leave();
+        }
+
         [UnityTest]
         public IEnumerator Menu_OffersNoReadouts_WhereThereAreNone_AndTheGameIsWhole()
         {

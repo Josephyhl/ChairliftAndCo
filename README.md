@@ -81,7 +81,7 @@ Click a guest, lift, trail or building for its card. Click an alert at the left 
 
 | Camera | Mouse / trackpad | Keyboard |
 |---|---|---|
-| Pan | Left-drag or middle-drag | WASD or arrow keys (Shift = faster) |
+| Pan | Left-drag or middle-drag: the snow you hold stays under the pointer | WASD or arrow keys (Shift = faster) |
 | Rotate | Right-drag, or Option/Alt + left-drag | Q / E turn, R / F tilt |
 | Zoom | Scroll or two-finger swipe (toward the pointer) | Z / X or + / − |
 | Reset view | House button | Home or H |
@@ -145,6 +145,7 @@ docs/              Architecture, roadmap, progress, asset license log; images/ h
                    release/ the player's readme and the itch.io text
 tools/verify.sh    Batch verification and builds
 tools/release.sh   Packages for players
+tools/pointer/     The drawings of the game's pointer, and draw.sh that makes its picture strip from them (macOS)
 ```
 
 Generated folders (`Library/`, `Temp/`, `Logs/`, `Builds/`, `UserSettings/`) are ignored by Git.

@@ -68,6 +68,7 @@ namespace ChairliftCo.Runtime.Interface
         QuestionBox _question;
         WorldMarks _marks;
         WorldPicker _picker;
+        GamePointer _pointer;
         AfterCamera _after;
         MainPanel _panel, _shown;
         Func<Vector2, bool> _covers;
@@ -82,6 +83,9 @@ namespace ChairliftCo.Runtime.Interface
 
         /// <summary>What the parts work with; null until the interface is up.</summary>
         public UiContext Context => _ui;
+
+        /// <summary>The game's own pointer; null until the interface is up.</summary>
+        public GamePointer Pointer => _pointer;
 
         /// <summary>The main button whose panel is open.</summary>
         public MainPanel Current => _panel;
@@ -103,15 +107,21 @@ namespace ChairliftCo.Runtime.Interface
             _ui.Moves.Step(Time.unscaledDeltaTime);
             _ui.Pictures.TakeNext();
             FollowTools();
-            var pointer = PointerInput.Read(_ui.View, null);
-            _picker.Step(pointer, ToolActive || _question.IsOpen);
-            _marks.Hovered = _picker.Hovered;
-            _hover.Show(_picker.Hovered, pointer.Position);
+            Point(PointerInput.Read(_ui.View, null));
             _cursor.Step();
             _sinceRefresh += Time.unscaledDeltaTime;
             if (_sinceRefresh < RefreshSeconds) return;
             _sinceRefresh = 0f;
             Refresh();
+        }
+
+        /// <summary>One frame of the pointer: what it is on in the world, and how it looks there.</summary>
+        public void Point(in PointerFrame frame)
+        {
+            _picker.Step(frame, ToolActive || _question.IsOpen);
+            _marks.Hovered = _picker.Hovered;
+            _hover.Show(_picker.Hovered, frame.Position);
+            _pointer.Step(frame);
         }
 
         bool Build()
@@ -154,6 +164,7 @@ namespace ChairliftCo.Runtime.Interface
             _marks = new WorldMarks(ui, ui.Views);
             _picker = new WorldPicker(ui);
             _picker.Clicked += ui.Selection.Select;
+            _pointer = new GamePointer(ui, _root, _picker);
             _bar = new MainBar(ui.Tips, Open);
             _status = new StatusPanel(ui, () => OpenAt(MainPanel.Money, MoneyWindow.Overview), () => Open(MainPanel.Guests), () => OpenAt(MainPanel.Money, MoneyWindow.Prices), () => OpenAt(MainPanel.Season, SeasonWindow.Calendar), ShowWinter);
             _status.RegisterCallback<GeometryChangedEvent>(e => KeepClear(e.newRect.height));
@@ -226,6 +237,8 @@ namespace ChairliftCo.Runtime.Interface
             ShowReadouts(true);
             TakeLetters(false);
             _ui.Pictures.Dispose();
+            _pointer.Dispose();
+            _pointer = null;
             _root?.Clear();
             if (_document != null) _document.panelSettings = _asset;
             if (_panelSettings != null) Destroy(_panelSettings);

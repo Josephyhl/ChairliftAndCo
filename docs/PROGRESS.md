@@ -2,9 +2,10 @@
 
 ## Current state
 
-- **Last verified step:** the M11 interface fixes (batch), after 9.9 and the M9 gate; 11.7 still lacks its snow view, which needs M10
+- **Last verified step:** the game's own pointer and the drag of the map (batch, A14, D110), after the M11 interface fixes, 9.9 and the M9 gate; 11.7 still lacks its snow view, which needs M10
 - **Milestone:** M9 · Calendar, regional market and weather — Verified 2026-12-28 (batch), scope revised by the owner on 2026-12-28 (D97), gate met (M11 In progress: open for the snow view and the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Now:** the first alpha, 0.1.0-alpha, is packed for macOS and Windows and not published (D108); the Windows package still has to be tried on a PC. M10 and M12 wait for the owner's word. Open for the owner: playing M9, and whether the daily overhead of D106 feels right
+- **Now:** the first alpha, 0.1.0-alpha, is packed for macOS and Windows and not published (D108); the Windows package still has to be tried on a PC. M10 and M12 wait for the owner's word. Open for the owner: playing M9, whether the daily overhead of D106 feels right, and how the new drag feels in the hand (it came after the alpha was packed)
+- **Owner request 2026-12-28 (A14, D110):** a pointer in the style of the interface, and a map that answers a drag more readily
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
 - **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
@@ -384,6 +385,28 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### M11 · The pointer and the drag of the map (A14, D110) — Verified (batch)
+
+Asked for by the owner on 2026-12-28: another pointer, in the style of the interface, and a map that is a little more sensitive to a drag.
+
+- **Drag**: the snow that is held stays under the pointer, at any distance, tilt and slope. On the owner's screen the map went about an eighth of the hand's way
+  sideways and a twelfth of it up and down: on a Mac the engine tells a quarter of the way in points, half of that in the pixels of a Retina screen, and the tilt was left
+  out besides. It is more than "a little", because the map now does what the hand does; there is no speed left to set.
+- **Turning** with the right button had the same fault: across the owner's screen 175° instead of 94°, and tilting twice as far. It is the same on every screen now.
+- **Panning after a zoom across a valley** no longer jerks: the view comes down along the way.
+- **Pointer**: arrow, pointing ski glove, fist, turning arrows and text mark, chosen by what a click or a drag would do. Pale buttons and lines with nothing to open keep the
+  arrow. Name tags and tips stand farther away, so that the glove does not cover them.
+- **The wheel on Windows**: by the input system's documentation a notch counts for 1 there and no longer for 120, so it would have zoomed by 0.15 %. It is
+  16 % now. Written from the documentation, never tried on a PC.
+- **Left as they are**: the keys, the zoom by wheel and trackpad on a Mac, and the packed alpha, which has the old pointer, drag and wheel.
+- **Tests**: new `PointerArtTests`, more in `OrbitCameraRigTests` and `OrbitCameraControllerTests` (random drags on slopes and on the generated mountain), one interface test that
+  goes over buttons, the mountain and a text field and drags. EditMode 930 of 930, PlayMode 29 of 29, scene setup without a change, macOS build and a 30 s start of the
+  built game without an exception.
+- **Measured**: 600 random drags on the generated mountain: half of them within 0.00003° of the pointer, nine of ten within 0.0002°, the worst 2.9° off, looking along a slope.
+- **Checked in the built game on this Mac's Retina screen**, in a window, with a script that moved the mouse: all five looks at the right places, photographed; sharp; the snow
+  held was 0.2 pixels from the pointer after a drag of 271.
+- **Not checked**: a drag by a real hand; Windows, where the engine's own cursor shows the pictures; a pointer enlarged in the system's settings; other Macs.
 
 ### Alpha 0.1.0 · First release package (D108) — macOS verified on one Mac; Windows built, needs verification on a PC
 

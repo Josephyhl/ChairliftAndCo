@@ -63,6 +63,132 @@ namespace ChairliftCo.Tests.EditMode
             AssertClose(new Vector3d(1000, 400, -1000), rig.Pose.Focus, Eps);
         }
 
+        [Test]
+        public void Pan_FromAFocusInTheAir_ComesDownAlongTheWay_WithoutAJerk()
+        {
+            // Zooming toward the far side of a valley leaves the focus above its floor.
+            Func<double, double, double> valley = (x, z) => 400 + Math.Abs(z) * 0.5;
+            var rig = new OrbitCameraRig(new OrbitCameraSettings(), valley, new CameraPose(new Vector3d(0, 500, -200), 0, 40, 1000));
+            rig.Zoom(0.5, new Vector3d(0, 500, 200));
+            double air = rig.Pose.Focus.Y - valley(0, rig.Pose.Focus.Z);
+            Assert.AreEqual(100, air, 1e-6, "the focus hangs over the floor of the valley");
+
+            double before = rig.Position.Y;
+            rig.Pan(1, 0);
+            Assert.AreEqual(before, rig.Position.Y, 1.0, "a first small step drops the camera by little");
+            for (int i = 0; i < 500; i++) rig.Pan(1, 0);
+            Assert.AreEqual(400, rig.Pose.Focus.Y, 2.0, "after a way as long as the view the focus lies on the ground");
+        }
+
+        // Drag (D110)
+
+        /// <summary>A line of sight right of and above the middle of the view, in shares of its depth.</summary>
+        static Vector3d Sight(OrbitCameraRig rig, double right, double up)
+        {
+            Vector3d forward = rig.Pose.Forward, side = rig.GroundRight, top = Vector3d.Cross(forward, side);
+            return (forward + side * right + top * up).Normalized();
+        }
+
+        static double DegreesBetween(Vector3d a, Vector3d b) => Math.Acos(Math.Max(-1.0, Math.Min(1.0, Vector3d.Dot(a, b)))) * (180.0 / Math.PI);
+
+        /// <summary>Drags from one place of the view to another in steps; how far off the pointer what was held then is, in degrees.</summary>
+        static double DragMiss(OrbitCameraRig rig, Func<double, double, double> ground, (double X, double Y) a, (double X, double Y) b, int steps)
+        {
+            Assert.IsTrue(TerrainRaycast.TryCast(rig.Position, Sight(rig, a.X, a.Y), ground, 9000, out var held));
+            double reach = (held - rig.Position).Length;
+            var from = Sight(rig, a.X, a.Y);
+            for (int i = 1; i <= steps; i++)
+            {
+                double t = i / (double)steps;
+                var to = Sight(rig, a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t);
+                var pan = rig.PanToHold(from, to, ref reach);
+                rig.Pan(pan.RightMeters, pan.ForwardMeters);
+                from = to;
+            }
+
+            return DegreesBetween(Direction(rig.Position, held), from);
+        }
+
+        [Test]
+        public void Drag_KeepsTheHeldGroundUnderThePointer_OnFlatGroundAndOnEverySlope()
+        {
+            foreach (var (east, north) in new[] { (0.0, 0.0), (0.4, 0.0), (-0.4, 0.0), (0.0, 0.5), (0.0, -0.3), (0.3, 0.3), (-0.25, 0.35) })
+            foreach (double yaw in new[] { 0.0, 65.0, 180.0, 290.0 })
+            foreach (double pitch in new[] { 35.0, 55.0, 80.0 })
+            foreach (double distance in new[] { 60.0, 500.0 })
+            {
+                Func<double, double, double> ground = (x, z) => 700 + east * x + north * z;
+                var rig = new OrbitCameraRig(new OrbitCameraSettings(), ground, new CameraPose(new Vector3d(0, 700, 0), yaw, pitch, distance));
+                if (Math.Abs(rig.Pose.PitchDegrees - pitch) > 1e-9) continue; // the slope behind lifts the camera
+                if (Vector3d.Dot(new Vector3d(-east, 1, -north).Normalized(), Sight(rig, 0, 0.1)) > -0.25) continue; // seen at too flat an angle
+                foreach (var (a, b) in new[] { ((0.0, 0.0), (0.3, 0.0)), ((0.1, -0.2), (-0.3, 0.1)), ((-0.2, 0.1), (0.2, -0.2)) })
+                {
+                    double miss = DragMiss(rig, ground, a, b, 1);
+                    Assert.Less(miss, 0.001, $"slope {east}/{north}, yaw {yaw}, pitch {pitch}, distance {distance}, {a} to {b}");
+                    rig.Reset();
+                }
+            }
+        }
+
+        [Test]
+        public void Drag_KeepsTheHeldGroundUnderThePointer_OnTheGeneratedMountain()
+        {
+            var query = new TerrainQuery(MountainGenerator.Generate(MapFrame.Default, new MountainSettings()).Field);
+            Func<double, double, double> ground = (x, z) =>
+                query.TryGetHeight(MapFrame.Default.WorldToMap(new WorldPosition(x, 0, z)), out double h) ? h : double.NaN;
+            var random = new DeterministicRandom(109);
+            var misses = new System.Collections.Generic.List<double>();
+            for (int i = 0; i < 600; i++)
+            {
+                double x = random.Range(-500.0, 500.0), z = random.Range(-500.0, 500.0), distance = 80 * Math.Pow(15, random.Range(0.0, 1.0));
+                var rig = new OrbitCameraRig(new OrbitCameraSettings(), ground,
+                    new CameraPose(new Vector3d(x, ground(x, z), z), random.Range(0.0, 360.0), random.Range(35.0, 80.0), distance));
+                double pitch = rig.Pose.PitchDegrees, far = rig.Pose.Distance;
+                (double, double) a = (random.Range(-0.35, 0.35), random.Range(-0.3, 0.1)), b = (random.Range(-0.35, 0.35), random.Range(-0.3, 0.1));
+                double miss = DragMiss(rig, ground, a, b, 20);
+                var f = rig.Pose.Focus;
+                if (Math.Abs(f.X) > 999 || Math.Abs(f.Z) > 999 || rig.Pose.PitchDegrees != pitch || rig.Pose.Distance != far) continue; // edge of the map, or lifted over a ridge
+                misses.Add(miss);
+            }
+
+            misses.Sort();
+            double Share(double share) => misses[(int)(share * (misses.Count - 1))];
+            TestContext.WriteLine($"{misses.Count} drags; degrees off: half within {Share(0.5):0.00000}, 90 of 100 within {Share(0.9):0.0000}, 95 within {Share(0.95):0.000}, worst {Share(1):0.00}");
+            Assert.Greater(misses.Count, 350);
+            Assert.Less(Share(0.5), 0.001);
+            Assert.Less(Share(0.9), 0.05, "nine of ten drags hold the snow to a pixel or two; the rest look along the slope");
+        }
+
+        [Test]
+        public void Drag_NearTheHorizon_GoesOnSmoothly_AndNeverForMiles()
+        {
+            var rig = FlatRig(new CameraPose(new Vector3d(0, 400, 0), 0, 12, 500));
+            double last = 0;
+            for (double up = -0.4; up < 0.5; up += 0.01) // from well below the horizon to the sky
+            {
+                double reach = 500 / Math.Max(0.1, Math.Sin(12 * Math.PI / 180) - up);
+                var pan = rig.PanToHold(Sight(rig, 0, up), Sight(rig, 0, up - 0.01), ref reach);
+                Assert.Greater(pan.ForwardMeters, 0, $"pulled down the screen, the ground comes nearer ({up:0.00})");
+                Assert.Less(pan.ForwardMeters, 500 * 15.0 * 0.01 * 1.2, $"and not for miles ({up:0.00})");
+                Assert.That(double.IsNaN(reach) || reach > 0);
+                last = pan.ForwardMeters;
+            }
+
+            Assert.Greater(last, 0);
+        }
+
+        [Test]
+        public void Drag_AtTheEdgeOfTheMap_LetsTheGroundSlip()
+        {
+            var rig = FlatRig(new CameraPose(new Vector3d(990, 400, 0), 0, 40, 500));
+            double reach = 500;
+            var pan = rig.PanToHold(Sight(rig, 0.2, 0), Sight(rig, 0, 0), ref reach);
+            Assert.Greater(pan.RightMeters, 10);
+            Assert.IsNaN(reach, "the map ends: the pointer takes hold anew");
+            rig.Pan(pan.RightMeters, pan.ForwardMeters);
+            Assert.AreEqual(1000, rig.Pose.Focus.X, Eps);
+        }
+
         // Rotate
 
         [Test]

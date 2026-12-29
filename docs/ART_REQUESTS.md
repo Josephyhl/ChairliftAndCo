@@ -26,6 +26,8 @@ commit).
 | A10 | The edges of the runs: not the outlined, ragged edge of art pass 2 | 2026-12-27 | Done | Soft blend without an outline, approved by the owner from pictures |
 | A11 | A gondola and a six-seat express, and a profile picture of every lift to choose from | 2026-12-27 | Done | Built (D73), approved by the owner from pictures |
 | A12 | Buildings for the five facilities, in the game's style but finer; a very large parking lot by the base lodge | 2026-12-27 | Built | Built (D75), committed on the owner's word after seeing the pictures |
+| A13 | One interface for every function, laid out like Two Point Hospital, in the game's own style | 2026-12-28 | Built | Built (D96), committed on the owner's word |
+| A14 | A pointer in the style of the interface | 2026-12-28 | Built | Built (D110), committed on the owner's word after seeing the pictures, not yet tried in the hand |
 
 ## A1 · Overall style
 
@@ -245,3 +247,21 @@ commit).
   license would look the same everywhere; none is added without the owner's word, since it is an outside file.
 - Still open: sounds for buttons and events (14.x); remappable keys and a reduced-motion option (design §5); the look of the
   boards at the lifts; whatever the owner finds once they have played with it.
+
+## A14 · The pointer — Built
+
+> 鼠标换成一个 和UI适配的样式， 然后现在这个 地图上拖动太不灵敏了 稍微调的灵敏一点点
+
+- What it means here: the system's pointer gives way to one drawn like the interface. The second half of the wish is about control
+  and not about looks: a drag on the mountain has to follow the hand (D110).
+- Delivered (D110), white with the navy outline and the orange of the interface:
+  - **Arrow** with an orange tail: nothing to click here.
+  - **Pointing ski glove** with an orange cuff: buttons, figures that open a panel, and every lift, trail, building and guest that can be picked.
+    A button that is pale keeps the arrow.
+  - **Fist**: the mountain, a window or something being built is dragged along.
+  - **Two turning arrows** around an orange dot: the view is being turned.
+  - **Text mark**: a name can be typed here.
+- It is the system's own pointer with these pictures, so it is as quick as before and sharp on Retina screens. Name tags and
+  explanations stand a little farther away, so that the glove does not cover them.
+- The sources are drawn for this game (`tools/pointer/*.svg`); nothing is taken from elsewhere.
+- Still open: how it looks on Windows and when it is enlarged in the system's settings, neither of which has been tried.

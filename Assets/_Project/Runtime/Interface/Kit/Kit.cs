@@ -140,6 +140,13 @@ namespace ChairliftCo.Runtime.Interface
 
         public static bool Shown(this VisualElement e) => e.style.display != DisplayStyle.None;
 
+        /// <summary>Does something when it is clicked, and shows that it does: the pointer is a hand there.</summary>
+        public static T OnClick<T>(this T e, EventCallback<ClickEvent> click) where T : VisualElement
+        {
+            e.RegisterCallback(click);
+            return e.Class(GamePointer.Clickable);
+        }
+
         /// <summary>Stops the pointer going through to the mountain.</summary>
         public static T Solid<T>(this T e) where T : VisualElement
         {
