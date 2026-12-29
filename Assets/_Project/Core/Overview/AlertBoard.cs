@@ -30,6 +30,9 @@ namespace ChairliftCo.Core.Overview
 
         /// <summary>The snow panel, at the page with the given number.</summary>
         Snow,
+
+        /// <summary>The winter so far, or what its opening needs.</summary>
+        Season,
     }
 
     /// <summary>One thing the player should know. Alerts with the same key are the same matter.</summary>

@@ -38,7 +38,7 @@ namespace ChairliftCo.Runtime.Interface
         DayWeather Weather => _ui.Business.WeatherOn(Shown);
 
         /// <summary>The day on the panel: the last one of a winter until the player goes on to the next.</summary>
-        int Shown => _ui.Business.SeasonEnded != null ? _ui.Business.Day - 1 : _ui.Business.Day;
+        int Shown => _ui.Business.Today;
 
         public bool Unfolded { get; private set; }
 
@@ -106,7 +106,7 @@ namespace ChairliftCo.Runtime.Interface
         string Tip()
         {
             var w = Weather;
-            string text = "Now " + Words.Degrees(_ui.Business.WeatherNow.TemperatureAt(_ui.Business.Hour)) + "C; " + Words.Degrees(w.MinC) + " to " + Words.Degrees(w.MaxC) + (_ui.Business.IsNight ? " on the day to come." : " today.");
+            string text = "Now " + Words.Degrees(_ui.Business.WeatherNow.TemperatureAt(_ui.Business.Hour)) + "C; " + Words.Degrees(w.MinC) + " to " + Words.Degrees(w.MaxC) + (_ui.Business.IsNight && !_ui.Business.Preparing ? " on the day to come." : " today.");
             if (w.SnowCm > 0) text += "\n" + Kit.Number(w.SnowCm) + " cm of snow.";
             if (w.RainMm > 0) text += "\n" + Kit.Number(w.RainMm) + " mm of rain.";
             return text + "\nWind " + Kit.Number(w.WindKmh) + " km/h on average, gusts up to " + Kit.Number(w.GustKmh) + " km/h.\n" + WindWords.Parts(_ui.Business.ImpactOn(Shown), w);

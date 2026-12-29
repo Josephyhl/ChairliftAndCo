@@ -11,7 +11,7 @@ namespace ChairliftCo.Tests.EditMode
     /// <summary>The seven-day forecast (Step 9.9): always the same, never certain, and the surer the nearer the day.</summary>
     public sealed class WeatherForecastTests
     {
-        static readonly SeasonCalendar Calendar = new SeasonCalendar();
+        static readonly SeasonCalendar Calendar = new SeasonCalendar(new SeasonSettings { Opens = DemoResortFixture.Thanksgiving });
         static readonly WeatherEffects Effects = new WeatherEffects();
 
         static WeatherForecast Of(int seed, Func<int, DayWeather> on, ForecastSettings settings = null) => new WeatherForecast(settings ?? new ForecastSettings(), new ClimateSettings(), Effects, Calendar, seed, on);

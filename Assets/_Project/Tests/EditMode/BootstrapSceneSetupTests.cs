@@ -97,6 +97,8 @@ namespace ChairliftCo.Tests.EditMode
             var plainTerrain = Managed(Active, BootstrapSceneSetup.TerrainId);
             Assert.AreEqual(TerrainPreset.Seeded, plainTerrain.GetComponent<TerrainView>().Preset);
             Assert.IsNull(plainTerrain.GetComponent<DemoResortBuilder>());
+            var plain = Managed(Active, BootstrapSceneSetup.SimulationRootId).GetComponent<ChairliftCo.Runtime.Simulation.ResortBusiness>();
+            Assert.AreEqual((true, false, false), (plain.OpenAtStart, plain.Preseason, plain.SimulateSnow), "a place to build and look around");
 
             // Step 8.2: the starting resort of a new game, with the design's cash.
             BootstrapSceneSetup.CreateOrUpdate(_scenePath.Replace("Bootstrap.unity", "Starter.unity"), ResortLayout.Starter);
@@ -108,7 +110,7 @@ namespace ChairliftCo.Tests.EditMode
 
             // Step 8.3: the business runs its days; a new game waits for the player, the demo opens by itself.
             var business = cash.GetComponent<ChairliftCo.Runtime.Simulation.ResortBusiness>();
-            Assert.IsFalse(business.OpenAtStart);
+            Assert.AreEqual((false, true, true), (business.OpenAtStart, business.Preseason, business.SimulateSnow));
             Assert.AreSame(cash.GetComponent<ChairliftCo.Runtime.Guests.GuestTraffic>(), business.Traffic);
             Assert.AreSame(cash.GetComponent<ChairliftCo.Runtime.Simulation.SimulationClockDriver>(), business.Clock);
             Assert.AreSame(business, starterTerrain.GetComponent<ChairliftCo.Runtime.Inspection.BusinessPanel>().Business);

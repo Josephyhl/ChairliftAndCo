@@ -21,7 +21,7 @@ namespace ChairliftCo.Core.Economy
         /// Charges each facility its day (Step 8.7): wages, energy and upkeep in one amount by its kind and size; a closed one its
         /// fixed part only (Step 8.8). At closing a building enlarged meanwhile owes the difference.
         /// </summary>
-        /// <param name="shut">The weather keeps the whole resort closed (Step 9.8): every building owes its fixed part only.</param>
+        /// <param name="shut">The whole resort stays closed (Step 9.8): every building owes its fixed part only.</param>
         public static void ChargeFacilities(FacilityPlan plan, Funds funds, FacilityOperationsSettings ops, RestaurantSettings food, double seconds, bool shut = false)
         {
             foreach (var site in plan.Sites)
@@ -33,12 +33,13 @@ namespace ChairliftCo.Core.Economy
                 for (int level = 1; level <= site.Level; level++) owed -= funds.Ledger.Find(funds.Ledger.Today(key + Id(level)))?.Cents ?? 0;
                 if (owed <= 0) continue;
                 funds.Charge(LedgerCategory.FacilityOperations, Money.Dollars(owed), LedgerSource.Of(site),
-                    site.Name + (open ? ": the day's wages, energy and upkeep" : shut ? ": closed by the weather, upkeep only" : ": closed, upkeep only"), funds.Ledger.Today(key + Id(site.Level)), seconds);
+                    site.Name + (open ? ": the day's wages, energy and upkeep" : ": closed, upkeep only"), funds.Ledger.Today(key + Id(site.Level)), seconds);
             }
         }
 
         /// <summary>The upkeep of every lift and trail, running or not, and the resort's own fixed costs (Step 8.8).</summary>
-        public static void ChargeUpkeep(IEnumerable<BuiltLift> lifts, IEnumerable<BuiltTrail> trails, Funds funds, double seconds)
+        /// <param name="preseason">Before the season's opening only <see cref="EconomySettings.PreseasonOverheadShare"/> of the latter is owed (Step 10.13).</param>
+        public static void ChargeUpkeep(IEnumerable<BuiltLift> lifts, IEnumerable<BuiltTrail> trails, Funds funds, double seconds, bool preseason = false)
         {
             var ledger = funds.Ledger;
             foreach (var lift in lifts)
@@ -48,7 +49,8 @@ namespace ChairliftCo.Core.Economy
                 if (ledger.Find(ledger.Today("trail upkeep:" + Id(trail.Id))) == null)
                     funds.Charge(LedgerCategory.TrailMaintenance, trail.Quote.DailyMaintenance, LedgerSource.Trail(trail.Id, trail.Name), trail.Name + ": fences, signs and patrol", ledger.Today("trail upkeep:" + Id(trail.Id)), seconds);
             if (ledger.Find(ledger.Today("overhead")) == null)
-                funds.Charge(LedgerCategory.Overhead, funds.Settings.OverheadDollars, LedgerSource.Resort, "Administration, insurance and access road", ledger.Today("overhead"), seconds);
+                funds.Charge(LedgerCategory.Overhead, preseason ? (long)Math.Round(funds.Settings.OverheadDollars * funds.Settings.PreseasonOverheadShare) : funds.Settings.OverheadDollars, LedgerSource.Resort,
+                    preseason ? "Administration, insurance and access road before the opening" : "Administration, insurance and access road", ledger.Today("overhead"), seconds);
         }
 
         /// <summary>

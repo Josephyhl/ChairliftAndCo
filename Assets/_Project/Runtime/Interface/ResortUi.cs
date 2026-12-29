@@ -149,7 +149,7 @@ namespace ChairliftCo.Runtime.Interface
             ui.Visit = Visit;
             ui.OpenSnow = trail =>
             {
-                if (ui.Operations?.Snow.Of(trail.Id) is TrailSnow snow) ((SnowWindow)_windows[MainPanel.Snow]).Work.On(snow);
+                if (trail != null && ui.Operations?.Snow.Of(trail.Id) is TrailSnow snow) ((SnowWindow)_windows[MainPanel.Snow]).Work.On(snow);
                 OpenAt(MainPanel.Snow, SnowWindow.Overview);
             };
             _toasts = new Toasts();
@@ -387,7 +387,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             if (!business.ContinueToNextSeason()) return;
             _winter.Close();
-            _ui.Say("Winter " + business.Calendar.NameOf(business.Season) + ": " + _ui.DateName(business.Day) + ". Plan it, then open the resort.", ToastKind.Good);
+            _ui.Say("Winter " + business.Calendar.NameOf(business.Season) + ": " + _ui.DateName(business.Day) + (business.Preparing ? ". Get ready, then open when you like." : ". Plan it, then open the resort."), ToastKind.Good);
             Refresh();
         }
 
@@ -452,6 +452,12 @@ namespace ChairliftCo.Runtime.Interface
             var day = b.LastDay;
             if (day == null) return;
             EndWelcome(); // a storm on the very first day leaves no morning to end it
+            if (day.Closure == Core.Economy.DayClosure.Preseason)
+            {
+                Refresh(); // nobody came: there is nothing to report
+                return;
+            }
+
             _ui.Selection.Clear();
             if (b.OpensByItself)
             {
@@ -561,6 +567,7 @@ namespace ChairliftCo.Runtime.Interface
                 case AlertTarget.Lifts: OpenAt(MainPanel.Resort, ResortWindow.Lifts); break;
                 case AlertTarget.BuildBuilding: if (_panel != MainPanel.Buildings) Open(MainPanel.Buildings); break;
                 case AlertTarget.Snow: OpenAt(MainPanel.Snow, alert.TargetId); break;
+                case AlertTarget.Season: OpenAt(MainPanel.Season, SeasonWindow.Winter); break;
                 case AlertTarget.Guest: OpenAt(MainPanel.Guests, 0); break;
                 case AlertTarget.Money: OpenAt(MainPanel.Money, MoneyWindow.Bank); break;
                 case AlertTarget.Prices: OpenAt(MainPanel.Money, MoneyWindow.Prices); break;

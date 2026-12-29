@@ -1673,25 +1673,45 @@ Nothing new was needed: each effect has one way into the economy, and the tests 
 - **Settings**: `SnowSettings`, `SnowmakingSettings`, `GroomingSettings` and `EconomySettings` hold every figure. The 250 guests of an ordinary day and the 3,000 of the
   region are those of M9.
 
+### Preseason and opening (Step 10.13, D111: `ResortBusiness.Preparing`, `OpeningChecks`, `OpeningPlan` in `Windows/SeasonWindow.cs`)
+
+Every winter runs from November 1 to March 31. It begins closed, and the player opens it on whatever morning they like; Thanksgiving is when guests of New England expect
+it, nothing more. One number tells where a winter stands: `OpenedOn`, the day the last opening took place. `Preparing` is true while that day belongs to an earlier winter.
+
+- **What opening needs** (`OpeningChecks`): a lift that runs, an open trail from its top back to the base, tickets and parking, and a day the weather lets the resort open.
+  *Open for Season* starts that day at once.
+- **A day before it** is settled like a day the resort stays shut (`DayClosure.Preseason`), at 9:00, and leaves 24 hours to watch or to skip (*Wait a day*). The guns run
+  by day and by night. Watching goes on from one day to the next until the resort can open; it never opens by itself.
+- **It costs** a quarter of the overhead (`EconomySettings.PreseasonOverheadShare`, provisional), the full daily costs of closed buildings, lifts and trails, wear,
+  interest, and the snow that is made. For the resort of a new game that is $2,418 a day before the snow.
+- **What stands still**: demand, reputation, how well the resort is known, and the seven days of the goal, which count from the opening. Averages of a winter are over the
+  days since the opening (`SeasonSummary.OpenDays`).
+- **Season passes** go on sale with the opening. Old holders renew on that day. Sales shrink with the days that are left, against a full season of 130 days (or a shorter
+  calendar): an opening by November 22 loses nothing. A pass earns its price over the days from its sale to March 31.
+- **Summer** clears the snow; the next November starts from its own weather. Everything else is kept, the trails' snow care included.
+- **Never opening** is possible: the winter then ends on March 31 with its costs, and the bank's rules (Step 8.10) apply all along.
+- **Scenes**: only a new game (`StarterResort`) has a preseason and real snow. The demo resort and the plain seeded map are for building and looking; they are always
+  snowed in and open by themselves (`BootstrapSceneSetup.EnsureDays`). With `Preseason` off a resort is open from its season's first day, as the tests of M8 and M9 have it.
+
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
 - **Season**: that of the calendar (Step 9.1). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.
-- **Sales**: 3 a day at the start of a season × price × reputation × share of the season left. The price is weighed against the day ticket: a pass is fair at six tickets ($450 at $75), elasticity 1.5. Cheap day tickets sell fewer passes, free entry none; tickets that keep visitors away cost pass sales too, so raising both prices without end does not pay.
+- **Sales**: 3 a day at the start of a season × price × reputation × share of the season left (of 130 days at most, Step 10.13). The price is weighed against the day ticket: a pass is fair at six tickets ($450 at $75), elasticity 1.5. Cheap day tickets sell fewer passes, free entry none; tickets that keep visitors away cost pass sales too, so raising both prices without end does not pay.
 - **Holders**: a new game starts with 40, whose passes were paid for before the player came (no cash, nothing to earn). 35 % come on a day. Their pass is scanned at the ticket window and never charged; they pay for food, rental gear and parking like anyone else.
 - The ticket price now stops at $220, where the design's price factor reaches its floor of 0.25: beyond it a dearer ticket would lose nobody.
 
 ### Calendar and winters (Step 9.1: `Core/Seasons`, `Core/Economy/SeasonSummary.cs`, `Interface/Windows/SeasonWindow.cs`)
 - **A day's date is worked out, never stored** (D97). `SeasonCalendar` turns the number of an operating day into a date and back.
   Operating days count on from 1 through every winter; the day after a season's last is the next one's first. A season's length is
-  whatever its dates give: 2026–27 has 126 days, 2027–28 has 128 (a leap year).
+  whatever its dates give: 2026–27 has 151 days, 2027–28 has 152 (a leap year).
 - **Dates are rules** (`DateRule`): a fixed date, the n-th weekday of a month, or so many days from one, asked for by year.
-  `SeasonSettings` has the first winter's year (2026), the opening (4th Thursday of November) and the closing (March 31, included).
+  `SeasonSettings` has the first winter's year (2026), its first day (November 1 since Step 10.13; before that Thanksgiving) and its last (March 31, included).
   They belong to the map: `EconomySettings.Region` (`ResortRegion`, "New Hampshire").
 - **The end of a winter**: closing its last day sets `ResortBusiness.SeasonEnded`. From then on no day opens, not even with days that
   follow by themselves, until the player goes on (`ContinueToNextSeason`). In between the player can build, borrow and set prices.
 - **Summer policy**: it takes no time and costs nothing: no daily cost, interest, wear or income. Everything stays as it is: what is built,
-  cash, loans, reputation, how well the resort is known. Only the passes run out; 60 % of the holders buy again on the opening
-  day (Step 8.4), at that day's price.
+  cash, loans, reputation, how well the resort is known. Only the passes run out, and the snow melts; 60 % of the holders buy again on the opening
+  day (Steps 8.4, 10.13), at that day's price.
 - **`SeasonSummary`** adds up a season's finished days and the ledger's entries, month by month, and keeps nothing of its own.
 - **On the screen**: a line with the date and the day of the season in the status panel, the *Winter* window (K) with the season so
   far, the look back when it is over with "On to winter 2027–28". Days have dates everywhere instead of numbers
@@ -2075,6 +2095,7 @@ Nothing new was needed: each effect has one way into the economy, and the tests 
 | D100 | 2026-12-28 | A holiday takes the place of the weekday instead of multiplying it, and both act on the whole crowd, passholders included | A Christmas Saturday at 1.8 × 2.0 would be a day no resort is built for. One factor a day can be read off the calendar |
 | D101 | 2026-12-28 | A resort's appeal is a sum of saturating measures of what guests can really use, compared with the inherited resort; the region learns of it a fifth of the way each day; closed lifts, prices, date and weather act at once | Points for each lift and run (D86) paid for stubs, runs on top of each other and lifts to nowhere. Ground counted once, a network counted by new ground and services counted against need leave nothing to gain from building the same thing again. Reputation stays outside, so that it counts once |
 | D109 | 2026-12-28 | M10 with the owner's revised scope is built in two branches at once: simulation and interface on `feature/m10-gameplay`, visuals on `feature/m10-art`. Between them stands `IMountainConditions`, committed first and shared by both, with a sample that stands in until the simulation is there | The two sides change different files and can be tested apart. The contract is an interface of plain values, so the art cannot reach into the simulation, and saved games (M12) can restore what is behind it without touching what is drawn |
+| D111 | 2026-12-28 | A winter begins on November 1 with a preseason, and the player chooses the day it opens. Days before it are operating days without guests, settled the way a day closed by the weather is; a quarter of the overhead is owed | The owner's brief. One kind of day keeps the calendar, the weather, loans, reports and the skipped night as they are, and the snow needs no second clock. No date is promised, so that the weather and the snow guns decide together when a winter starts |
 | D106 | 2026-12-28 | The resort's daily overhead is $6,000 instead of $2,500; nothing else of the economy changed for M9 | Measured at the gate: the region brings the inherited resort nearly twice the guests of M8 and the winter has 126 days instead of the 60 assumed, so it earned $1.1 million untouched. With $6,000 an ordinary day earns what it did in M8, and a day's costs are close to those of the design's example day (§4). One fixed amount leaves prices, demand and what buildings and lifts are worth to the player alone, makes quiet and stormy days cost something, and is one number to turn back (`EconomySettings.OverheadDollars`) |
 | D108 | 2026-12-28 | The first alpha, 0.1.0-alpha (asked for by the owner): releases have the starter resort as their only scene and lose the developer panels while the scene is built. Player settings: version `0.1.0-alpha`, company `Josephyhl`, bundle id `com.josephyhl.chairliftandco`. macOS universal, signed ad hoc; Windows x64 with Mono | A switch hidden in the menu would still ship the panels and their keys. Taking them out at build time leaves the scenes, the setup and the tests as they are. The template's `DefaultCompany` would have named the players' settings and log folders, and changing it later moves them. Notarizing needs a paid Apple developer account, and IL2CPP for Windows can only be built on Windows |
 | D107 | 2026-12-28 | M11 fixes, asked for by the owner. An alert put away comes back when its matter gets worse. A shortage of yesterday is told until enough was added for those who went without, not until anything was. A restaurant takes no order for meals the cash cannot pay for, and the day waits while the meals ordered cost more than there is; the usual number of meals stays a running cost, owed even without cash. The ends of a trail at a lift are in the open once the lift is taken down | "Out of cash" was hidden with "Cash is getting low" because both have one key, and any alert that gets worse had the same fault, so the rule belongs to the board and not to the cash. How much is enough can be counted for gear, spaces and meals; for lines it is known only that there are more counters, windows or seats than when guests gave up. The food was the only thing the owner could order beyond the cash without being told its price. Refusing the usual meals as well would have closed a resort that D93 lets go on for a day. Changing the trail itself puts right its card, the list, the map and the graph at once, instead of a check in each of them |

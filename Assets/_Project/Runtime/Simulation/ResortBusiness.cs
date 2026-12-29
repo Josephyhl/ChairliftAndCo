@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
@@ -24,6 +25,22 @@ namespace ChairliftCo.Runtime.Simulation
 
         /// <summary>The operating day runs.</summary>
         Open,
+    }
+
+    /// <summary>One of the things a season's opening needs (Step 10.13).</summary>
+    public readonly struct OpeningCheck
+    {
+        public OpeningCheck(string what, string missing)
+        {
+            What = what;
+            Missing = missing;
+        }
+
+        /// <summary>"A lift that runs".</summary>
+        public string What { get; }
+
+        /// <summary>What is still missing for it ("No lift runs"), or null when it is there.</summary>
+        public string Missing { get; }
     }
 
     /// <summary>A stretch of days to report on (Step 8.9); all but the first cover finished days.</summary>
@@ -66,6 +83,8 @@ namespace ChairliftCo.Runtime.Simulation
         [SerializeField] bool autoContinue;
         [Tooltip("Snow falls, melts and wears, and trails need enough of it (M10). Off: every trail is always well covered and groomed.")]
         [SerializeField] bool simulateSnow = true;
+        [Tooltip("Every winter begins closed: the player gets ready and opens for the season (M10). Off: guests come from its first day on.")]
+        [SerializeField] bool preseason = true;
 
         readonly List<BusinessDay> _days = new List<BusinessDay>();
         PriceList _prices;
@@ -77,6 +96,7 @@ namespace ChairliftCo.Runtime.Simulation
         long _surveyed;
         SeasonPasses _passes;
         bool _held, _watching;
+        int _openedOn;
         readonly AssetRegister _assets = new AssetRegister();
         readonly Solvency _solvency = new Solvency();
         Bank _bank;
@@ -96,7 +116,7 @@ namespace ChairliftCo.Runtime.Simulation
         public bool AutoContinue { get => autoContinue; set => autoContinue = value; }
 
         /// <summary>Whether the next day opens by itself once one has closed: not when the player has to decide something first.</summary>
-        public bool OpensByItself => autoContinue && SeasonEnded == null && (Funds.Unlimited || _solvency.State == SolvencyState.Sound) && traffic.FacilityTool.FoodBlocker == null;
+        public bool OpensByItself => autoContinue && SeasonEnded == null && !Preparing && (Funds.Unlimited || _solvency.State == SolvencyState.Sound) && traffic.FacilityTool.FoodBlocker == null;
 
         /// <summary>The resort's cash and ledger: those the building tools spend from.</summary>
         public Funds Funds => traffic != null && traffic.FacilityTool != null ? traffic.FacilityTool.Funds : null;
@@ -124,6 +144,15 @@ namespace ChairliftCo.Runtime.Simulation
 
         /// <summary>Whether there is real snow (M10); set before the first day. Without it every trail is always groomed and nothing melts.</summary>
         public bool SimulateSnow { get => simulateSnow; set => simulateSnow = value; }
+
+        /// <summary>Whether every winter begins with days of getting ready (Step 10.13); set before the first day.</summary>
+        public bool Preseason { get => preseason; set => preseason = value; }
+
+        /// <summary>Whether this winter has not been opened yet (Step 10.13): days go by without guests until the player opens (<see cref="OpenSeason"/>).</summary>
+        public bool Preparing => preseason && SeasonEnded == null && (_openedOn == 0 || Calendar.SeasonOf(_openedOn) < Season);
+
+        /// <summary>The day on which the player last opened a winter, or 0 (<see cref="Preseason"/>).</summary>
+        public int OpenedOn => _openedOn;
 
         /// <summary>
         /// The mountain by day and night: its snow and all that is done to it (M10). Null without <see cref="SimulateSnow"/> and until the map is up; the
@@ -208,7 +237,7 @@ namespace ChairliftCo.Runtime.Simulation
             string warning = _solvency.Describe(Funds.BalanceCents, WithinReach, Economy.Financing);
             if (warning != null || LastDay == null || Phase == DayPhase.Open) return warning;
             long bills = LastDay.Report.CashOutCents - LastDay.Report.CapitalCents - LastDay.Report.Of(LedgerCategory.LoanRepaid);
-            return Funds.BalanceCents < bills ? "Cash is less than the last day's bills (" + Money.Format(bills) + "): the next day has to earn them." : null;
+            return Funds.BalanceCents < bills ? "Cash is less than the last day's bills (" + Money.Format(bills) + "): " + (Preparing ? "another day like it, and there is nothing left." : "the next day has to earn them.") : null;
         }
 
         /// <summary>Where the resort stands against its first objective (Step 8.10), with the cash of this moment.</summary>
@@ -316,6 +345,9 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>The weather of the date it is now: in the evening still that of the day that has ended.</summary>
         public DayWeather WeatherNow => Phase == DayPhase.Planning && Operations != null ? Operations.Weather : WeatherOn(SeasonEnded != null ? Day - 1 : Day);
 
+        /// <summary>The day it is for the player: before the opening the one whose hours go by, after a winter its last, else the one planned or run.</summary>
+        public int Today => SeasonEnded != null ? Day - 1 : Preparing && IsNight ? Operations.Day : Day;
+
         /// <summary>The day the player plans: this one until it opens, then the next.</summary>
         public int PlannedDay => Phase == DayPhase.Open ? Day + 1 : Day;
 
@@ -377,15 +409,47 @@ namespace ChairliftCo.Runtime.Simulation
             return true;
         }
 
+        /// <summary>What the season's opening needs (Step 10.13), and what of it is missing this morning.</summary>
+        public List<OpeningCheck> OpeningChecks()
+        {
+            _ = Operations; // the snow decides what is open
+            var sites = traffic.FacilityTool.Plan.Sites;
+            bool lift = Lifts.Any(l => l.Operation.KeptOpen), way = traffic.Offer().Skiable;
+            bool tickets = sites.Any(s => s.OpensNext && TicketWindows.SellsTickets(s.Spec)), parking = sites.Any(s => s.OpensNext && s.Kind == FacilityKind.ParkingLot);
+            return new List<OpeningCheck>
+            {
+                new OpeningCheck("A lift that runs", lift ? null : "No lift runs"),
+                new OpeningCheck("A trail from it back to the base", way ? null : NoTrailOpen ? "No trail is open yet" : "No trail leads back to the base"),
+                new OpeningCheck("Tickets and parking", tickets && parking ? null : tickets ? "No parking lot is open" : "Nobody sells tickets"),
+                new OpeningCheck("Weather to open in", ImpactOn(Day).Closed ? "Too much snow or rain today" : null),
+            };
+        }
+
+        /// <summary>Whether the winter can be opened now: it is morning and nothing is missing.</summary>
+        public bool CanOpenSeason => Preparing && Phase == DayPhase.Planning && !IsNight && MayOpen && OpeningChecks().TrueForAll(c => c.Missing == null);
+
+        /// <summary>Opens for the season (Step 10.13), on whatever morning the player likes: from today on guests come and the resort costs what it costs.</summary>
+        public bool OpenSeason()
+        {
+            if (!CanOpenSeason) return false;
+            _openedOn = Day;
+            return OpenDay();
+        }
+
+        /// <summary>Lets a day before the opening go by, to the next morning: what was done is paid for, nobody comes.</summary>
+        public bool WaitADay() => Preparing && (IsNight || OpenDay()) && (SeasonEnded != null || SkipToMorning());
+
         /// <summary>The visitors to expect on the day being planned, at the planned prices with what is open now.</summary>
         public DemandForecast Forecast() => ForecastFor(PlannedDay);
 
         /// <summary>The same for any day from now on, as if nothing but the date changed until then (Step 9.5).</summary>
-        public DemandForecast ForecastFor(int day)
+        public DemandForecast ForecastFor(int day) => ForecastFor(day, ModifiersOn(day));
+
+        DemandForecast ForecastFor(int day, DemandModifiers modifiers)
         {
             _ = Operations; // the snow decides what is open
             var offer = traffic.Offer();
-            return DemandModel.Forecast(offer, Prices, Reputation.Score, Economy, ModifiersOn(day), PassForecastFor(day, offer), OrdinaryDemand);
+            return DemandModel.Forecast(offer, Prices, Reputation.Score, Economy, modifiers, PassForecastFor(day, offer, modifiers), OrdinaryDemand);
         }
 
         /// <summary>
@@ -453,9 +517,9 @@ namespace ChairliftCo.Runtime.Simulation
         public long SetParkingFee(long dollars) => Prices.ParkingDollars = Math.Clamp(dollars, 0, Economy.HighestPrices.ParkingDollars);
 
         /// <summary>The pass sales and passholder visits to expect at the planned prices.</summary>
-        public PassForecast PassForecast() => PassForecastFor(PlannedDay, traffic.Offer());
+        public PassForecast PassForecast() => PassForecastFor(PlannedDay, traffic.Offer(), ModifiersOn(PlannedDay));
 
-        PassForecast PassForecastFor(int day, ResortOffer offer) => Passes.Forecast(day, offer, Prices, Reputation.Score, Economy, ModifiersOn(day), Crowd);
+        PassForecast PassForecastFor(int day, ResortOffer offer, DemandModifiers modifiers) => Passes.Forecast(day, offer, Prices, Reputation.Score, Economy, modifiers, Crowd);
 
         /// <summary>The resort's ordinary demand against that of the one the player took over (Step 9.4).</summary>
         double Crowd => OrdinaryDemand / Economy.Region.Market.StartingDemand;
@@ -476,7 +540,8 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>
         /// Opens the day: locks the planned prices, draws the day's visitors from the demand they make and starts the clock at
         /// opening. False while a day is running, while bills are overdue, after a bankruptcy (Step 8.10), or between two winters
-        /// until the player goes on (Step 9.1). A day the weather keeps the resort closed (Step 9.8), or without a trail that may open (Step 10.9), is over at once, without guests.
+        /// until the player goes on (Step 9.1). A day the weather keeps the resort closed (Step 9.8), without a trail that may open (Step 10.9), or before the
+        /// season's opening (Step 10.13) is over at once, without guests.
         /// </summary>
         public bool OpenDay()
         {
@@ -492,19 +557,20 @@ namespace ChairliftCo.Runtime.Simulation
             guests.Settings.Needs.Prices = Posted;
             guests.Settings.Needs.ReferencePrices = economy.ReferencePrices;
             int day = Day;
-            TodaysForecast = Forecast();
-            int passholders = Passes.OpenDay(day, TodaysForecast.Offer, Posted, Reputation.Score, economy, Funds.Ledger, TodaysForecast.Modifiers, Crowd, DemandModel.Swing(guests.Seed, day, economy.Demand));
+            bool preparing = Preparing;
+            TodaysForecast = preparing ? ForecastFor(day, new DemandModifiers(0.0, 1.0)) : Forecast();
+            int passholders = preparing ? 0 : Passes.OpenDay(day, TodaysForecast.Offer, Posted, Reputation.Score, economy, Funds.Ledger, TodaysForecast.Modifiers, Crowd, DemandModel.Swing(guests.Seed, day, economy.Demand));
             int visitors = DemandModel.Visitors(TodaysForecast, guests.Seed, day, economy.Demand, passholders);
             guests.StartDay(day, new VisitorDay(visitors, passholders, Posted.TicketDollars, Posted.RentalDollars, economy.ReferencePrices.TicketDollars, economy.LunchMoneyDollars, TodaysForecast.RenterFactor));
             var weather = WeatherOn(day);
             traffic.SetWind(GustsOf(weather), economy.LiftWind);
             traffic.StartDay();
-            bool shut = ImpactOn(day).Closed || NoTrailOpen;
-            ChargeTheDay(0.0, shut);
-            if (shut)
+            var closure = preparing ? DayClosure.Preseason : ImpactOn(day).Closed ? DayClosure.Weather : NoTrailOpen ? DayClosure.NoTrail : DayClosure.None;
+            ChargeTheDay(0.0, closure);
+            if (closure != DayClosure.None)
             {
                 // Nobody drives up and no rope turns: the upkeep is owed, the passes earn their day, the interest runs.
-                Settle(traffic.Visitors(), 0.0, true);
+                Settle(traffic.Visitors(), 0.0, closure);
                 return true;
             }
 
@@ -528,14 +594,15 @@ namespace ChairliftCo.Runtime.Simulation
         public bool CloseDay()
         {
             if (Phase != DayPhase.Open || !traffic.DayOver) return false;
-            Settle(traffic.Visitors(), traffic.ServiceSeconds, false);
+            Settle(traffic.Visitors(), traffic.ServiceSeconds, DayClosure.None);
             return true;
         }
 
-        /// <summary>The evening's accounts of a day that ran, or of one the weather or the snow kept <paramref name="shut"/>.</summary>
-        void Settle(VisitorStats visitors, double seconds, bool shut)
+        /// <summary>The evening's accounts of a day that ran, or of one without guests.</summary>
+        void Settle(VisitorStats visitors, double seconds, DayClosure closure)
         {
-            ChargeTheDay(seconds, shut);
+            bool preparing = closure == DayClosure.Preseason;
+            ChargeTheDay(seconds, closure);
             OperatingExpenses.ChargeLiftRunning(Lifts, Funds, seconds);
             if (Operations != null)
             {
@@ -546,15 +613,20 @@ namespace ChairliftCo.Runtime.Simulation
             _assets.CloseDay(Funds.Ledger, Economy, Stands, seconds);
             Passes.CloseDay(Day, Funds.Ledger);
             Bank.CloseDay(seconds);
-            Reputation.EndDay(visitors.Opinions);
-            Awareness.EndDay(Appeal.Target);
+            if (!preparing)
+            {
+                // Before the opening nobody comes who could tell others.
+                Reputation.EndDay(visitors.Opinions);
+                Awareness.EndDay(Appeal.Target);
+            }
+
             Appeals.Add(Appeal);
-            _days.Add(new BusinessDay(Day, Posted, TodaysForecast, visitors, Reputation.Score, Passes.SoldToday, Passes.Holders,
+            _days.Add(new BusinessDay(Day, Posted, TodaysForecast, visitors, Reputation.Score, preparing ? 0 : Passes.SoldToday, preparing ? 0 : Passes.Holders,
                 FinancialReport.Of(Funds.Ledger, Day, Day))
             {
                 Weather = WeatherOn(Day),
                 Impact = ImpactOn(Day),
-                Closure = !shut ? DayClosure.None : ImpactOn(Day).Closed ? DayClosure.Weather : DayClosure.NoTrail,
+                Closure = closure,
                 HeldHours = Lifts.Sum(l => l.Operation.HeldSeconds) / 3600.0,
                 SlowHours = Lifts.Sum(l => l.Operation.SlowSeconds) / 3600.0,
             });
@@ -603,11 +675,21 @@ namespace ChairliftCo.Runtime.Simulation
         /// The day's fixed costs (Steps 8.7, 8.8): facilities, lift and trail upkeep and overhead. All of them at opening, and at
         /// closing those of what was built or enlarged meanwhile.
         /// </summary>
-        void ChargeTheDay(double seconds, bool shut)
+        void ChargeTheDay(double seconds, DayClosure closure)
         {
             var tool = traffic.FacilityTool;
-            OperatingExpenses.ChargeFacilities(tool.Plan, Funds, tool.TicketWindows.Operations, tool.Restaurants.Settings, seconds, shut);
-            OperatingExpenses.ChargeUpkeep(Lifts, Trails, Funds, seconds);
+            OperatingExpenses.ChargeFacilities(tool.Plan, Funds, tool.TicketWindows.Operations, tool.Restaurants.Settings, seconds, closure != DayClosure.None);
+            OperatingExpenses.ChargeUpkeep(Lifts, Trails, Funds, seconds, closure == DayClosure.Preseason);
+        }
+
+        /// <summary>What a day without guests costs, the snow aside: the resort's own costs and the upkeep of what stands (Step 10.13).</summary>
+        /// <param name="before">Before the season's opening, else after it.</param>
+        public long QuietDayDollars(bool before)
+        {
+            var tool = traffic.FacilityTool;
+            double overhead = Economy.OverheadDollars * (before ? Economy.PreseasonOverheadShare : 1.0);
+            return (long)Math.Round(overhead) + tool.Plan.Sites.Sum(s => FacilityUpgrades.DayCost(s, Economy, tool.TicketWindows.Operations, tool.Restaurants.Settings).Closed)
+                + Lifts.Sum(l => l.Quote.DailyUpkeep) + Trails.Sum(t => t.Quote.DailyMaintenance);
         }
 
         /// <summary>Runs one whole day at once without the clock (tests and simulations), going on to the next winter when one has ended; returns it.</summary>
@@ -642,7 +724,12 @@ namespace ChairliftCo.Runtime.Simulation
                 return;
             }
 
-            if (_watching && PassNight(_operations.Hours + Time.unscaledDeltaTime * (clock != null ? clock.Speed : 1.0) * NightPace / 3600.0)) MorningCame?.Invoke(this);
+            if (_watching && PassNight(_operations.Hours + Time.unscaledDeltaTime * (clock != null ? clock.Speed : 1.0) * NightPace / 3600.0))
+            {
+                MorningCame?.Invoke(this);
+                if (Preparing && !CanOpenSeason && OpenDay()) TimePasses = true; // getting ready goes on day by day until the resort can open
+            }
+
             if (openAtStart && _days.Count == 0 && ResortReady() && traffic.Offer().Skiable) OpenDay();
         }
 

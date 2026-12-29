@@ -110,6 +110,39 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(6.0, new SeasonPasses(economy.Passes, 1).Forecast(1, Starter, Prices(), 75, economy).DaysToPayBack);
         }
 
+        /// <summary>Step 10.13: the day a winter opens is the player's.</summary>
+        [Test]
+        public void WhoeverOpensLater_SellsFewerPasses_AndTheyEarnUntilTheEnd()
+        {
+            var economy = Economy();
+            var calendar = new SeasonCalendar();
+            PassForecast On(int month, int day) => new SeasonPasses(economy.Passes, 1, calendar).Forecast(calendar.DayOn(new DateTime(month > 6 ? 2026 : 2027, month, day)).Value, Starter, Prices(), 75, economy);
+            Assert.AreEqual(3.0, On(11, 5).Sales, 1e-9, "a longer winter than most is worth no more");
+            Assert.AreEqual(3.0 * 126 / 130, On(11, 26).Sales, 1e-9);
+            Assert.AreEqual(3.0 * 59 / 130, On(2, 1).Sales, 1e-9);
+
+            // The second winter opens on its 90th day: that is when the old passes make way for the renewed ones.
+            var passes = new SeasonPasses(economy.Passes, 1, calendar);
+            var ledger = new Ledger();
+            passes.OpenDay(1, Starter, Prices(), 75, economy, ledger);
+            int opening = calendar.FirstDayOf(2) + 89, left = calendar.DaysLeftAfter(opening) + 1;
+            Assert.AreEqual((3.0 + passes.Holders * 0.6) * left / 130, passes.Forecast(opening, Starter, Prices(), 75, economy).Sales, 1e-9);
+            ledger.StartDay(opening);
+            Close(1, opening - 1);
+            Assert.AreEqual(0, ledger.DeferredPassCents);
+            passes.OpenDay(opening, Starter, Prices(), 75, economy, ledger);
+            Assert.AreEqual(passes.SoldToday, passes.Holders);
+            Close(opening, opening + left / 2);
+            Assert.That(ledger.DeferredPassCents, Is.InRange(passes.SoldToday * 450_00L * 0.4, passes.SoldToday * 450_00L * 0.6));
+            Close(opening + left / 2 + 1, calendar.LastDayOf(2));
+            Assert.AreEqual(0, ledger.DeferredPassCents, "every cent of them");
+
+            void Close(int from, int to)
+            {
+                for (int day = from; day <= to; day++) passes.CloseDay(day, ledger);
+            }
+        }
+
         [Test]
         public void Holders_ComeOnTheirShareOfDays_TheSameEveryTime()
         {

@@ -318,7 +318,7 @@ namespace ChairliftCo.Tests.EditMode
         public void TheSeasonsEnd_StopsTheDays_AndTheNextOneGoesOn()
         {
             var business = Start();
-            business.Economy.Region.Season = new SeasonSettings { Closes = DateRule.Nth(4, System.DayOfWeek.Thursday, 11).Plus(1) };
+            business.Economy.Region.Season = new SeasonSettings { Opens = DemoResortFixture.Thanksgiving, Closes = DemoResortFixture.Thanksgiving.Plus(1) };
             business.AutoContinue = true;
             business.Bank.Borrow(10_000);
             Assert.IsFalse(business.ContinueToNextSeason(), "none has ended");

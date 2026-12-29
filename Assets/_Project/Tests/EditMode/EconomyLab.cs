@@ -28,12 +28,13 @@ namespace ChairliftCo.Tests.EditMode
         public Funds Funds => Resort.Funds;
 
         /// <param name="visitors">Demand against an ordinary day, the same every day whatever the date and the weather.</param>
-        public EconomyLab(int seed, double visitors = 1.0, long cash = Funds.DefaultStartingCash, EconomySettings economy = null)
+        /// <param name="winter">The game as it is played: real dates, weather and snow, from November 1 on (M10); then <paramref name="visitors"/> does not count.</param>
+        public EconomyLab(int seed, double visitors = 1.0, long cash = Funds.DefaultStartingCash, EconomySettings economy = null, bool winter = false)
         {
             Resort = new DemoResortFixture(guests: 0, timed: true, restaurants: true, layout: ResortLayout.Starter, funds: new Funds(cash, false, economy));
             Resort.Guests.GameSeed = seed;
-            Business = Resort.NewBusiness();
-            Business.FixedModifiers = new DemandModifiers(visitors, 1.0);
+            Business = Resort.NewBusiness(ordinary: !winter, snow: winter, preseason: winter);
+            if (!winter) Business.FixedModifiers = new DemandModifiers(visitors, 1.0);
         }
 
         /// <summary>A second area beside the lodge: a short double chair and a wide beginners' run.</summary>

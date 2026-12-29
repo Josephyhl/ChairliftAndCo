@@ -23,6 +23,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly Label _title, _dates, _left;
         readonly Meter _progress = new Meter(14f);
         readonly SeasonFigures _figures;
+        readonly OpeningPlan _opening;
         readonly EmptyNote _empty;
         int _shown = -1;
 
@@ -32,15 +33,29 @@ namespace ChairliftCo.Runtime.Interface
             _dates = Kit.Text("", "soft");
             _left = Kit.Text("", "bold");
             _figures = new SeasonFigures(ui).Grow();
+            _opening = new OpeningPlan(ui).Grow();
             _empty = new EmptyNote("calendar", Palette.Blue, "The winter has only just begun", "Every evening the day is added here.");
-            this.With(Kit.Row(Kit.Column(_title, _dates), Kit.Spring(), _left), _progress.Margin(top: 8f, bottom: 16f), _figures, _empty);
+            this.With(Kit.Row(Kit.Column(_title, _dates), Kit.Spring(), _left), _progress.Margin(top: 8f, bottom: 16f), _opening, _figures, _empty);
         }
 
         public override void Opened() => _shown = -1;
 
+        /// <summary>"Most resorts here open around Thanksgiving: Thu, Nov 26, in 25 days."</summary>
+        public static string Usual(Simulation.ResortBusiness b)
+        {
+            int day = b.Calendar.FirstDayOf(b.Season), last = b.Calendar.LastDayOf(b.Season);
+            while (day < last && b.BusyDay(day).Holiday == null) day++;
+            var feast = b.BusyDay(day).Holiday;
+            if (feast == null) return "";
+            int ahead = day - b.Today;
+            return "Most resorts here open around " + feast.Name + ": " + b.Calendar.Describe(day) + (ahead > 0 ? ", in " + Kit.Count(ahead, "day") : ahead == 0 ? ", today" : ", " + Kit.Count(-ahead, "day") + " ago") + ".";
+        }
+
         public override void Refresh()
         {
             var b = Ui.Business;
+            _opening.Show(b.Preparing);
+            if (b.Preparing) _opening.Refresh();
             var calendar = b.Calendar;
             // Between two winters the one that ended is still the one to look at.
             int season = b.SeasonEnded?.Season ?? b.Season, days = calendar.DaysIn(season);
@@ -49,12 +64,54 @@ namespace ChairliftCo.Runtime.Interface
             _dates.text = calendar.OpeningOf(season).ToString("MMMM d, yyyy", CultureInfo.InvariantCulture) + " to " + calendar.ClosingOf(season).ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
             _left.text = b.SeasonEnded != null ? "Over" : "Day " + calendar.DayOfSeason(b.Day) + " of " + days + (calendar.IsLastOfSeason(b.Day) ? ", the last one" : ", " + Kit.Count(calendar.DaysLeftAfter(b.Day), "day") + " after it");
             _progress.Set(done / (double)days, Palette.Blue.Main);
-            if (_shown == b.Days.Count) return;
-            _shown = b.Days.Count;
-            var summary = b.SummaryOf(season);
+            int stamp = b.Preparing ? -2 : b.Days.Count;
+            if (_shown == stamp) return;
+            _shown = stamp;
+            var summary = b.Preparing ? null : b.SummaryOf(season);
             _figures.Show(summary != null);
-            _empty.Show(summary == null);
+            _empty.Show(summary == null && !b.Preparing);
             if (summary != null) _figures.Set(summary);
+        }
+    }
+
+    /// <summary>What the opening of the winter still needs, and what waiting for it costs (Step 10.13).</summary>
+    public sealed class OpeningPlan : VisualElement
+    {
+        readonly UiContext _ui;
+        readonly Notes _checks = new Notes(), _hints = new Notes();
+        readonly Line _before = new Line("A day of getting ready"), _snow = new Line("Snow guns and snowcats, next 24 hours"), _after = new Line("Once open, a day with every trail closed"), _spent = new Line("Spent on it so far"), _cash = new Line("Cash"), _lasts = new Line("Lasts for");
+        readonly PuffButton _toSnow;
+
+        public OpeningPlan(UiContext ui)
+        {
+            _ui = ui;
+            pickingMode = PickingMode.Ignore;
+            _toSnow = Kit.Push(Palette.Ice, "snow", "Look after the snow", () => ui.OpenSnow(null), 50f);
+            var needs = new Plate(PlateLook.Card, 18f).Class("forecast").With(Kit.Text("TO OPEN FOR THE SEASON", "caps page__heading"), _checks.Margin(top: 6f), Kit.Box("table__divider").Margin(top: 12f, bottom: 10f), _hints, Kit.Row(_toSnow).Margin(top: 14f));
+            var costs = new Plate(PlateLook.Card, 18f).Class("forecast").With(Kit.Text("WHAT IT COSTS", "caps page__heading"), _before.Margin(top: 6f), _snow, _after, Kit.Box("table__divider").Margin(top: 10f, bottom: 10f), _spent, _cash, _lasts);
+            this.With(Kit.Row(needs.Grow(), Kit.Gap(16f), costs.Grow()));
+            this[0].style.alignItems = Align.FlexStart;
+        }
+
+        public void Refresh()
+        {
+            var b = _ui.Business;
+            _checks.Begin();
+            foreach (var check in b.OpeningChecks()) _checks.Say(check.Missing == null ? NoteKind.Good : NoteKind.Error, check.What + (check.Missing == null ? "" : ": " + char.ToLowerInvariant(check.Missing[0]) + check.Missing.Substring(1)));
+            _checks.End();
+            _hints.Begin();
+            _hints.Say(NoteKind.Info, WinterPage.Usual(b));
+            _hints.Say(NoteKind.Info, "You choose the day. Whoever opens on the first few centimeters may have to close again soon.");
+            _hints.End();
+            long before = b.QuietDayDollars(true), snow = b.Operations == null ? 0 : (long)Math.Round(SnowGunsPage.Ahead(_ui).Cents / 100.0) + b.Operations.GroomingAhead().Dollars;
+            _before.Set(Funds.Format(before));
+            _snow.Set("about " + Funds.Format(snow));
+            _after.Set(Funds.Format(b.QuietDayDollars(false)));
+            var summary = b.SummaryOf(b.Season);
+            _spent.Set(Kit.Dollars(summary?.Report.ExpenseCents ?? 0));
+            _cash.Set(Kit.Dollars(b.Funds.BalanceCents), b.Funds.BalanceCents < 0 ? Palette.Bad : (Color?)null);
+            long days = Math.Max(0, b.Funds.Balance) / Math.Max(1, before + snow);
+            _lasts.Set(b.Funds.Unlimited ? "ever" : Kit.Count(days, "more day") + " like this", days < 7 && !b.Funds.Unlimited ? Palette.Bad : (Color?)null);
         }
     }
 
@@ -100,14 +157,15 @@ namespace ChairliftCo.Runtime.Interface
             _passes.Set(Kit.Number(s.PassesSold), Kit.Count(s.Holders, "holder"));
             var said = new List<string> { Kit.Number(s.SnowCm) + " cm of snow and " + Kit.Number(s.RainMm) + " mm of rain" };
             if (s.PowderDays > 0) said.Add(Kit.Count(s.PowderDays, "powder day"));
+            if (s.PreseasonDays > 0 && (s.OpenedOn > 0 || _ui.Business.SeasonEnded != null)) said.Insert(0, s.OpenedOn > 0 ? "Open since " + _ui.DateName(s.OpenedOn) : "Never open");
             if (s.ClosedDays > 0) said.Add(Kit.Count(s.ClosedDays, "day") + " closed");
             if (s.HeldHours >= 0.5) said.Add(Kit.Count((long)Math.Round(s.HeldHours), "hour") + " of wind holds");
             _weather.text = string.Join(", ", said) + ". The weather " + (Math.Abs(s.ByWeather) < 0.5 ? "changed little." : s.ByWeather < 0.0 ? "kept about " + Kit.Number(-s.ByWeather) + " guests away." : "brought about " + Kit.Number(s.ByWeather) + " guests more.");
             _rows.Clear();
-            foreach (var m in s.Months) Row(m.Name, m.Days.Count, m.Guests, m.Report, false);
+            foreach (var m in s.Months) Row(m.Name, m.OpenDays, m.Guests, m.Report, false);
             if (s.Months.Count < 2) return;
             _rows.Add(Kit.Box("table__divider"));
-            Row("The winter", s.Days.Count, s.Guests, r, true);
+            Row("The winter", s.Days.Count - s.PreseasonDays, s.Guests, r, true);
         }
 
         void Row(string name, int days, int guests, FinancialReport r, bool total)
@@ -155,7 +213,7 @@ namespace ChairliftCo.Runtime.Interface
             _figures.Set(s);
             _next.Say("On to winter " + calendar.NameOf(s.Season + 1));
             _notes.Begin();
-            _notes.Say(NoteKind.Info, "The next winter opens on " + _ui.DateName(calendar.FirstDayOf(s.Season + 1)) + ". Nothing is charged over the summer, and loans cost no interest until then.");
+            _notes.Say(NoteKind.Info, (_ui.Business.Preseason ? "The next winter begins on " + _ui.DateName(calendar.FirstDayOf(s.Season + 1)) + ", and you open when you are ready." : "The next winter opens on " + _ui.DateName(calendar.FirstDayOf(s.Season + 1)) + ".") + " Nothing is charged over the summer, and loans cost no interest until then.");
             if (s.Holders > 0) _notes.Say(NoteKind.Info, "The passes of " + Kit.Count(s.Holders, "holder") + " have run out. About " + Kit.Number(_ui.Business.PassForecast().Sales) + " will be bought on the opening day.");
             _notes.End();
         }

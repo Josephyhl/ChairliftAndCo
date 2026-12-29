@@ -13,6 +13,9 @@ namespace ChairliftCo.Core.Economy
 
         /// <summary>No trail had enough snow, or the player kept them all closed (Step 10.9).</summary>
         NoTrail,
+
+        /// <summary>The player was still getting ready for the winter (Step 10.13).</summary>
+        Preseason,
     }
 
     /// <summary>One finished operating day (Step 8.3): the prices it was run at, who was expected and came, and what they thought.</summary>

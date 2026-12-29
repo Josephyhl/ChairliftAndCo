@@ -216,6 +216,9 @@ namespace ChairliftCo.Core.Economy
         /// </summary>
         public long OverheadDollars { get; set; } = 6_000;
 
+        /// <summary>The part of them that is owed on a day before the season's opening (Step 10.13): most of the staff has not come yet.</summary>
+        public double PreseasonOverheadShare { get; set; } = 0.25;
+
         /// <summary>Operating days over which a lift, a trail or a facility built by the player loses its price (Step 8.8); a winter has about 126.</summary>
         public int LiftLifeDays { get; set; } = 600;
 
@@ -292,6 +295,7 @@ namespace ChairliftCo.Core.Economy
             Trails.Validate();
             if (Facilities == null || Facilities.Length != FacilityCatalog.Count) throw new ArgumentException("A cost is needed for each of the " + FacilityCatalog.Count + " facility kinds.");
             if (OverheadDollars < 0) throw new ArgumentException("Overhead must not be negative.");
+            if (!(PreseasonOverheadShare >= 0.0 && PreseasonOverheadShare <= 1.0)) throw new ArgumentException("The overhead before the opening is a share between 0 and 1.");
             if (LiftLifeDays < 1 || TrailLifeDays < 1 || FacilityLifeDays < 1) throw new ArgumentException("A useful life is at least one day.");
             if (WageDollars < 0) throw new ArgumentException("Wages must not be negative.");
             for (int i = 0; i < Facilities.Length; i++)

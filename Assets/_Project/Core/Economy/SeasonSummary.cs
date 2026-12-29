@@ -13,7 +13,11 @@ namespace ChairliftCo.Core.Economy
             FirstDate = firstDate;
             Days = days;
             Report = report;
-            foreach (var day in days) Guests += day.Visitors.Admitted;
+            foreach (var day in days)
+            {
+                Guests += day.Visitors.Admitted;
+                if (day.Closure != DayClosure.Preseason) OpenDays++;
+            }
         }
 
         /// <summary>The first operating date in it.</summary>
@@ -27,6 +31,9 @@ namespace ChairliftCo.Core.Economy
 
         /// <summary>Guests admitted.</summary>
         public int Guests { get; }
+
+        /// <summary>Its days since the opening (Step 10.13).</summary>
+        public int OpenDays { get; }
     }
 
     /// <summary>
@@ -60,15 +67,21 @@ namespace ChairliftCo.Core.Economy
         /// <summary>Came and did not get in.</summary>
         public int Lost { get; private set; }
 
-        public double GuestsPerDay => Days.Count > 0 ? Guests / (double)Days.Count : 0.0;
+        public double GuestsPerDay => Days.Count > PreseasonDays ? Guests / (double)(Days.Count - PreseasonDays) : 0.0;
 
         /// <summary>Snow and rain of the season's days (Step 9.8), cm and mm.</summary>
         public int SnowCm { get; private set; }
 
         public int RainMm { get; private set; }
 
-        /// <summary>Days the weather kept the resort closed.</summary>
+        /// <summary>Days before the opening (Step 10.13); as many as <see cref="Days"/> when it never opened.</summary>
+        public int PreseasonDays { get; private set; }
+
+        /// <summary>Days after it on which the resort stayed closed.</summary>
         public int ClosedDays { get; private set; }
+
+        /// <summary>The day the season was opened, or 0.</summary>
+        public int OpenedOn => PreseasonDays < Days.Count ? Days[PreseasonDays].Day : 0;
 
         public int PowderDays { get; private set; }
 
@@ -114,8 +127,13 @@ namespace ChairliftCo.Core.Economy
                 s.PassesSold += day.PassesSold;
                 s.SnowCm += day.Weather?.SnowCm ?? 0;
                 s.RainMm += day.Weather?.RainMm ?? 0;
-                if (day.Closed) s.ClosedDays++;
-                if (day.Impact.PowderDay) s.PowderDays++;
+                if (day.Closure == DayClosure.Preseason) s.PreseasonDays++;
+                else
+                {
+                    if (day.Closed) s.ClosedDays++;
+                    if (day.Impact.PowderDay) s.PowderDays++;
+                }
+
                 s.HeldHours += day.HeldHours;
                 s.ByWeather += day.Forecast.ByWeather;
                 if (day.Visitors.Admitted > 0) happy += day.Visitors.AverageSatisfaction * day.Visitors.Admitted;

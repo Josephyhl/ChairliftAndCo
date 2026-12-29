@@ -27,6 +27,11 @@ namespace ChairliftCo.Runtime.Interface
                     Step(1, "lift", Palette.Amber, "Build a lift", "Click where guests get on, near the lodge, then where they get off, higher up."),
                     Step(2, "trail", Palette.Blue, "Draw a trail", "From the top of the lift back to its bottom, point by point. Gentle slopes for beginners, please."),
                     Step(3, "sun", Palette.Green, "Open the resort", "Guests come, ski, get hungry and tell their friends. In the evening you see what the day brought."));
+            else if (_ui.Business.Preparing)
+                Body.With(
+                    Step(1, "snowgun", Palette.Ice, "Get ready for the winter", "It is November and hardly any snow lies yet. The snow guns work when it freezes; the Snow panel shows what each trail still needs."),
+                    Step(2, "sun", Palette.Green, "Open for the season", "As soon as a trail has snow enough. You choose the day: until then nobody comes, and a day costs less."),
+                    Step(3, "wrench", Palette.Amber, "Build what is missing", "Click a guest, a lift, a trail or a building to see how it is doing. Lifts, trails and buildings are at the bottom left."));
             else
                 Body.With(
                     Step(1, "sun", Palette.Green, "Open the resort", "The large green button lets the guests in. In the evening you see what the day brought."),

@@ -12,7 +12,7 @@ namespace ChairliftCo.Tests.EditMode
     {
         const int Winters = 60;
 
-        static readonly SeasonCalendar Calendar = new SeasonCalendar();
+        static readonly SeasonCalendar Calendar = new SeasonCalendar(new SeasonSettings { Opens = DemoResortFixture.Thanksgiving });
 
         static WeatherSequence Of(int seed, ClimateSettings climate = null) => new WeatherSequence(climate ?? new ClimateSettings(), seed, Calendar);
 

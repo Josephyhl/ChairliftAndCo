@@ -37,7 +37,14 @@ namespace ChairliftCo.Tests.PlayMode
         /// <param name="covered">With good snow on every trail; else what the weather has left there.</param>
         IEnumerator Load(System.Action<ResortBusiness> before = null, bool covered = true)
         {
-            void Loaded(Scene scene, LoadSceneMode mode) => before?.Invoke(Object.FindAnyObjectByType<ResortBusiness>());
+            void Loaded(Scene scene, LoadSceneMode mode)
+            {
+                var business = Object.FindAnyObjectByType<ResortBusiness>();
+                business.Preseason = false; // open from Thanksgiving on, unless the test is about getting ready
+                business.Funds.Settings.Region.Season.Opens = DateRule.Nth(4, System.DayOfWeek.Thursday, 11);
+                before?.Invoke(business);
+            }
+
             SceneManager.sceneLoaded += Loaded;
             SceneManager.LoadScene(ScenePath); // in the build's scene list
             yield return null;
@@ -705,7 +712,7 @@ namespace ChairliftCo.Tests.PlayMode
         public IEnumerator TheWinterEnds_WithALookBack_AndGoesOnToTheNext()
         {
             // Thanksgiving weekend of 2026 is all of this short winter.
-            yield return Load(b => b.Funds.Settings.Region.Season = new SeasonSettings { Closes = DateRule.Nth(4, System.DayOfWeek.Thursday, 11).Plus(1) });
+            yield return Load(b => b.Funds.Settings.Region.Season = new SeasonSettings { Opens = DateRule.Nth(4, System.DayOfWeek.Thursday, 11), Closes = DateRule.Nth(4, System.DayOfWeek.Thursday, 11).Plus(1) });
             yield return Refreshed();
             Assert.AreEqual(("Thu, Nov 26", "Thanksgiving"), (Text("status__date"), Text("status__season")));
             Business.Bank.Borrow(5_000);

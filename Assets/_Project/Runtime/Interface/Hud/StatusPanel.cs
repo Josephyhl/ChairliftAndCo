@@ -94,7 +94,7 @@ namespace ChairliftCo.Runtime.Interface
             }, 18f, 6f).Tall(78f);
             _open.Holding(_openIcon, Kit.Column(_openTitle, _openText).Margin(left: 12f));
             ui.Tips.On(_open, () => _ui.Business.SeasonEnded != null ? ("The winter is over", "Look back on it, then go on to the next one.") : (OpenTitle(), OpenTip()), "N");
-            _skip = ui.Tips.On(new PuffButton(Palette.Night, SkipNight, 18f, 6f).Size(84f, 78f).Holding(new Icon("moon", 40f)), () => ("Skip to morning", "The night's work is done at once and paid for, just as if you had watched it. The resort stays closed until you open it."), "P");
+            _skip = ui.Tips.On(new PuffButton(Palette.Night, SkipNight, 18f, 6f).Size(84f, 78f).Holding(new Icon("moon", 40f)), () => _ui.Business.Preparing ? ("Wait a day", "Stay closed today and look again tomorrow. " + WaitCosts()) : ("Skip to morning", "The night's work is done at once and paid for, just as if you had watched it. The resort stays closed until you open it."), "P");
             _skip.name = "skip-night";
             _planning = Kit.Row(_open.Grow(), _skip.Margin(left: 10f)).Class("status__time");
 
@@ -108,7 +108,7 @@ namespace ChairliftCo.Runtime.Interface
 
         public void TogglePause()
         {
-            if (_ui.Planning && !_ui.Business.IsNight) return;
+            if (_ui.Planning && !_ui.Business.IsNight && !_ui.Business.Preparing) return;
             LetPass(!_ui.Business.TimePasses);
             TimeChosen?.Invoke();
             Refresh();
@@ -124,13 +124,15 @@ namespace ChairliftCo.Runtime.Interface
 
         void LetPass(bool on)
         {
+            if (on && _ui.Business.Preparing && !_ui.Business.IsNight) _ui.Business.OpenDay(); // this morning is used up
             _ui.Business.TimePasses = on;
             if (on && _ui.Business.IsNight && !_ui.Business.TimePasses) _ui.Say(_ui.Business.CashWarning(), ToastKind.Bad); // first the bills
         }
 
         public void SkipNight()
         {
-            if (_ui.Business.IsNight && !_ui.Business.SkipToMorning()) _ui.Say(_ui.Business.CashWarning(), ToastKind.Bad);
+            var business = _ui.Business;
+            if (business.Preparing ? !business.WaitADay() : business.IsNight && !business.SkipToMorning()) _ui.Say(business.CashWarning(), ToastKind.Bad);
             Refresh();
         }
 
@@ -143,6 +145,15 @@ namespace ChairliftCo.Runtime.Interface
             }
 
             string blocker = OpenBlocker(_ui), shut = WindWords.Shut(_ui), day = _ui.DateName(_ui.Business.Day);
+            if (_ui.Business.Preparing)
+            {
+                if (blocker != null) _ui.Say(blocker, ToastKind.Bad);
+                else if (!_ui.Business.CanOpenSeason) SkipNight();
+                else if (_ui.Business.OpenSeason()) _ui.Say("Open for the season: " + day + ". Good morning!", ToastKind.Good);
+                Refresh();
+                return;
+            }
+
             if (blocker == null && !_ui.Business.OpenDay()) blocker = OpenBlocker(_ui) ?? "The day cannot open now."; // the bills were looked at once more
             if (blocker != null) _ui.Say(blocker, ToastKind.Bad);
             else if (_ui.Planning) _ui.Say("Closed on " + day + ": " + (shut ?? "no trail was open in the morning") + ".", ToastKind.Info);
@@ -161,6 +172,7 @@ namespace ChairliftCo.Runtime.Interface
                 if (MustPay(ui) && ui.Funds.BalanceCents + Money.Cents(business.WithinReach) >= 0) return business.CashWarning();
             }
 
+            if (business.Preparing && !business.CanOpenSeason) return null;
             if (WindWords.Shut(ui) == null && ui.Buildings.FoodBlocker is string food) return Words.Sentence(food) + ".";
             if (business.NoTrailOpen) return null;
             var offer = ui.Traffic.Offer();
@@ -197,27 +209,29 @@ namespace ChairliftCo.Runtime.Interface
 
             var calendar = business.Calendar;
             bool over = business.SeasonEnded != null;
-            int shown = over ? business.Day - 1 : business.Day;
+            int shown = business.Today;
             _date.text = calendar.Describe(shown);
             var holiday = over ? null : business.BusyDay(shown).Holiday;
             _season.style.color = holiday != null ? Palette.Hex(0xFFCF5A) : new StyleColor(StyleKeyword.Null);
-            _season.text = over ? "Winter " + business.SeasonEnded.Name + " is over" : holiday != null ? holiday.Name : "Day " + calendar.DayOfSeason(shown) + " of " + calendar.DaysIn(calendar.SeasonOf(shown));
+            _season.text = over ? "Winter " + business.SeasonEnded.Name + " is over" : business.Preparing ? "Not open yet" : holiday != null ? holiday.Name : "Day " + calendar.DayOfSeason(shown) + " of " + calendar.DaysIn(calendar.SeasonOf(shown));
             _weather.Refresh();
             bool night = business.IsNight;
-            _running.Show(!planning || night);
+            bool preparing = business.Preparing, ready = preparing && business.CanOpenSeason;
+            _running.Show(!planning || night || preparing);
             _track.Show(!planning);
             _planning.Show(planning);
-            _skip.Show(night);
-            if (night) (_day.text, _clock.text) = (NightText(business), Kit.TimeOfDay(business.Hour));
+            _skip.Show(preparing ? ready : night);
+            if (night || preparing) (_day.text, _clock.text) = (NightText(business), Kit.TimeOfDay(business.Hour));
             if (planning)
             {
                 string blocker = over ? null : OpenBlocker(_ui), shut = WindWords.Shut(_ui);
                 _openTitle.text = over ? "The winter is over" : OpenTitle();
                 bool snow = business.NoTrailOpen, waits = WindWords.WaitsForMorning(_ui);
-                _open.Tone = waits ? Palette.Blue : shut != null ? Palette.Amber : Palette.Green;
+                if (preparing && !waits) snow = false;
+                _open.Tone = waits || preparing && !ready ? Palette.Blue : shut != null ? Palette.Amber : Palette.Green;
                 _openIcon.Show(waits ? "moon" : snow ? "snow" : shut != null ? Words.IconOf(business.WeatherOn(business.Day).Kind) : "sun");
                 _open.Blocked = blocker;
-                _openText.text = over ? "See how it went" : blocker != null ? MustPay(_ui) ? "Pay the bills first" : "Not ready yet" : snow && !business.ImpactOn(business.Day).Closed ? waits ? "No trail is open yet" : "No trail is open" : shut != null ? shut + ": too much to open" : "About " + Kit.Count((long)Math.Round(business.Forecast().Total), "guest") + " will come";
+                _openText.text = !over && preparing && blocker == null && !ready ? waits ? "Getting ready for the winter" : business.OpeningChecks().Find(c => c.Missing != null).Missing : over ? "See how it went" : blocker != null ? MustPay(_ui) ? "Pay the bills first" : "Not ready yet" : snow && !business.ImpactOn(business.Day).Closed ? waits ? "No trail is open yet" : "No trail is open" : shut != null ? shut + ": too much to open" : "About " + Kit.Count((long)Math.Round(business.Forecast().Total), "guest") + " will come";
             }
             else
             {
@@ -230,7 +244,7 @@ namespace ChairliftCo.Runtime.Interface
                 _track.Set(now / _ui.Traffic.Day.CloseSeconds, _ui.Traffic.Day.LastChairSeconds / _ui.Traffic.Day.CloseSeconds);
             }
 
-            if (night) _day.style.color = new StyleColor(StyleKeyword.Null);
+            if (night || preparing) _day.style.color = new StyleColor(StyleKeyword.Null);
             bool paused = !business.TimePasses;
             _pause.Selected = paused;
             int speed = GameSpeeds.IndexOf(_ui.Clock.Speed);
@@ -244,7 +258,7 @@ namespace ChairliftCo.Runtime.Interface
         }
 
         /// <summary>What part of the hours before the next opening it is.</summary>
-        static string NightText(Simulation.ResortBusiness business) => business.Hour >= business.Traffic.Day.OpensAtHour ? business.Hour < 16.0 ? "Closed today" : "The evening before" : business.Hour < 5.0 ? "The night before" : "Early morning";
+        static string NightText(Simulation.ResortBusiness business) => business.Preparing ? "Getting ready" : business.Hour >= business.Traffic.Day.OpensAtHour ? business.Hour < 16.0 ? "Closed today" : "The evening before" : business.Hour < 5.0 ? "The night before" : "Early morning";
 
         /// <summary>"Last chair at 16:00": what part of its day the resort is in.</summary>
         static string StageText(GuestTraffic traffic, OperatingStage stage)
@@ -336,15 +350,25 @@ namespace ChairliftCo.Runtime.Interface
             if (b.SeasonEnded != null) return "Over. The next one opens on " + _ui.DateName(b.Day) + ".";
             int left = calendar.DaysLeftAfter(b.Day);
             var kind = b.BusyDay(b.Day);
+            if (b.Preparing) return "Day " + calendar.DayOfSeason(b.Day) + " of " + calendar.DaysIn(b.Season) + ". The resort opens when you say so. " + WinterPage.Usual(b);
             return (kind.Holiday != null ? kind.Name + ": " : "") + Kit.Of("×{0:0.00} of an ordinary day's guests. ", kind.Factor) + "Day " + calendar.DayOfSeason(b.Day) + "; " + (left > 0 ? Kit.Count(left, "day") + " to go after it" : "the last one") + ". The lifts close for the summer on " + calendar.ClosingOf(b.Season).ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture) + ".";
         }
 
-        string OpenTitle() => WindWords.WaitsForMorning(_ui) ? "On to the morning" : WindWords.Shut(_ui) != null ? "Stay closed today" : "Open the resort";
+        string OpenTitle() => _ui.Business.Preparing && !WindWords.WaitsForMorning(_ui) ? _ui.Business.CanOpenSeason ? "Open for Season" : "Wait a day" : WindWords.WaitsForMorning(_ui) ? "On to the morning" : WindWords.Shut(_ui) != null ? "Stay closed today" : "Open the resort";
 
         string OpenTip()
         {
             if (OpenBlocker(_ui) != null) return "";
             string shut = WindWords.Shut(_ui);
+            var business = _ui.Business;
+            if (business.Preparing && !business.CanOpenSeason)
+            {
+                string missing = "";
+                if (!business.IsNight) foreach (var check in business.OpeningChecks()) if (check.Missing != null) missing += check.Missing + ".\n";
+                return missing + WaitCosts();
+            }
+
+            if (business.Preparing) return "From today on guests come, and every day costs what an open one does: " + Funds.Format(business.QuietDayDollars(false)) + " even with every trail closed. Trails that are only just covered may close again soon.";
             if (WindWords.WaitsForMorning(_ui)) return "No trail is open now. Let the snow guns work through the night, then see whether one can open.";
             if (shut != null) return Words.Sentence(shut) + ": no guests, no tickets and no lifts today. Buildings, lifts and trails still need their upkeep, and the bank its interest. Click to go on to the next day.";
             var f = _ui.Business.Forecast();
@@ -358,6 +382,9 @@ namespace ChairliftCo.Runtime.Interface
             if (f.ByWeather <= -1.0) text += "\n" + Kit.Count((long)Math.Round(-f.ByWeather), "guest stays", "guests stay") + " away because of the weather.";
             return text;
         }
+
+        /// <summary>"A day of getting ready costs about $2,418, and the snow comes on top."</summary>
+        string WaitCosts() => "A day of getting ready costs " + Funds.Format(_ui.Business.QuietDayDollars(true)) + "; making snow comes on top.";
 
         /// <summary>The sun on its way over the skiing day.</summary>
         sealed class DayTrack : VisualElement

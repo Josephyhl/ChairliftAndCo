@@ -4,14 +4,17 @@ using System.Globalization;
 
 namespace ChairliftCo.Core.Seasons
 {
-    /// <summary>When a map's ski season runs (Step 9.1, D97). Defaults: Thanksgiving to the end of March, as in New Hampshire.</summary>
+    /// <summary>
+    /// When a map's winters run (Step 9.1, D97), from the first day of preparing to the last of skiing. Defaults: November to the end of March, as in
+    /// New Hampshire; most resorts there open around Thanksgiving, this one when it is ready (Step 10.13, D111).
+    /// </summary>
     public sealed class SeasonSettings
     {
         /// <summary>The year in which the first winter of a new game opens.</summary>
         public int FirstYear { get; set; } = 2026;
 
         /// <summary>The first day of the season.</summary>
-        public DateRule Opens { get; set; } = DateRule.Nth(4, DayOfWeek.Thursday, 11);
+        public DateRule Opens { get; set; } = DateRule.On(11, 1);
 
         /// <summary>The last day of the season, included; before <see cref="Opens"/> in the year, it is in the year after.</summary>
         public DateRule Closes { get; set; } = DateRule.On(3, 31);
@@ -59,7 +62,7 @@ namespace ChairliftCo.Core.Seasons
             return Settings.FirstYear + season - 1;
         }
 
-        /// <summary>Operating days in the season: 126 or so, whatever that year's dates give.</summary>
+        /// <summary>Days in the season: 151 or so, whatever that year's dates give.</summary>
         public int DaysIn(int season) => (ClosingOf(season) - OpeningOf(season)).Days + 1;
 
         /// <summary>The number of the season's first operating day.</summary>

@@ -15,6 +15,12 @@ namespace ChairliftCo.Core.Economy
         /// <summary>Passes sold on a season's first day at the reference prices and a neutral reputation; fewer as the season runs out.</summary>
         public double SalesPerDay { get; set; } = 3.0;
 
+        /// <summary>
+        /// Days of skiing that make a pass worth its price, those of a winter that opens around Thanksgiving; in a shorter season all of its days. Whoever
+        /// opens later sells fewer (Step 10.13).
+        /// </summary>
+        public int FullSeasonDays { get; set; } = 130;
+
         /// <summary>How strongly sales fall as a pass gets dearer: sales × (price ÷ fair price)^−elasticity.</summary>
         public double PriceElasticity { get; set; } = 1.5;
 
@@ -27,6 +33,7 @@ namespace ChairliftCo.Core.Economy
         public void Validate()
         {
             if (InheritedHolders < 0) throw new ArgumentException("Passholders cannot be fewer than none.");
+            if (FullSeasonDays < 1) throw new ArgumentException("A full season has at least one day.");
             foreach (double v in new[] { SalesPerDay, PriceElasticity })
                 if (!(v >= 0.0) || double.IsInfinity(v)) throw new ArgumentException("Season pass settings must be finite and not negative.");
             foreach (double v in new[] { RenewalShare, VisitShare })
@@ -48,7 +55,7 @@ namespace ChairliftCo.Core.Economy
             DaysToPayBack = daysToPayBack;
         }
 
-        /// <summary>Passes expected to sell that morning (renewals included on a season's first day).</summary>
+        /// <summary>Passes expected to sell that morning (renewals included on the day a season opens).</summary>
         public double Sales { get; }
 
         /// <summary>Holders expected to come that day.</summary>
@@ -98,9 +105,9 @@ namespace ChairliftCo.Core.Economy
         readonly List<Batch> _batches = new List<Batch>();
         readonly int _seed;
         readonly SeasonCalendar _calendar;
-        int _soldNumber, _openedDay, _closedDay;
+        int _soldNumber, _openedDay, _closedDay, _season = 1;
 
-        /// <param name="calendar">When the seasons run; Thanksgiving to March 31 unless given.</param>
+        /// <param name="calendar">When the seasons run.</param>
         public SeasonPasses(SeasonPassSettings settings, int seed, SeasonCalendar calendar = null)
         {
             Settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -121,8 +128,8 @@ namespace ChairliftCo.Core.Economy
         /// <summary>Passes sold on the last day opened, renewals included.</summary>
         public int SoldToday { get; private set; }
 
-        /// <summary>Whether <paramref name="day"/> starts a season after the first: last season's passes have run out.</summary>
-        bool Renews(int day) => day > 1 && _calendar.DayOfSeason(day) == 1;
+        /// <summary>Whether <paramref name="day"/> would be the first open one of a season after the first: last season's passes have run out.</summary>
+        bool Renews(int day) => _calendar.SeasonOf(day) > _season;
 
         /// <summary>What to expect on <paramref name="day"/> at these prices and this reputation.</summary>
         /// <param name="crowd">The resort's ordinary demand against that of the resort the player took over (Step 9.4): the more people come, the more passes sell.</param>
@@ -130,9 +137,9 @@ namespace ChairliftCo.Core.Economy
         {
             double interest = Interest(offer, prices, reputation, economy);
             int length = _calendar.DaysIn(_calendar.SeasonOf(day));
-            double left = (_calendar.DaysLeftAfter(day) + 1) / (double)length;
-            bool renews = Renews(day) && _openedDay < day;
-            double sales = Settings.SalesPerDay * crowd * interest * left + (renews ? Math.Min(Holders, Holders * Settings.RenewalShare * interest) : 0.0);
+            double left = Math.Min(1.0, (_calendar.DaysLeftAfter(day) + 1) / (double)Math.Min(length, Settings.FullSeasonDays));
+            bool renews = Renews(day);
+            double sales = Settings.SalesPerDay * crowd * interest * left + (renews ? Math.Min(Holders, Holders * Settings.RenewalShare * interest * left) : 0.0);
             double holders = renews ? sales : Holders + (_openedDay < day ? sales : 0.0);
             double visits = offer.Skiable ? holders * Math.Min(1.0, VisitShare(prices, economy, modifiers)) : 0.0;
             return new PassForecast(sales, visits, offer.Skiable ? holders * Settings.VisitShare : 0.0, Holders, _calendar.DayOfSeason(day), length, prices.TicketDollars > 0 ? prices.PassDollars / (double)prices.TicketDollars : double.PositiveInfinity);
@@ -169,6 +176,7 @@ namespace ChairliftCo.Core.Economy
             double soldDraw = random.NextDouble(), visitDraw = random.NextDouble();
             var forecast = Forecast(day, offer, prices, reputation, economy, modifiers, crowd);
             if (Renews(day)) Holders = 0;
+            _season = _calendar.SeasonOf(day);
             _openedDay = day;
             SoldToday = Whole(forecast.Sales, soldDraw);
             if (SoldToday > 0)

@@ -107,6 +107,12 @@ namespace ChairliftCo.Runtime.Interface
             var weather = b.WeatherOn(b.Day);
             var impact = b.ImpactOn(b.Day);
             string gusts = "gusts of up to " + Kit.Number(weather.GustKmh) + " km/h";
+            if (b.Preparing)
+            {
+                if (b.CanOpenSeason) found.Add(new Alert("ready", AlertLevel.Good, "sun", "Ready to open", "Open for the season whenever you like. With more snow the trails stay open longer.", AlertTarget.Season));
+                return;
+            }
+
             if (ui.Planning)
             {
                 string shut = WindWords.Shut(ui);

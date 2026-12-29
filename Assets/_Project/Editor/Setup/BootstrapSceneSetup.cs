@@ -211,6 +211,7 @@ namespace ChairliftCo.Editor.Setup
             EnsureGuestLinks(scene, result);
             EnsureInterface(scene, result);
             if (layout.HasValue) EnsureDemoResort(scene, layout.Value, result);
+            EnsureDays(scene, layout == ResortLayout.Starter, result);
             CheckAudioListeners(scene, result);
 
             if (result.Changed)
@@ -767,16 +768,22 @@ namespace ChairliftCo.Editor.Setup
 
             if (linked) serialized.ApplyModifiedPropertiesWithoutUndo();
             if (linked && !added && !terrainIsNew) result.Repaired.Add($"{terrainObject.name}: linked demo resort builder");
+        }
 
-            // A new game waits for the player to open its first day (Step 8.3); the demo opens by itself.
-            var business = EnsureObject(scene, SimulationRootId, SimulationRootName, result, out _).GetComponent<ResortBusiness>();
-            if (business != null && business.OpenAtStart == (layout == ResortLayout.Starter))
-            {
-                var businessSerialized = new SerializedObject(business);
-                businessSerialized.FindProperty("openAtStart").boolValue = layout != ResortLayout.Starter;
-                businessSerialized.ApplyModifiedPropertiesWithoutUndo();
-                if (!terrainIsNew) result.Repaired.Add($"{business.name}: first day opens {(layout == ResortLayout.Starter ? "when the player says so" : "by itself")}");
-            }
+        /// <summary>
+        /// A new game begins with getting ready for the winter and waits for the player (Steps 8.3, 10.13). The other scenes are for building and looking:
+        /// they always have snow, and open as soon as there is something to ski.
+        /// </summary>
+        static void EnsureDays(Scene scene, bool game, BootstrapSetupResult result)
+        {
+            var business = EnsureObject(scene, SimulationRootId, SimulationRootName, result, out bool isNew).GetComponent<ResortBusiness>();
+            if (business.OpenAtStart != game && business.Preseason == game && business.SimulateSnow == game) return;
+            var serialized = new SerializedObject(business);
+            serialized.FindProperty("openAtStart").boolValue = !game;
+            serialized.FindProperty("preseason").boolValue = game;
+            serialized.FindProperty("simulateSnow").boolValue = game;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            if (!isNew) result.Repaired.Add($"{business.name}: {(game ? "waits for the player to open the winter" : "opens by itself, always with snow")}");
         }
 
         static bool LinkIfEmpty(SerializedObject serialized, string property, UnityEngine.Object value)

@@ -6,7 +6,7 @@ namespace ChairliftCo.Core.Economy
 {
     /// <summary>
     /// How the resort stands against its first objective (Step 8.10; design §2): the last seven operating days together with a profit,
-    /// cash of its own and content guests. Judged from the finished days, so nothing extra is recorded.
+    /// cash of its own and content guests. Judged from the finished days, so nothing extra is recorded; days before a season's opening do not count (Step 10.13).
     /// </summary>
     public sealed class GoalStatus
     {
@@ -41,10 +41,12 @@ namespace ChairliftCo.Core.Economy
             var s = new GoalStatus { Settings = settings ?? throw new ArgumentNullException(nameof(settings)), OwnCashCents = cashCents - debtCents };
             double sum = 0.0;
             int guests = 0;
-            for (int i = Math.Max(0, days.Count - settings.Days); i < days.Count; i++)
+            for (int i = days.Count - 1; i >= 0 && s.Days < settings.Days; i--)
             {
                 var day = days[i];
-                if (s.Days++ == 0) s.FromDay = day.Day;
+                if (day.Closure == DayClosure.Preseason) continue;
+                s.Days++;
+                s.FromDay = day.Day;
                 s.ProfitCents += day.Report.OperatingProfitCents;
                 if (day.Visitors.Admitted == 0) continue;
                 sum += day.Visitors.AverageSatisfaction * day.Visitors.Admitted;

@@ -216,5 +216,71 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.IsTrue(mountain.IsOpen(birch.Id));
             yield return Leave();
         }
+
+        static void November(ResortBusiness b)
+        {
+            b.Preseason = true;
+            b.Funds.Settings.Region.Season = new Core.Seasons.SeasonSettings();
+            b.FixedWeather = _ => new DayWeather(-9, -4);
+        }
+
+        /// <summary>Step 10.13: days of getting ready go by one at a time, and the resort opens for the season when the player says so.</summary>
+        [UnityTest, Timeout(300_000)]
+        public IEnumerator TheWinter_IsOpenedByThePlayer_OnceTheResortIsReady()
+        {
+            yield return Load(November, covered: false);
+            yield return Refreshed();
+            string Alerts() => string.Join(" | ", Texts("alert__title"));
+            Assert.AreEqual(("Sun, Nov 1", "Not open yet"), (Text("status__date"), Text("status__season")));
+            Assert.AreEqual(("Wait a day", "No trail is open yet"), (Text("status__open"), Text("status__opentext")));
+            Assert.IsFalse(Showing(Root.Q("skip-night")), "one button is enough while there is one thing to do");
+            StringAssert.DoesNotContain("No trail is open", Alerts());
+
+            // The winter's page tells what is missing and what waiting costs.
+            _ui.OpenAt(MainPanel.Season, SeasonWindow.Winter);
+            yield return Refreshed();
+            var plan = Root.Q<OpeningPlan>();
+            Assert.IsTrue(Showing(plan));
+            string[] Says() => plan.Query<Label>().Build().Where(Showing).Select(l => l.text).ToArray();
+            CollectionAssert.IsSupersetOf(Says(), new[] { "A lift that runs", "A trail from it back to the base: no trail is open yet", "Tickets and parking", "Weather to open in", Funds.Format(Business.QuietDayDollars(true)), Funds.Format(Business.QuietDayDollars(false)) });
+            Assert.IsTrue(Says().Any(t => t.Contains("Thanksgiving: Thu, Nov 26, in 25 days")), string.Join(" | ", Says()));
+            _ui.Open(MainPanel.Season);
+
+            Click(ButtonSaying("Wait a day"));
+            yield return Refreshed();
+            Assert.AreEqual((2, DayPhase.Planning, DayClosure.Preseason, 9.0), (Business.Day, Business.Phase, Business.LastDay.Closure, Business.Hour));
+            Assert.IsEmpty(Texts("window__title"), "a day without guests needs no report");
+            Assert.Less(Business.Funds.BalanceCents, 50_000_00);
+            Assert.AreEqual(Business.QuietDayDollars(true) * 100, Business.LastDay.Report.ExpenseCents - Business.LastDay.Report.Of(LedgerCategory.Snowmaking) - Business.LastDay.Report.Of(LedgerCategory.Depreciation), "what the plan said");
+
+            // Time can also be let run: the day of the morning is used up, and nobody comes.
+            Root.Q<StatusPanel>().SetSpeed(3);
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.AreEqual((3, true, true), (Business.Day, Business.TimePasses, Business.IsNight));
+            Assert.AreEqual(("On to the morning", "Mon, Nov 2"), (Text("status__open"), Text("status__date")), "it is still that day");
+            Root.Q<StatusPanel>().TogglePause();
+            Click(ButtonSaying("On to the morning"));
+
+            Cover(60.0);
+            yield return Refreshed();
+            Assert.AreEqual((3, "Open for Season"), (Business.Day, Text("status__open")));
+            StringAssert.Contains("Ready to open", Alerts());
+            StringAssert.StartsWith("About ", Text("status__opentext"));
+            Click(Root.Q("skip-night"));
+            yield return Refreshed();
+            Assert.AreEqual((4, DayPhase.Planning, "Open for Season"), (Business.Day, Business.Phase, Text("status__open")), "ready does not mean open");
+            Click(ButtonSaying("Open for Season"));
+            yield return Refreshed();
+            Assert.AreEqual((DayPhase.Open, 4, false), (Business.Phase, Business.OpenedOn, Business.Preparing));
+            Assert.AreEqual("Day 4 of 151", Text("status__season"));
+
+            // The calendar remembers the days before.
+            _ui.OpenAt(MainPanel.Season, SeasonWindow.Calendar);
+            yield return Refreshed();
+            Click(Root.Query<Button>(className: "calendar__cell").Build().Single(c => c.visible && c.Q<Label>(className: "calendar__number").text == "2" && c.ClassListContains("calendar__cell--past")));
+            yield return Refreshed();
+            Assert.AreEqual("Getting ready", Text("forecast__guests"));
+            yield return Leave();
+        }
     }
 }

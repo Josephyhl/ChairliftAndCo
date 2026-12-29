@@ -948,6 +948,8 @@ MonoBehaviour:
   traffic: {fileID: 1808365588}
   openAtStart: 1
   autoContinue: 0
+  simulateSnow: 0
+  preseason: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

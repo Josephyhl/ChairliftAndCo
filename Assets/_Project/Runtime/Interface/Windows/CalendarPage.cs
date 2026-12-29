@@ -121,12 +121,15 @@ namespace ChairliftCo.Runtime.Interface
                 if (date.Month != _shown.Month) { _cells[i].Blank(); continue; }
                 int? day = date >= opens && date <= closes ? calendar.DayOn(date) : null;
                 if (day == null) _cells[i].Closed(date);
-                else _cells[i].Set(day.Value, b.BusyDay(day.Value), GuestsOn(day.Value), day.Value < b.Day, day.Value == b.Day, day.Value == _chosen);
+                else _cells[i].Set(day.Value, b.BusyDay(day.Value), BeforeOpening(b, day.Value) ? "" : Kit.Number(GuestsOn(day.Value)), day.Value < b.Day, day.Value == b.Day, day.Value == _chosen);
             }
 
             Describe(b, _chosen);
             ShowHolidays(b, season);
         }
+
+        /// <summary>Whether it is a finished day of getting ready for the winter.</summary>
+        static bool BeforeOpening(ResortBusiness b, int day) => day < b.Day && b.Days[day - 1].Closure == Core.Economy.DayClosure.Preseason;
 
         /// <summary>Guests let in on a finished day; else who is expected.</summary>
         double GuestsOn(int day)
@@ -144,7 +147,14 @@ namespace ChairliftCo.Runtime.Interface
             _badge.Show(kind.Holiday != null ? "star" : "calendar", kind.Holiday != null ? Palette.Gold : kind.IsWeekend ? Palette.Teal : Palette.Blue);
             _factor.text = Kit.Of("×{0:0.00} of an ordinary day", kind.Factor);
             _notes.Begin();
-            if (day < b.Day)
+            if (BeforeOpening(b, day))
+            {
+                _guests.text = "Getting ready";
+                _guestsAbout.text = "The resort was not open for the season yet.";
+                _notes.Say(NoteKind.Info, Weather(b.Days[day - 1].Weather));
+                _notes.Say(NoteKind.Info, "It cost " + Kit.Dollars(b.Days[day - 1].Report.ExpenseCents) + ".");
+            }
+            else if (day < b.Day)
             {
                 var done = b.Days[day - 1];
                 var v = done.Visitors;
@@ -162,7 +172,7 @@ namespace ChairliftCo.Runtime.Interface
                 bool running = day == b.Day && !Ui.Planning;
                 var f = running ? b.TodaysForecast : b.ForecastFor(day);
                 _guests.text = "About " + Kit.Count((long)Math.Round(f.Total), "guest");
-                _guestsAbout.text = running ? "were expected this morning." : day == b.Day ? "with what is open now, at the prices you have set." : "if the resort, its prices and its reputation were as today.";
+                _guestsAbout.text = running ? "were expected this morning." : day == b.Day ? b.Preparing ? "if the resort were open for the season." : "with what is open now, at the prices you have set." : "if the resort, its prices and its reputation were as today.";
                 if (day == b.Day)
                 {
                     string shut = WindWords.Shut(Ui);
@@ -234,9 +244,9 @@ namespace ChairliftCo.Runtime.Interface
                 EnableInClassList("calendar__cell--closed", true);
             }
 
-            public void Set(int day, CalendarDay kind, double guests, bool past, bool today, bool chosen)
+            public void Set(int day, CalendarDay kind, string guests, bool past, bool today, bool chosen)
             {
-                Look(day, kind.Date.Day, Kit.Number(guests), kind.IsWeekend, kind.Holiday != null, past, today, chosen);
+                Look(day, kind.Date.Day, guests, kind.IsWeekend, kind.Holiday != null, past, today, chosen);
                 EnableInClassList("calendar__cell--closed", false);
             }
 

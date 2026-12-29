@@ -1,5 +1,6 @@
 using System;
 using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Seasons;
 using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Guests;
@@ -37,6 +38,9 @@ namespace ChairliftCo.Tests.EditMode
         public Funds Funds { get; }
 
         public DemoBuildReport Report { get; }
+
+        /// <summary>When the winters of M9 opened.</summary>
+        public static DateRule Thanksgiving => DateRule.Nth(4, System.DayOfWeek.Thursday, 11);
 
         readonly bool _timed, _restaurants;
 
@@ -113,14 +117,18 @@ namespace ChairliftCo.Tests.EditMode
         /// <summary>The day cycle on this resort (Step 8.3), in its planning period; its days run with <c>RunDay</c>.</summary>
         /// <param name="ordinary">Every day is an ordinary one, whatever its date (Step 9.5); else the calendar counts.</param>
         /// <param name="snow">With real snow (M10); else every trail is always groomed, as the milestones before it were balanced.</param>
-        public ResortBusiness NewBusiness(bool ordinary = true, bool snow = false)
+        /// <param name="preseason">Winters begin on November 1, with days of getting ready (Step 10.13); else at Thanksgiving, open from the first day on.</param>
+        public ResortBusiness NewBusiness(bool ordinary = true, bool snow = false, bool preseason = false)
         {
+            var season = Funds.Settings.Region.Season;
+            if (!preseason && season.Opens.In(2026) == new System.DateTime(2026, 11, 1)) season.Opens = Thanksgiving;
             var business = _simulationObject.AddComponent<ResortBusiness>();
             business.Clock = Clock;
             business.Guests = Guests;
             business.Traffic = Traffic;
             business.OpenAtStart = false;
             business.SimulateSnow = snow;
+            business.Preseason = preseason;
             if (ordinary) business.FixedModifiers = DemandModifiers.Neutral;
             business.Hold();
             return business;
