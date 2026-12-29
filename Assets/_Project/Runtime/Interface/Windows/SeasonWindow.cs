@@ -102,7 +102,7 @@ namespace ChairliftCo.Runtime.Interface
             if (s.PowderDays > 0) said.Add(Kit.Count(s.PowderDays, "powder day"));
             if (s.ClosedDays > 0) said.Add(Kit.Count(s.ClosedDays, "day") + " closed by the weather");
             if (s.HeldHours >= 0.5) said.Add(Kit.Count((long)Math.Round(s.HeldHours), "hour") + " of wind holds");
-            _weather.text = string.Join(", ", said) + ". The weather " + (s.ByWeather < 0.0 ? "kept about " + Kit.Number(-s.ByWeather) + " guests away." : "brought about " + Kit.Number(s.ByWeather) + " guests more.");
+            _weather.text = string.Join(", ", said) + ". The weather " + (Math.Abs(s.ByWeather) < 0.5 ? "changed little." : s.ByWeather < 0.0 ? "kept about " + Kit.Number(-s.ByWeather) + " guests away." : "brought about " + Kit.Number(s.ByWeather) + " guests more.");
             _rows.Clear();
             foreach (var m in s.Months) Row(m.Name, m.Days.Count, m.Guests, m.Report, false);
             if (s.Months.Count < 2) return;

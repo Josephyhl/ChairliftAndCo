@@ -31,7 +31,7 @@ namespace ChairliftCo.Tests.EditMode
         [Test]
         public void AResortThatEarnsNothing_IsWarned_MustPay_AndGoesBankrupt_ButCanGoOnInTheSandbox()
         {
-            var business = Start(8_000, new EconomySettings { Financing = new FinancingSettings { CreditDollars = 10_000 } });
+            var business = Start(8_000, new EconomySettings { OverheadDollars = 2_500, Financing = new FinancingSettings { CreditDollars = 10_000 } }); // bills of about $5,000 a day, so that each step comes on a day of its own
             var ledger = _resort.Funds.Ledger;
             _resort.Lifts.Lifts.Lifts.Single().Operation.Close();
             Assert.IsNull(business.CashWarning());

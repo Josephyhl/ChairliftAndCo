@@ -168,8 +168,9 @@ Milestone status: **Verified 2026-12-28 (batch)** · estimate 8–14 h · owner'
 
 ## M9 · Calendar, regional market and weather
 
-Milestone status: **In progress** · estimate 6–12 h · scope revised by the owner on 2026-12-28 (D97): a regional market and the
-resort's pull on it join the calendar and the weather, and every step brings its own part of the interface
+Milestone status: **Verified 2026-12-28 (batch)** · estimate 6–12 h · scope revised by the owner on 2026-12-28 (D97): a regional market and the
+resort's pull on it join the calendar and the weather, and every step brings its own part of the interface · gate met by the tests named in PROGRESS.md
+and `M9Experiments`
 
 | Step | Title | Status | Commit |
 |---|---|---|---|

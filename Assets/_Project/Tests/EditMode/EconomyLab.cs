@@ -9,6 +9,7 @@ using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Trails;
+using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Simulation;
 using NUnit.Framework;
@@ -79,6 +80,7 @@ namespace ChairliftCo.Tests.EditMode
             tool.Activate();
             tool.Step(default);
             tool.Draft.SetKind(kind);
+            if (kind == FacilityKind.ParkingLot) return BuildLot(tool);
             for (double north = 330; north <= 480; north += 10)
             for (double east = 1270; east <= 1460; east += 10)
             {
@@ -91,6 +93,26 @@ namespace ChairliftCo.Tests.EditMode
             }
 
             throw new AssertionException("no free place for " + kind);
+        }
+
+        /// <summary>A further lot is far larger than the other buildings: it goes on the level ground below the base, as near the lodge as there is room.</summary>
+        FacilitySite BuildLot(FacilityPlacementTool tool)
+        {
+            tool.Draft.SetFacing(90.0);
+            var lodge = Site(FacilityKind.Lodge).Footprint.Center;
+            var places = new List<MapPoint>();
+            for (double north = 60; north <= 480; north += 20)
+            for (double east = 700; east <= 1600; east += 20) places.Add(new MapPoint(east, north));
+            foreach (var p in places.OrderBy(p => Math.Pow(p.East - lodge.East, 2) + Math.Pow(p.North - lodge.North, 2)))
+            {
+                if (tool.Check(tool.Draft.At(p)).HasErrors) continue;
+                var site = tool.TryPlace(p);
+                Assert.IsNotNull(site, tool.LastMessage);
+                tool.Deactivate();
+                return site;
+            }
+
+            throw new AssertionException("no free place for a parking lot");
         }
 
         public void Enlarge(FacilitySite site, int times = 1)

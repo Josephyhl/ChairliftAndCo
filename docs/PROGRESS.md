@@ -2,9 +2,9 @@
 
 ## Current state
 
-- **Last verified step:** 9.9 (batch); 11.7 still lacks its snow view, which needs M10
-- **Milestone:** M9 · Calendar, regional market and weather — In progress, scope revised by the owner on 2026-12-28 (D97): 9.1 to 9.9 one after the other, each with its part of the interface, its tests and its own commit and push; then the gate, and stop (M11 In progress: open for the snow view and the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Now:** the M9 gate: whole winters, comparisons, balance
+- **Last verified step:** 9.9 and the M9 gate (batch); 11.7 still lacks its snow view, which needs M10
+- **Milestone:** M9 · Calendar, regional market and weather — Verified 2026-12-28 (batch), scope revised by the owner on 2026-12-28 (D97), gate met (M11 In progress: open for the snow view and the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Now:** nothing under way; M10 and M12 wait for the owner's word. Open for the owner: playing M9, and whether the daily overhead of D106 feels right
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
 - **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
@@ -103,6 +103,155 @@ built macOS game with a virtual mouse and keyboard (temporary driver, not commit
 | Sizes of screen | A first start in full screen on a MacBook's 3024 × 1898, and windows of 1280 × 720, 1600 × 900, 1920 × 1080, 2420 × 1518 and 2560 × 1440: nothing cut off or overlapping; at 1920 × 1080 also with the largest interface (130 %) | Verified (built game) |
 | Speed of the game | M1 Pro, 1920 × 1080: 11.0 ms a frame with the interface, 10.7 ms without, 11.3 ms with a window open; full screen, 3024 × 1898: 16.6 ms (60 frames a second) | Measured |
 | Not checked | The owner playing it; the menu's switch out of full screen (macOS lets no program do that while the Mac is locked, as it was); other computers and systems (there the lettering falls back to another font); a screen reader | — |
+
+### M9 gate (closed): "A storm changes operations, guest decisions and income in the same day; a whole winter is played and its books agree"
+
+Checked by the tests named below (in every full run) and by `M9Season` and `M9Comparison` (`M9Experiments.cs`, explicit, run by name) on the
+starter resort of a new game, everything built and paid through the player's tools with the player's money. Seeds 8, 21 and 34 give other
+visitors and other weather on the same map. All figures measured 2026-12-28 in batch mode.
+
+| # | Check | Evidence | Status |
+|---|---|---|---|
+| 1 | Season from Thanksgiving to March 31 | `SeasonCalendarTests.TheSeason_RunsFromThanksgiving_ToTheEndOfMarch`; every winter below ran its 126 days, Nov 26 2026 to Mar 31 2027 | Met |
+| 2 | Leap years and turns of the year | `TheLeapDay_IsAnOperatingDay_OnlyInALeapYear`, `OperatingDays_CountOnThroughTheYears_AndSkipTheSummers` | Met |
+| 3 | On to the next winter | `ResortBusinessTests.TheSeasonsEnd_StopsTheDays_AndTheNextOneGoesOn`; by mouse in `ResortUiPlayModeTests.TheWinterEnds_WithALookBack_AndGoesOnToTheNext` | Met |
+| 4 | Season passes earned to the cent | `SeasonPassTests`; in every whole winter nothing is left to earn on March 31 and the months add up to the season | Met |
+| 5 | 250 guests at the start | `RegionalMarketTests.TheStartingResort_Draws250_PassholdersIncluded` | Met |
+| 6 | More demand after expansion | `ResortAppealTests.TheStagesOfAResort_LieWhereTheOwnerWantsThem`, `M9Comparison.MoreToSki_DrawsMore` | Met |
+| 7 | Awareness grows gradually | `ResortAppealTests.WordGetsAround_AFifthOfTheWayEachDay`, `ResortBusinessTests.WhatIsBuilt_IsKnownDayByDay_…` | Met |
+| 8 | Building the same again brings less and less | `ResortAppealTests.EveryMeasure_BringsMore_AndLessTheMoreThereIs` | Met |
+| 9 | Never more than 3,000 a day | `RegionalMarketTests.NoDay_BringsMoreThanTheCap_WithEverythingInItsFavor` | Met |
+| 10 | Monday 0.90 | `DemandCalendarTests.Weekdays_HaveTheirFactors`, `M9Comparison.TheDate_DecidesHowMany` | Met |
+| 11 | Weekends and holidays | `DemandCalendarTests` (17 holidays a winter), `M9Comparison.TheDate_DecidesHowMany` | Met |
+| 12 | Rain keeps guests away | `WeatherEffectsTests.EveryTable_IsTheOwners`, `M9Comparison.SnowDraws_RainKeepsAway_…` | Met |
+| 13 | Moderate snow draws guests | the same two | Met |
+| 14 | Severe weather keeps guests away | the same two; by weather in the winters below | Met |
+| 15 | Extreme rain and snow close the resort | `WeatherDayTests.AStormClosesTheResort_ForADay_AndOnlyTheFixedCostsAreOwed`; `ResortUiPlayModeTests.TheWeather_ClosesTheResort_…` | Met |
+| 16 | A lowest temperature above freezing keeps guests away | `WeatherEffectsTests.EveryTable_IsTheOwners` | Met |
+| 17 | One wind, each kind of lift by itself | `WeatherEffectsTests.EveryKindOfLift_StandsItsOwnWind`, `WeatherDayTests.OneWind_HoldsTheDouble_SlowsTheQuad_…`, `M9Comparison.OneWind_FourLifts` | Met |
+| 18 | Wind slows lifts, and they carry less | `WeatherEffectsTests.Reduced_CarriesSixtyPercent_NotLess`, `OneWind_FourLifts` | Met |
+| 19 | Powder days | `WeatherEffectsTests.PartsMultiply_…_AndPowderLastsOneDay`, `M9Comparison` (factor 1.35) | Met |
+| 20 | Money on closed days | `WeatherDayTests.AStormClosesTheResort_…`; every closed day of the winters: no guest, no ticket sold, fixed costs only, books agree | Met |
+| 21 | Guests and equipment conserved | after each of the winters' days: came = admitted + lost, nobody at the resort, no car on a lot, every rental set back | Met |
+| 22 | The same at every speed | `OperatingHoursTests.ADay_ComesOutTheSame_AtEverySpeed_WithPausesInBetween`, `WeatherDayTests.TheOnlyLiftOnHold_…_TheSameAtEverySpeed` | Met |
+| 23 | The forecast stays when reopened | `WeatherForecastTests.TheSameEvening_TellsTheSame_…`, `WeatherDayTests.LookingAhead_ChangesNothingThatComes`, `ResortUiPlayModeTests.TheForecast_OpensFromTheStatusPanel_AndOnlyLooks` | Met |
+| 24 | The interface of M11 still works | all of `ResortUiPlayModeTests`, `StarterScenarioPlayModeTests`, `DemoResortPlayModeTests` | Met |
+
+**One thing changed, one day each**, the inherited resort (or with the largest lodge and lot, where *room* is said); means of seeds 8, 21 and 34
+
+| Day | Came | Admitted | Lift wait, all day | Satisfaction | Operating profit |
+|---|---:|---:|---:|---:|---:|
+| **Resort**, Monday, clear: as inherited | 221 | 168 | 13 min | 83 | $5,179 |
+| largest lodge and lot, a second chair with its run, known to the region | 280 | 249 | 28 min | 85 | $11,202 |
+| **Date**, room: Monday (0.90) | 221 | 221 | 49 min | 85 | $10,338 |
+| Saturday (1.80) | 448 | 345 | 99 min | 55 | $18,908 |
+| Christmas week (2.00) | 495 | 371 | 101 min | 53 | $20,904 |
+| **Weather**, Monday: clear | 221 | 168 | 13 min | 83 | $5,179 |
+| 10 cm of snow (× 1.30) | 288 | 205 | 33 min | 78 | $7,746 |
+| the day after 25 cm: a powder day (× 1.35) | 299 | 209 | 37 min | 78 | $7,885 |
+| 12 mm of rain, thaw (× 0.40) | 89 | 89 | 3 min | 89 | −$841 |
+| 70 cm of snow: closed | 0 | 0 | — | — | −$6,910 |
+
+**One wind over every kind of lift** (a day of 7 hours, gusts strongest at 12:30): hours stopped / hours slowed
+
+| Gusts up to | Double | Fixed quad | Express quad | Express six | Gondola |
+|---|---:|---:|---:|---:|---:|
+| 48 km/h | 0 / 2.7 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 58 km/h | 0 / 5.3 | 0 / 4.0 | 0 / 2.4 | 0 / 0 | 0 / 4.0 |
+| 68 km/h | 2.3 / 4.8 | 0 / 6.0 | 0 / 4.8 | 0 / 3.7 | 0 / 6.0 |
+| 78 km/h | 4.4 / 2.6 | 3.4 / 3.6 | 2.1 / 4.4 | 0 / 5.4 | 3.4 / 3.6 |
+
+**Money in the bank or not**: fourteen days with nothing but storms, rain and gales, far worse than the climate ever brings. With the starting
+$50,000 the resort stays sound for 13 days and owes nobody; with $4,000 and a loan of $5,000 it is short on the third day, must settle on the sixth,
+and gets through only on the bank's whole credit, $75,000 in debt at the end.
+
+**Whole winters, the inherited resort with nothing built** (Nov 26 2026 to Mar 31 2027)
+
+| | Seed 8 | Seed 21 | Seed 34 |
+|---|---:|---:|---:|
+| Days, of them closed by the weather | 126, 0 | 126, 2 | 126, 2 |
+| Guests at the gate, a day | 310 | 317 | 309 |
+| Admitted, a day | 193 | 188 | 187 |
+| Most admitted in a day | 226 (Dec 26) | 228 (Dec 31) | 225 (Jan 30) |
+| Turned away | 14,769 (38 %) | 16,250 (41 %) | 15,286 (39 %) |
+| – parking full / no rental sets | 8,130 / 4,310 | 9,697 / 3,856 | 8,512 / 3,924 |
+| – ticket line too long / every lift on wind hold | 2,073 / 256 | 2,286 / 411 | 2,372 / 478 |
+| Admitted a day: Nov, Dec, Jan, Feb, Mar | 209, 196, 193, 196, 185 | 207, 184, 190, 190, 183 | 206, 186, 195, 191, 175 |
+| Snow, rain, powder days | 164 cm, 40 mm, 10 | 273 cm, 54 mm, 19 | 578 cm, 12 mm, 19 |
+| Clear and cloudy / light snow / more snow / rain / strong wind (days) | 82 / 29 / 6 / 6 / 3 | 78 / 33 / 9 / 2 / 4 | 76 / 27 / 18 / 4 / 1 |
+| Lift hours on hold / slowed, of 882 | 10 / 41 | 19 / 30 | 14 / 72 |
+| Revenue | $2,114,147 | $2,030,965 | $2,038,874 |
+| Operating expenses | $1,425,895 | $1,415,005 | $1,413,069 |
+| Operating profit | $688,252 | $615,960 | $625,805 |
+| First seven days | $55,642 | $50,122 | $50,912 |
+| Days with a loss, the worst | 2, −$2,119 | 7, −$8,842 | 7, −$8,053 |
+| Closing cash, loans | $737,030, none | $664,560, none | $672,857, none |
+| Satisfaction, reputation on the last day | 83, 82 | 83, 79 | 82, 82 |
+| Passes sold, earned by March 31 | 191, $85,950 (all) | 204, $91,800 (all) | 200, $90,000 (all) |
+
+These three were run before the overhead was set (below) and the $3,500 a day added afterwards: it is due every day, open or closed, and nothing in them
+depends on the cash. The same Monday run both ways differs by exactly that.
+
+**A resort that grows**, Thanksgiving to January 3 (39 days). Each morning the owner buys what yesterday was short of (parking, rental gear, tickets, a lift
+when the lines are long, else new ground), one thing a day, with $12,000 to spare and no loan
+
+| | Seed 8 | Seed 21 | Seed 34 |
+|---|---:|---:|---:|
+| Built in the 39 days | $528,988 | $588,988 | $478,988 |
+| Admitted a day: week of Nov 26, Dec 10, Dec 24, days from Dec 31 | 249, 304, 685, 828 | 230, 291, 654, 824 | 238, 311, 769, 787 |
+| Turned away | 19 % | 19 % | 17 % |
+| Most admitted in a day | 890 (Jan 1) | 957 (Dec 31) | 878 (Dec 31) |
+| Operating profit a day, same weeks | $11,968, $14,559, $41,245, $54,428 | $10,265, $13,678, $38,749, $53,162 | $11,006, $15,457, $48,977, $50,743 |
+| Operating profit in all | $940,478 | $860,416 | $921,464 |
+| Days with a loss, the worst | 0 | 2, −$14,234 (gales, no lift ran) | 2, −$8,268 (snowstorm) |
+| Satisfaction, same weeks | 76, 83, 65, 57 | 78, 84, 59, 61 | 77, 82, 59, 61 |
+| Reputation on Dec 16 → Jan 3 | 83 → 62 | 82 → 62 | 81 → 62 |
+| Ordinary demand on Jan 3 | 562 | 558 | 560 |
+| Closing cash, loans | $527,563, none | $384,981, none | $556,651, none |
+
+**M8 and M9 on the same inherited resort**
+
+| | M8 | M9 with M8's costs | M9 |
+|---|---:|---:|---:|
+| Guests on an ordinary Monday: came, admitted | 131, 129 | 221, 168 | 221, 168 |
+| Operating profit of that Monday | $5,407 | $8,679 | $5,179 |
+| Operating profit of the first seven days, nothing built | about $40,000 ($5,300 → $6,200 a day) | $74,622–80,142 | $50,122–55,642 |
+| Profit of the revenue | 43 % (the week of its gate) | 52–53 % (a winter) | 30–33 % (a winter) |
+| Days in a winter | 60 (assumed) | 126 | 126 |
+
+**What it says about the balance**
+
+- **Can the inherited resort serve 250 guests? Four in five of them.** On a neutral day 256 come and 202 get in; 54 find no rental gear, the 60 sets are out.
+  On weekdays from Tuesday to Thursday 80–90 % get in, on Saturdays about half: there the 200 parking spaces are the end. Those who get in are content
+  (83), and the reputation holds. It was left so: the first thing missing is plain to see and costs $30,000, which the player has on day 1. With the
+  largest lodge and lot everybody who comes on a Monday gets in.
+- **Too much profit: put right.** With twice the guests and the costs of M8, the inherited resort earned $1.1 million in its first winter with nobody doing
+  anything, more than the whole demo resort is worth. **The daily overhead went from $2,500 to $6,000** (D106), the only number changed. An ordinary
+  Monday now earns what a day did in M8, an average day of the winter $4,900 to $5,500; the first week, which has Thanksgiving in it, still a quarter more. A day's costs with about 190 guests come to $11,300, close to the design's example day (§4: $11,040 with 240 guests), and
+  quiet or wet days lose money. The demand, prices and building costs are as they were.
+- **Early losses: none that hurt.** The winter opens with a holiday, and in no seed did the cash fall below the $50,000 it began with. A closed day costs $6,900.
+- **Crowding answers one-sided building.** With a larger lodge and lot but one chair, a Saturday has 345 guests, 99 minutes in line for each over the day and a satisfaction of
+  55: good money today, a worse reputation tomorrow. It takes a second chair, as it should.
+- **Growing is still very profitable: left for the owner to decide.** What was built for about half a million by New Year had paid for itself by then, and
+  the profit of a day went from $11,000 to over $50,000; 57 % of the revenue is profit. The fixed overhead does not touch this. The reasons are the
+  demand the brief asks for (Christmas × 2.0 on a demand that doubled) and M8's building prices, made for 130 guests a day. What holds it back is the
+  mood: 80 minutes in line a day at Christmas took the reputation from 82 to 62. Dearer lifts and buildings, or a daily cost that grows with the
+  resort, would slow it; both change M8's decisions, so they wait for the owner to have played it.
+
+**Speed.** The built game at 100× on the first day (1600 × 900, M1 Pro): 100.2 times real time, 10.2 ms a frame. In batch mode, three runs side by side, a
+day of the inherited resort (252,000 ticks) takes 25 s and the busiest day of a grown one (957 guests) 161 s; 100× needs 252 s. So the simulation keeps
+up with about 1,000 guests a day, with little to spare; more than that, with the pictures on top, has not been measured.
+
+**The game itself.** Scene setup changed nothing. The macOS build starts in full screen on the inherited hill, no error in its log. A copy of it with a
+temporary driver (not committed) clicked through the weather row, the forecast and its days, every page of the Winter window and a whole day at 100×, in a
+window of 1600 × 900 and in full screen at 3024 × 1964: all there, nothing cut off or overlapping, no error.
+
+**Tests on the last code.** EditMode 903 of 903, PlayMode 22 of 22, the experiments above. Setting the overhead made two tests run out of money: the
+quiet week of `M8GateTests` starts with $100,000 now, and the way into bankruptcy (`ResortFinancingTests`) keeps bills of the old size. What they check is
+unchanged.
+
+**Not checked.** The owner playing it; a whole winter of a growing resort (it ends at January 3 here, each such winter takes hours); three winters in a row
+with everything built; other computers and Windows.
 
 ### M8 gate (closed): "Play seven repeatable days, make a profitable operating change and reconcile the closing balance"
 
@@ -235,6 +384,13 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### M9 gate — Verified (batch)
+
+- Three whole winters, three growing resorts up to January 3, and single days with one thing changed; tables and conclusions under "M9 gate" above.
+- **Changed by what they showed**: the daily overhead, $2,500 → $6,000 (D106). The winter window says "changed little" when the weather moved nobody.
+- For the experiments: `M9Experiments` (explicit, an hour or more for a winter, run by name); `EconomyLab` finds room for a second parking lot.
+- Left as they are, for the owner: how fast a growing resort gets rich, and the 60 rental sets the inherited lodge begins with.
 
 ### Step 9.9 · Seven-day forecast (D105) — Verified (batch)
 
@@ -407,7 +563,7 @@ Newest first. Logs referenced below live in `Logs/Verification/` of the machine 
 ### 8.8 · Resort operating expenses — Verified (batch)
 
 - Lifts, trails and the resort itself now cost money every day without the player doing anything: **fixed** (buildings, lift and
-  trail maintenance, $2,500 overhead) at opening, **by use** (lift energy and crew by the hour, grooming of open trails) as used.
+  trail maintenance, $2,500 overhead, $6,000 since D106) at opening, **by use** (lift energy and crew by the hour, grooming of open trails) as used.
 - **Depreciation** of what the player built: lifts over 600 days, trails and buildings over 900, exact to the cent, no cash; a
   demolished building is written off at once. Inherited assets lose nothing.
 - The player can **close a building** from the next opening on: it serves nobody and costs only its upkeep. The only ticket window

@@ -20,7 +20,7 @@ namespace ChairliftCo.Tests.EditMode
     {
         /// <summary>Quiet days keep the test short and start at a loss; ordinary weeks run by name (<see cref="M8WeekOfTheGate"/>).</summary>
         [Test]
-        public void SevenDays_WithALoanBuildingAndNewPrices_ReconcileToTheCent() => Week(8, 0.18); // 45 guests a day, as many as 0.35 brought before the regional market (9.4)
+        public void SevenDays_WithALoanBuildingAndNewPrices_ReconcileToTheCent() => Week(8, 0.18, 100_000); // 45 guests a day, as many as 0.35 brought before the regional market (9.4); they do not pay the overhead of D106, so it takes more cash
 
         /// <summary>A lift counts for demand once guests can get to it, not when it merely stands and has a run.</summary>
         [Test]
@@ -66,9 +66,9 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(day.Visitors.Meals, 10 + restaurant.Sold);
         }
 
-        internal static void Week(int seed, double visitors)
+        internal static void Week(int seed, double visitors, long start = Funds.DefaultStartingCash)
         {
-            using var lab = new EconomyLab(seed, visitors);
+            using var lab = new EconomyLab(seed, visitors, start);
             var business = lab.Business;
             var ledger = lab.Funds.Ledger;
             var tool = lab.Resort.Facilities;
@@ -125,7 +125,7 @@ namespace ChairliftCo.Tests.EditMode
             var days = business.Days;
             Assert.AreEqual((1, 7, 7), (week.FromDay, week.ToDay, days.Count));
             Assert.IsNull(week.Check());
-            Assert.AreEqual(50_000_00 + days.Sum(d => d.Report.NetCashCents), ledger.CashCents);
+            Assert.AreEqual(Money.Cents(start) + days.Sum(d => d.Report.NetCashCents), ledger.CashCents);
             Assert.AreEqual(ledger.ProfitCents, days.Sum(d => d.Report.NetResultCents));
             Assert.AreEqual(week.OperatingProfitCents, days.Sum(d => d.Report.OperatingProfitCents));
             Assert.AreEqual(invested, week.CapitalCents, "construction and upgrades, nothing else");

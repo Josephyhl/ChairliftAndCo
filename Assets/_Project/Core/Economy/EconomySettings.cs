@@ -200,8 +200,11 @@ namespace ChairliftCo.Core.Economy
         /// <summary>Trail construction and upkeep.</summary>
         public TrailCostSettings Trails { get; set; } = new TrailCostSettings();
 
-        /// <summary>The resort's own fixed costs each day (Step 8.8): administration, insurance, the access road.</summary>
-        public long OverheadDollars { get; set; } = 2_500;
+        /// <summary>
+        /// The resort's own fixed costs each day (Step 8.8): administration, insurance, the access road. $2,500 until the M9 gate; with twice the
+        /// guests of M8 and a winter twice as long, $6,000 keeps what the inherited resort earns on an average day where it was (D106).
+        /// </summary>
+        public long OverheadDollars { get; set; } = 6_000;
 
         /// <summary>Operating days over which a lift, a trail or a facility built by the player loses its price (Step 8.8); a winter has about 126.</summary>
         public int LiftLifeDays { get; set; } = 600;
