@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Routing;
 using ChairliftCo.Core.Seasons;
 using ChairliftCo.Core.Sky;
 using ChairliftCo.Core.Spatial;
@@ -16,34 +17,45 @@ namespace ChairliftCo.Core.Snow
     /// <summary>
     /// The mountain through day and night (M10): it knows the time, takes the snow from hour to hour and is what the art looks at. Time is counted in
     /// hours since the midnight before operating day 1, 24 to an operating day. Work is done at every full hour and only there, so it comes to the
-    /// same whether the hours pass at real time, at 100× or in one leap (<see cref="RunTo"/>).
+    /// same whether the hours pass at real time, at 100× or in one leap (<see cref="RunTo"/>). An hour's work: the weather, then the snow guns.
     /// </summary>
     public sealed class MountainOperations : IMountainConditions
     {
-        readonly EconomySettings _economy;
+        readonly Funds _funds;
         readonly TrailNetwork _trails;
         readonly TerrainQuery _terrain;
         readonly SeasonCalendar _calendar;
         readonly WeatherOfDay _weather;
         int _worked;
         SnowSegmentView[] _view = Array.Empty<SnowSegmentView>();
+        readonly List<SnowmakerView> _guns = new List<SnowmakerView>();
+        (int, bool) _gunsSeen = (-1, false);
 
+        /// <param name="funds">What the work on the snow is paid from; its settings have every rule and price.</param>
         /// <param name="baseMeters">The height of the base, for which the weather is told.</param>
         /// <param name="opensAtHour">The time of day at which an operating day begins.</param>
-        public MountainOperations(EconomySettings economy, TrailNetwork trails, TerrainQuery terrain, double baseMeters, SeasonCalendar calendar, WeatherOfDay weather, double opensAtHour = 9.0)
+        public MountainOperations(Funds funds, TrailNetwork trails, TerrainQuery terrain, double baseMeters, SeasonCalendar calendar, WeatherOfDay weather, double opensAtHour = 9.0)
         {
-            _economy = economy ?? throw new ArgumentNullException(nameof(economy));
+            _funds = funds ?? throw new ArgumentNullException(nameof(funds));
             _trails = trails ?? throw new ArgumentNullException(nameof(trails));
             _terrain = terrain ?? throw new ArgumentNullException(nameof(terrain));
             _calendar = calendar ?? throw new ArgumentNullException(nameof(calendar));
             _weather = weather ?? throw new ArgumentNullException(nameof(weather));
             OpensAtHour = opensAtHour;
-            Snow = new MountainSnow(economy.Snow, terrain, baseMeters);
+            Snow = new MountainSnow(funds.Settings.Snow, terrain, baseMeters);
+            Snowmaking = new Snowmaking(funds.Settings.Snowmaking, Snow);
             _trails.Changed += Follow;
         }
 
         public MountainSnow Snow { get; }
+        public Snowmaking Snowmaking { get; }
         public double OpensAtHour { get; }
+
+        /// <summary>Whether guests are on the mountain: from the opening of an operating day to its accounts. A day the resort stays shut is like a night.</summary>
+        public bool GuestsHere { get; set; }
+
+        /// <summary>What has been done to the snow since the last evening.</summary>
+        public NightLog Night { get; private set; } = new NightLog();
 
         /// <summary>Now, in hours since the midnight before operating day 1.</summary>
         public double Hours { get; private set; }
@@ -58,16 +70,19 @@ namespace ChairliftCo.Core.Snow
 
         /// <summary>
         /// A winter begins with the morning of <paramref name="firstDay"/>. The snow of the last one is gone; what lies there now is what the weather
-        /// of the weeks before has left, much or nothing.
+        /// of the weeks before has left, much or nothing. Nobody has worked on it yet.
         /// </summary>
         public void StartSeason(int firstDay)
         {
             Snow.Follow(_trails.Trails);
             Snow.Clear();
-            for (int before = WeatherSequence.DaysBefore; before > 0; before--)
-                for (int hour = 0; hour < 24; hour++) Snow.Step(AirOf(_weather(firstDay, before), _calendar.DateOf(firstDay).AddDays(-before), hour));
-            Hours = _worked = (firstDay - 1) * 24;
-            RunTo(OpeningOf(firstDay));
+            int opens = (int)Math.Floor(OpensAtHour);
+            for (int before = WeatherSequence.DaysBefore; before >= 0; before--)
+                for (int hour = 0; hour < (before > 0 ? 24 : opens); hour++) Snow.Step(AirOf(_weather(firstDay, before), _calendar.DateOf(firstDay).AddDays(-before), hour));
+            Snowmaking.StartSeason();
+            Night = new NightLog();
+            Hours = OpeningOf(firstDay);
+            _worked = (firstDay - 1) * 24 + opens;
         }
 
         /// <summary>Lets time pass up to <paramref name="hours"/>: the work of every full hour on the way is done. Earlier times are ignored.</summary>
@@ -88,8 +103,40 @@ namespace ChairliftCo.Core.Snow
         void Work(int hour)
         {
             int day = DayAt(hour);
-            Snow.Step(AirOf(_weather(day), _calendar.DateOf(day), hour % 24));
+            var weather = _weather(day);
+            if (hour % 24 == Snowmaking.EveningHour) Night = new NightLog();
+            var air = AirOf(weather, _calendar.DateOf(day), hour % 24);
+            Snow.Step(air);
+            Night.SnowfallCm += air.SnowCm;
+            Snowmaking.Work(hour, weather.MinC, weather.MaxC, IsSkied, CashCents, Night);
+            Snow.Touch();
         }
+
+        /// <summary>Whether guests ski a trail now: its snow guns wait until the lifts have closed.</summary>
+        bool IsSkied(TrailSnow trail) => GuestsHere && IsSkied(trail, _worked);
+
+        /// <summary>The same for any hour of a day the resort opens.</summary>
+        bool IsSkied(TrailSnow trail, int hour) => hour % 24 >= (int)OpensAtHour && hour % 24 < Snowmaking.EveningHour && !trail.Care.Closed;
+
+        /// <summary>What the snow guns will do in the next 24 hours if the days are as <paramref name="expected"/> (by operating day, at the base).</summary>
+        public SnowmakingEstimate SnowmakingAhead(Func<int, (double MinC, double MaxC)> expected, IDictionary<int, SnowBill> byTrail = null) =>
+            Snowmaking.Estimate(_worked, 24, hour => expected(DayAt(hour)), IsSkied, CashCents, byTrail);
+
+        /// <summary>Cash that is not owed for snow already made; infinite in the sandbox.</summary>
+        double CashCents
+        {
+            get
+            {
+                if (_funds.Unlimited) return double.PositiveInfinity;
+                double owed = 0.0;
+                foreach (var bill in Snowmaking.Bills.Values) owed += bill.Cents(Snowmaking.Settings);
+                return _funds.BalanceCents - owed;
+            }
+        }
+
+        /// <summary>Pays for the work since the last time: in the morning for the night, at closing for the day.</summary>
+        /// <param name="seconds">Service time of the entries.</param>
+        public void Pay(string part, double seconds) => Snowmaking.Pay(_funds, part, seconds);
 
         /// <summary>The weather of an hour of a day at the height of the base: snow and rain fall evenly through the day.</summary>
         static HourAir AirOf(DayWeather weather, DateTime date, int hour)
@@ -120,7 +167,7 @@ namespace ChairliftCo.Core.Snow
             {
                 var segment = trail.Segments[i];
                 var pack = trail[i];
-                _view[i] = new SnowSegmentView(trailId, i, segment.FromMeters, segment.ToMeters, trail.ConditionOf(i, Snow.Settings), pack.NaturalCm, pack.MadeCm, pack.Bumps, 0.0, false);
+                _view[i] = new SnowSegmentView(trailId, i, segment.FromMeters, segment.ToMeters, trail.ConditionOf(i, Snow.Settings), pack.NaturalCm, pack.MadeCm, pack.Bumps, 0.0, trail.Care.Guns[i] > 0);
             }
 
             return _view;
@@ -135,7 +182,30 @@ namespace ChairliftCo.Core.Snow
         public double TemperatureAt(double elevationMeters) => AirAt(elevationMeters).TemperatureC;
         public double SnowfallCmPerHour(double elevationMeters) => AirAt(elevationMeters).SnowCm;
         public double RainMmPerHour(double elevationMeters) => AirAt(elevationMeters).RainMm;
-        public IReadOnlyList<SnowmakerView> Snowmakers => Array.Empty<SnowmakerView>();
+        /// <summary>A gun for each stretch that has one, on the left and the right edge of the trail in turn.</summary>
+        public IReadOnlyList<SnowmakerView> Snowmakers
+        {
+            get
+            {
+                var now = (Snow.Version, GuestsHere);
+                if (now == _gunsSeen) return _guns;
+                _gunsSeen = now;
+                _guns.Clear();
+                foreach (var trail in Snow.Trails)
+                    for (int i = 0; i < trail.Segments.Count; i++)
+                    {
+                        if (trail.Care.Guns[i] == 0) continue;
+                        double middle = 0.5 * (trail.Segments[i].FromMeters + trail.Segments[i].ToMeters), side = i % 2 == 0 ? 1.0 : -1.0, off = 0.5 * trail.Trail.WidthMeters + 1.5;
+                        MapPoint a = ResortGraph.PointAlong(trail.Trail.Centerline, middle - 5.0), b = ResortGraph.PointAlong(trail.Trail.Centerline, middle + 5.0), at = trail.Segments[i].Middle;
+                        double length = Math.Max(1e-6, ResortGraph.Distance(a, b)), east = side * (b.North - a.North) / length, north = -side * (b.East - a.East) / length;
+                        _guns.Add(new SnowmakerView(trail.Trail.Id * 1000 + i, trail.Trail.Id, i, trail.Care.Guns[i], new MapPoint(at.East + off * east, at.North + off * north),
+                            (Math.Atan2(-east, -north) * 180.0 / Math.PI + 360.0) % 360.0, IsSkied(trail) ? 0.0 : trail.Making[i]));
+                    }
+
+                return _guns;
+            }
+        }
+
         public IReadOnlyList<GroomerView> Groomers => Array.Empty<GroomerView>();
     }
 }

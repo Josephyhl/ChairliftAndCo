@@ -1289,6 +1289,29 @@
     background-color: rgb(208, 229, 251);
 }
 
+.snow__card {
+    padding: 14px 16px 14px 16px;
+}
+
+.snow__card .pill {
+    height: 31px;
+    padding: 0 11px;
+}
+
+.snow__card .pills {
+    flex-shrink: 0;
+}
+
+.snow__name {
+    font-size: 21px;
+    -unity-font-style: bold;
+}
+
+.snow__size {
+    min-height: 74px;
+    padding: 8px 14px 10px 18px;
+}
+
 .guestrow {
     height: 56px;
     min-height: 56px;

@@ -75,7 +75,7 @@ namespace ChairliftCo.Core.Trails
     public sealed class BuiltTrail
     {
         public BuiltTrail(int id, IReadOnlyList<MapPoint> controlPoints, IReadOnlyList<MapPoint> centerline, double widthMeters, ExclusionZone clearing, int treesCleared,
-            TrailProfile profile = default, DifficultyRating difficulty = default, string name = null, TrailQuote quote = default, TrailEnd? start = null, TrailEnd? end = null)
+            TrailProfile profile = default, DifficultyRating difficulty = default, string name = null, TrailQuote quote = default, TrailEnd? start = null, TrailEnd? end = null, int inheritedSnowGuns = 0)
         {
             if (controlPoints == null) throw new ArgumentNullException(nameof(controlPoints));
             if (centerline == null) throw new ArgumentNullException(nameof(centerline));
@@ -90,6 +90,7 @@ namespace ChairliftCo.Core.Trails
             Difficulty = difficulty;
             Name = string.IsNullOrWhiteSpace(name) ? ClearingName(id) : TrailNames.Normalize(name);
             Quote = quote;
+            InheritedSnowGuns = inheritedSnowGuns;
             Start = start ?? TrailEnd.Open(Centerline[0]);
             End = end ?? TrailEnd.Open(Centerline[Centerline.Count - 1]);
             IsConnector = Start.Kind == TrailEndKind.Lift && !Start.IsUpperStation;
@@ -117,6 +118,9 @@ namespace ChairliftCo.Core.Trails
 
         /// <summary>What it cost to build and costs per day to keep.</summary>
         public TrailQuote Quote { get; }
+
+        /// <summary>The level of the snow guns it was taken over with from top to bottom, 0 for none (Step 10.5); what the player adds is the snow's business.</summary>
+        public int InheritedSnowGuns { get; }
 
         /// <summary>What the top and bottom connect to; in the open once the lift there is taken down (<see cref="TrailNetwork.LiftRemoved"/>).</summary>
         public TrailEnd Start { get; private set; }

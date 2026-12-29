@@ -59,8 +59,9 @@ namespace ChairliftCo.Core.Demo
     /// <summary>A trail of the demo resort: the points a player would click, its width and the rating it is meant to get.</summary>
     public sealed class DemoTrail
     {
-        public DemoTrail(string name, DifficultyLevel level, double widthMeters, DemoEnd start, DemoEnd end, MapPoint[] points)
+        public DemoTrail(string name, DifficultyLevel level, double widthMeters, DemoEnd start, DemoEnd end, IReadOnlyList<MapPoint> points, int snowGuns = 0)
         {
+            SnowGuns = snowGuns;
             Name = name ?? throw new ArgumentNullException(nameof(name));
             Level = level;
             WidthMeters = widthMeters;
@@ -75,6 +76,11 @@ namespace ChairliftCo.Core.Demo
         public DifficultyLevel Level { get; }
 
         public double WidthMeters { get; }
+
+        /// <summary>The level of the snow guns that come with it from top to bottom, 0 for none (Step 10.5).</summary>
+        public int SnowGuns { get; }
+
+        public DemoTrail WithSnowGuns(int level) => new DemoTrail(Name, Level, WidthMeters, Start, End, Points, level);
         public DemoEnd Start { get; }
         public DemoEnd End { get; }
 

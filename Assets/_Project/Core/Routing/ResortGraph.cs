@@ -420,7 +420,7 @@ namespace ChairliftCo.Core.Routing
                 CountOf(ResortEdgeKind.Walk), CountOf(ResortEdgeKind.Walk) == 1 ? "" : "s", open, open == 1 ? "" : "s");
         }
 
-        static double Distance(MapPoint a, MapPoint b)
+        internal static double Distance(MapPoint a, MapPoint b)
         {
             double de = b.East - a.East, dn = b.North - a.North;
             return Math.Sqrt(de * de + dn * dn);

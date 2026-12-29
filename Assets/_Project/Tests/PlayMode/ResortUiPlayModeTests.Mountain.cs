@@ -1,5 +1,7 @@
 using System.Collections;
 using System.Linq;
+using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Weather;
 using ChairliftCo.Runtime.Interface;
 using ChairliftCo.Runtime.Simulation;
@@ -15,6 +17,14 @@ namespace ChairliftCo.Tests.PlayMode
         /// <summary>Plenty of snow before the season and frost from then on.</summary>
         static void Snowy(ResortBusiness business) => business.FixedWeather = day => day < 1 ? new DayWeather(-8, -3, snowCm: 12) : new DayWeather(-9, -4);
 
+        /// <summary>Clicks the last button with exactly this on it: what a window says comes after the bar below it.</summary>
+        void Press(string text)
+        {
+            var button = Root.Query<TextElement>().Build().Where(l => l.text == text && Showing(l)).Select(l => l as Button ?? Up<Button>(l)).LastOrDefault(b => b != null);
+            Assert.IsNotNull(button, "no button says " + text);
+            Click(button);
+        }
+
         [UnityTest]
         public IEnumerator TheSnow_IsOnTheMap_AndOnTheTrailsCard()
         {
@@ -25,7 +35,7 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Refreshed();
             foreach (var (button, text) in new[] { ("Snow", Words.Condition(snow.Trails.First().MainCondition(snow.Settings))), ("Snow depth", "cm at its thinnest") })
             {
-                Click(Root.Query<Label>().Build().Where(l => l.text == button && Showing(l)).Select(l => Up<Button>(l)).First(b => b != null));
+                Press(button);
                 yield return Refreshed();
                 Assert.AreEqual(snow.Trails.Sum(t => t.Segments.Count), context.Views.Colored.Count, "every stretch has its color");
                 Assert.AreEqual(snow.Trails.Count, context.Views.Signs.Count);
@@ -37,6 +47,44 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Refreshed();
             CollectionAssert.Contains(Texts("fact__value"), Words.Condition(trail.MainCondition(snow.Settings)));
             CollectionAssert.Contains(Texts("fact__value"), Kit.Of("{0:0}–{1:0} cm", trail.ThinnestCm, trail.DeepestCm));
+            yield return Leave();
+        }
+
+        [UnityTest]
+        public IEnumerator SnowGuns_AreSetUpAndToldWhatToDo_InTheSnowWindow()
+        {
+            yield return Load(Snowy);
+            var mountain = _ui.Context.Operations;
+            var guns = mountain.Snowmaking;
+            Press("Snow");
+            yield return Refreshed();
+            Assert.AreEqual(MainPanel.Snow, _ui.Current);
+            var hollow = mountain.Snow.Trails.Single(t => t.Trail.Name == "Pine Hollow");
+            Assert.AreEqual(2, mountain.Snow.Trails.Count(t => t.Care.Guns.All(level => level == 1)), "the inherited ones");
+            Assert.IsFalse(hollow.Care.HasGuns);
+
+            Press("Pine Hollow");
+            Press("Lower half");
+            yield return null;
+            var half = hollow.Segments.Skip(hollow.Segments.Count / 2).Select(s => s.Index).ToList();
+            long price = guns.Quote(hollow, half, 1), cash = Business.Funds.Balance;
+            Assert.Greater(price, 0);
+            Press("Set up for " + Funds.Format(price));
+            Press("80");
+            Press("First");
+            Assert.AreEqual(cash - price, Business.Funds.Balance);
+            Assert.AreEqual(half, hollow.Segments.Where(s => hollow.Care.Guns[s.Index] == 1).Select(s => s.Index));
+            Assert.AreEqual((SnowTarget.Maximum, CarePriority.High), (hollow.Care.Target, hollow.Care.Snowmaking));
+            yield return Refreshed();
+            Assert.IsNotNull(Up<PuffButton>(ButtonSaying("They stand already")).Blocked);
+
+            Press("Reservoir");
+            yield return Refreshed();
+            CollectionAssert.Contains(Texts("accounts__profit"), Kit.Number(guns.WaterCubicMeters) + " m³");
+            Business.Funds.Unlimited = true;
+            yield return Refreshed();
+            Press("$60,000");
+            Assert.AreEqual(1, guns.ReservoirLevel);
             yield return Leave();
         }
     }

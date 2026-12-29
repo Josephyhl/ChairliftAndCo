@@ -195,8 +195,8 @@ Milestone status: **In progress** · scope revised by the owner on 2026-12-28 (t
 | 10.2 | Natural snowfall and melting | Verified (batch) | `git log --grep 'Step 10.2'` |
 | 10.3 | Seven snow conditions | Verified (batch) | `git log --grep 'Step 10.3'` |
 | 10.4 | Skier wear | Verified (batch) | `git log --grep 'Step 10.4'` |
-| 10.5 | Snowmaking | Planned |  |
-| 10.6 | Reservoir management | Planned |  |
+| 10.5 | Snowmaking | Verified (batch) | `git log --grep '10.5'` |
+| 10.6 | Reservoir management | Verified (batch) | `git log --grep '10.6'` |
 | 10.7 | Grooming | Planned |  |
 | 10.8 | Continuous day and night | Planned |  |
 | 10.9 | Trail opening and closure | Planned |  |

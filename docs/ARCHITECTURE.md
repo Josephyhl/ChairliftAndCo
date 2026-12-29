@@ -1569,6 +1569,23 @@ nothing drawn may change what it says. The simulation behind it can change witho
   what M6–M9 were balanced on.
 - **On the screen**: map views *Snow* (a color for each condition) and *Snow depth* (against what the trail needs), and both on the trail's card.
 
+### Snowmaking and the reservoir (Steps 10.5 and 10.6: `Core/Snow/Snowmaking`, `TrailCare`, `SnowmakingSettings`)
+
+- **Decisions of the player** for a trail are plain fields in `TrailSnow.Care` (`TrailCare`): the level of the gun at each stretch, target depth, priority. Everything
+  else runs by itself. One gun stands at each equipped stretch (about 50 m), on alternating sides; the player never places one.
+- **An hour's work** (`Snowmaking.Work`, called by `MountainOperations` after the weather): the reservoir takes in a 24th of its daily refill; then the guns run where
+  snow is missing to the target. A stretch's own temperatures of that day decide: highest below 0 °C 100 %, lowest up to 0 °C 70 %, else nothing. Guns of a trail with
+  guests wait until 16:00; on a closed trail, or on a day the resort stays shut, they run day and night.
+- **Who comes first**: High, Normal, Low. Each gets what those before it leave, and those before set aside what they will still need in the next 12 hours, so that a
+  trail with priority has water all night. The least of water, daily limit and cash decides; guns do not run on credit. The limit counts from 16:00 to 16:00.
+- **Amounts**: a gun of level 1 makes 10 m³ of snow an hour for 100 m of trail; a cubic meter takes 0.45 m³ of water and costs 70 cents (electricity 34, labour 18,
+  maintenance 10, water 8) times the level's unit cost. What leaves the reservoir lies on the trail as water: tests hold the balance to half a cubic meter in 15 days.
+- **Money**: category `Snowmaking`, one entry a trail, in the morning for the night and at closing for the day; what is less than a dollar stays on the bill. Guns are
+  assets (`LedgerSourceKind.Snowmaking`, source id = trail) and wear out like buildings. A better gun costs the difference in price to the one that stands there;
+  the reservoir grows one size at a time at the listed price.
+- **Estimates** (`MountainOperations.SnowmakingAhead`) run the same rule (`Snowmaking.Run`) on copies of the depths with the forecast's likeliest temperatures.
+- **What a resort inherits**: guns of level 1 on First Tracks and Birch Run (`DemoTrail.SnowGuns` → `BuiltTrail.InheritedSnowGuns`), the small reservoir, full.
+
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
 - **Season**: that of the calendar (Step 9.1). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.

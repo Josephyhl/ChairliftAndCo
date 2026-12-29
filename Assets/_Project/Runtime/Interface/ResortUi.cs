@@ -155,6 +155,7 @@ namespace ChairliftCo.Runtime.Interface
             _picker = new WorldPicker(ui);
             _picker.Clicked += ui.Selection.Select;
             _bar = new MainBar(ui.Tips, Open);
+            _bar[MainPanel.Snow].Show(ui.Business.SimulateSnow);
             _status = new StatusPanel(ui, () => OpenAt(MainPanel.Money, MoneyWindow.Overview), () => Open(MainPanel.Guests), () => OpenAt(MainPanel.Money, MoneyWindow.Prices), () => OpenAt(MainPanel.Season, SeasonWindow.Calendar), ShowWinter);
             _status.RegisterCallback<GeometryChangedEvent>(e => KeepClear(e.newRect.height));
             _status.TimeChosen += () => _pausedByMenu = false; // what the player sets stays as it is when the menu goes
@@ -172,6 +173,7 @@ namespace ChairliftCo.Runtime.Interface
             {
                 [MainPanel.Guests] = new GuestsWindow(ui, () => Shut(MainPanel.Guests)),
                 [MainPanel.Resort] = new ResortWindow(ui, () => Shut(MainPanel.Resort)),
+                [MainPanel.Snow] = new SnowWindow(ui, () => Shut(MainPanel.Snow)),
                 [MainPanel.Money] = _money,
                 [MainPanel.Season] = new SeasonWindow(ui, () => Shut(MainPanel.Season)),
                 [MainPanel.Menu] = new MenuWindow(ui, _options, ShowWelcome, () => Shut(MainPanel.Menu)),
@@ -286,6 +288,7 @@ namespace ChairliftCo.Runtime.Interface
             if (keyboard.nKey.wasPressedThisFrame && _ui.Planning) NextDay();
             if (keyboard.gKey.wasPressedThisFrame) Open(MainPanel.Guests);
             if (keyboard.oKey.wasPressedThisFrame) Open(MainPanel.Resort);
+            if (keyboard.jKey.wasPressedThisFrame && _ui.Business.SimulateSnow) Open(MainPanel.Snow);
             if (keyboard.mKey.wasPressedThisFrame) Open(MainPanel.Money);
             if (keyboard.vKey.wasPressedThisFrame) Open(MainPanel.MapViews);
             if (keyboard.kKey.wasPressedThisFrame) Open(MainPanel.Season);

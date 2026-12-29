@@ -92,6 +92,9 @@ namespace ChairliftCo.Core.Snow
             return true;
         }
 
+        /// <summary>Something about a trail has changed that is seen on the mountain.</summary>
+        internal void Touch() => Version++;
+
         /// <summary>One hour: first the runs since the last one, then the weather, told for the height of the base.</summary>
         public void Step(in HourAir air)
         {

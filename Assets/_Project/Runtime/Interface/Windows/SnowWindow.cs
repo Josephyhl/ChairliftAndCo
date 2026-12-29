@@ -1,0 +1,421 @@
+using System;
+using System.Collections.Generic;
+using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Snow;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace ChairliftCo.Runtime.Interface
+{
+    /// <summary>Everything that is done to the snow (Steps 10.5–10.7): where it is made, how much water there is for it and who smooths it.</summary>
+    public sealed class SnowWindow : Window
+    {
+        public const int Guns = 0, Water = 1;
+
+        public SnowWindow(UiContext ui, Action close) : this(ui, close, new SnowFocus())
+        {
+        }
+
+        SnowWindow(UiContext ui, Action close, SnowFocus focus) : base("snow", "Snow", Palette.Ice, 1080f, 756f, close,
+            ("Snowmaking", new SnowGunsPage(ui, focus)), ("Reservoir", new ReservoirPage(ui)))
+        {
+            Work = focus;
+        }
+
+        /// <summary>The trail its pages are about.</summary>
+        public SnowFocus Work { get; }
+    }
+
+    /// <summary>What the player is working on in the snow window: a trail and stretches of it.</summary>
+    public sealed class SnowFocus
+    {
+        public int TrailId;
+        public int From = -1, To = -1;
+
+        public TrailSnow Of(MountainOperations mountain)
+        {
+            var trail = mountain.Snow.Of(TrailId);
+            if (trail != null) return trail;
+            foreach (var first in mountain.Snow.Trails)
+            {
+                TrailId = first.Trail.Id;
+                From = 0;
+                To = first.Segments.Count - 1;
+                return first;
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>A page with all trails in a list on the left and what can be decided about the chosen one on the right.</summary>
+    public abstract class TrailCarePage : Page
+    {
+        /// <summary>A trail's line: its name and what the page says about it.</summary>
+        protected abstract class Row
+        {
+            public TrailSnow Snow;
+            public ListRow Line;
+            public readonly DifficultyMark Mark = new DifficultyMark(34f);
+            public readonly Label Name = Kit.Text("", "bold list__name"), Small = Kit.Text("", "soft small");
+
+            public abstract void Refresh();
+        }
+
+        readonly List<Row> _rows = new List<Row>();
+        readonly ScrollView _list = List();
+        readonly VisualElement _head = Kit.Row().Class("list__head");
+
+        protected TrailCarePage(UiContext ui, SnowFocus focus) : base(ui)
+        {
+            Work = focus;
+            Card = new Plate(PlateLook.Card, 18f).Class("snow__card").Wide(372f);
+            Top = Kit.Row().Margin(bottom: 14f);
+            Top.style.alignItems = Align.Stretch;
+            var row = Kit.Row(Kit.Column(_head, _list.Grow()).Grow(), Card).Grow();
+            row.style.alignItems = Align.Stretch;
+            this.With(Top, row);
+        }
+
+        protected SnowFocus Work { get; }
+        protected VisualElement Top { get; }
+        protected Plate Card { get; }
+        protected MountainOperations Mountain => Ui.Operations;
+
+        protected void Heads(params (string Name, float Width)[] heads)
+        {
+            foreach (var (name, width) in heads)
+            {
+                var label = Kit.Text(name, "soft small");
+                _head.Add(width > 0f ? label.Wide(width) : label.Grow());
+            }
+        }
+
+        protected abstract Row Make();
+
+        /// <summary>Brings the headline figures up to date, before the rows.</summary>
+        protected abstract void Sum();
+
+        /// <summary>Brings the card of the chosen trail up to date.</summary>
+        protected abstract void Show(TrailSnow trail);
+
+        public override void Refresh()
+        {
+            if (Mountain == null) return;
+            var trails = Mountain.Snow.Trails;
+            bool same = trails.Count == _rows.Count;
+            int at = 0;
+            foreach (var trail in trails) same = same && ReferenceEquals(_rows[at++].Snow, trail);
+            if (!same)
+            {
+                _rows.Clear();
+                _list.Clear();
+                foreach (var trail in trails)
+                {
+                    var row = Make();
+                    row.Snow = trail;
+                    row.Mark.Set(trail.Trail.Difficulty.Level);
+                    row.Line.clicked += () => Choose(trail);
+                    _rows.Add(row);
+                    _list.Add(row.Line);
+                }
+            }
+
+            Sum();
+            var chosen = Work.Of(Mountain);
+            foreach (var row in _rows)
+            {
+                row.Name.text = row.Snow.Trail.Name;
+                row.Line.EnableInClassList("listrow--on", ReferenceEquals(row.Snow, chosen));
+                row.Refresh();
+            }
+
+            Card.Show(chosen != null);
+            if (chosen != null) Show(chosen);
+        }
+
+        void Choose(TrailSnow trail)
+        {
+            if (Work.TrailId != trail.Trail.Id)
+            {
+                Work.TrailId = trail.Trail.Id;
+                Work.From = 0;
+                Work.To = trail.Segments.Count - 1;
+            }
+
+            Refresh();
+        }
+    }
+
+    /// <summary>Where snow guns stand, how deep they make the snow and who comes first (Step 10.5).</summary>
+    public sealed class SnowGunsPage : TrailCarePage
+    {
+        const int LimitStep = 250;
+
+        readonly Tile _running = new Tile("snowgun", Palette.Ice, "Snow guns running"), _next = new Tile("money", Palette.Gold, "In the next 24 hours"), _water = new Tile("water", Palette.Teal, "In the reservoir");
+        readonly Stepper _limit;
+        readonly Label _limitSmall = Kit.Text("", "tile__small");
+        readonly DifficultyMark _mark = new DifficultyMark(38f);
+        readonly Label _name = Kit.Text("", "snow__name"), _why = Kit.Text("", "soft small wrap"), _place = Kit.Text("", "soft small");
+        readonly Pills _target, _priority, _part, _level;
+        readonly Stepper _own;
+        readonly StretchStrip _strip;
+        readonly Line _output = new Line("Makes in full frost"), _price = new Line("A cubic meter costs"), _missing = new Line("Still missing");
+        readonly PuffButton _install;
+        readonly Dictionary<int, SnowBill> _bills = new Dictionary<int, SnowBill>();
+        int _wanted = 1;
+
+        public SnowGunsPage(UiContext ui, SnowFocus focus) : base(ui, focus)
+        {
+            _limit = new Stepper(d =>
+            {
+                Mountain.Snowmaking.DailyLimitDollars = Math.Clamp(Mountain.Snowmaking.DailyLimitDollars + d * LimitStep, 0, 50_000);
+                Refresh();
+            }, 84f, 32f);
+            var limit = new Plate(PlateLook.Card, 15f).Class("tile").With(Kit.Column(Kit.Text("Spend at most a day", "tile__label"), _limit.Margin(top: 3f), _limitSmall).Grow());
+            Top.With(_running.Grow(), Kit.Gap(12f), _next.Grow(), Kit.Gap(12f), _water.Grow(0.86f), Kit.Gap(12f), ui.Tips.On(limit.Solid().Grow(0.86f), "The daily limit", "Counts from the evening, when the lifts have closed, to the next. Guns never run on credit."));
+            Heads(("", 50f), ("Trail", 0f), ("Snow, top to bottom", 178f), ("Up to", 72f), ("In line", 74f), ("24 hours", 70f));
+
+            _target = new Pills(i => Care(c => c.Target = (SnowTarget)i), "Off", "30", "50", "80", "Own");
+            _own = new Stepper(d => Care(c => c.CustomCm = Math.Clamp(c.CustomCm + 5 * d, 10.0, Mountain.Snowmaking.Settings.DeepestCustomCm)), 62f, 32f);
+            _priority = new Pills(i => Care(c => c.Snowmaking = (CarePriority)i), "First", "Normal", "Last");
+            _strip = new StretchStrip(40f, (from, to) =>
+            {
+                (Work.From, Work.To) = (from, to);
+                Refresh();
+            });
+            _part = new Pills(Part, "All of it", "Upper half", "Lower half");
+            _level = new Pills(i =>
+            {
+                _wanted = i + 1;
+                Refresh();
+            }, "Level 1", "Level 2", "Level 3");
+            _install = Kit.Push(Palette.Green, "snowgun", "", Install, 48f);
+            Card.With(Kit.Row(_mark, Kit.Column(_name, _why).Grow().Margin(left: 12f)),
+                Heading("MAKE SNOW UP TO, CENTIMETERS").Margin(top: 14f, bottom: 5f), Kit.Row(_target, _own.Margin(left: 6f)),
+                Heading("WHEN WATER OR MONEY IS SHORT").Margin(top: 12f, bottom: 5f), Kit.Row(_priority),
+                Kit.Box("table__divider").Margin(top: 14f, bottom: 12f),
+                Kit.Row(Heading("NEW SNOW GUNS"), Kit.Spring(), _place), ui.Tips.On(_strip.Margin(top: 2f, bottom: 8f), "The trail from top to bottom", "Color and height show its snow, dots the level of the guns. Click or drag to choose stretches."),
+                Kit.Row(_part), Kit.Row(_level).Margin(top: 7f, bottom: 10f), _output, _price, _missing, Kit.Spring(), _install.Margin(top: 8f));
+        }
+
+        void Care(Action<TrailCare> change)
+        {
+            change(Work.Of(Mountain).Care);
+            Refresh();
+        }
+
+        void Part(int part)
+        {
+            int n = Work.Of(Mountain).Segments.Count, half = n / 2;
+            (Work.From, Work.To) = part == 1 ? (0, Math.Max(0, half - 1)) : part == 2 ? (Math.Min(half, n - 1), n - 1) : (0, n - 1);
+            Refresh();
+        }
+
+        List<int> Chosen(TrailSnow trail)
+        {
+            var list = new List<int>();
+            for (int i = Math.Max(0, Work.From); i <= Math.Min(Work.To, trail.Segments.Count - 1); i++) list.Add(i);
+            return list;
+        }
+
+        void Install()
+        {
+            var trail = Work.Of(Mountain);
+            if (Mountain.Snowmaking.Install(trail, Chosen(trail), _wanted, Ui.Funds)) Ui.Say("Snow guns stand on " + trail.Trail.Name + ".", ToastKind.Good);
+            Refresh();
+        }
+
+        protected override Row Make() => new GunsRow(this);
+
+        /// <summary>"too warm", "no water left": what holds guns back.</summary>
+        public static string Why(SnowmakingLimit limit) => limit switch
+        {
+            SnowmakingLimit.Warm => "too warm",
+            SnowmakingLimit.Water => "short of water",
+            SnowmakingLimit.Budget => "daily limit reached",
+            SnowmakingLimit.Cash => "short of cash",
+            _ => null,
+        };
+
+        /// <summary>What the guns are expected to do in the next 24 hours, by the forecast.</summary>
+        public static SnowmakingEstimate Ahead(UiContext ui, IDictionary<int, SnowBill> byTrail = null) => ui.Operations.SnowmakingAhead(day =>
+        {
+            var weather = ui.Business.LikelyOn(day);
+            return (weather.MinC, weather.MaxC);
+        }, byTrail);
+
+        protected override void Sum()
+        {
+            var guns = Mountain.Snowmaking;
+            int all = 0, running = 0;
+            double hourly = 0.0;
+            foreach (var trail in Mountain.Snow.Trails) for (int i = 0; i < trail.Care.Guns.Length; i++) if (trail.Care.Guns[i] > 0) all++;
+            foreach (var gun in Mountain.Snowmakers)
+            {
+                if (!gun.IsRunning) continue;
+                running++;
+                hourly += gun.Output * guns.FullOutput(Mountain.Snow.Of(gun.TrailId), gun.SegmentIndex);
+            }
+
+            _running.Set(Kit.Number(running) + " of " + Kit.Number(all), running > 0 ? Kit.Number(hourly) + " m³ of snow an hour" : all == 0 ? "none stand yet" : Why(guns.Limit) ?? "nothing to do");
+            _bills.Clear();
+            var ahead = Ahead(Ui, _bills);
+            _next.Set(Kit.Dollars((long)Math.Round(ahead.Cents)), ahead.CubicMeters >= 1.0 && ahead.Limit <= SnowmakingLimit.Warm ? Kit.Number(ahead.CubicMeters) + " m³ of snow" : Words.Sentence(Why(ahead.Limit) ?? "no snow to make"),
+                ahead.Limit > SnowmakingLimit.Warm ? Palette.Warn : (Color?)null);
+            _water.Set(Kit.Number(guns.WaterCubicMeters) + " m³", "of " + Kit.Number(guns.Size.CubicMeters) + " m³", guns.WaterCubicMeters < 0.1 * guns.Size.CubicMeters ? Palette.Warn : (Color?)null);
+            _limit.Set(Funds.Format(guns.DailyLimitDollars));
+            _limitSmall.text = Kit.Dollars((long)guns.SpentCents) + " spent so far";
+        }
+
+        protected override void Show(TrailSnow trail)
+        {
+            var guns = Mountain.Snowmaking;
+            var s = guns.Settings;
+            var care = trail.Care;
+            _mark.Set(trail.Trail.Difficulty.Level);
+            _name.text = trail.Trail.Name;
+            _why.text = Kit.Of("Needs {0:0} cm, good at {1:0}, has {2:0} cm", trail.Need.MinimumCm, trail.Need.GoodCm, trail.ThinnestCm);
+            _target.Set((int)care.Target);
+            _own.Show(care.Target == SnowTarget.Custom);
+            _own.Set(Kit.Number(care.CustomCm) + " cm");
+            _priority.Set((int)care.Snowmaking);
+            _strip.Set(trail.Segments.Count, i => FieldOf(trail, i));
+            int n = trail.Segments.Count, half = n / 2;
+            if (Work.To >= n || Work.From < 0) (Work.From, Work.To) = (0, n - 1);
+            _strip.Mark(Work.From, Work.To);
+            _part.Set(Work.From == 0 && Work.To == n - 1 ? 0 : Work.From == 0 && Work.To == half - 1 ? 1 : Work.From == half && Work.To == n - 1 ? 2 : -1);
+            _level.Set(_wanted - 1);
+            var level = s.At(_wanted);
+            var chosen = Chosen(trail);
+            double meters = 0.0, output = 0.0, missing = 0.0;
+            foreach (int i in chosen)
+            {
+                double length = trail.Segments[i].LengthMeters;
+                meters += length;
+                output += s.CubicMetersPerHour * length / 100.0 * Math.Max(level.Output, care.Guns[i] > 0 ? s.At(care.Guns[i]).Output : 0.0);
+                missing += Math.Max(0.0, s.TargetCm(care) - trail[i].DepthCm) * trail.Segments[i].AreaSquareMeters / 100.0;
+            }
+
+            _place.text = Kit.Meters(meters);
+            _output.Set(Kit.Number(output) + " m³ an hour");
+            _price.Set("$" + Kit.Of("{0:0.00}", level.UnitCost * s.CentsPerCubicMeter / 100.0));
+            _missing.Set(missing < 1.0 ? "Nothing" : Kit.Number(missing) + " m³, " + Kit.Dollars((long)Math.Round(missing * level.UnitCost * s.CentsPerCubicMeter)));
+            long price = guns.Quote(trail, chosen, _wanted);
+            bool any = care.HasGuns && chosen.Exists(i => care.Guns[i] > 0);
+            _install.Say(price == 0 ? "They stand already" : (any ? "Exchange and add for " : "Set up for ") + Funds.Format(price));
+            _install.Blocked = price == 0 ? "Guns of this level or better stand on these stretches." : !Ui.Funds.CanAfford(price) ? "You have " + Funds.Format(Ui.Funds.Balance) + "." : null;
+        }
+
+        /// <summary>A stretch's snow: green when good, red when too thin to open, filled up to twice the good depth.</summary>
+        public static StretchStrip.Field FieldOf(TrailSnow trail, int i) => new StretchStrip.Field
+        {
+            Color = MapViews.ColorOfDepth(trail[i].DepthCm, trail.Need), Share = (float)(trail[i].DepthCm / (2.0 * trail.Need.GoodCm)), Dots = trail.Care.Guns[i],
+        };
+
+        sealed class GunsRow : Row
+        {
+            readonly SnowGunsPage _page;
+            readonly StretchStrip _strip = new StretchStrip(24f);
+            readonly Label _depth = Kit.Text("", "soft small").Margin(top: 2f), _target, _first, _cost;
+
+            public GunsRow(SnowGunsPage page)
+            {
+                _page = page;
+                _target = Kit.Text("").Wide(72f);
+                _first = Kit.Text("", "small").Wide(74f);
+                _cost = Kit.Text("").Wide(70f);
+                Line = new ListRow(null, Kit.Box(null, Mark).Wide(50f), Kit.Column(Name, Small).Grow(), Kit.Column(_strip, _depth).Wide(162f).Margin(right: 16f), _target, _first, _cost);
+            }
+
+            public override void Refresh()
+            {
+                var care = Snow.Care;
+                int with = 0;
+                foreach (int level in care.Guns) if (level > 0) with++;
+                Small.text = with == 0 ? "No snow guns" : with == care.Guns.Length ? "Guns all along" : Kit.Percent(with / (double)care.Guns.Length) + " has guns";
+                _strip.Set(Snow.Segments.Count, i => FieldOf(Snow, i));
+                _depth.text = Kit.Of("{0:0}–{1:0} cm", Snow.ThinnestCm, Snow.DeepestCm);
+                bool off = with == 0 || care.Target == SnowTarget.Off;
+                _target.text = with == 0 ? "–" : off ? "Off" : Kit.Number(_page.Mountain.Snowmaking.Settings.TargetCm(care)) + " cm";
+                _first.text = off ? "" : care.Snowmaking == CarePriority.High ? "First" : care.Snowmaking == CarePriority.Low ? "Last" : "Normal";
+                _cost.text = off ? "–" : Kit.Dollars(_page._bills.TryGetValue(Snow.Trail.Id, out var bill) ? (long)Math.Round(bill.Cents(_page.Mountain.Snowmaking.Settings)) : 0L);
+            }
+        }
+    }
+
+    /// <summary>The water snow is made of: how much there is, how much runs in, and a larger reservoir (Step 10.6).</summary>
+    public sealed class ReservoirPage : Page
+    {
+        readonly Label _volume = Kit.Text("", "accounts__profit"), _of = Kit.Text("", "soft");
+        readonly Meter _full = new Meter(20f);
+        readonly Line _in = new Line("Runs in from the streams"), _out = new Line("Snow guns will take, next 24 hours"), _after = new Line("In the reservoir then"), _night = new Line("Taken since last evening"), _winter = new Line("Taken this winter");
+        readonly Notes _notes = new Notes();
+        readonly List<(VisualElement Row, Label Name, Label Facts, PuffButton Buy, Icon Check)> _sizes = new List<(VisualElement, Label, Label, PuffButton, Icon)>();
+        readonly VisualElement _right;
+
+        public ReservoirPage(UiContext ui) : base(ui)
+        {
+            var left = new Plate(PlateLook.Card, 18f).Class("bank__card").With(
+                Kit.Row(new Badge("water", Palette.Teal, 66f, 20f), Kit.Column(Kit.Text("In the reservoir", "soft"), _volume).Margin(left: 18f)),
+                _full.Margin(top: 22f), Kit.Row(_of).Margin(top: 7f),
+                Kit.Box("table__divider").Margin(top: 18f, bottom: 14f), _in, _out, _after,
+                Kit.Box("table__divider").Margin(top: 14f, bottom: 14f), _night, _winter, _notes.Margin(top: 18f)).Wide(540f);
+            _right = Kit.Column(Heading("A LARGER RESERVOIR"), Kit.Text("All snow guns share it. When it is empty they stand still, however cold it is. Trails that come first keep what they still need before others get any.", "wrap soft").Margin(bottom: 14f)).Grow().Margin(left: 30f);
+            var row = Kit.Row(left, _right);
+            row.style.alignItems = Align.FlexStart;
+            Add(row);
+        }
+
+        public override void Refresh()
+        {
+            if (Ui.Operations == null) return;
+            var guns = Ui.Operations.Snowmaking;
+            var size = guns.Size;
+            double water = guns.WaterCubicMeters, share = water / size.CubicMeters;
+            _volume.text = Kit.Number(water) + " m³";
+            _full.Set(share, share < 0.1 ? Palette.Red.Main : share < 0.3 ? Palette.Amber.Main : Palette.Teal.Main);
+            _of.text = Kit.Percent(share) + " of " + Kit.Number(size.CubicMeters) + " m³";
+            var ahead = SnowGunsPage.Ahead(Ui);
+            _in.Set(Kit.Number(size.RefillPerDay) + " m³ a day");
+            _out.Set(Kit.Number(ahead.WaterCubicMeters) + " m³");
+            _after.Set(Kit.Number(Math.Clamp(water + size.RefillPerDay - ahead.WaterCubicMeters, 0.0, size.CubicMeters)) + " m³");
+            _night.Set(Kit.Number(Ui.Operations.Night.WaterCubicMeters) + " m³");
+            _winter.Set(Kit.Number(guns.UsedWaterCubicMeters) + " m³");
+            _notes.Begin();
+            if (ahead.Limit == SnowmakingLimit.Water) _notes.Say(NoteKind.Warning, "There is not enough water for the snow you want: the guns will stand still part of the time.");
+            else if (ahead.CubicMeters > 0.0) _notes.Say(NoteKind.Good, "The water will do for the next 24 hours.");
+            else _notes.Say(NoteKind.Info, "No snow will be made in the next 24 hours" + (ahead.Limit == SnowmakingLimit.Warm ? ": it stays too warm." : "."));
+            _notes.End();
+            var all = guns.Settings.Reservoirs;
+            while (_sizes.Count < all.Length)
+            {
+                var name = Kit.Text("", "bold");
+                var facts = Kit.Text("", "soft small");
+                var buy = Kit.Push(Palette.Teal, "enlarge", "", Enlarge, 44f);
+                var check = new Icon("check", 26f, Palette.Good);
+                var row = new Plate(PlateLook.Card, 15f).Class("row snow__size").With(Kit.Column(name, facts).Grow(), buy, check).Margin(bottom: 10f);
+                _sizes.Add((row, name, facts, buy, check));
+                _right.Add(row);
+            }
+
+            for (int i = 0; i < all.Length; i++)
+            {
+                var (_, name, facts, buy, check) = _sizes[i];
+                name.text = all[i].Name;
+                facts.text = Kit.Number(all[i].CubicMeters) + " m³, " + Kit.Number(all[i].RefillPerDay) + " m³ run in a day";
+                buy.Show(i > guns.ReservoirLevel);
+                check.Show(i <= guns.ReservoirLevel);
+                check.Tint(i == guns.ReservoirLevel ? Palette.Good : Palette.FaintInk);
+                buy.Say(Funds.Format(all[i].UpgradeDollars));
+                buy.Blocked = i > guns.ReservoirLevel + 1 ? "It grows one size at a time." : !Ui.Funds.CanAfford(all[i].UpgradeDollars) ? "You have " + Funds.Format(Ui.Funds.Balance) + "." : null;
+            }
+        }
+
+        void Enlarge()
+        {
+            if (Ui.Operations.Snowmaking.Enlarge(Ui.Funds)) Ui.Say("The reservoir holds " + Kit.Number(Ui.Operations.Snowmaking.Size.CubicMeters) + " m³ now.", ToastKind.Good);
+            Refresh();
+        }
+    }
+}

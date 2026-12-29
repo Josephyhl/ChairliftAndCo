@@ -18,7 +18,7 @@ namespace ChairliftCo.Tests.EditMode
     sealed class SnowLab
     {
         /// <summary>300 m at the bottom, 30 % to the south, or to the north.</summary>
-        public SnowLab(Func<int, DayWeather> weather = null, bool south = true, EconomySettings economy = null)
+        public SnowLab(Func<int, DayWeather> weather = null, bool south = true, EconomySettings economy = null, long cash = 1_000_000)
         {
             _south = south;
             Weather = weather ?? (_ => Frost);
@@ -31,8 +31,9 @@ namespace ChairliftCo.Tests.EditMode
 
             Terrain = new TerrainQuery(field);
             Economy = economy ?? new EconomySettings();
+            Funds = new Funds(cash, settings: Economy);
             Calendar = new SeasonCalendar(Economy.Region.Season);
-            Mountain = new MountainOperations(Economy, Trails, Terrain, 300.0, Calendar, (day, before) => Weather(day - before));
+            Mountain = new MountainOperations(Funds, Trails, Terrain, 300.0, Calendar, (day, before) => Weather(day - before));
         }
 
         public static readonly DayWeather Frost = new DayWeather(-12, -6);
@@ -41,6 +42,7 @@ namespace ChairliftCo.Tests.EditMode
         public TrailNetwork Trails { get; } = new TrailNetwork();
         public TerrainQuery Terrain { get; }
         public EconomySettings Economy { get; }
+        public Funds Funds { get; }
         public SeasonCalendar Calendar { get; }
         public MountainOperations Mountain { get; }
         public MountainSnow Snow => Mountain.Snow;

@@ -38,6 +38,7 @@ namespace ChairliftCo.Runtime.Interface
 
         public static readonly Tone Amber = new Tone(0xFFC04A, 0xFF9F1C, 0xF28705, 0xB35A00);
         public static readonly Tone Blue = new Tone(0x69BCFF, 0x2F9BFF, 0x1C7FE6, 0x0E4C9C);
+        public static readonly Tone Ice = new Tone(0x93DAFB, 0x53BDEE, 0x2F9FD6, 0x12638F);
         public static readonly Tone Coral = new Tone(0xFF9580, 0xFF6B57, 0xEB4F3A, 0xA3301F);
         public static readonly Tone Green = new Tone(0x6FDD9C, 0x3FC380, 0x2AA864, 0x14693B);
         public static readonly Tone Teal = new Tone(0x5BDCD3, 0x22B8B0, 0x149C94, 0x0B605B);

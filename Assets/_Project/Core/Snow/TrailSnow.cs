@@ -60,6 +60,9 @@ namespace ChairliftCo.Core.Snow
         internal readonly int[] Runs;
         internal readonly double[] GroomedAt;
 
+        /// <summary>How hard the gun of each stretch ran in the last hour, 0–1.</summary>
+        internal readonly double[] Making;
+
         internal TrailSnow(BuiltTrail trail, TerrainQuery terrain, SnowSettings settings)
         {
             Trail = trail;
@@ -71,6 +74,9 @@ namespace ChairliftCo.Core.Snow
             Packs = new SnowPack[n];
             Runs = new int[n];
             GroomedAt = new double[n];
+            Making = new double[n];
+            Care.Guns = new int[n];
+            for (int i = 0; i < n; i++) Care.Guns[i] = trail.InheritedSnowGuns;
             double[] along = new double[n];
             double ground = 0.0;
             for (int i = 0; i < n; i++)
@@ -94,6 +100,9 @@ namespace ChairliftCo.Core.Snow
 
         public BuiltTrail Trail { get; }
         public IReadOnlyList<SnowSegment> Segments => _segments;
+
+        /// <summary>What the player has decided about it: guns, targets, grooming, closure.</summary>
+        public TrailCare Care { get; } = new TrailCare();
 
         /// <summary>What its difficulty asks for.</summary>
         public SnowNeed Need { get; }

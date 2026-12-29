@@ -151,6 +151,9 @@ namespace ChairliftCo.Runtime.Construction
         /// </summary>
         public string DraftName { get; set; } = "";
 
+        /// <summary>The level of the snow guns the next trail comes with: only what a resort inherits has any (Step 10.5).</summary>
+        internal int DraftSnowGuns { get; set; }
+
         /// <summary>The name the draft will be built with.</summary>
         public string EffectiveDraftName => string.IsNullOrWhiteSpace(DraftName) ? _network.SuggestName() : TrailNames.Normalize(DraftName);
         public float ClickSlopPixels { get => clickSlopPixels; set => clickSlopPixels = Mathf.Max(0f, value); }
@@ -599,7 +602,7 @@ namespace ChairliftCo.Runtime.Construction
                     if (_highlighting && _forest != null) _forest.ClearHighlight();
                     _highlighting = false;
                     cleared = _forest != null ? _forest.ClearTrees(zone) : 0;
-                    var built = new BuiltTrail(id, Draft.Points, path.Points, Draft.WidthMeters, zone, cleared, _metrics.ToProfile(), rating, name, quote, start, finish);
+                    var built = new BuiltTrail(id, Draft.Points, path.Points, Draft.WidthMeters, zone, cleared, _metrics.ToProfile(), rating, name, quote, start, finish, DraftSnowGuns);
                     _network.Add(built);
                     return built;
                 }, () =>
@@ -619,6 +622,7 @@ namespace ChairliftCo.Runtime.Construction
             LastConfirmMessage = string.Format(CultureInfo.InvariantCulture, "{0} built for {1}: {2} {3}, {4:0} m, drop {5:0} m, {6:0} m wide, {7} tree{8} cleared",
                 trail.Name, Funds.Format(quote.Total), rating.Symbol, rating.Name, trail.Profile.SurfaceLengthMeters, trail.Profile.VerticalDropMeters, trail.WidthMeters, cleared, cleared == 1 ? "" : "s");
             DraftName = "";
+            DraftSnowGuns = 0;
 
             var fresh = new TrailDraft(_query.Field.Frame);
             fresh.SetWidth(_preferredWidth);

@@ -181,6 +181,7 @@ namespace ChairliftCo.Runtime.Demo
                     }
 
                     trails.DraftName = plan.Name;
+                    trails.DraftSnowGuns = plan.SnowGuns;
                     var trail = trails.TryConfirm();
                     if (trail != null) report.Trails[plan.Name] = trail;
                     else

@@ -163,5 +163,36 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(trails, business.Operations.Snow.Trails.Count);
             Assert.AreEqual(business.Operations.OpeningOf(3), business.Operations.Hours, 1e-9);
         }
+
+        // 10.5 Snowmaking
+
+        [Test]
+        public void TheNightsSnow_IsPaidInTheMorning_TheDaysAtClosing_AndNewGunsWearOut()
+        {
+            var business = Start(_ => Frost);
+            var (mountain, funds) = (business.Operations, _resort.Funds);
+            var (green, blue, plain) = (Named(mountain, "First Tracks"), Named(mountain, "Birch Run"), Named(mountain, "Pine Hollow"));
+            Assert.IsTrue(green.Care.Guns.Concat(blue.Care.Guns).All(level => level == 1), "what the resort was taken over with");
+            Assert.IsFalse(plain.Care.HasGuns);
+            Assert.AreEqual(0, funds.Entries.Count(e => e.Category == LedgerCategory.Construction));
+            long price = mountain.Snowmaking.Quote(plain, new[] { 0, 1 }, 1);
+            Assert.IsTrue(mountain.Snowmaking.Install(plain, new[] { 0, 1 }, 1, funds));
+            green.Care.Closed = true;
+            business.RunDay();
+            Assert.AreEqual(new[] { green.Trail.Id }, SnowBills(1).Select(e => e.Source.Id), "only on the closed trail by day");
+            Assert.AreEqual(0.0, blue[0].MadeCm);
+            Assert.AreEqual(price * 100 / 900, funds.Entries.Single(e => e.Category == LedgerCategory.Depreciation).Cents, 1.0);
+
+            business.OpenDay();
+            Assert.AreEqual(3, SnowBills(2).Count, "everywhere by night");
+            Assert.IsTrue(SnowBills(2).All(e => e.Seconds == 0.0));
+            Assert.AreEqual(mountain.Snowmaking.MadeCubicMeters * 0.7, SnowBills(1).Concat(SnowBills(2)).Sum(e => e.Cents) / 100.0, 3.0);
+            Assert.LessOrEqual(SnowBills(2).Sum(e => e.Cents), mountain.Snowmaking.DailyLimitDollars * 100);
+            Assert.IsNull(funds.Ledger.Check());
+
+            List<LedgerEntry> SnowBills(int day) => funds.Entries.Where(e => e.Day == day && e.Category == LedgerCategory.Snowmaking).ToList();
+        }
+
+        static TrailSnow Named(MountainOperations mountain, string name) => mountain.Snow.Trails.Single(t => t.Trail.Name == name);
     }
 }

@@ -134,7 +134,7 @@ namespace ChairliftCo.Runtime.Simulation
             {
                 if (_operations != null || !simulateSnow || traffic == null || traffic.TrailTool == null || traffic.Terrain == null || traffic.Terrain.Query == null) return _operations;
                 var query = traffic.Terrain.Query;
-                _operations = new MountainOperations(Economy, traffic.TrailTool.Network, query, query.HeightAt(traffic.Graph.Base.Point), Calendar, WeatherOfDate, traffic.Day.OpensAtHour);
+                _operations = new MountainOperations(Funds, traffic.TrailTool.Network, query, query.HeightAt(traffic.Graph.Base.Point), Calendar, WeatherOfDate, traffic.Day.OpensAtHour);
                 _operations.StartSeason(Day);
                 return _operations;
             }
@@ -290,6 +290,9 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>The weather of operating day <paramref name="day"/> (Step 9.7). For days still to come it is what will be: the player is only shown a forecast.</summary>
         public DayWeather WeatherOn(int day) => FixedWeather?.Invoke(day) ?? (FixedModifiers.HasValue ? DayWeather.Calm : Weather.On(day));
 
+        /// <summary>What the player may count on for a day: its weather up to today, then the likeliest of the forecast (Step 9.9).</summary>
+        public DayWeather LikelyOn(int day) => day <= Day ? WeatherOn(day) : ExpectedOn(day)?.Likely ?? WeatherOn(Day);
+
         /// <summary>The weather of the date before it, on a winter's first day too.</summary>
         public DayWeather WeatherBefore(int day) => FixedWeather?.Invoke(day - 1) ?? (FixedModifiers.HasValue ? DayWeather.Calm : Weather.Before(day));
 
@@ -417,8 +420,14 @@ namespace ChairliftCo.Runtime.Simulation
             _sandboxUsed |= Funds.Unlimited;
             if (!Funds.Unlimited && !_solvency.MayOpen(Funds.BalanceCents, WithinReach)) return false;
             _held = true;
-            Operations?.RunTo(Operations.OpeningOf(Day)); // the night, or a day the resort stayed shut
-            traffic.Mountain = Operations;
+            var mountain = Operations;
+            if (mountain != null)
+            {
+                mountain.RunTo(mountain.OpeningOf(Day)); // the night, or a day the resort stayed shut
+                mountain.Pay("night", 0.0);
+            }
+
+            traffic.Mountain = mountain;
             var economy = Economy;
             traffic.FacilityTool.Plan.OpenDay(); // buildings the owner opened or closed
             Posted = Prices.Copy();
@@ -442,6 +451,7 @@ namespace ChairliftCo.Runtime.Simulation
             }
 
             OperatingExpenses.ChargeGrooming(Trails, traffic.OpenTrails(), Funds, 0.0);
+            if (mountain != null) mountain.GuestsHere = true;
             Phase = DayPhase.Open;
             if (clock != null)
             {
@@ -469,6 +479,12 @@ namespace ChairliftCo.Runtime.Simulation
         {
             ChargeTheDay(seconds, shut);
             OperatingExpenses.ChargeLiftRunning(Lifts, Funds, seconds);
+            if (Operations != null)
+            {
+                Operations.Pay("day", seconds);
+                Operations.GuestsHere = false;
+            }
+
             _assets.CloseDay(Funds.Ledger, Economy, Stands, seconds);
             Passes.CloseDay(Day, Funds.Ledger);
             Bank.CloseDay(seconds);
@@ -520,7 +536,7 @@ namespace ChairliftCo.Runtime.Simulation
         {
             LedgerSourceKind.Facility => traffic.FacilityTool.Plan.Find(source.Id) != null,
             LedgerSourceKind.Lift => traffic.LiftTool != null && traffic.LiftTool.Lifts.Find(source.Id) != null,
-            LedgerSourceKind.Trail => traffic.TrailTool != null && traffic.TrailTool.Network.Find(source.Id) != null,
+            LedgerSourceKind.Trail or LedgerSourceKind.Snowmaking => traffic.TrailTool != null && traffic.TrailTool.Network.Find(source.Id) != null,
             _ => true,
         };
 

@@ -61,8 +61,11 @@ namespace ChairliftCo.Core.Economy
         /// <summary>Lift upkeep: inspections, crew and parts, whether it runs or not.</summary>
         LiftMaintenance,
 
-        /// <summary>Grooming the trails that were open.</summary>
+        /// <summary>Grooming the trails overnight: every snowcat that goes out, with fuel, driver and service.</summary>
         Grooming,
+
+        /// <summary>Making snow (Step 10.5): electricity, water, maintenance and labour together, by the cubic meter.</summary>
+        Snowmaking,
 
         /// <summary>Trail upkeep: fences, signs, patrol and clearing.</summary>
         TrailMaintenance,
@@ -168,6 +171,7 @@ namespace ChairliftCo.Core.Economy
             new Info("Lift energy and running", LedgerSection.OperatingExpense, -1, -1),
             new Info("Lift maintenance", LedgerSection.OperatingExpense, -1, -1),
             new Info("Grooming", LedgerSection.OperatingExpense, -1, -1),
+            new Info("Snowmaking", LedgerSection.OperatingExpense, -1, -1),
             new Info("Trail maintenance", LedgerSection.OperatingExpense, -1, -1),
             new Info("Resort overhead", LedgerSection.OperatingExpense, -1, -1),
             new Info("Depreciation", LedgerSection.OperatingExpense, 0, -1, LedgerAccount.Assets),
@@ -203,6 +207,15 @@ namespace ChairliftCo.Core.Economy
         Trail,
         Passes,
         Bank,
+
+        /// <summary>The snow guns of the trail with this id (Step 10.5).</summary>
+        Snowmaking,
+
+        /// <summary>The reservoir (Step 10.6); there is one.</summary>
+        Reservoir,
+
+        /// <summary>A snowcat (Step 10.7).</summary>
+        Snowcat,
     }
 
     /// <summary>Who earned or cost the money (Step 8.1): a building, lift or trail by id, or the resort itself.</summary>
@@ -222,6 +235,7 @@ namespace ChairliftCo.Core.Economy
         public static readonly LedgerSource Resort = new LedgerSource(LedgerSourceKind.Resort, 0, "Resort");
         public static readonly LedgerSource Passes = new LedgerSource(LedgerSourceKind.Passes, 0, "Season passes");
         public static readonly LedgerSource Bank = new LedgerSource(LedgerSourceKind.Bank, 0, "Bank");
+        public static readonly LedgerSource Reservoir = new LedgerSource(LedgerSourceKind.Reservoir, 0, "Reservoir");
         public static LedgerSource Of(FacilitySite site) => site == null ? Resort : new LedgerSource(LedgerSourceKind.Facility, site.Id, site.Name);
         public static LedgerSource Lift(int id, string name) => new LedgerSource(LedgerSourceKind.Lift, id, name);
         public static LedgerSource Trail(int id, string name) => new LedgerSource(LedgerSourceKind.Trail, id, name);

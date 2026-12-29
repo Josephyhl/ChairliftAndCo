@@ -62,6 +62,9 @@
 .icon--settings { background-image: url("Icons/settings.svg"); }
 .icon--ski { background-image: url("Icons/ski.svg"); }
 .icon--snow { background-image: url("Icons/snow.svg"); }
+.icon--snowcat { background-image: url("Icons/snowcat.svg"); }
+.icon--snowgun { background-image: url("Icons/snowgun.svg"); }
+.icon--water { background-image: url("Icons/water.svg"); }
 .icon--snowboard { background-image: url("Icons/snowboard.svg"); }
 .icon--speed { background-image: url("Icons/speed.svg"); }
 .icon--star { background-image: url("Icons/star.svg"); }

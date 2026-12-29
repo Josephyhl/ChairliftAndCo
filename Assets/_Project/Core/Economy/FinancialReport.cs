@@ -106,7 +106,7 @@ namespace ChairliftCo.Core.Economy
         public long CapitalCents => Of(LedgerSection.Capital);
 
         /// <summary>
-        /// The skiing (tickets and passes less lifts and trails), each building (what it sold less what it cost), and the
+        /// The skiing (tickets and passes less lifts, trails and their snow), each building (what it sold less what it cost), and the
         /// resort's overhead. Their results add up to the operating profit.
         /// </summary>
         public IReadOnlyList<SegmentResult> Segments => _segments;
@@ -137,7 +137,7 @@ namespace ChairliftCo.Core.Economy
                 SegmentResult part, building = null;
                 if (e.Source.Kind == LedgerSourceKind.Facility && !buildings.TryGetValue(e.Source.Id, out building)) buildings[e.Source.Id] = building = new SegmentResult(e.Source.Name, e.Source);
                 if (e.Category == LedgerCategory.Tickets && building != null) building.TicketCents += e.Cents;
-                if (e.Category == LedgerCategory.Tickets || e.Source.Kind == LedgerSourceKind.Passes || e.Source.Kind == LedgerSourceKind.Lift || e.Source.Kind == LedgerSourceKind.Trail) part = skiing;
+                if (e.Category == LedgerCategory.Tickets || e.Category == LedgerCategory.Grooming || IsSkiing(e.Source.Kind)) part = skiing;
                 else part = building ?? overhead;
                 if (section == LedgerSection.Revenue) part.RevenueCents += e.Cents;
                 else part.ExpenseCents += e.Cents;
@@ -148,6 +148,8 @@ namespace ChairliftCo.Core.Economy
             r._segments.Add(overhead);
             return r;
         }
+
+        static bool IsSkiing(LedgerSourceKind kind) => kind == LedgerSourceKind.Passes || kind == LedgerSourceKind.Lift || kind == LedgerSourceKind.Trail || kind == LedgerSourceKind.Snowmaking || kind == LedgerSourceKind.Reservoir || kind == LedgerSourceKind.Snowcat;
 
         /// <summary>The first entry of <paramref name="day"/> or later (entries are in day order).</summary>
         static int First(IReadOnlyList<LedgerEntry> entries, int day)
