@@ -118,6 +118,15 @@ matters. Invariant culture always, whatever the computer is set to.
   menu while there is room, otherwise in its place.
 - The curtain's and the regions' pictures are renders of this mountain: `tools/m12_menus.sh pictures`.
 
+### A new company (12B.3, 12B.4)
+
+- **`NewGameWindow`** has two pages: *Your company* (names, first winter, region) and *Difficulty*. The footer says in one sentence what would be started, or what is missing; the
+  green button is blocked for as long as `NewCompany.Problem()` has something to say. Only *Start the game* calls `StartNew`.
+- **Regions** are the ones of `WorldRegion.All`, with their own text and list of what is there. A choice between them appears by itself when there is more than one. A new region's
+  picture is a class `.region__picture--<id>` in `Menus.uss`.
+- **Levels** are the four of `DifficultyPreset.All`, signed like trails: circle, square, diamond. Every figure is the preset's; better than Normal is green, worse red.
+- Names are written in the usual text field, so every script and input method works; what the interface's own font lacks comes from the system's (checked with Chinese and accents).
+
 ## Progress
 
 | Step | What | State |
@@ -125,8 +134,8 @@ matters. Invariant culture always, whatever the computer is set to.
 | 12B.0 | Audit of M11 and this reference | done |
 | 12B.1 | Main menu | done, with made-up saves |
 | 12B.2 | The living mountain behind it | done |
-| 12B.3 | New game | |
-| 12B.4 | Difficulty | |
+| 12B.3 | New game | done, with made-up saves |
+| 12B.4 | Difficulty | done |
 | 12B.5 | Saves | |
 | 12B.6 | The menu in the game | |
 | 12B.7 | Pictures and notices | |

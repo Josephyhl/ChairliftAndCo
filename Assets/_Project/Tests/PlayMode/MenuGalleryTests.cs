@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using ChairliftCo.Runtime.Interface;
 using NUnit.Framework;
@@ -40,6 +41,49 @@ namespace ChairliftCo.Tests.PlayMode
                     Shoot("title-" + (i + 1) + (share < 0.5f ? "a" : "b"));
                 }
             }
+        }
+
+        [UnityTest, Explicit("Pictures for people to look at: run by name."), Timeout(180_000)]
+        public IEnumerator Windows()
+        {
+            PlayerPrefs.SetInt("title.moving", 0);
+            yield return OpenTitle(1920, 1080);
+            PlayerPrefs.DeleteKey("title.moving");
+            Press("New Game");
+            yield return Shot("new-game");
+            Field(1).value = "雪山度假村 Été";
+            yield return Shot("new-game-named");
+            Press("Choose the difficulty");
+            yield return Shot("difficulty");
+            Press("Sandbox");
+            yield return Shot("difficulty-sandbox");
+        }
+
+        VisualElement Root => _title.GetComponent<UIDocument>().rootVisualElement;
+
+        static bool Showing(VisualElement e)
+        {
+            for (var at = e; at != null; at = at.hierarchy.parent)
+                if (at.resolvedStyle.display == DisplayStyle.None) return false;
+            return true;
+        }
+
+        TextField Field(int index) => Root.Query<TextField>().Build().Where(Showing).ElementAt(index);
+
+        /// <summary>Presses the button with these words.</summary>
+        void Press(string words)
+        {
+            var button = Root.Query<Button>().Build().Where(b => Showing(b) && (b.text == words || b.Query<Label>().Build().Any(l => l.text == words))).First();
+            using var submit = NavigationSubmitEvent.GetPooled();
+            submit.target = button;
+            button.SendEvent(submit);
+        }
+
+        IEnumerator Shot(string name)
+        {
+            if (!Wanted(name)) yield break;
+            yield return Wait(0.6f);
+            Shoot(name);
         }
 
         /// <summary>The mountain's own pictures for the curtain and the regions, made again when it has changed. They are part of the game.</summary>

@@ -142,3 +142,134 @@
 .curtain__tip {
     font-size: 19px;
 }
+
+/* ---- windows of the menus ---- */
+.menu__footrow {
+    margin-top: 16px;
+}
+
+.menu__foot {
+    min-width: 170px;
+}
+
+.menu__summary {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 22px;
+    font-size: 17px;
+    -unity-text-align: middle-center;
+}
+
+.menu__name {
+    height: 48px;
+}
+
+.menu__name > .unity-base-text-field__input {
+    padding: 8px 14px;
+    font-size: 21px;
+}
+
+.field .unity-base-text-field__input--placeholder,
+.field .unity-text-element--placeholder,
+.field .unity-base-text-field__placeholder {
+    color: rgb(140, 162, 189);
+}
+
+/* ---- where the first resort lies ---- */
+.region {
+    padding: 12px 12px 14px 12px;
+}
+
+.region__picture {
+    height: 246px;
+    border-radius: 10px;
+    overflow: hidden;
+    background-color: rgb(205, 222, 239);
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.region__picture--new-england {
+    background-image: url("Pictures/NewEngland.jpg"); /* tools/m12_menus.sh pictures */
+}
+
+.region__name {
+    margin: 10px 8px 0 8px;
+    font-size: 22px;
+}
+
+.region__about {
+    margin: 2px 8px 0 8px;
+    font-size: 17px;
+}
+
+.region > .page__heading {
+    margin-left: 8px;
+}
+
+.region__starts {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin: 0 8px;
+}
+
+.region__start {
+    width: 50%;
+    margin-bottom: 4px;
+    padding-right: 12px;
+}
+
+/* ---- how hard ---- */
+.levels {
+    align-items: stretch;
+    margin-top: 12px;
+}
+
+.levels__card {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 6px;
+    padding-bottom: 14px;
+}
+
+.levels__card > .card__picture {
+    height: 118px;
+}
+
+.levels__card > .card__name {
+    font-size: 23px;
+}
+
+.levels__about {
+    height: 66px;
+    margin-bottom: 8px;
+    font-size: 16px;
+}
+
+.levels__facts {
+    margin: 2px 8px 0 6px;
+}
+
+.levels__best {
+    position: absolute;
+    left: 50%;
+    top: -13px;
+    width: 126px;
+    height: 27px;
+    translate: -50% 0;
+    border-radius: 13px;
+    align-items: center;
+    justify-content: center;
+    background-color: rgb(28, 127, 230);
+}
+
+.levels__more {
+    min-height: 74px;
+    margin: 18px 6px 0 6px;
+    padding: 13px 22px;
+    justify-content: center;
+}
+
+.levels__sandbox {
+    margin-top: 12px;
+    justify-content: space-between;
+}

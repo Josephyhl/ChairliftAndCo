@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using ChairliftCo.Core.Companies;
 using ChairliftCo.Core.Saves;
 using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Inspection;
@@ -40,6 +41,7 @@ namespace ChairliftCo.Runtime.Interface
         GamePointer _pointer;
         KeyWalk _walk;
         Window _open;
+        NewGameWindow _company;
         PuffButton _opener;
         Func<Vector2, bool> _covers;
         float _sinceRefresh = float.PositiveInfinity;
@@ -103,14 +105,15 @@ namespace ChairliftCo.Runtime.Interface
             _latest = Kit.Text("", "puff__text status__opentext title__latest");
             _continue = new PuffButton(Palette.Green, Continue, 18f, 6f).Tall(78f).Class("title__button title__button--first")
                 .Holding(new Icon("play", 40f), Kit.Column(Kit.Text("Continue", "puff__text status__open"), _latest).Margin(left: 14f));
-            _new = Choice("resort", "New Game", () => { });
+            _company = new NewGameWindow(_ui, Begin, Shut);
+            _new = Choice("resort", "New Game", () => Turn(_company, _new));
             _load = Choice("history", "Load Game", () => { });
             _settings = Choice("settings", "Settings", () => { });
-            _new.Blocked = _load.Blocked = _settings.Blocked = "This comes with the next step of M12.";
+            _load.Blocked = _settings.Blocked = "This comes with the next step of M12.";
             _menu = Kit.Column(_continue, _new, _load, _settings, Choice("power", "Quit", Campaign.Quit)).Class("title__menu");
             _front = Kit.Box("layer", new TitleSign(), _menu, new Plate(PlateLook.Night, 13f, false, 3).Class("title__version").With(Kit.Text("Version " + Application.version, "night-soft small")));
             _curtain = new Curtain();
-            _root.With(_veil, _front, windows.With(toasts, _question), tips, _curtain);
+            _root.With(_veil, _front, windows.With(_company, toasts, _question), tips, _curtain);
             _root.RegisterCallback<GeometryChangedEvent>(e => Arrange());
             _pointer = new GamePointer(_ui, _root, null);
             _walk = new KeyWalk(_root, Scope);
@@ -171,6 +174,16 @@ namespace ChairliftCo.Runtime.Interface
             };
         }
 
+        /// <summary>Starts a company behind the curtain; the next scene takes over from there.</summary>
+        void Begin(NewCompany company)
+        {
+            company.CompanyName = company.CompanyName.Trim();
+            company.ResortName = company.ResortName.Trim();
+            Shut();
+            _curtain.Close("Opening " + company.ResortName);
+            Campaign.StartNew(company);
+        }
+
         // ---- Windows ----
 
         /// <summary>Opens a window beside the menu, or puts it away when it is the one that shows.</summary>
@@ -222,6 +235,7 @@ namespace ChairliftCo.Runtime.Interface
             if (keyboard == null || !Application.isFocused || _curtain.IsClosed) return;
             if (!keyboard.escapeKey.wasPressedThisFrame) return;
             if (_question.IsOpen) _question.Close();
+            else if (_open == _company) _company.Back();
             else Shut();
         }
 

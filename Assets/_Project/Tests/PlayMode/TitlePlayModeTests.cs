@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System.Collections;
 using System.Linq;
+using ChairliftCo.Core.Companies;
 using ChairliftCo.Core.Saves;
 using ChairliftCo.Runtime.Guests;
 using ChairliftCo.Runtime.Inspection;
@@ -102,6 +103,76 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.AreSame(Palette.Green, Button("New Game").Tone);
             Click(Button("Quit"));
             Assert.IsTrue(_campaign.HasQuit);
+            yield return Leave();
+        }
+
+        TextField Field(int index) => Root.Query<TextField>().Build().Where(Showing).ElementAt(index);
+
+        bool Says(string words) => Root.Query<Label>().Build().Any(l => Showing(l) && l.text.Contains(words));
+
+        [UnityTest]
+        public IEnumerator ANewGame_StartsOnlyWithTheLastButton_WithWhatWasChosen()
+        {
+            yield return Load();
+            Click(Button("New Game"));
+            yield return null;
+            Assert.IsInstanceOf<NewGameWindow>(_title.Open);
+            var next = Button("Choose the difficulty");
+            Assert.AreEqual("The resort needs a name.", next.Blocked);
+            Click(next);
+            Assert.IsNotNull(Button("Choose the difficulty"), "nothing happens without a name");
+
+            Field(1).value = new string('x', NewCompany.LongestName + 1);
+            _title.Open.Refresh();
+            Assert.IsNotNull(next.Blocked, "too long");
+            Field(1).value = "  雪山度假村 ";
+            _title.Open.Refresh();
+            Assert.IsNull(next.Blocked);
+            foreach (string line in WorldRegion.All[0].StartsWith) Assert.IsTrue(Says(line), line);
+            Click(next);
+            yield return null;
+
+            // Every figure of every level is the preset's own.
+            foreach (var preset in DifficultyPreset.All)
+            {
+                Assert.IsTrue(Says(preset.Name), preset.Name);
+                Assert.IsTrue(Says(preset.About), preset.About);
+                if (!preset.UnlimitedCash) Assert.IsTrue(Says(Kit.Dollars(100 * preset.StartingCashDollars)));
+            }
+
+            var cards = Root.Query<BuildCard>().Build().Where(Showing).ToList();
+            Assert.AreEqual(DifficultyPreset.All.Count, cards.Count);
+            Assert.IsTrue(cards[(int)GameDifficulty.Normal].Selected, "Normal is offered first");
+            Click(cards[(int)GameDifficulty.Sandbox]);
+            Assert.IsTrue(cards[(int)GameDifficulty.Sandbox].Selected);
+            Assert.IsFalse(cards[(int)GameDifficulty.Normal].Selected);
+            Assert.IsTrue(Says("Storms close the resort"), "the sandbox leaves something to choose");
+            Assert.IsFalse(_campaign.Started != null, "looking around starts nothing");
+
+            Click(Button("Start the game"));
+            Assert.IsNotNull(_campaign.Started);
+            Assert.AreEqual("雪山度假村", _campaign.Started.ResortName);
+            Assert.AreEqual(GameDifficulty.Sandbox, _campaign.Started.Difficulty);
+            Assert.AreEqual(NewCompany.DefaultYear, _campaign.Started.Year);
+            Assert.IsTrue(_title.Curtain.IsClosed);
+            yield return Leave();
+        }
+
+        [UnityTest]
+        public IEnumerator Back_GoesFromTheDifficultyToTheNames_AndThenToTheMenu()
+        {
+            yield return Load();
+            Click(Button("New Game"));
+            yield return null;
+            Field(1).value = "Birch Hill";
+            _title.Open.Refresh();
+            Click(Button("Choose the difficulty"));
+            Click(Button("Back"));
+            Assert.AreEqual(0, _title.Open.Current);
+            Assert.AreEqual("Birch Hill", Field(1).value, "nothing typed is lost");
+            Click(Button("Back"));
+            Assert.IsNull(_title.Open);
+            Assert.IsNull(_campaign.Started);
             yield return Leave();
         }
 
