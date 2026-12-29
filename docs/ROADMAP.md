@@ -229,16 +229,16 @@ the main menu and everything seen on `feature/m12-ui`, with `ICampaign` between 
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
-| 12.1 | Persistent world architecture | Planned |  |
-| 12.2 | Save format | In progress | `StateFormatTests`, `SaveStoreTests`; not used by the game yet |
+| 12.1 | Persistent world architecture | Verified (batch); one region and one resort so far | `git log --grep '12.1'` |
+| 12.2 | Save format | Verified (batch) | `git log --grep 'Step 12.2'` |
 | 12.3 | Terrain and construction | Verified (batch) | `git log --grep 'Step 12.3'` |
 | 12.4 | Economy, calendar, weather and snow | Verified (batch) | `git log --grep 'Step 12.4'` |
-| 12.5 | Save anywhere and exact restoration | In progress: every state and its comparison; not in the game yet | `git log --grep '12.5'` |
-| 12.6 | Manual and automatic saves | Planned |  |
-| 12.7 | Safety, export and import | In progress | `SaveStoreTests` (interrupted writes, damage, imports); not used by the game yet |
-| 12.8 | Contract with the menus | In progress | `git log --grep 'M12 contract'` |
-| 12.9 | Difficulty and new company | In progress | `CompanyFinanceTests` (what each level changes); not chosen in the game yet |
-| 12.10 | Company finance | In progress | `CompanyFinanceTests` (entries by resort, one cash); one resort so far |
+| 12.5 | Save anywhere and exact restoration | Verified (batch) | `git log --grep '12.5'` |
+| 12.6 | Manual and automatic saves | Verified (batch) | `git log --grep '12.6'` |
+| 12.7 | Safety, export and import | Verified (batch); Windows not tried | `git log --grep '12.7'` |
+| 12.8 | Contract with the menus | Verified (batch) | `git log --grep 'M12 contract'` |
+| 12.9 | Difficulty and new company | Verified (batch); a whole winter on Hard not measured | `git log --grep '12.9'` |
+| 12.10 | Company finance | Verified (batch); one resort so far | `git log --grep 'Step 12.10'` |
 | 12.11 | Performance | Planned |  |
 
 ## M13 · Scale and stability

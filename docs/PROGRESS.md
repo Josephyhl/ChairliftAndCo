@@ -517,6 +517,24 @@ Scope revised by the owner on 2026-12-29: eleven steps, worlds, saves and restor
 - **12.4 and 12.5 Economy, weather, snow and people**: `SavedDayTests` plays a game on and a copy of it that went through the bytes of a save, and compares every field of both, to the last bit: at once, during the day, at its end,
   and on the next one, with weather, forecasts and money. At opening, when the first cars come, in the morning, at noon, in the afternoon, after closing; long lines; lifts held by the wind; trails worn bare; a snowstorm; a night of
   snowmaking and grooming; the preseason; the end of a winter; bankruptcy; a dozen saves in one day; everything the player can build, sell, name and order; a lift taken down with people on their way to it.
+- **12.1 and 12.6 to 12.8 Companies, saves, safety and the contract**: `Campaign` starts, saves and loads companies in the real scene (`CampaignPlayModeTests`, seven tests): a new company is what was chosen and can be started again; a save at noon comes back with
+  its people, speed and view; what counts as unsaved; the saves in the evening, in the morning, during the game, on leaving and at a season's end, five kept and season ends for good; a save that fails loses nothing and the window stays open; a spoiled
+  save changes nothing, and one that is whole but fits no mountain ends at the title; companies stay apart, also one that was exported and taken in again.
+- **Found by that last test**: an imported company kept the id of the one it was made from once it was played, so its automatic saves would have pushed out the other's. The id of the save counts now.
+- **12.9 Difficulty**: the owner's figures, unchanged. `M12Difficulty` played the inherited resort from November 1 to its first opening in 20 winters at each level, with two ways of making snow: guns on every trail with First Tracks before the others,
+  and First Tracks alone.
+
+  | Level | Guns on | Opened | Days of getting ready, mean | With the whole loan | After two weeks open (seeds 1, 6, 11, 16) |
+  |---|---|---|---|---|---|
+  | Easy | every trail | 20 of 20 | 8.1 | 0 | $79k to $157k, no debt |
+  | Easy | one | 20 of 20 | 5.6 | 0 | $98k to $167k, no debt |
+  | Normal | every trail | 20 of 20 | 7.9 | 1 | −$5k to $32k; one with the loan |
+  | Normal | one | 20 of 20 | 5.6 | 0 | −$5k to $43k; one with the loan |
+  | Hard | every trail | 19 of 20 | — | 4 of the 19 | $28k to $65k with the loan; one bankrupt on day 13 |
+  | Hard | one | 20 of 20 | 5.6 | 2 | $1k to $66k, all with the loan |
+
+  Bankruptcy before the opening can therefore be avoided on Hard and nothing had to be changed. The one winter lost (seed 3) went to guns on all trails for a month; with one trail it opens on November 7 without a loan. In early November a resort with one trail
+  is open on 3 to 11 days of 14, so the first weeks are thin at every level but Easy. How a whole winter goes on Hard was not measured.
 ### M10 · A second pair of eyes — Verified (batch)
 
 An independent read of the whole change found seven faults and three suspicions. All were followed up and put right, those of the rules with a test of their own.
