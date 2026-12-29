@@ -224,7 +224,7 @@ Milestone status: **In progress** · estimate 8–14 h · taken before M9 and M1
 
 ## M12 · Saves, companies and the main menu
 
-Milestone status: **Needs verification** (gate met in batch mode and in the built game; waits for the owner to play it and to let it into `main`) · estimate 5–10 h · scope revised by the owner on 2026-12-29 (D112, D113). Built in two branches at once: worlds, saves and restoring on `feature/m12-core`,
+Milestone status: **Verified** (2026-12-29, batch and in the built game) · gate met (see PROGRESS.md) · merged into `main` with the owner's approval of 2026-12-29 · open for the owner's own play · estimate 5–10 h · scope revised by the owner on 2026-12-29 (D112, D113). Built in two branches at once: worlds, saves and restoring on `feature/m12-core`,
 the main menu and everything seen on `feature/m12-ui`, with `ICampaign` between them. Unlocking upgrades (12.6 of the old plan) is put off to a later milestone about progression.
 
 | Step | Title | Status | Commit |

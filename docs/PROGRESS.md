@@ -2,10 +2,10 @@
 
 ## Current state
 
-- **Last verified step:** 12.11 (batch), with 12.1 to 12.10 and the menus joined to them, on `feature/m12-core`; in `main`: 10.13 and before
-- **Milestone:** M12 · Saves, companies and the main menu — Needs verification: everything is met in batch mode and in the built game, the owner has not played it (M10 · Snow operations — Verified 2026-12-29 (batch), scope revised by the owner on 2026-12-28, gate met; M9 Verified 2026-12-28 (batch), scope revised (D97), gate met; M11 In progress: open for the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Last verified step:** 12.11 (batch), with 12.1 to 12.10 and the menus joined to them
+- **Milestone:** M12 · Saves, companies and the main menu — Verified 2026-12-29 (batch and in the built game), scope revised by the owner on 2026-12-29, gate met; open for the owner's own play (M10 · Snow operations — Verified 2026-12-29 (batch), scope revised by the owner on 2026-12-28, gate met; M9 Verified 2026-12-28 (batch), scope revised (D97), gate met; M11 In progress: open for the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **M10 · Snow operations** (owner's revised scope of 2026-12-28, thirteen steps, D109, D111): Verified 2026-12-29 (batch), gate met. Built on `feature/m10-gameplay` with `feature/m10-art` joined to it, and merged into `main` with the owner's approval of 2026-12-29
-- **Now:** the first alpha, 0.1.0-alpha, is packed for macOS and Windows and not published (D108); the Windows package still has to be tried on a PC. M12 is finished on `feature/m12-core`, with `feature/m12-ui` joined, and **waits for the owner's word to go into `main`**. Open for the owner: playing M12, playing M10 and M9, whether the preseason's overhead should fall from 25 to 15 % and larger reservoirs should tempt more (M10 gate, balance), whether the daily overhead of D106 feels right, and how the new drag feels in the hand (it came after the alpha was packed)
+- **Now:** the first alpha, 0.1.0-alpha, is packed for macOS and Windows and not published (D108); the Windows package still has to be tried on a PC. M12 was built on `feature/m12-core` with `feature/m12-ui` joined to it, and merged into `main` with the owner's approval of 2026-12-29; M13 waits for the owner's word. Open for the owner: playing M12, playing M10 and M9, whether the preseason's overhead should fall from 25 to 15 % and larger reservoirs should tempt more (M10 gate, balance), whether the daily overhead of D106 feels right, and how the new drag feels in the hand (it came after the alpha was packed)
 - **Owner request 2026-12-28 (A14, D110):** a pointer in the style of the interface, and a map that answers a drag more readily
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -82,7 +82,7 @@ the screen through the lift and trail tools, as a player would; sandbox cash, se
 | Visual check | Batch renders (temporary capture script, not committed; `Logs/Verification/m4-gate-loop.png`): draft ending at the lift, overview, top-down loop, run start beside the top station, run end beside the bottom station | Verified (batch) |
 | Not checked | Doing it by hand in the editor; other seeds; skiers actually using the loop (M5–M6) | — |
 
-### M12 gate (Core and menus joined on `feature/m12-core`, not in `main`): "A game can be saved at any moment and goes on exactly as if it had never been left"
+### M12 gate: "A game can be saved at any moment and goes on exactly as if it had never been left"
 
 A game and its saved copy are played side by side; at every full hour, in the evening and the next evening **every field of both is compared to the last bit**: ledger, guests, lines, chairs, orders, stock, snow of every stretch, water, weather, forecast, demand
 (`SavedDayTests`, Unity EditMode, seed 7; every save goes through its bytes and the check for foreign files).
@@ -533,7 +533,7 @@ tools), 60 guests, one simulated hour.
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
 
-### Steps 12.1 to 12.11 · Saves and companies: the core (D112–D115) — Verified (batch), on `feature/m12-core`
+### Steps 12.1 to 12.11 · Saves and companies: the core (D112–D115) — Verified (batch)
 
 Scope revised by the owner on 2026-12-29: eleven steps, worlds, saves and restoring on `feature/m12-core`, everything seen on `feature/m12-ui`. How it works is described in ARCHITECTURE.md from "Saves and the menus" on.
 
