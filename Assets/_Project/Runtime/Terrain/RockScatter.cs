@@ -3,6 +3,7 @@ using ChairliftCo.Core.Randomness;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Vegetation;
+using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Spatial;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -168,6 +169,7 @@ namespace ChairliftCo.Runtime.Terrain
             mesh.SetVertices(vertices);
             mesh.SetNormals(normals);
             mesh.SetColors(colors);
+            mesh.SetUVs(1, colors.ConvertAll(c => c == Snow ? new Vector2(0f, PropMeshBuilder.SnowOnRocks) : Vector2.zero));
             mesh.SetTriangles(triangles, 0, calculateBounds: true);
             return mesh;
         }

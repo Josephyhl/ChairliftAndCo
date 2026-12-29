@@ -27,6 +27,12 @@ namespace ChairliftCo.Runtime.Construction
         /// </summary>
         public float MinPixels { get; set; }
 
+        /// <summary>Marks for snow in the second UV set (its y): the winter thaws it to what lies under it (Winter.hlsl).</summary>
+        public const float SnowOnTrees = -1f, SnowOnRocks = -2f, SnowOnRoofs = -3f, SnowOnGround = -4f;
+
+        /// <summary>The mark snow-colored vertices added from now on get.</summary>
+        public float SnowMark { get; set; } = SnowOnRoofs;
+
         public int TriangleCount => _triangles.Count / 3;
 
         /// <summary>
@@ -45,9 +51,12 @@ namespace ChairliftCo.Runtime.Construction
             _feet.Add(Foot ?? new Vector2(at.x, at.z));
             _normals.Add(Transform.MultiplyVector(n).normalized);
             _colors.Add(c);
-            _thin.Add(radius > 0f && MinPixels > 0f ? new Vector2(radius * Transform.lossyScale.x, MinPixels) : Vector2.zero);
+            _thin.Add(radius > 0f && MinPixels > 0f ? new Vector2(radius * Transform.lossyScale.x, MinPixels) : IsSnow(c) ? new Vector2(0f, SnowMark) : Vector2.zero);
             return _vertices.Count - 1;
         }
+
+        // The kit's snow in any brightness.
+        static bool IsSnow(Color c) => c.r > 0.5f && Mathf.Abs(c.g / c.r - 0.90f / 0.86f) < 0.004f && Mathf.Abs(c.b / c.r - 0.97f / 0.86f) < 0.006f;
 
         void Triangle(int a, int b, int c)
         {

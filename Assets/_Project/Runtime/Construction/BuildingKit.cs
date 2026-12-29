@@ -598,7 +598,9 @@ namespace ChairliftCo.Runtime.Construction
                 }
             }
 
+            m.SnowMark = PropMeshBuilder.SnowOnGround;
             m.Sheet(grid, (_, __) => Snow, Vector3.up);
+            m.SnowMark = PropMeshBuilder.SnowOnRoofs;
         }
 
         /// <summary>A heap of shoveled snow.</summary>
@@ -615,7 +617,9 @@ namespace ChairliftCo.Runtime.Construction
                 grid[r, s] = at + new Vector3(Mathf.Cos(angle) * share * radius * lump, y, Mathf.Sin(angle) * share * radius * lump);
             }
 
+            m.SnowMark = PropMeshBuilder.SnowOnGround;
             m.Sheet(grid, (_, __) => Snow, Vector3.up);
+            m.SnowMark = PropMeshBuilder.SnowOnRoofs;
         }
 
         // ---- Chimneys, posts, railings ----

@@ -28,6 +28,8 @@
 // Rock is the bilinear rock weight frayed by the relief, broken into tilted crag faces with strata, snow on ledges.
 // Light: flat sunlit snow is bright; slopes turned away fall smoothly to blue. _SnowDetail 0 and _Faceting 1 give
 // back the Step 2.1 facets. Geometry, shadows and TerrainQuery are unchanged; nothing here feeds the simulation.
+// Winter (M10 art, WinterGround.hlsl): with the globals of Runtime/Winter set, natural snow thins out to grass and soil,
+// runs show the seven snow conditions of their segments, and light and lamps follow the hour. Unset, nothing changes.
 Shader "ChairliftCo/Terrain Snow"
 {
     Properties
@@ -103,6 +105,8 @@ Shader "ChairliftCo/Terrain Snow"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "SnowNoise.hlsl"
+            #include "Winter.hlsl"
+            #include "WinterGround.hlsl"
 
             TEXTURE2D_FLOAT(_TerrainHeights);
             TEXTURE2D(_TerrainRelief);
@@ -347,12 +351,26 @@ Shader "ChairliftCo/Terrain Snow"
                     }
                 }
 
+                // Winter: what lies on a run's segments (a freshly groomed run where there are none), how much of the ground is covered.
+                RunSnow run = (RunSnow)0;
+                run.groomed = 1.0;
+                if (groomed > 0.0) run = RunSnowAt(map);
+                float cover = 1.0;
+                if (_WinterSnow.x > 0.5)
+                {
+                    // One break-up for both, so a white run through grass has a ragged rim instead of a blurred one.
+                    float natural = NaturalSnow(map).y;
+                    float onRun = lerp(natural, lerp(run.depth / 11.0, 0.74 * (1.0 - exp(-run.depth / 4.5)), run.thin), run.own);
+                    cover = Covered(lerp(natural, min(onRun, 1.0), groomed), map, crest * (1.0 - groomed), footprint);
+                }
+
                 // Natural snow between the baked relief and the camera.
-                if (_SnowDetail > 0.0 && groomed < 1.0)
+                float natural_ = 1.0 - groomed * (1.0 - run.powder);
+                if (_SnowDetail > 0.0 && natural_ > 0.0)
                 {
                     float2 near = 0.0;
                     NearSnow(map, footprint, near);
-                    gradient += near * _SnowDetail * (1.0 - groomed);
+                    gradient += near * _SnowDetail * natural_;
 
                     // Tracks beside the runs: skiers dip into the soft snow and come back. They come and go along the
                     // edge and thin out away from it, so a run fades into the mountain instead of stopping at a line.
@@ -377,25 +395,26 @@ Shader "ChairliftCo/Terrain Snow"
                 if (groomed > 0.0)
                 {
                     float half_ = g.inside + abs(g.across); // half the trail's width here
+                    float stripes = run.groomed + 0.16 * run.hardpack, skied = 1.0 - 0.75 * run.icy - run.moguls - 0.5 * run.slush;
 
                     // Corduroy: ridges along the run; where they are under a pixel only the passes remain.
                     const float spacing = 0.28;
                     float ridges = 1.0 - saturate(footprint / spacing * 2.2 - 0.35);
                     float phase = 6.2831853 * g.across / spacing;
-                    float2 laid = -sin(phase) * _GroomedStrength * ridges * g.laid * g.rightward;
+                    float2 laid = -sin(phase) * _GroomedStrength * ridges * g.laid * stripes * g.rightward;
 
                     // Groomer passes 5.4 m wide: alternate faintly, with a low seam of snow between two passes.
                     const float passWidth = 5.4;
                     float x = g.across / passWidth + 0.5;
                     float seam = abs(frac(x) - 0.5) * passWidth; // meters from the pass's middle
                     float seamSide = passWidth * 0.5 - seam;     // meters from the seam
-                    float bands = LayerFade(footprint, passWidth) * g.laid;
+                    float bands = LayerFade(footprint, passWidth) * g.laid * stripes;
                     shade += (abs(frac(x * 0.5) - 0.5) < 0.25 ? 0.012 : -0.012) * bands;
-                    float seamFade = LayerFade(footprint, 0.9) * g.laid;
+                    float seamFade = LayerFade(footprint, 0.9) * g.laid * stripes;
                     laid += (frac(x) < 0.5 ? 1.0 : -1.0) * 0.22 * seamFade * smoothstep(0.42, 0.18, seamSide) * smoothstep(0.0, 0.12, seamSide) * g.rightward;
 
                     // Ski tracks: a few lines weaving down the run, two turn rhythms.
-                    float trackFade = LayerFade(footprint, 0.8) * g.laid * smoothstep(1.0, 3.0, g.inside) * _TrackStrength;
+                    float trackFade = LayerFade(footprint, 0.8) * g.laid * smoothstep(1.0, 3.0, g.inside) * _TrackStrength * saturate(skied);
                     if (trackFade > 0.0)
                     {
                         float2 fast = float2(g.wave.x * g.wave.x - g.wave.y * g.wave.y, 2.0 * g.wave.x * g.wave.y);
@@ -417,7 +436,39 @@ Shader "ChairliftCo/Terrain Snow"
                         shade -= 0.035 * trackFade * saturate(worn);
                     }
 
+                    if (run.own > 0.0)
+                    {
+                        gradient *= 1.0 - 0.8 * run.icy * groomed;
+                        // Powder: soft pillows. Hardpack: scraped streaks down the run. Slush: lumps.
+                        laid += 0.085 * run.powder * LayerFade(footprint, 7.0) * Noised(map / 7.0 + 2.0).yz;
+                        RunFrame lane = (RunFrame)0;
+                        if (run.hardpack + run.moguls > 0.0) lane = RunFrameAt(map, run.meters);
+                        float3 scrape = Noised(float2(lane.across / 1.1, lane.along / 13.0)) * lane.clear_;
+                        laid += 0.075 * run.hardpack * LayerFade(footprint, 1.1) * scrape.y * lane.rightward;
+                        shade -= run.hardpack * (0.045 * scrape.x * LayerFade(footprint, 1.1) + 0.05 * Noised(map / 9.0 + 4.0).x);
+                        laid += 0.10 * run.slush * LayerFade(footprint, 1.6) * Noised(map / 1.6 + 7.0).yz;
+                        float moguls = run.moguls * smoothstep(0.4, 2.2, g.inside) * lane.clear_;
+                        if (moguls > 0.0)
+                        {
+                            float2 slope;
+                            float height = MogulHeight(lane.across, lane.along, slope);
+                            float seen = moguls * (1.0 - saturate(footprint / 3.6 * 1.6 - 0.45));
+                            laid += seen * (slope.x * lane.rightward + slope.y * float2(-lane.rightward.y, lane.rightward.x));
+                            shade += moguls * (seen * 0.30 * (height - 0.40) - 0.02);
+                        }
+                    }
+
                     gradient += laid * packed;
+                }
+
+                // Bare ground where the snow has gone.
+                half3 ground = 0.0h;
+                if (cover < 1.0)
+                {
+                    float2 facets = 0.0;
+                    ground = Ground(map, smoothstep(0.94, 0.80, (float)normal.y), groomed, footprint, facets);
+                    ground = lerp(ground, half3(0.36, 0.36, 0.31), 0.50h * _WinterLook.x); // eyes get used to the dark: bare ground stays readable by night
+                    gradient = lerp(0.45 * gradient + facets, gradient, cover);
                 }
 
                 // Tilt the surface by the cosmetic slope (heights added along world up).
@@ -426,6 +477,19 @@ Shader "ChairliftCo/Terrain Snow"
                 normal = normalize(normal + (half3)(tilt - dot(tilt, normal) * normal));
 
                 half3 albedo = lerp(_SnowColor.rgb, _GroomedColor.rgb, (half)groomed) * (half)shade;
+                float gloss = 0.0;
+                if (run.own > 0.0)
+                {
+                    float puddles = saturate(0.5 + 1.3 * Noised(map / 3.4 + 3.0).x);
+                    half3 lies = (half)run.powder * half3(0.985, 0.992, 1.0) + (half)run.groomed * _GroomedColor.rgb + (half)run.hardpack * half3(0.785, 0.830, 0.895)
+                        + (half)run.icy * lerp(half3(0.55, 0.745, 0.905), half3(0.70, 0.835, 0.94), (half)puddles) + (half)run.slush * lerp(half3(0.485, 0.545, 0.60), half3(0.69, 0.725, 0.755), (half)puddles)
+                        + (half)run.thin * half3(0.80, 0.815, 0.825) + (half)run.moguls * half3(0.94, 0.962, 1.0);
+                    albedo = lerp(albedo, lies * (half)shade, (half)(groomed * run.own));
+                    gloss = groomed * run.own * (0.85 * run.icy + 0.40 * run.slush * (1.0 - puddles));
+                }
+
+                albedo = lerp(ground, albedo * (half)(1.0 - 0.10 * _WinterLook.y), (half)cover);
+                gloss = lerp(0.22 * _WinterLook.y, gloss, cover);
 
                 // Rock.
                 float rock = rockWeight;
@@ -449,7 +513,7 @@ Shader "ChairliftCo/Terrain Snow"
                         half3 stone = _RockColor.rgb * tone * lerp(half3(1.03, 1.0, 0.96), half3(0.95, 0.99, 1.06), (half)big.z);
                         // Snow lies on the flatter faces and in the hollows.
                         float ledge = smoothstep(0.80, 0.90, crag.y + 0.10 * chip.x - 0.06 * relief);
-                        rock *= 1.0 - _SnowDetail * 0.92 * ledge;
+                        rock *= 1.0 - _SnowDetail * 0.92 * ledge * lerp(0.4, 1.0, cover);
                         rock *= 1.0 - groomed;
                         normal = normalize(lerp(normal, crag, (half)rock));
                         albedo = lerp(albedo, stone, (half)rock);
@@ -475,8 +539,19 @@ Shader "ChairliftCo/Terrain Snow"
                 half sun = (half)min(lerp(carved, tone_.y, saturate(rock)), 1.06) * light.shadowAttenuation;
 
                 half open = (half)(1.0 - _Cavity * saturate(-crest) + 0.10 * saturate(crest));
-                half3 ambient = _ShadeColor.rgb * open * (half)(0.90 + 0.14 * normal.y);
-                half3 color = albedo * lerp(ambient, light.color * lerp(1.0h, open, 0.35h), sun);
+                half3 ambient = SkyLight(_ShadeColor.rgb) * open * (half)(0.90 + 0.14 * normal.y);
+                half3 color = albedo * lerp(ambient, SunLight(light.color * lerp(1.0h, open, 0.35h), ambient), sun);
+                if (_LampCount > 0.0) color += albedo * LampLight(input.positionWS, normal);
+
+                // Ice, wet snow and wet ground give back a little of the sky and the sun, never enough to burn out.
+                if (gloss > 0.01)
+                {
+                    float3 toCamera = normalize(GetCameraPositionWS() - input.positionWS);
+                    float grazing = pow(1.0 - saturate(dot((float3)normal, toCamera)), 3.0);
+                    float mirror = pow(saturate(dot((float3)normal, normalize(toCamera + light.direction))), 70.0);
+                    half3 back = SkyLight(half3(0.60, 0.76, 0.98)) * (half)(0.10 + 0.45 * grazing) + light.color * (half)(0.42 * mirror * light.shadowAttenuation);
+                    color = min(color + back * (half)(gloss * (1.0 - saturate(rock))) * 0.8h, max(color, 1.08h));
+                }
 
                 // Sparkle: a few ice crystals catch the sun close to the camera.
                 float sparkleFade = _Sparkle * _SnowDetail * saturate(1.0 - footprint / 0.05) * (1.0 - saturate(rock)) * light.shadowAttenuation;
@@ -488,6 +563,15 @@ Shader "ChairliftCo/Terrain Snow"
                     float3 glint = normalize(normal + 0.8 * float3(r.x - 0.5, 0.0, r.y - 0.5));
                     color += (half)(sparkleFade * pow(saturate(dot(glint, normalize(view + light.direction))), 600.0)) * light.color;
                 }
+
+                // Map views: the color of a segment, or how deep the natural snow lies.
+                half bright = dot(color, half3(0.30h, 0.50h, 0.20h));
+                if (_WinterTable.z > 0.0)
+                {
+                    half3 ramp = SAMPLE_TEXTURE2D_LOD(_WinterRamp, sampler_LinearClamp, float2(NaturalSnow(map).x / _WinterDepthTop.x, 0.5), 0).rgb;
+                    color = lerp(color, ramp * (0.40h + 0.65h * bright), (half)(_WinterTable.z * (1.0 - groomed * run.own)));
+                }
+                if (run.view.a > 0.0h) color = lerp(color, run.view.rgb * (0.45h + 0.65h * bright), run.view.a * (half)(groomed * run.own));
 
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1.0h);

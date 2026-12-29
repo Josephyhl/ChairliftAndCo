@@ -24,7 +24,7 @@ namespace ChairliftCo.Runtime.Construction
         static readonly Color Rubber = new Color(0.018f, 0.020f, 0.026f);
         static readonly Color RopeColor = new Color(0.030f, 0.034f, 0.045f);
         static readonly Color Concrete = new Color(0.33f, 0.33f, 0.35f);
-        static readonly Color Glass = new Color(0.022f, 0.045f, 0.075f);
+        static readonly Color Glass = new Color(0.022f, 0.045f, 0.075f, 0.80f); // as in BuildingKit: lit from inside at night
         static readonly Color Snow = new Color(0.86f, 0.90f, 0.97f);
         static readonly Color Wood = new Color(0.27f, 0.125f, 0.055f);
         static readonly Color WoodDark = new Color(0.125f, 0.058f, 0.028f);

@@ -79,6 +79,7 @@ Shader "ChairliftCo/Trail Ribbon"
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Winter.hlsl"
 
             struct Attributes
             {
@@ -161,7 +162,8 @@ Shader "ChairliftCo/Trail Ribbon"
                 half ndl = (half)((dot(normal, light.direction) + _Wrap) / (1.0 + _Wrap));
                 half lambert = pow(saturate(ndl), _Contrast);
                 half sun = lambert * light.shadowAttenuation;
-                half3 color = albedo * lerp(_ShadeColor.rgb, light.color, sun);
+                half3 sky = SkyLight(_ShadeColor.rgb);
+                half3 color = albedo * lerp(sky, SunLight(light.color, sky), sun);
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1.0h);
             }
