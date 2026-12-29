@@ -300,6 +300,19 @@ namespace ChairliftCo.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator AnEarlierVersionsGame_HasNothingToLose_JustAfterItWasLoaded()
+        {
+            var import = _title.Import(Path.Combine(Application.dataPath, "_Project/Tests/EditMode/Saves/noon-v1.chairlift"));
+            yield return Good(import);
+            var load = _title.Load(import.Save.Id);
+            bool? something = null;
+            load.Finished += _ => something = Campaign.HasUnsavedProgress; // before it goes on
+            yield return Standing(_title);
+            Assert.IsTrue(load.Succeeded, load.Message);
+            Assert.AreEqual(false, something);
+        }
+
+        [UnityTest]
         public IEnumerator ASaveThatFails_LosesNothing()
         {
             yield return Started();

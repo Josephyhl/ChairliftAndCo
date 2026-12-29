@@ -121,6 +121,15 @@ namespace ChairliftCo.Core.Saves
             return stream.ToArray();
         }
 
+        /// <summary>Whether these bytes have just the fields the type has today. Others are read as well, but would be written in other bytes.</summary>
+        public static bool IsCurrent<T>(byte[] bytes) where T : class
+        {
+            var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream, new UTF8Encoding(false))) Describe(writer, ShapeOf(typeof(T)), new Dictionary<Layout, int>());
+            byte[] fields = stream.ToArray();
+            return bytes.Length > fields.Length && bytes.AsSpan(0, fields.Length).SequenceEqual(fields);
+        }
+
         static void Describe(BinaryWriter to, Shape shape, Dictionary<Layout, int> told)
         {
             to.Write((byte)shape.Kind);

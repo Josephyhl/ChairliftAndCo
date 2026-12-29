@@ -33,6 +33,9 @@ namespace ChairliftCo.Core.Companies
             return Convert.ToBase64String(sha.ComputeHash(game));
         }
 
+        /// <summary>Whether today's game would write the same company in the same bytes; an earlier version's have other fields.</summary>
+        public static bool IsCurrent(byte[] game, int schemaVersion) => schemaVersion == SaveSchema.Current && StateFormat.IsCurrent<CompanyState>(game);
+
         /// <summary>Throws <see cref="SaveException"/> with a sentence for the player when this is no game that can be played.</summary>
         public static CompanyState Read(byte[] game, int schemaVersion)
         {

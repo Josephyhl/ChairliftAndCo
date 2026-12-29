@@ -236,7 +236,7 @@ namespace ChairliftCo.Runtime.Simulation
         static (CompanyState Company, string Print) Read(SaveSummary summary, byte[] game)
         {
             var company = CompanyFile.Read(game, summary.SchemaVersion);
-            if (company.Id != summary.CompanyId) // imported beside the company it was made from: from now on it is another one
+            if (company.Id != summary.CompanyId || !CompanyFile.IsCurrent(game, summary.SchemaVersion)) // imported beside the company it was made from, or an earlier version's
             {
                 company.Id = summary.CompanyId;
                 game = CompanyFile.Write(company);

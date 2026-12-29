@@ -1806,7 +1806,7 @@ CompanyState
   the worker touches nothing of Unity.
 - **By itself**: in the evening, in the morning, after every ten minutes of play, on leaving, and at the end of a season (kept for good; of the others the latest five of each company, the one just made always among them, whatever the computer's clock said before). When evening and morning come in one frame it is one save.
 - **No save that cannot be loaded**: before the worker writes, the state goes through the same `CompanyFile.ProblemWith` as a foreign file. A fault in the game itself is then a save that failed, told at once, with the old file untouched.
-- **Something to lose**: time, day and money tell it at once. While they stand still the whole game is compared with the bytes of the last save, so an order, a name or a price counts without anybody having to announce it. When the save the game rests on is deleted, everything counts.
+- **Something to lose**: time, day and money tell it at once. While they stand still the whole game is compared with the bytes of the last save, so an order, a name or a price counts without anybody having to announce it. When the save the game rests on is deleted, everything counts. A save of an earlier version has other fields (`StateFormat.IsCurrent`), so it is compared with what today's game would have written.
 - **Leaving**: the window stays open until the save is on the disk. If it fails, or automatic saves are off, the player is asked.
 - **Loading** reads and checks on the worker while the old game stands. The new scene puts the state in before its first update and holds the clock until everything stands.
 - A resort scene started from the editor has a company of its own, is played as before and never saves by itself.

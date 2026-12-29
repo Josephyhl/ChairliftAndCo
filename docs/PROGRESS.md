@@ -100,10 +100,10 @@ A game and its saved copy are played side by side; at every full hour, in the ev
 | 9 | Interrupted saves, corrupted files | `SaveStoreTests` (cut off at each of the three steps of writing, damage at nine places, cut and empty files), `CompanyFileTests` (some forty kinds of nonsense, random damage), `ASpoiledSave_…`; the built game killed five times while it was writing | Met |
 | 10 | Saved and loaded again and again | `LoadingAgainAndAgain_ChangesNothing`: twelve times in one day | Met |
 | 11 | Export and import, several companies | `Companies_StayApart_AlsoOneThatWasSentRound`, `SaveStoreTests`; also in the built game | Met |
-| 12 | Quit, start again and continue in the built game | A build of this code with a script in it: company begun, saved at 11:00, played to 12:00, quit (saved by itself), started again, the 11:00 save loaded and played to 12:00: the same bytes as the save made on leaving | Met |
+| 12 | Quit, start again and continue in the built game | A build of this code with a script in it: company begun, saved at 11:00, played to 12:00, quit (saved by itself), started again, the 11:00 save loaded and played to 12:00: the same bytes as the save made on leaving. The whole way through the menus with a real pointer and keys, with damaged, later and foreign files: [M12_UI.md](M12_UI.md#review-with-the-real-saves-12b11) | Met |
 | 13 | Automatic saves | `TheGame_SavesItself` (evening, morning, leaving, end of a winter, five kept); every five minutes in the built game (left running for 319 s) | Met |
 | 14 | A failed save loses nothing | `ASaveThatFails_LosesNothing` | Met |
-| 15 | All tests | `tools/verify.sh`, 2026-12-29, on `6244878`: EditMode 1,164 passed, 0 failed (in three copies at once); PlayMode 65 passed, 0 failed, 14 for pictures and measurements only by name; macOS build | Met |
+| 15 | All tests | `tools/verify.sh`, 2026-12-29, on the joined code with 12B.11 and the last fix: EditMode 1,164 passed, 0 failed (in three copies at once); PlayMode 67 passed, 0 failed, 14 for pictures and measurements only by name; macOS build | Met |
 
 **Not checked:** a whole winter on Hard (only the way to the first opening was played at every level); Windows (paths, file replacement and a file sent from a Mac to a PC are written for it, but were never run there); other processors than the M1 (a game loaded on another kind of computer goes on, but may differ in last digits from then on); the owner's own play.
 **Left out on purpose:** what is only on the screen or not decided yet is not saved: open windows, a lift or trail that is still being drawn, the selection.
@@ -586,6 +586,7 @@ Scope revised by the owner on 2026-12-29: eleven steps, worlds, saves and restor
   - After building at night the snowcats of a loaded game took other ways than those of the running one; now both follow what is there (`WhatIsBuiltAndTakenDownAtNight_…`).
   - Foreign files: numbers without a limit and clocks far apart could have kept the game busy for hours; ten more kinds are refused (`CompanyFileTests`), lookups no longer grow with the square of the file, and a small picture that unpacks to a huge one is not shown (`APictureThatWouldFillTheMemory_IsNotShown`).
   - A fault in a window that listens for saves could have left a task open and the curtain closed (`ATaskEnds_WhateverAListenerDoes`).
+- **Found in the packaged player** (12B.11): a save of an earlier version counted as unsaved as soon as it was loaded, because it lacks a field of today's, so leaving asked once too often. It is now compared with what today's game would have written (`AnEarlierVersionsGame_HasNothingToLose_…`; the test fails without the change).
 - **Tests that counted frames**: in batch mode a frame of the menus takes 0.7 ms, so "300 frames" were over before the curtain had closed (0.35 s). The new play tests wait by the clock (`Wait.Until`).
 
 ### M10 · A second pair of eyes — Verified (batch)

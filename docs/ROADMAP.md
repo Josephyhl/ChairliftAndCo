@@ -240,7 +240,7 @@ the main menu and everything seen on `feature/m12-ui`, with `ICampaign` between 
 | 12.9 | Difficulty and new company | Verified (batch); a whole winter on Hard not measured | `git log --grep '12.9'` |
 | 12.10 | Company finance | Verified (batch); one resort so far | `git log --grep 'Step 12.10'` |
 | 12.11 | Performance | Verified (batch) | `git log --grep '12.11'` |
-| 12B.1–10 | The menus: title, new company, saves, settings, loading ([M12_UI.md](M12_UI.md)) | Verified (batch), joined | `git log --grep '12B'` |
+| 12B.1–11 | The menus: title, new company, saves, settings, loading; the review with the real saves ([M12_UI.md](M12_UI.md)) | Verified (batch and in the packaged player), joined; Windows not tried | `git log --grep '12B'` |
 
 ## M13 · Scale and stability
 

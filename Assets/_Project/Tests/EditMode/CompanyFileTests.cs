@@ -45,6 +45,8 @@ namespace ChairliftCo.Tests.EditMode
             Assert.Greater(resort.Traffic.Guests.People.Length, 50);
             Assert.Greater(resort.Traffic.Movers.Length, 10);
             Assert.IsNull(CompanyFile.ProblemWith(noon));
+            Assert.IsFalse(CompanyFile.IsCurrent(s_game, s_version), "it was made before all of today's fields were there");
+            Assert.IsTrue(CompanyFile.IsCurrent(CompanyFile.Write(noon), SaveSchema.Current));
             Assert.AreEqual(CompanyFile.Print(CompanyFile.Write(noon)), CompanyFile.Print(CompanyFile.Write(CompanyFile.Read(CompanyFile.Write(noon), SaveSchema.Current))));
         }
 
