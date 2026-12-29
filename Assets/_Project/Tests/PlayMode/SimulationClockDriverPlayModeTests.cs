@@ -53,5 +53,34 @@ namespace ChairliftCo.Tests.PlayMode
 
             Assert.AreEqual(ticksAtPause, driver.TickCount);
         }
+
+        /// <summary>A resort so full that its ticks take the computer longer than 100× allows.</summary>
+        sealed class TooMuchToDo : MonoBehaviour
+        {
+            public SimulationClockDriver Driver;
+            public float LongestFrame;
+
+            void LateUpdate()
+            {
+                LongestFrame = Mathf.Max(LongestFrame, Time.unscaledDeltaTime);
+                System.Threading.Thread.Sleep((int)System.Math.Min(5000.0, Driver.LastStepTicks * 100.0 / 70.0)); // 0.1 s a tick, at 70 times real time
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator WhenTheComputerCannotKeepUp_TimeRunsSlower_AndTheFramesStayShort()
+        {
+            var driver = _go.AddComponent<SimulationClockDriver>();
+            driver.SetSpeed(100.0);
+            yield return null;
+            yield return null;
+            var work = _go.AddComponent<TooMuchToDo>();
+            work.Driver = driver;
+            yield return new WaitForSecondsRealtime(3f);
+
+            Assert.Less(work.LongestFrame, 0.4f, "each frame had more to catch up on than the last");
+            Assert.AreEqual(0L, driver.BacklogTicks);
+            Assert.Greater(driver.SimulationTimeSeconds, 90.0);
+        }
     }
 }

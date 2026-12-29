@@ -63,7 +63,13 @@ namespace ChairliftCo.Runtime.Simulation
 
         void Awake() => EnsureClock();
 
-        void Update() => Step(Time.unscaledDeltaTime);
+        /// <summary>
+        /// Seconds of a frame that count. When the computer cannot keep up (a great crowd at 100×), time runs slower than asked for; otherwise
+        /// each frame would have more to catch up on than the last, until the picture stands still.
+        /// </summary>
+        const float LongestFrame = 1f / 15f;
+
+        void Update() => Step(Mathf.Min(Time.unscaledDeltaTime, LongestFrame));
 
         void OnValidate()
         {

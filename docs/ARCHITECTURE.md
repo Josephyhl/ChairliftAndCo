@@ -1986,8 +1986,10 @@ them in full ("R" or "G17") keeps that.
 - Rejects negative, NaN, infinite or > 1 day deltas, invalid speeds and tick durations outside 1 ms–1 h.
 
 ### Clock driver (`Runtime/Simulation/SimulationClockDriver.cs`)
-- MonoBehaviour on `SimulationRoot`; calls `Step(Time.unscaledDeltaTime)` every frame, so simulation
+- MonoBehaviour on `SimulationRoot`; calls `Step` with the unscaled time of every frame, so simulation
   speed is independent of `Time.timeScale`. No per-frame allocation, no per-tick logging.
+- A frame counts for 1/15 s at most (since M10): when the computer cannot keep up, time runs slower than asked for. The
+  clock itself still discards nothing it is given, and what happens does not depend on it.
 - Inspector: tick duration (applied on creation), speed (live), start paused, max ticks per frame.
   `SimulationClockDriverEditor` shows read-only diagnostics in Play Mode.
 
