@@ -1,0 +1,23 @@
+/* Snow conditions and snow equipment (M10 art, 10.9). An icon is an element with the classes "icon icon--name" (Icons.uss); names and
+   colors are those of SnowStyle.cs, which WinterArtTests holds this file to. "snow-chip--name" is the condition as a colored field:
+   color and icon always go together. */
+
+.icon--snow-powder { background-image: url("SnowIcons/snow-powder.svg"); }
+.icon--snow-groomed { background-image: url("SnowIcons/snow-groomed.svg"); }
+.icon--snow-hardpack { background-image: url("SnowIcons/snow-hardpack.svg"); }
+.icon--snow-icy { background-image: url("SnowIcons/snow-icy.svg"); }
+.icon--snow-slush { background-image: url("SnowIcons/snow-slush.svg"); }
+.icon--snow-thin { background-image: url("SnowIcons/snow-thin.svg"); }
+.icon--snow-moguls { background-image: url("SnowIcons/snow-moguls.svg"); }
+.icon--snow-depth { background-image: url("SnowIcons/snow-depth.svg"); }
+.icon--snow-gun { background-image: url("SnowIcons/snow-gun.svg"); }
+.icon--groomer { background-image: url("SnowIcons/groomer.svg"); }
+.icon--reservoir { background-image: url("SnowIcons/reservoir.svg"); }
+
+.snow-chip--powder { background-color: #9B5DE5; -unity-background-image-tint-color: rgb(255, 255, 255); color: rgb(255, 255, 255); }
+.snow-chip--groomed { background-color: #35B35F; -unity-background-image-tint-color: rgb(27, 36, 48); color: rgb(27, 36, 48); }
+.snow-chip--hardpack { background-color: #8C96A3; -unity-background-image-tint-color: rgb(27, 36, 48); color: rgb(27, 36, 48); }
+.snow-chip--icy { background-color: #2F8FF0; -unity-background-image-tint-color: rgb(255, 255, 255); color: rgb(255, 255, 255); }
+.snow-chip--slush { background-color: #F5C82E; -unity-background-image-tint-color: rgb(27, 36, 48); color: rgb(27, 36, 48); }
+.snow-chip--thin { background-color: #E5484D; -unity-background-image-tint-color: rgb(255, 255, 255); color: rgb(255, 255, 255); }
+.snow-chip--moguls { background-color: #F58A2B; -unity-background-image-tint-color: rgb(27, 36, 48); color: rgb(27, 36, 48); }

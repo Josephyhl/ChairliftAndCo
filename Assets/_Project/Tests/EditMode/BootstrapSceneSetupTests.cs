@@ -66,7 +66,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsTrue(File.Exists(_scenePath));
             Assert.AreEqual(_scenePath, Active.path);
             CollectionAssert.AreEquivalent(
-                new[] { BootstrapSceneSetup.CameraName, BootstrapSceneSetup.LightName, BootstrapSceneSetup.SimulationRootName, BootstrapSceneSetup.TerrainName, BootstrapSceneSetup.SkyName, BootstrapSceneSetup.InterfaceName },
+                new[] { BootstrapSceneSetup.CameraName, BootstrapSceneSetup.LightName, BootstrapSceneSetup.SimulationRootName, BootstrapSceneSetup.TerrainName, BootstrapSceneSetup.SkyName, BootstrapSceneSetup.InterfaceName, BootstrapSceneSetup.WinterName },
                 Active.GetRootGameObjects().Select(g => g.name));
         }
 
@@ -114,6 +114,12 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreSame(cash.GetComponent<ChairliftCo.Runtime.Guests.GuestTraffic>(), business.Traffic);
             Assert.AreSame(cash.GetComponent<ChairliftCo.Runtime.Simulation.SimulationClockDriver>(), business.Clock);
             Assert.AreSame(business, starterTerrain.GetComponent<ChairliftCo.Runtime.Inspection.BusinessPanel>().Business);
+
+            // M10: the winter is drawn from the business's mountain.
+            var stage = new SerializedObject(Managed(Active, BootstrapSceneSetup.WinterId).GetComponent<ChairliftCo.Runtime.Winter.WinterStage>());
+            Assert.AreSame(business, stage.FindProperty("business").objectReferenceValue);
+            foreach (string link in new[] { "terrain", "trails", "lifts", "facilities", "clouds", "sun", "viewCamera", "equipment", "water", "mist", "precipitation" })
+                Assert.IsNotNull(stage.FindProperty(link).objectReferenceValue, link);
         }
 
         [Test]
@@ -129,8 +135,8 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsFalse(second.Saved);
             CollectionAssert.IsEmpty(second.Warnings);
             CollectionAssert.AreEqual(before, File.ReadAllBytes(_scenePath), "Scene file was rewritten.");
-            Assert.AreEqual(6, Active.rootCount);
-            Assert.AreEqual(6, All<BootstrapMarker>(Active).Length);
+            Assert.AreEqual(7, Active.rootCount);
+            Assert.AreEqual(7, All<BootstrapMarker>(Active).Length);
         }
 
         [Test]
@@ -215,7 +221,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsNotNull(GameObject.Find("Renamed Camera"));
             Assert.IsNull(GameObject.Find(BootstrapSceneSetup.CameraName), "A renamed managed camera must not be recreated.");
             Assert.AreEqual(1, All<Camera>(Active).Length);
-            Assert.AreEqual(7, Active.rootCount);
+            Assert.AreEqual(8, Active.rootCount);
         }
 
         [Test]
@@ -237,7 +243,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(1, All<SimulationClockDriver>(Active).Length);
             Assert.AreSame(All<SimulationClockDriver>(Active).Single(), All<LiftPlacementTool>(Active).Single().Clock);
             Assert.AreSame(All<SimulationClockDriver>(Active).Single(), All<ChairliftCo.Runtime.Guests.GuestTraffic>(Active).Single().Clock);
-            Assert.AreEqual(6, Active.rootCount);
+            Assert.AreEqual(7, Active.rootCount);
         }
 
         [Test]

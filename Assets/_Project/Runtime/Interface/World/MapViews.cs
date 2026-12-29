@@ -6,6 +6,7 @@ using ChairliftCo.Core.Overview;
 using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Trails;
+using ChairliftCo.Runtime.Winter;
 using UnityEngine;
 
 namespace ChairliftCo.Runtime.Interface
@@ -106,8 +107,8 @@ namespace ChairliftCo.Runtime.Interface
                 case MapView.Connections: Connections(); break;
                 case MapView.Crowding: Crowding(); break;
                 case MapView.Waits: Waits(); break;
-                case MapView.Snow: Snow(s => ColorOf(s.Condition), t => (Words.Condition(t.MainCondition(_ui.Operations.Snow.Settings)), ColorOf(t.MainCondition(_ui.Operations.Snow.Settings)))); break;
-                case MapView.SnowDepth: Snow(s => ColorOfDepth(s.DepthCm, _ui.Operations.Snow.Of(s.TrailId).Need), t => (Kit.Of("{0:0} cm at its thinnest", t.ThinnestCm), ColorOfDepth(t.ThinnestCm, t.Need))); break;
+                case MapView.Snow: Snow(s => ColorOf(s.Condition), t => (Words.Condition(Main(t)), ColorOf(Main(t))), t => SnowStyle.IconOf(Main(t))); break;
+                case MapView.SnowDepth: Snow(s => ColorOfDepth(s.DepthCm, _ui.Operations.Snow.Of(s.TrailId).Need), t => (Kit.Of("{0:0} cm at its thinnest", t.ThinnestCm), ColorOfDepth(t.ThinnestCm, t.Need)), _ => "snow-depth"); break;
                 case MapView.Snowmaking: Snowmaking(); break;
                 case MapView.Grooming: Grooming(); break;
             }
@@ -133,16 +134,7 @@ namespace ChairliftCo.Runtime.Interface
             }
         }
 
-        public static Color ColorOf(SnowCondition condition) => condition switch
-        {
-            SnowCondition.Powder => Palette.Hex(0xA77BFF),
-            SnowCondition.Groomed => Palette.Hex(0x3FC380),
-            SnowCondition.Hardpack => Palette.Hex(0x9AA7B8),
-            SnowCondition.Icy => Palette.Hex(0x3AA0FF),
-            SnowCondition.Slush => Palette.Hex(0xF5D547),
-            SnowCondition.ThinCover => Palette.Hex(0xEF4F4F),
-            _ => Palette.Hex(0xFF9838),
-        };
+        public static Color ColorOf(SnowCondition condition) => SnowStyle.ColorOf(condition);
 
         /// <summary>By what the trail's difficulty asks for: too little to open, thin, fair, good.</summary>
         public static Color ColorOfDepth(double centimeters, SnowNeed need) =>
@@ -166,7 +158,7 @@ namespace ChairliftCo.Runtime.Interface
                 if (t.Care.Target == SnowTarget.Off) return ("Snow guns switched off", Nothing);
                 bool deep = t.ThinnestCm >= mountain.Snowmaking.Settings.TargetCm(t.Care);
                 return (deep ? "Deep enough" : idle != null ? "Standing still: " + idle : "Standing still", deep || idle == null ? ColorOfGun(1) : Careful);
-            }, "snowgun");
+            }, _ => "snowgun");
         }
 
         /// <summary>A stretch groomed this night or the last is green, a trail that is due amber, one no snowcat has time for red.</summary>
@@ -188,21 +180,24 @@ namespace ChairliftCo.Runtime.Interface
                 if (fresh == t.Segments.Count) return ("Groomed", Fine);
                 return fresh > 0 ? (Kit.Percent(fresh / (double)t.Segments.Count) + " groomed", Fine)
                     : Due(t) == Trouble ? ("No time for it next night", Trouble) : Due(t) == Careful ? ("Due next night", Careful) : (t.Care.Grooming == GroomingPolicy.Never ? "Never groomed" : "Not due", Nothing);
-            }, "snowcat");
+            }, _ => "snowcat");
         }
 
         /// <summary>Every stretch of every trail in its own color, and what the trail comes to on a sign.</summary>
-        void Snow(Func<SnowSegmentView, Color> colorOf, Func<TrailSnow, (string Text, Color Color)> tell, string icon = "snow")
+        void Snow(Func<SnowSegmentView, Color> colorOf, Func<TrailSnow, (string Text, Color Color)> tell, Func<TrailSnow, string> icon)
         {
             if (_ui.Operations == null) return;
             foreach (var trail in LongestFirst())
             {
                 var stretches = _ui.Places.StretchesOf(trail, _ui.Operations.SegmentsOf(trail.Id));
                 foreach (var segment in _ui.Operations.SegmentsOf(trail.Id)) _colored.Add((stretches[segment.Index], colorOf(segment).Fade(0.78f), false));
-                var (text, color) = tell(_ui.Operations.Snow.Of(trail.Id));
-                _signs.Add(new Sign { At = _ui.Places.Of(trail).Middle, Icon = icon, Color = color, Text = trail.Name, Small = text });
+                var snow = _ui.Operations.Snow.Of(trail.Id);
+                var (text, color) = tell(snow);
+                _signs.Add(new Sign { At = _ui.Places.Of(trail).Middle, Icon = icon(snow), Color = color, Text = trail.Name, Small = text });
             }
         }
+
+        SnowCondition Main(TrailSnow trail) => trail.MainCondition(_ui.Operations.Snow.Settings);
 
         void Connections()
         {

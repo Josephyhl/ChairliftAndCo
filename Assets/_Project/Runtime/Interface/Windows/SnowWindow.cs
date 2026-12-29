@@ -155,7 +155,7 @@ namespace ChairliftCo.Runtime.Interface
     /// <summary>How the whole mountain is: every trail's snow and whether it opens, what the night will do and what the last one did (Step 10.11).</summary>
     public sealed class SnowOverviewPage : TrailCarePage
     {
-        readonly Tile _open = new Tile("trail", Palette.Green, "Trails open"), _depth = new Tile("drop", Palette.Ice, "Snow on the trails"), _ahead = new Tile("money", Palette.Gold, "In the next 24 hours"), _last = new Tile("moon", Palette.Slate, "Since last evening");
+        readonly Tile _open = new Tile("trail", Palette.Green, "Trails open"), _depth = new Tile("snow-depth", Palette.Ice, "Snow on the trails"), _ahead = new Tile("money", Palette.Gold, "In the next 24 hours"), _last = new Tile("moon", Palette.Slate, "Since last evening");
         readonly DifficultyMark _mark = new DifficultyMark(38f);
         readonly Label _name = Kit.Text("", "snow__name"), _why = Kit.Text("", "soft small wrap");
         readonly StretchStrip _strip = new StretchStrip(40f);
@@ -625,7 +625,7 @@ namespace ChairliftCo.Runtime.Interface
         public ReservoirPage(UiContext ui) : base(ui)
         {
             var left = new Plate(PlateLook.Card, 18f).Class("bank__card").With(
-                Kit.Row(new Badge("water", Palette.Teal, 66f, 20f), Kit.Column(Kit.Text("In the reservoir", "soft"), _volume).Margin(left: 18f)),
+                Kit.Row(new Badge("reservoir", Palette.Teal, 66f, 20f), Kit.Column(Kit.Text("In the reservoir", "soft"), _volume).Margin(left: 18f)),
                 _full.Margin(top: 22f), Kit.Row(_of).Margin(top: 7f),
                 Kit.Box("table__divider").Margin(top: 18f, bottom: 14f), _in, _out, _after,
                 Kit.Box("table__divider").Margin(top: 14f, bottom: 14f), _night, _winter, _notes.Margin(top: 18f)).Wide(540f);

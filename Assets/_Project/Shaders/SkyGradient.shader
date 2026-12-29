@@ -29,6 +29,8 @@ Shader "ChairliftCo/Sky Gradient"
             #pragma fragment Frag
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Winter.hlsl"
+            #include "WinterSky.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _ZenithColor;
@@ -59,6 +61,7 @@ Shader "ChairliftCo/Sky Gradient"
             half4 Frag(Varyings input) : SV_Target
             {
                 float3 dir = normalize(input.direction);
+                if (_WinterSky.a > 0.0h) return half4(SkyOfTheHour(dir, _GradientPower), 1.0h);
                 float up = dir.y;
                 half3 color = up >= 0.0
                     ? lerp(_HorizonColor.rgb, _ZenithColor.rgb, (half)pow(saturate(up), _GradientPower))

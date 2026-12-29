@@ -27,6 +27,7 @@ Shader "ChairliftCo/Sign Text"
             #pragma fragment Frag
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Winter.hlsl"
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
@@ -63,7 +64,7 @@ Shader "ChairliftCo/Sign Text"
             half4 Frag(Varyings input) : SV_Target
             {
                 half alpha = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).a * input.color.a;
-                half3 color = MixFog(input.color.rgb, input.fogFactor);
+                half3 color = MixFog(input.color.rgb * (_WinterSky.a > 0.0h ? _WinterLook.z : 1.0h), input.fogFactor);
                 return half4(color, alpha);
             }
             ENDHLSL

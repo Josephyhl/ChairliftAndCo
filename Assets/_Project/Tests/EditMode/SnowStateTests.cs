@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Trails;
@@ -22,6 +23,18 @@ namespace ChairliftCo.Tests.EditMode
             lab.Mountain.Snowmaking.Put(black, black.Segments.Select(s => s.Index).Take(5), 2);
             return lab;
         }
+
+        /// <summary>Every field of it, to the last digit unless told otherwise.</summary>
+        static string Told(object value, string format = "R") => value switch
+        {
+            null => "none",
+            double number => number.ToString(format, CultureInfo.InvariantCulture),
+            Array list => "[" + string.Join(",", list.Cast<object>().Select(item => Told(item, format))) + "]",
+            _ when value.GetType().IsPrimitive || value is Enum => value.ToString(),
+            _ => "{" + string.Join(",", value.GetType().GetFields().Select(field => field.Name + ":" + Told(field.GetValue(value), format))) + "}",
+        };
+
+        static string Now(SnowLab lab) => Told(lab.Mountain.Capture());
 
         /// <summary>Guests, work and bills of so many hours.</summary>
         static void Go(SnowLab lab, int hours)
@@ -53,17 +66,17 @@ namespace ChairliftCo.Tests.EditMode
 
             Assert.AreEqual(first.Mountain.HourOfDay == 20.0, first.Mountain.Groomers.Any(cat => cat.Activity != GroomerActivity.Parked), "the case is what its name says");
 
-            string stored = JsonUtility.ToJson(first.Mountain.Capture());
+            var stored = first.Mountain.Capture();
             var second = Resort();
-            second.Mountain.Restore(JsonUtility.FromJson<MountainState>(stored));
-            Assert.AreEqual(stored, JsonUtility.ToJson(second.Mountain.Capture()));
+            second.Mountain.Restore(stored);
+            Assert.AreEqual(Told(stored), Now(second));
             Assert.AreEqual(first.Mountain.Groomers, second.Mountain.Groomers, "the snowcats are where they were");
             Assert.AreEqual(first.Mountain.Snowmakers, second.Mountain.Snowmakers);
 
             var (paidBefore, version) = (first.Funds.Entries.Count, second.Mountain.SnowVersion);
             Go(first, 10 * 24);
             Go(second, 10 * 24);
-            Assert.AreEqual(JsonUtility.ToJson(first.Mountain.Capture()), JsonUtility.ToJson(second.Mountain.Capture()));
+            Assert.AreEqual(Now(first), Now(second));
             Assert.AreEqual(first.Funds.Entries.Skip(paidBefore).Select(e => (e.Category, e.Cents, e.Description)), second.Funds.Entries.Select(e => (e.Category, e.Cents, e.Description)));
             Assert.Greater(second.Funds.Entries.Count, 10, "there was work to pay for");
             Assert.Greater(second.Mountain.SnowVersion, version);
@@ -76,10 +89,12 @@ namespace ChairliftCo.Tests.EditMode
             lab.Mountain.StartSeason(1);
             Go(lab, 60);
             var state = lab.Mountain.Capture();
-            string stored = JsonUtility.ToJson(state);
+            string stored = Told(state);
+            Assert.AreEqual(Told(state, "G12"), Told(JsonUtility.FromJson<MountainState>(JsonUtility.ToJson(state)), "G12"), "any serializer can write it; Unity's own rounds the last digits");
+
             Go(lab, 60);
             lab.Snow.Trails.First().Care.Guns[0] = 3;
-            Assert.AreEqual(stored, JsonUtility.ToJson(state));
+            Assert.AreEqual(stored, Told(state));
 
             var other = new SnowLab(Changing);
             other.Trail(300, length: 300);

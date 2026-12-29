@@ -1710,7 +1710,9 @@ it, nothing more. One number tells where a winter stands: `OpenedOn`, the day th
 ### What a saved game keeps of M10 (for M12: `Core/Snow/MountainState.cs`)
 
 `ResortBusiness.Operations.Capture()` returns a `MountainState`, `Restore(state)` puts it back. It is the whole of the mountain in plain public fields (numbers, arrays,
-structs, all `[Serializable]`), so any serializer can write it; `JsonUtility` is tested. Writing files, versions and the rest of the resort are M12's.
+structs, all `[Serializable]`), so any serializer can write it. Writing files, versions and the rest of the resort are M12's. One warning for them: Unity's `JsonUtility` rounds a
+`double` in its last digit or two. The snow then differs by nothing anybody could see, but a loaded game is no longer the same to the last bit; a serializer that writes
+them in full ("R" or "G17") keeps that.
 
 - **Kept**: the time and the hours worked; every pack of snow with its surface, on open ground and on each stretch of each trail; runs not yet counted; when and whether
   each stretch was groomed; what the player wants for each trail (`TrailCare`: guns, target, priorities, policy, closure); whether it has snow to open, which depends on what
@@ -1723,7 +1725,7 @@ structs, all `[Serializable]`), so any serializer can write it; `JsonUtility` is
 - **Outside of it**: `ResortBusiness.OpenedOn`, the day of the last opening (Step 10.13), is the only other new state of M10. It belongs to the business, like the days, the
   passes and the reputation. Preseason days are ordinary entries of `Days` with `DayClosure.Preseason`.
 - **Exactly**: from the first morning, with guests on the snow, with the snowcats out or after midnight, ten more days come to the same snow and the same bills
-  (`SnowStateTests`).
+  to the last digit (`SnowStateTests`).
 
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.

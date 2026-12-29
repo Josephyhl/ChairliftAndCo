@@ -3,6 +3,7 @@ using ChairliftCo.Core.Overview;
 using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Terrain;
+using ChairliftCo.Runtime.Winter;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -19,7 +20,7 @@ namespace ChairliftCo.Runtime.Interface
             (MapView.Difficulty, "trail", "Difficulty", "Every trail in the color of its rating."),
             (MapView.Steepness, "steep", "Steepness", "How steep the whole mountain is."),
             (MapView.Snow, "snow", "Snow", "What every stretch of trail is like to ski on."),
-            (MapView.SnowDepth, "drop", "Snow depth", "How deep the snow lies, against what each trail needs. The thinnest stretch decides whether it can open."),
+            (MapView.SnowDepth, "snow-depth", "Snow depth", "How deep the snow lies. The thinnest stretch decides whether a trail can open."),
             (MapView.Snowmaking, "snowgun", "Snow guns", "Where snow guns stand, how good they are and which ones run."),
             (MapView.Grooming, "snowcat", "Grooming", "What the snowcats have groomed since the last evening, and what is due the next night."),
         };
@@ -114,7 +115,7 @@ namespace ChairliftCo.Runtime.Interface
             _legend.Clear();
             _about.text = "Choose what to see.";
             foreach (var choice in Choices) if (choice.View == view) _about.text = choice.About;
-            void Key(Color color, string text) => _legend.Add(Kit.Row(new Swatch(color), Kit.Text(text, "small").Margin(left: 8f)).Class("legend__key"));
+            void Key(Color color, string text, VisualElement on = null) => _legend.Add(Kit.Row(new Swatch(color, on), Kit.Text(text, "small").Margin(left: 8f)).Class("legend__key"));
             void Mark(DifficultyLevel level, string text) => _legend.Add(Kit.Row(new DifficultyMark(24f, level), Kit.Text(text, "small").Margin(left: 8f)).Class("legend__key"));
             var s = new DifficultySettings();
             switch (view)
@@ -143,7 +144,7 @@ namespace ChairliftCo.Runtime.Interface
                     Mark(DifficultyLevel.DoubleBlack, "experts");
                     break;
                 case MapView.Snow:
-                    foreach (SnowCondition condition in Enum.GetValues(typeof(SnowCondition))) Key(MapViews.ColorOf(condition), Words.Condition(condition).ToLowerInvariant());
+                    foreach (SnowCondition condition in Enum.GetValues(typeof(SnowCondition))) Key(MapViews.ColorOf(condition), Words.Condition(condition).ToLowerInvariant(), new Icon(SnowStyle.IconOf(condition), 19f, SnowStyle.InkOf(condition)));
                     break;
                 case MapView.SnowDepth:
                     Key(MapViews.Trouble, "too little to open");
@@ -171,13 +172,20 @@ namespace ChairliftCo.Runtime.Interface
             }
         }
 
-        /// <summary>A patch of one color.</summary>
+        /// <summary>A patch of one color, larger with an icon on it.</summary>
         sealed class Swatch : VisualElement
         {
-            public Swatch(Color color)
+            public Swatch(Color color, VisualElement on = null)
             {
                 pickingMode = PickingMode.Ignore;
-                this.Size(26f, 18f);
+                this.Size(on == null ? 26f : 34f, on == null ? 18f : 26f);
+                if (on != null)
+                {
+                    style.alignItems = Align.Center;
+                    style.justifyContent = Justify.Center;
+                    Add(on);
+                }
+
                 generateVisualContent += c =>
                 {
                     var r = new Rect(0f, 0f, layout.width, layout.height);

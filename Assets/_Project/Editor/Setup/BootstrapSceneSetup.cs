@@ -13,6 +13,7 @@ using ChairliftCo.Runtime.Sky;
 using ChairliftCo.Runtime.Terrain;
 using ChairliftCo.Runtime.Vegetation;
 using ChairliftCo.Runtime.Viewing;
+using ChairliftCo.Runtime.Winter;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -71,6 +72,7 @@ namespace ChairliftCo.Editor.Setup
         public const string TerrainId = "bootstrap.terrain";
         public const string SkyId = "bootstrap.sky";
         public const string InterfaceId = "bootstrap.interface";
+        public const string WinterId = "bootstrap.winter";
 
         public const string CameraName = "Main Camera";
         public const string LightName = "Directional Light";
@@ -78,6 +80,7 @@ namespace ChairliftCo.Editor.Setup
         public const string TerrainName = "Terrain";
         public const string SkyName = "Sky";
         public const string InterfaceName = "Interface";
+        public const string WinterName = "Winter";
 
         /// <summary>Faceted snow material for terrain chunks. Created if missing, never overwritten.</summary>
         public const string TerrainMaterialPath = "Assets/_Project/Materials/TerrainSnow.mat";
@@ -109,6 +112,9 @@ namespace ChairliftCo.Editor.Setup
 
         /// <summary>How the player's interface is put on the screen (M11): its theme and the size it is drawn for. Created if missing, never overwritten.</summary>
         public const string InterfacePanelPath = "Assets/_Project/Interface/ResortPanel.asset";
+
+        /// <summary>Everything the winter looks like (M10 art); made by <see cref="ChairliftCo.Editor.Winter.WinterAssets"/>.</summary>
+        public const string WinterStagePath = "Assets/_Project/Prefabs/Winter/WinterStage.prefab";
 
         public const string InterfaceThemePath = "Assets/_Project/Interface/Resort.tss";
 
@@ -210,6 +216,7 @@ namespace ChairliftCo.Editor.Setup
             EnsureFacilityTool(scene, result);
             EnsureGuestLinks(scene, result);
             EnsureInterface(scene, result);
+            EnsureWinter(scene, result);
             if (layout.HasValue) EnsureDemoResort(scene, layout.Value, result);
             EnsureDays(scene, layout == ResortLayout.Starter, result);
             CheckAudioListeners(scene, result);
@@ -737,6 +744,41 @@ namespace ChairliftCo.Editor.Setup
             linked |= LinkIfEmpty(serialized, "businessPanel", terrainObject.GetComponent<BusinessPanel>());
             serialized.ApplyModifiedPropertiesWithoutUndo();
             if (linked && !added && !documentAdded && !created) result.Repaired.Add($"{go.name}: linked the interface");
+        }
+
+        /// <summary>The winter's stage (M10): snow, equipment, light and weather, all read from the business's mountain.</summary>
+        static void EnsureWinter(Scene scene, BootstrapSetupResult result)
+        {
+            var stage = FindInScene<WinterStage>(scene).FirstOrDefault();
+            bool isNew = stage == null;
+            if (isNew)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(WinterStagePath);
+                if (prefab == null)
+                {
+                    result.Warnings.Add("The winter's prefab is missing; make it with Chairlift & Co. > Winter Art > Create or Update Assets");
+                    return;
+                }
+
+                stage = ((GameObject)PrefabUtility.InstantiatePrefab(prefab, scene)).GetComponent<WinterStage>();
+                stage.name = WinterName;
+                stage.gameObject.AddComponent<BootstrapMarker>().Assign(WinterId);
+                result.Created.Add(WinterName);
+            }
+
+            var terrainObject = EnsureObject(scene, TerrainId, TerrainName, result, out _);
+            var serialized = new SerializedObject(stage);
+            bool linked = false;
+            linked |= LinkIfEmpty(serialized, "business", EnsureObject(scene, SimulationRootId, SimulationRootName, result, out _).GetComponent<ResortBusiness>());
+            linked |= LinkIfEmpty(serialized, "terrain", terrainObject.GetComponent<TerrainView>());
+            linked |= LinkIfEmpty(serialized, "trails", terrainObject.GetComponent<TrailDrawingTool>());
+            linked |= LinkIfEmpty(serialized, "lifts", terrainObject.GetComponent<LiftPlacementTool>());
+            linked |= LinkIfEmpty(serialized, "facilities", terrainObject.GetComponent<FacilityPlacementTool>());
+            linked |= LinkIfEmpty(serialized, "clouds", EnsureObject(scene, SkyId, SkyName, result, out _).GetComponent<CloudView>());
+            linked |= LinkIfEmpty(serialized, "sun", EnsureObject(scene, LightId, LightName, result, out _).GetComponent<Light>());
+            linked |= LinkIfEmpty(serialized, "viewCamera", EnsureObject(scene, CameraId, CameraName, result, out _).GetComponent<Camera>());
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            if (linked && !isNew) result.Repaired.Add($"{stage.name}: linked to the resort");
         }
 
         /// <summary>Sets the terrain to the demo map and adds the demo resort builder, linked to the terrain and both tools.</summary>
