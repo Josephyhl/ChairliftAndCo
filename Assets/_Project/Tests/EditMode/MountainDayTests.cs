@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Core.Weather;
@@ -43,6 +44,29 @@ namespace ChairliftCo.Tests.EditMode
         static readonly DayWeather Frost = new DayWeather(-9, -4), Thaw = new DayWeather(2, 11);
 
         static List<SnowPack> PacksOf(ResortBusiness business) => business.Operations.Snow.Trails.SelectMany(t => t.Segments.Select(s => t[s.Index])).ToList();
+
+        // 10.4 Wear
+
+        [Test]
+        public void Runs_WearTheSnow_AndGuestsSayWhatTheyThinkOfIt()
+        {
+            var business = Start(Snowy(Frost));
+            var snow = business.Operations.Snow;
+            foreach (var trail in snow.Trails)
+                for (int i = 0; i < trail.Segments.Count; i++) trail.Put(i, new SnowPack { NaturalCm = 60, Ice = 1 });
+            Assert.AreEqual(0.0, snow.WornCubicMeters);
+            business.RunDay();
+            Assert.Greater(snow.WornCubicMeters, 0.0);
+            var skied = _resort.Guests.Roster.Guests.Where(g => g.Satisfaction.Count(SatisfactionDriver.Runs) > 0).ToList();
+            Assert.Greater(skied.Count, 5);
+            foreach (var guest in skied)
+            {
+                Assert.Less(guest.Satisfaction.Total(SatisfactionDriver.Snow), 0.0);
+                Assert.AreEqual(guest.Satisfaction.Count(SatisfactionDriver.Runs), guest.Satisfaction.Count(SatisfactionDriver.Snow), "once a run");
+            }
+
+            StringAssert.StartsWith("ice on ", skied[0].Satisfaction.Events.First(e => e.Driver == SatisfactionDriver.Snow).Reason);
+        }
 
         // 10.2 Weather
 

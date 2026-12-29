@@ -84,6 +84,9 @@ namespace ChairliftCo.Core.Routing
 
         public double Meters { get; }
 
+        /// <summary>What the snow on it adds to its appeal, by <see cref="GuestSkill"/> (Step 10.4); null where all snow is alike.</summary>
+        public double[] SnowAppeal { get; set; }
+
         /// <summary>"Ridgeline → Cascade → Pine Hollow to Lift 1 bottom station".</summary>
         public string Describe(TrailNetwork trails)
         {
@@ -220,6 +223,9 @@ namespace ChairliftCo.Core.Routing
         /// <summary>Weight of novelty (times the guest's variety, 0–1) against preference (0–1).</summary>
         public const double NoveltyWeight = 0.6;
 
+        /// <summary>However bad the snow, a way down keeps this much appeal: guests still ski it rather than stand about.</summary>
+        public const double LeastAppeal = 0.05;
+
         /// <summary>Weight of the seeded draw (0–1) that spreads guests over similar options.</summary>
         public const double DrawWeight = 0.3;
 
@@ -264,7 +270,7 @@ namespace ChairliftCo.Core.Routing
         /// <summary>
         /// How much <paramref name="guest"/> wants <paramref name="option"/> without the draw: preference (length-weighted
         /// liking of its difficulties) + <see cref="NoveltyWeight"/> × variety × novelty (share of its meters on trails
-        /// not skied today).
+        /// not skied today) + what its snow adds.
         /// </summary>
         public static double Appeal(Guest guest, RunOption option, out double preference, out double novelty)
         {
@@ -281,7 +287,8 @@ namespace ChairliftCo.Core.Routing
 
             preference = option.Meters > 0.0 ? liked / option.Meters : 0.0;
             novelty = option.Meters > 0.0 ? fresh / option.Meters : 0.0;
-            return preference + NoveltyWeight * guest.Variety * novelty;
+            double appeal = preference + NoveltyWeight * guest.Variety * novelty;
+            return option.SnowAppeal == null ? appeal : Math.Max(LeastAppeal, appeal + option.SnowAppeal[(int)guest.Skill]);
         }
 
         /// <summary>The easiest of <paramref name="options"/> (lowest hardest difficulty, then fewest meters at it, then shortest), or null.</summary>

@@ -119,6 +119,21 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void TheSnow_MovesGuestsToWhatTheyLikeBetter_ButNeverAboveTheirSkill()
+        {
+            var (net, graph, top) = Hill();
+            var options = RunOptions.From(graph, top, net);
+            int Take(GuestSkill skill, string way) => GuestsOf(skill, 300).Count(g => RunChooser.Choose(g, options, Seed, 1, top).Chosen.Option.Describe(net) == way);
+            int before = Take(GuestSkill.Intermediate, "Blue Run to Base");
+            foreach (var option in options) option.SnowAppeal = option.Hardest == DifficultyLevel.Blue ? new[] { -0.5, -0.5, -0.5, -0.5 } : new double[4];
+            int after = Take(GuestSkill.Intermediate, "Blue Run to Base");
+            Assert.Less(after, before / 2, "the blue is icy");
+            Assert.AreEqual(300, after + Take(GuestSkill.Intermediate, "Green Way to Base"));
+            foreach (var option in options) option.SnowAppeal = new[] { -2.0, -2.0, -2.0, -2.0 };
+            Assert.AreEqual(300, Take(GuestSkill.Beginner, "Green Way to Base"), "bad snow everywhere: they still ski");
+        }
+
+        [Test]
         public void Variety_SpreadsExperts_OverRunsNotYetSkied_AndChoicesRepeatForTheSameDraw()
         {
             var (net, graph, top) = Hill();

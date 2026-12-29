@@ -389,8 +389,46 @@ namespace ChairliftCo.Runtime.Guests
                 _optionsFromTop[liftId] = options;
             }
 
+            SeeTheSnow(liftId, options);
             return options;
         }
+
+        readonly Dictionary<int, (int Graph, int Snow)> _snowSeen = new Dictionary<int, (int, int)>();
+
+        /// <summary>What the snow adds to each way down from a lift, looked at again when it has changed: once an hour at most (Step 10.4).</summary>
+        void SeeTheSnow(int liftId, IReadOnlyList<RunOption> options)
+        {
+            if (Mountain == null) return;
+            var now = (_graphs.Version, Mountain.SnowVersion);
+            if (_snowSeen.TryGetValue(liftId, out var seen) && seen == now) return;
+            _snowSeen[liftId] = now;
+            double weight = Mountain.Snow.Settings.ChoiceWeight;
+            foreach (var option in options)
+            {
+                option.SnowAppeal ??= new double[4];
+                for (int skill = 0; skill < 4; skill++) option.SnowAppeal[skill] = weight * Mountain.Snow.Opinion(option.Pieces, (GuestSkill)skill).Liking;
+            }
+        }
+
+        /// <summary>A guest came down: the snow has one run more on it, and the guest has an opinion of it.</summary>
+        void OnTheSnow(Guest guest, RunOption way, double seconds)
+        {
+            if (Mountain == null || way == null) return;
+            var (liking, main) = Mountain.Snow.Opinion(way.Pieces, guest.Skill);
+            guest.Satisfaction.Add(SatisfactionDriver.Snow, Mountain.Snow.Settings.RunPoints * liking, seconds, SnowWords(main) + " on " + way.HardestTrailName);
+            Mountain.Snow.Ski(way.Pieces);
+        }
+
+        static string SnowWords(SnowCondition condition) => condition switch
+        {
+            SnowCondition.Powder => "powder",
+            SnowCondition.Groomed => "groomed snow",
+            SnowCondition.Hardpack => "hard snow",
+            SnowCondition.Icy => "ice",
+            SnowCondition.Slush => "slush",
+            SnowCondition.ThinCover => "too little snow",
+            _ => "moguls",
+        };
 
         /// <summary>
         /// The quickest way for a guest of <paramref name="skill"/> from <paramref name="from"/> to each lift's queue without
@@ -625,6 +663,7 @@ namespace ChairliftCo.Runtime.Guests
             _suspended = false;
             _heldStamp = -1;
             _movement = null; // its time starts at 0 again
+            _snowSeen.Clear();
             _liftTimeOffset = 0.0;
             _liftTimeSet = true;
             _serviceSeconds = 0.0;
@@ -1044,6 +1083,7 @@ namespace ChairliftCo.Runtime.Guests
             {
                 _trips.Remove(arrival.Route);
                 if (guest == null) return;
+                if (trip.Current.Skis) Mountain?.Snow.Ski(trip.Current.Pieces);
                 if (trip.Advance())
                 {
                     BeginLeg(roster, guest, trip);
@@ -1077,7 +1117,11 @@ namespace ChairliftCo.Runtime.Guests
                 var run = guest?.History.LastChoice?.Chosen;
                 if (guest != null) Log(guest, GuestVisitStage.Run, seconds, run?.Option.Describe(trailTool != null ? trailTool.Network : null));
                 if (run != null)
+                {
                     guest.Satisfaction.Run(seconds, run.Option.Describe(trailTool != null ? trailTool.Network : null), run.Preference, run.Novelty, guest.Variety, roster.Settings.Satisfaction);
+                    OnTheSnow(guest, run.Option, seconds);
+                }
+
                 if (guest != null && LiftsCarryGuests)
                 {
                     // Where the descent ended: the bottom station of the lift it leads to, or the base.
@@ -1098,15 +1142,19 @@ namespace ChairliftCo.Runtime.Guests
         /// <summary>One stretch of a trip to a lift: a walk, or skiing connector trails (with the trails it uses).</summary>
         sealed class TripLeg
         {
-            public TripLeg(GuestRoute route, bool skis, List<int> trailIds)
+            public TripLeg(GuestRoute route, List<ResortEdge> skied, List<int> trailIds)
             {
                 Route = route;
-                Skis = skis;
+                Pieces = skied;
                 TrailIds = trailIds;
             }
 
             public GuestRoute Route { get; }
-            public bool Skis { get; }
+            public bool Skis => Pieces != null;
+
+            /// <summary>The pieces of trail skied; null on foot.</summary>
+            public List<ResortEdge> Pieces { get; }
+
             public List<int> TrailIds { get; }
         }
 
@@ -1514,9 +1562,10 @@ namespace ChairliftCo.Runtime.Guests
                 bool last = j == n;
                 GuestRoute route;
                 List<int> ids = null;
+                List<ResortEdge> pieces = null;
                 if (skis)
                 {
-                    var pieces = new List<ResortEdge>();
+                    pieces = new List<ResortEdge>();
                     for (int k = i; k < j; k++) pieces.Add(path.Edges[k]);
                     var stretches = GuestDescents.LegsOf(pieces, trails);
                     if (stretches == null) return new List<TripLeg>();
@@ -1536,14 +1585,14 @@ namespace ChairliftCo.Runtime.Guests
                 i = j;
                 if (route == null) continue;
                 at = route.End;
-                if (route.LengthMeters >= MinWalkMeters) legs.Add(new TripLeg(route, skis, ids));
+                if (route.LengthMeters >= MinWalkMeters) legs.Add(new TripLeg(route, pieces, ids));
             }
 
             // Already at the chosen lift's station but standing away from its entry (no edges to follow): walk up to it.
             if (legs.Count == 0 && path != null && at.HasValue && entry.HasValue)
             {
                 var route = Line(new List<MapPoint> { at.Value, entry.Value }, query);
-                if (route != null && route.LengthMeters >= MinWalkMeters) legs.Add(new TripLeg(route, false, null));
+                if (route != null && route.LengthMeters >= MinWalkMeters) legs.Add(new TripLeg(route, null, null));
             }
 
             return legs;

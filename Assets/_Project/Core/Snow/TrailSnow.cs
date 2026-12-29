@@ -103,6 +103,9 @@ namespace ChairliftCo.Core.Snow
         /// <summary>The snow of a stretch as it is; a copy.</summary>
         public SnowPack this[int index] => Packs[index];
 
+        /// <summary>Lays this snow on a stretch in place of what is there (a stored game, a trial).</summary>
+        public void Put(int index, SnowPack pack) => Packs[index] = pack;
+
         /// <summary>The hour a stretch was last groomed, or <see cref="Never"/>.</summary>
         public double LastGroomed(int index) => GroomedAt[index];
 

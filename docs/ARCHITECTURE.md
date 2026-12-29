@@ -1559,6 +1559,16 @@ nothing drawn may change what it says. The simulation behind it can change witho
 - **A winter's start** is worked out from the three weeks of weather before it (`WeatherSequence.Before`), so the first morning is bare, dusted or white by the seed.
 - In the game: `ResortBusiness.Operations` (null without `SimulateSnow`) is made when the map is up and starts its first winter with the weather of the three weeks before. `OpenDay` lets the night before pass first, a day the resort stays shut passes with the next opening, and every tick of `GuestTraffic` hands it the time, so the hours come to the same at any speed. `SimulateSnow` off is the resort of M1–M9: always groomed, nothing melts. The tests of those milestones and their experiments keep it off as the baseline.
 
+### Conditions, wear and what guests think of it (Steps 10.3 and 10.4: `SnowPack.Condition`, `MountainSnow.Opinion`, `GuestTraffic`)
+- **One name for each stretch**, the first that applies: thin cover (less than the trail's *fair* depth), slush, powder, icy, moguls, groomed, hardpack. Too little snow counts
+  before everything, then what the weather did, then what guests and snowcats did. All thresholds are in `SnowSettings`.
+- **Wear comes from the runs that were skied**: when a descent (or a connector on the way to a lift) ends, every stretch it crossed counts one run; the next full hour packs the
+  loose snow, wears the corduroy off, raises bumps on steep ground and takes a little snow away. Per run and by width, so narrow trails suffer more. Nothing is worked out per guest and frame.
+- **Taste** (`SnowSettings.Liking`): each skill has a figure from -1 to 1 for each surface, 0 for a groomed one. The mean over a way down adds to its appeal when a guest chooses
+  (`RunOption.SnowAppeal`, looked at again when the snow has changed) and to the satisfaction after the run (driver *Snow*, at most 1.2 points a run). Groomed snow is worth nothing extra: that is
+  what M6–M9 were balanced on.
+- **On the screen**: map views *Snow* (a color for each condition) and *Snow depth* (against what the trail needs), and both on the trail's card.
+
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
 - **Season**: that of the calendar (Step 9.1). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.

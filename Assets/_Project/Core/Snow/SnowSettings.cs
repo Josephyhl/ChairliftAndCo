@@ -104,6 +104,27 @@ namespace ChairliftCo.Core.Snow
         public double MogulBumps { get; set; } = 0.55;
         public double GroomedCorduroy { get; set; } = 0.35;
 
+        /// <summary>
+        /// How each skill likes a surface against a groomed one, -1 to 1. Rows: beginner, intermediate, advanced, expert; columns as
+        /// <see cref="SnowCondition"/>: powder, groomed, hardpack, icy, slush, thin cover, moguls.
+        /// </summary>
+        public double[,] Liking { get; set; } =
+        {
+            { -0.3, 0.0, -0.2, -1.0, -0.5, -0.9, -0.9 },
+            { 0.2, 0.0, -0.1, -0.8, -0.4, -0.9, -0.4 },
+            { 0.7, 0.0, -0.1, -0.7, -0.3, -0.9, 0.3 },
+            { 1.0, 0.0, -0.1, -0.6, -0.3, -0.8, 0.6 },
+        };
+
+        /// <summary>Off that where the snow is only fair, at its thinnest; nothing once it is good.</summary>
+        public double FairDislike { get; set; } = 0.25;
+
+        /// <summary>What a run on snow liked by 1 is worth in satisfaction, points.</summary>
+        public double RunPoints { get; set; } = 1.2;
+
+        /// <summary>And how much it weighs when guests choose a way down, against 1 for a run of just their difficulty.</summary>
+        public double ChoiceWeight { get; set; } = 0.5;
+
         /// <summary>Natural ground is white from this much snow on.</summary>
         public double CoversGroundCm { get; set; } = 10.0;
 
@@ -123,6 +144,9 @@ namespace ChairliftCo.Core.Snow
             foreach (double share in new[] { SettlesPerHour, MadeMeltShare, DrainsPerHour, FreezesPerDegreeHour, IceFromWet })
                 if (!(share >= 0.0 && share <= 1.0)) throw new ArgumentException("Shares of the snow are between 0 and 1.");
             if (!(MogulsFullDegrees > MogulsFromDegrees)) throw new ArgumentException("Bumps grow faster on steeper slopes.");
+            if (Liking == null || Liking.GetLength(0) != 4 || Liking.GetLength(1) != 7) throw new ArgumentException("Each of the four skills has its liking for each of the seven surfaces.");
+            foreach (double liking in Liking) if (!(liking >= -1.0 && liking <= 1.0)) throw new ArgumentException("How a surface is liked is between -1 and 1.");
+            if (!(FairDislike >= 0.0) || !(RunPoints >= 0.0) || !(ChoiceWeight >= 0.0)) throw new ArgumentException("The weights of the snow must not be negative.");
             if (Needs == null || Needs.Length != 4) throw new ArgumentException("Each of the four difficulties needs its depths.");
             foreach (var need in Needs)
                 if (!(need.MinimumCm >= 0.0 && need.FairCm >= need.MinimumCm && need.GoodCm >= need.FairCm)) throw new ArgumentException("The depths a trail needs rise from the minimum to fair to good.");

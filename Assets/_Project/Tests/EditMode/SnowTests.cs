@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Routing;
 using ChairliftCo.Core.Seasons;
 using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Spatial;
@@ -281,6 +283,36 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(0, snow.RunsWaiting(6));
             Assert.Greater(before - snow[6].DepthCm, untouched - snow[5].DepthCm + 0.2);
             lab.Snow.Ski(99, 0, 600); // no such trail: nothing happens
+        }
+
+        [Test]
+        public void EverySkill_HasItsOwnOpinionOfTheSnow_AndNobodyMindsAGroomedTrail()
+        {
+            var lab = new SnowLab();
+            var trail = lab.Trail();
+            var snow = lab.Snow.Of(trail.Id);
+            var way = ResortGraph.Build(lab.Trails, null).PiecesOf(trail.Id);
+            double Of(GuestSkill skill, SnowPack pack, int stretches = 12)
+            {
+                for (int i = 0; i < 12; i++) snow.Put(i, i < stretches ? pack : Pack(natural: 60, corduroy: 1));
+                return lab.Snow.Opinion(way, skill).Liking;
+            }
+
+            foreach (GuestSkill skill in Enum.GetValues(typeof(GuestSkill)))
+            {
+                Assert.AreEqual(0.0, Of(skill, Pack(natural: 60, corduroy: 1)), 1e-9);
+                double ice = Of(skill, Pack(natural: 60, ice: 1));
+                Assert.Less(ice, -0.5);
+                Assert.AreEqual(ice / 2, Of(skill, Pack(natural: 60, ice: 1), stretches: 6), 1e-9, "half of the way");
+                Assert.Less(Of(skill, Pack(natural: 15, corduroy: 1)), -0.7, "between minimum and fair");
+                Assert.That(Of(skill, Pack(natural: 22, corduroy: 1)), Is.InRange(-0.3, -0.05), "between fair and good");
+            }
+
+            var (powder, bumps) = (Pack(natural: 60, loose: 20), Pack(natural: 60, bumps: 1));
+            Assert.IsTrue(Of(GuestSkill.Expert, powder) > 0.5 && Of(GuestSkill.Expert, bumps) > 0.3);
+            Assert.IsTrue(Of(GuestSkill.Beginner, powder) < 0.0 && Of(GuestSkill.Beginner, bumps) < -0.5);
+            Of(GuestSkill.Expert, bumps);
+            Assert.AreEqual(SnowCondition.Moguls, lab.Snow.Opinion(way, GuestSkill.Expert).Main);
         }
     }
 }

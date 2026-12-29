@@ -145,6 +145,7 @@ namespace ChairliftCo.Runtime.Interface
                 case SatisfactionDriver.ForcedRuns: Map("Give them an easier way down", "From somewhere a run is too hard for those who end up there.", MapView.Difficulty); break;
                 case SatisfactionDriver.NoWayDown:
                 case SatisfactionDriver.Recovery: Map("Connect every top station", "Guests are stuck where no trail leads back to a lift.", MapView.Connections); break;
+                case SatisfactionDriver.Snow: Map("Look after the snow", "See where it is thin, hard or icy.", MapView.Snow); break;
                 case SatisfactionDriver.Walks: Map("Spare them the walking", "Let trails end at a lift, and put buildings close to one.", MapView.Connections); break;
                 case SatisfactionDriver.Hunger:
                 case SatisfactionDriver.Fatigue: Say("Give them a warm meal and a seat", "A restaurant, a larger lodge or more meals a day.", "Build", () => Ui.Open(MainPanel.Buildings)); break;

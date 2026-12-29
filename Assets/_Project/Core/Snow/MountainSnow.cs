@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Routing;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
@@ -137,6 +139,50 @@ namespace ChairliftCo.Core.Snow
 
         /// <summary>A guest has skied along a trail; it shows with the next step.</summary>
         public void Ski(int trailId, double fromMeters, double toMeters) => Of(trailId)?.Ski(fromMeters, toMeters);
+
+        /// <summary>A guest has come down a way: every stretch of it has one run more.</summary>
+        public void Ski(IReadOnlyList<ResortEdge> pieces)
+        {
+            foreach (var piece in pieces) if (piece.Kind == ResortEdgeKind.Trail) Ski(piece.TrailId, piece.FromMeters, piece.ToMeters);
+        }
+
+        /// <summary>
+        /// How the snow along a way down suits a skill (Step 10.4): the mean over its meters, -1 to 1 with 0 for a groomed one, and the surface that
+        /// moves it most.
+        /// </summary>
+        public (double Liking, SnowCondition Main) Opinion(IReadOnlyList<ResortEdge> pieces, GuestSkill skill)
+        {
+            var sums = new double[7];
+            double meters = 0.0;
+            foreach (var piece in pieces)
+            {
+                var trail = piece.Kind == ResortEdgeKind.Trail ? Of(piece.TrailId) : null;
+                if (trail == null) continue;
+                for (int i = 0; i < trail.Packs.Length; i++)
+                {
+                    var segment = trail.Segments[i];
+                    double skied = Math.Min(segment.ToMeters, piece.ToMeters) - Math.Max(segment.FromMeters, piece.FromMeters);
+                    if (!(skied > 0.0)) continue;
+                    var condition = trail.ConditionOf(i, _settings);
+                    var need = trail.Need;
+                    double depth = trail.Packs[i].DepthCm;
+                    meters += skied;
+                    sums[(int)condition] += skied * _settings.Liking[(int)skill, (int)condition];
+                    if (depth >= need.FairCm && depth < need.GoodCm) sums[(int)SnowCondition.ThinCover] -= skied * _settings.FairDislike * (need.GoodCm - depth) / (need.GoodCm - need.FairCm);
+                }
+            }
+
+            if (!(meters > 0.0)) return (0.0, SnowCondition.Groomed);
+            double sum = 0.0;
+            int main = (int)SnowCondition.Groomed;
+            for (int i = 0; i < sums.Length; i++)
+            {
+                sum += sums[i];
+                if (Math.Abs(sums[i]) > Math.Abs(sums[main])) main = i;
+            }
+
+            return (Math.Clamp(sum / meters, -1.0, 1.0), (SnowCondition)main);
+        }
 
         /// <summary>The natural snow on open ground.</summary>
         public SnowPack Ground(MapPoint point) => Ground(_terrain.HeightAt(point), SnowSegment.ExposureOf(_terrain.SlopeAt(point, 20.0)));
