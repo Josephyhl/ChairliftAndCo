@@ -10,7 +10,7 @@ namespace ChairliftCo.Core.Economy
     /// demolished is written off at once, less what it was sold for (Step 8.10). Inherited assets came free, so they are not here and lose nothing. The register
     /// reads the ledger, so an investment is in it exactly when it was paid.
     /// </summary>
-    public sealed class AssetRegister
+    public sealed partial class AssetRegister
     {
         sealed class Asset
         {
@@ -43,6 +43,7 @@ namespace ChairliftCo.Core.Economy
             for (; _read < ledger.Entries.Count; _read++)
             {
                 var e = ledger.Entries[_read];
+                if (e.Resort != ledger.Resort) continue; // another resort's keep its own register
                 if (e.Category == LedgerCategory.AssetSales)
                 {
                     long left = e.Cents;

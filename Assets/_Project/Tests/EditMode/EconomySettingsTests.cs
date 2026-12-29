@@ -99,8 +99,8 @@ namespace ChairliftCo.Tests.EditMode
         public void NoOtherCoreClass_KeepsAPriceOfItsOwn()
         {
             // A "…Dollars { get; set; } = <number>" anywhere outside the economy settings and the tables they hold (construction, and snowmaking
-            // since Step 10.5) would be a second source for a price or cost.
-            var allowed = new[] { "EconomySettings.cs", "LiftCost.cs", "TrailCost.cs", "SnowmakingSettings.cs" };
+            // since Step 10.5) would be a second source for a price or cost. What a difficulty changes of them is in one table too (Step 12.9).
+            var allowed = new[] { "EconomySettings.cs", "LiftCost.cs", "TrailCost.cs", "SnowmakingSettings.cs", "Difficulty.cs" };
             var own = new Regex(@"Dollars\s*\{\s*get;[^}]*\}\s*=\s*[\d_]+");
             var found = Directory.GetFiles(Path.Combine(Application.dataPath, "_Project/Core"), "*.cs", SearchOption.AllDirectories)
                 .Where(f => !allowed.Contains(Path.GetFileName(f)) && own.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();

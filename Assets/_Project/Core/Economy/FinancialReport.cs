@@ -114,24 +114,26 @@ namespace ChairliftCo.Core.Economy
         public const string SkiingName = "Skiing: tickets, passes, lifts and trails", OverheadName = "Resort overhead";
 
         /// <summary>Reads days <paramref name="fromDay"/> to <paramref name="toDay"/> from the ledger; a day still running as far as it has come.</summary>
-        public static FinancialReport Of(Ledger ledger, int fromDay, int toDay)
+        /// <param name="resort">One resort of the company alone (Step 12.10): its cash is then what it brought in and spent, from 0. Null for them all.</param>
+        public static FinancialReport Of(Ledger ledger, int fromDay, int toDay, int? resort = null)
         {
             if (ledger == null) throw new ArgumentNullException(nameof(ledger));
             if (fromDay < 1 || toDay < fromDay) throw new ArgumentOutOfRangeException(nameof(toDay), toDay, "A report needs days from 1, in order.");
             var r = new FinancialReport(fromDay, toDay);
             var entries = ledger.Entries;
             int i = First(entries, fromDay);
-            r.OpeningCashCents = r.ClosingCashCents = i > 0 ? entries[i - 1].BalanceAfterCents : ledger.OpeningCents;
+            r.OpeningCashCents = r.ClosingCashCents = resort != null ? 0 : i > 0 ? entries[i - 1].BalanceAfterCents : ledger.OpeningCents;
             var skiing = new SegmentResult(SkiingName, null);
             var overhead = new SegmentResult(OverheadName, null);
             var buildings = new SortedDictionary<int, SegmentResult>();
             for (; i < entries.Count && entries[i].Day <= toDay; i++)
             {
                 var e = entries[i];
+                if (resort != null && e.Resort != resort) continue;
                 r._sums[(int)e.Category] += e.Cents;
                 if (e.CashCents > 0) r.CashInCents += e.CashCents;
                 else r.CashOutCents -= e.CashCents;
-                r.ClosingCashCents = e.BalanceAfterCents;
+                r.ClosingCashCents += e.CashCents;
                 var section = LedgerCategories.Section(e.Category);
                 if (section != LedgerSection.Revenue && section != LedgerSection.OperatingExpense) continue;
                 SegmentResult part, building = null;

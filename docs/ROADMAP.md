@@ -237,8 +237,8 @@ the main menu and everything seen on `feature/m12-ui`, with `ICampaign` between 
 | 12.6 | Manual and automatic saves | Planned |  |
 | 12.7 | Safety, export and import | In progress | `SaveStoreTests` (interrupted writes, damage, imports); not used by the game yet |
 | 12.8 | Contract with the menus | In progress | `git log --grep 'M12 contract'` |
-| 12.9 | Difficulty and new company | Planned |  |
-| 12.10 | Company finance | Planned |  |
+| 12.9 | Difficulty and new company | In progress | `CompanyFinanceTests` (what each level changes); not chosen in the game yet |
+| 12.10 | Company finance | In progress | `CompanyFinanceTests` (entries by resort, one cash); one resort so far |
 | 12.11 | Performance | Planned |  |
 
 ## M13 · Scale and stability

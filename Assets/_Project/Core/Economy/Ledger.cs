@@ -251,7 +251,7 @@ namespace ChairliftCo.Core.Economy
     /// <summary>One posting (Step 8.1): never changed once made.</summary>
     public sealed class LedgerEntry
     {
-        internal LedgerEntry(int number, string key, int day, double seconds, LedgerCategory category, LedgerSource source, string description, long cents, long balanceAfterCents, int reverses)
+        internal LedgerEntry(int number, string key, int day, double seconds, LedgerCategory category, LedgerSource source, string description, long cents, long balanceAfterCents, int reverses, int resort)
         {
             Number = number;
             Key = key;
@@ -263,6 +263,7 @@ namespace ChairliftCo.Core.Economy
             Cents = cents;
             BalanceAfterCents = balanceAfterCents;
             Reverses = reverses;
+            Resort = resort;
         }
 
         /// <summary>From 1, in posting order.</summary>
@@ -295,20 +296,27 @@ namespace ChairliftCo.Core.Economy
         /// <summary>The number of the entry this one takes back, or 0.</summary>
         public int Reverses { get; }
 
+        /// <summary>The resort it belongs to, or 0 for the company's own (its loans and their interest). See <see cref="Ledger.Resort"/>.</summary>
+        public int Resort { get; }
+
         public override string ToString() => string.Format(CultureInfo.InvariantCulture, "#{0} day {1} {2}: {3} {4}", Number, Day, LedgerCategories.Name(Category), Description, Money.Format(Cents));
     }
 
     /// <summary>
-    /// The resort's one financial record (Step 8.1, D84): every amount in integer cents, once. An entry names its event by a
+    /// The company's one financial record (Step 8.1, D84): every amount in integer cents, once. An entry names its event by a
     /// unique key, so posting the same event again changes nothing; its category alone decides whether cash moves, profit
     /// moves, or both (a new lift is cash now and no expense; food is an expense when eaten, not when bought). Cash and what is
     /// held or owed (assets, food in stock, passes not yet earned, loans) are kept from the same entries, so
-    /// opening cash + profit = cash + assets + food − passes owed − debt always holds (<see cref="Check"/>).
+    /// opening cash + profit = cash + assets + food − passes owed − debt always holds (<see cref="Check"/>). All resorts of a company
+    /// share it (Step 12.10): each entry says whose it is, and a report can read one resort's alone.
     /// </summary>
-    public sealed class Ledger
+    public sealed partial class Ledger
     {
+        /// <summary>The resort a company starts with.</summary>
+        public const int FirstResort = 1;
+
         readonly List<LedgerEntry> _entries = new List<LedgerEntry>();
-        readonly Dictionary<LedgerSource, long> _book = new Dictionary<LedgerSource, long>();
+        readonly Dictionary<(int resort, LedgerSource source), long> _book = new Dictionary<(int, LedgerSource), long>();
         readonly Dictionary<string, LedgerEntry> _byKey = new Dictionary<string, LedgerEntry>();
         readonly long[] _accounts = new long[(int)LedgerAccount.Debt + 1];
 
@@ -319,7 +327,10 @@ namespace ChairliftCo.Core.Economy
         }
 
         /// <summary>Cash the game started with: not income.</summary>
-        public long OpeningCents { get; }
+        public long OpeningCents { get; private set; }
+
+        /// <summary>The resort that is posting now, from 1. Its events have keys of their own, and so do its buildings, lifts and trails.</summary>
+        public int Resort { get; set; } = FirstResort;
 
         public long CashCents { get; private set; }
 
@@ -335,7 +346,7 @@ namespace ChairliftCo.Core.Economy
         public long AssetsCents => -_accounts[(int)LedgerAccount.Assets];
 
         /// <summary>What one building, lift or trail is still worth; 0 for an inherited one.</summary>
-        public long BookOf(LedgerSource source) => _book.TryGetValue(source, out long cents) ? cents : 0;
+        public long BookOf(LedgerSource source) => _book.TryGetValue((OwnerOf(source), source), out long cents) ? cents : 0;
 
         /// <summary>Ingredients bought and not yet used.</summary>
         public long FoodStockCents => -_accounts[(int)LedgerAccount.FoodStock];
@@ -380,7 +391,19 @@ namespace ChairliftCo.Core.Economy
         /// <summary>The same for any day.</summary>
         public static string OnDay(int day, string key) => "d" + day.ToString(CultureInfo.InvariantCulture) + ":" + key;
 
-        public LedgerEntry Find(string key) => key != null && _byKey.TryGetValue(key, out var e) ? e : null;
+        /// <summary>The company's own business is with its bank; everything else is a resort's.</summary>
+        int OwnerOf(LedgerSource source) => source.Kind == LedgerSourceKind.Bank ? 0 : Resort;
+
+        /// <summary>The first resort's keys stay as they are, so that they read "d3:ticket:17"; a second one's become "r2:d3:ticket:17".</summary>
+        static string KeyOf(int resort, string key) => resort <= FirstResort ? key : "r" + resort.ToString(CultureInfo.InvariantCulture) + ":" + key;
+
+        /// <summary>The posting of an event of this resort, or of the company.</summary>
+        public LedgerEntry Find(string key)
+        {
+            if (key == null) return null;
+            if (_byKey.TryGetValue(KeyOf(Resort, key), out var e)) return e;
+            return Resort > FirstResort && _byKey.TryGetValue(key, out e) && e.Resort == 0 ? e : null;
+        }
 
         /// <summary>
         /// Records <paramref name="cents"/> under <paramref name="category"/>. With a <paramref name="key"/> already in the ledger
@@ -390,13 +413,16 @@ namespace ChairliftCo.Core.Economy
         public bool Post(LedgerCategory category, long cents, LedgerSource source, string description, string key = null, double? seconds = null)
         {
             if (cents < 0) throw new ArgumentOutOfRangeException(nameof(cents), cents, "Use a positive amount: the category says which way it goes.");
-            if (key != null && _byKey.ContainsKey(key))
+            int resort = OwnerOf(source);
+            if (key != null && _byKey.ContainsKey(KeyOf(resort, key)))
             {
                 DuplicatesRefused++;
                 return false;
             }
 
-            if (cents > 0) Add(category, cents, source, description, key, seconds ?? Seconds, 0);
+            if (cents == 0) return true;
+            var entry = Add(category, cents, source, description, key != null ? KeyOf(resort, key) : null, Day, seconds ?? Seconds, 0, resort);
+            Posted?.Invoke(entry); // not in one: without a listener nothing would be added
             return true;
         }
 
@@ -404,19 +430,20 @@ namespace ChairliftCo.Core.Economy
         public bool Reverse(string key, string reason)
         {
             var entry = Find(key);
-            string back = "reverse:" + key;
             if (entry == null || entry.Reverses != 0) return false;
+            string back = KeyOf(entry.Resort, "reverse:" + key);
             if (_byKey.ContainsKey(back))
             {
                 DuplicatesRefused++;
                 return false;
             }
 
-            Add(entry.Category, -entry.Cents, entry.Source, "Reversal of #" + entry.Number.ToString(CultureInfo.InvariantCulture) + ": " + reason, back, Seconds, entry.Number);
+            var taken = Add(entry.Category, -entry.Cents, entry.Source, "Reversal of #" + entry.Number.ToString(CultureInfo.InvariantCulture) + ": " + reason, back, Day, Seconds, entry.Number, entry.Resort);
+            Posted?.Invoke(taken);
             return true;
         }
 
-        void Add(LedgerCategory category, long cents, LedgerSource source, string description, string key, double seconds, int reverses)
+        LedgerEntry Add(LedgerCategory category, long cents, LedgerSource source, string description, string key, int day, double seconds, int reverses, int resort)
         {
             int number = _entries.Count + 1;
             key ??= "#" + number.ToString(CultureInfo.InvariantCulture);
@@ -426,11 +453,16 @@ namespace ChairliftCo.Core.Economy
             if (cash > 0) CashInCents += cash;
             else CashOutCents -= cash;
             _accounts[(int)LedgerCategories.Account(category)] += cash - profit;
-            if (LedgerCategories.Account(category) == LedgerAccount.Assets) _book[source] = BookOf(source) - (cash - profit);
-            var entry = new LedgerEntry(number, key, Day, seconds, category, source, description ?? "", cents, CashCents, reverses);
+            if (LedgerCategories.Account(category) == LedgerAccount.Assets)
+            {
+                _book.TryGetValue((resort, source), out long book);
+                _book[(resort, source)] = book - (cash - profit);
+            }
+
+            var entry = new LedgerEntry(number, key, day, seconds, category, source, description ?? "", cents, CashCents, reverses, resort);
             _entries.Add(entry);
             _byKey.Add(key, entry);
-            Posted?.Invoke(entry);
+            return entry;
         }
 
         /// <summary>
