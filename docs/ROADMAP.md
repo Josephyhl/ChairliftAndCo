@@ -205,6 +205,8 @@ Milestone status: **In progress** · scope revised by the owner on 2026-12-28 (t
 | 10.12 | Economy and guest integration | Planned |  |
 | 10.13 | Preseason and seasonal opening | Planned |  |
 
+Art and visual effects of M10 (own numbering, `docs/M10_ART.md`): **Verified (batch)** on `feature/m10-art`, `git log --grep 'M10 art'`; not yet merged, not yet looked at by the owner.
+
 ## M11 · Management interface
 
 Milestone status: **In progress** · estimate 8–14 h · taken before M9 and M10 at the owner's request (2026-12-28, A13, D96) · gate met in batch (see PROGRESS.md); six interface faults put right on 2026-12-28 (D107, `git log --grep 'M11 fixes'`); open for the snow view of 11.7, which waits for M10, and for the owner's own play

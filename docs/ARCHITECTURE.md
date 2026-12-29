@@ -636,6 +636,14 @@ reference; every model, palette and interface stays original (design doc §1). R
   4 m/s. Camera far clip raised to 8 km. Overcast, rain and snow clouds come with the weather system.
 - Not yet: land beyond the map (the 2 km square still ends in pale haze); post-processing.
 
+### How the winter is drawn (M10 art: `Runtime/Winter`, `Shaders/Winter*.hlsl`; see `docs/M10_ART.md`)
+- One component, `WinterStage`, reads `IMountainConditions` (D109) and drives the rest. It hands plain numbers to the shaders as globals; terrain,
+  meshes and materials are never written. It moves and colors the scene's directional light and haze, and gives them back as they were when disabled.
+- `Winter.hlsl` (light of the hour, lamps, thaw), `WinterGround.hlsl` (cover and seven surfaces) and `WinterSky.hlsl` are included by the existing
+  shaders behind one test each: without the globals they draw what they drew before M10.
+- What is baked from the snow is baked when `SnowVersion` changes; particles are computed from the vertex number in the shader, so there is no
+  particle system, and a frame allocates nothing.
+
 ### Guest roster (`Core/Guests/GuestRoster.cs`, `Runtime/Simulation/ResortGuests.cs`)
 - Step 5.1: `GuestRoster(seed, settings)` generates guests with `Generate(count)`: ids from 1, sequential and
   never reused (departed guests stay listed). Each guest's attributes come from its own sequence

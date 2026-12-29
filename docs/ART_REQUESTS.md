@@ -245,3 +245,14 @@ commit).
   license would look the same everywhere; none is added without the owner's word, since it is an outside file.
 - Still open: sounds for buttons and events (14.x); remappable keys and a reduced-motion option (design §5); the look of the
   boards at the lifts; whatever the owner finds once they have played with it.
+
+## A15 · Winter on the mountain: snow, night and weather — Built, waiting for the owner's look
+
+The owner's brief of 2026-12-28 for the art beside M10, ten parts (10.1–10.10). In short: keep the low-poly alpine look, clean shapes, soft
+blue shadows, natural colors, readable from the management camera; only original work; nothing copied from other games.
+
+- Delivered (`docs/M10_ART.md`, with pictures): a mountain that whitens from the summit down and greens again in spring; white runs of made
+  snow through green meadows; seven surfaces to tell apart; three snow guns, three groomers, three reservoirs; dawn to moonlit night with
+  the resort's lights; snow, storm and rain; colors and icons for the snow maps.
+- Still open: the owner's own look at it; which shades the seven map colors get, as the interface has slightly different ones; the gaps in the contract
+  (reservoirs, guns out of use, the wind's direction); guests riding on the mounds of a mogul field instead of the ground under them.
