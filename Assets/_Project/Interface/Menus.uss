@@ -1,0 +1,144 @@
+/*
+ * The menus around the game (M12): the title, companies, saves, settings and the curtain. Everything they share with the game is in Resort.uss;
+ * docs/M12_UI.md says what belongs to the style.
+ */
+
+/* ---- the keyboard's ring: only once a key was used ---- */
+.puff__ring {
+    position: absolute;
+    left: -5px;
+    top: -5px;
+    right: -5px;
+    bottom: -5px;
+    border-width: 4px;
+    border-color: rgb(255, 176, 46);
+    border-radius: 18px;
+    opacity: 0;
+}
+
+.ui--keys .puff:focus > .puff__ring {
+    opacity: 1;
+}
+
+.ui--keys .tab:focus,
+.ui--keys .pill:focus,
+.ui--keys .switch:focus,
+.ui--keys .listrow:focus {
+    border-width: 4px;
+    border-color: rgb(255, 176, 46);
+}
+
+/* ---- nothing moves that need not ---- */
+.ui--still .pop,
+.ui--still .puff__face,
+.ui--still .puff__shine,
+.ui--still .card {
+    transition-duration: 0ms;
+}
+
+.ui--still .pop {
+    translate: 0 0;
+}
+
+/* ---- the title ---- */
+.title__sign {
+    position: absolute;
+    left: 56px;
+    top: 0;
+    width: 420px;
+    height: 160px;
+}
+
+.title__name {
+    font-size: 48px;
+    text-shadow: 0 3px 3px rgba(50, 25, 8, 0.75);
+}
+
+.title__menu {
+    position: absolute;
+    left: 86px;
+    top: 236px;
+    width: 340px;
+}
+
+.title__button {
+    margin-bottom: 14px;
+}
+
+.title__button > .puff__face {
+    justify-content: flex-start;
+    padding-left: 22px;
+}
+
+.title__choice {
+    font-size: 23px;
+}
+
+.title__latest {
+    max-width: 236px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.title__version {
+    position: absolute;
+    left: 24px;
+    bottom: 20px;
+    height: 32px;
+    padding: 0 14px;
+    justify-content: center;
+}
+
+/* ---- the curtain ---- */
+.curtain {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgb(39, 70, 115);
+}
+
+.curtain__picture {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-image: url("Pictures/LiftLine.jpg"); /* tools/m12_menus.sh pictures */
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.curtain__place {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 64px;
+    align-items: center;
+}
+
+.curtain__plate {
+    width: 760px;
+    padding: 24px 30px 22px 30px;
+}
+
+.curtain__title {
+    color: rgb(255, 255, 255);
+    font-size: 28px;
+    -unity-font-style: bold;
+}
+
+.curtain__percent {
+    color: rgb(255, 196, 92);
+    font-size: 24px;
+    -unity-font-style: bold;
+}
+
+.curtain__line {
+    height: 84px;
+    margin: 6px 0 8px 0;
+}
+
+.curtain__tip {
+    font-size: 19px;
+}

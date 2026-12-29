@@ -19,7 +19,7 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>Panels are not drawn smaller than this share of their size on a 1920 × 1080 screen while there is room for them.</summary>
         public const float LeastScale = 0.6f;
 
-        const string SizeKey = "ui.size";
+        const string SizeKey = "ui.size", CalmKey = "ui.reducedMotion", LivingKey = "title.moving";
 
         readonly PanelSettings _panel;
         readonly Action<bool> _showReadouts;
@@ -57,6 +57,20 @@ namespace ChairliftCo.Runtime.Interface
                 if (value) Screen.SetResolution(most.width, most.height, FullScreenMode.FullScreenWindow);
                 else Screen.SetResolution(most.width * 4 / 5, most.height * 4 / 5, FullScreenMode.Windowed);
             }
+        }
+
+        /// <summary>Nothing moves that need not: panels come at once and the mountain behind the title stands still.</summary>
+        public bool ReducedMotion
+        {
+            get => PlayerPrefs.GetInt(CalmKey, 0) != 0;
+            set => PlayerPrefs.SetInt(CalmKey, value ? 1 : 0);
+        }
+
+        /// <summary>The mountain behind the title is alive; it stands still with <see cref="ReducedMotion"/> whatever this says.</summary>
+        public bool MovingBackground
+        {
+            get => PlayerPrefs.GetInt(LivingKey, 1) != 0;
+            set => PlayerPrefs.SetInt(LivingKey, value ? 1 : 0);
         }
 
         public bool HasReadouts => _showReadouts != null;

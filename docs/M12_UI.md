@@ -105,15 +105,26 @@ matters. Invariant culture always, whatever the computer is set to.
 
 ## The pieces
 
-Filled in as they are built.
+### The title and its mountain (12B.1, 12B.2)
+
+- **`Scenes/Title.unity`** is made by *Chairlift & Co. > Setup > Create or Update Title Scene* (`TitleSceneSetup`, `tools/m12_menus.sh scene`) out of the demo resort's scene: the
+  same mountain, tools, buildings and winter stage, without business, guests, the player's camera, the game's interface and everything for development. It is the first scene.
+- **`MountainShowcase`** builds the demo resort with play money, one lift or trail a frame, so the curtain can show how far it is. Then the chairs run by the scene's own clock, about 120
+  people ski (`ShowcaseSkiers`, the game's own rules for turns, speed and distance), and the camera drifts through five pictures of 22 to 26 seconds (`ShowcaseShot.All`): the mountain, a
+  lift line, a groomed trail, the lodge, sunset. Between two of them the picture goes through snow light or dusk. Everything is the same every time; no save, ledger or day exists there.
+- **`ShowcaseMountain`** is what the winter's stage reads: deep groomed snow, with the hour and weather of the picture.
+- **Held still** (animated background off, or reduced motion): the first picture, chairs and people stand.
+- **`TitleScreen`** asks the `ICampaign` beside it. *Continue* is green and says where it goes on; without a good save it is not there and *New Game* is green. A window stands beside the
+  menu while there is room, otherwise in its place.
+- The curtain's and the regions' pictures are renders of this mountain: `tools/m12_menus.sh pictures`.
 
 ## Progress
 
 | Step | What | State |
 |---|---|---|
 | 12B.0 | Audit of M11 and this reference | done |
-| 12B.1 | Main menu | |
-| 12B.2 | The living mountain behind it | |
+| 12B.1 | Main menu | done, with made-up saves |
+| 12B.2 | The living mountain behind it | done |
 | 12B.3 | New game | |
 | 12B.4 | Difficulty | |
 | 12B.5 | Saves | |
