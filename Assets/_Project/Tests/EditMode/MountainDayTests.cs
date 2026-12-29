@@ -288,6 +288,87 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(3, mountain.Night.Groomed.Count);
         }
 
+        // 10.12 Economy and guests
+
+        [Test]
+        public void EverythingForTheSnow_IsInTheBooksOnce_UnderItsOwnNames()
+        {
+            var business = Start(Thin);
+            var (mountain, funds) = (business.Operations, _resort.Funds);
+            var (guns, cats) = (mountain.Snowmaking, mountain.Grooming);
+            var plain = Named(mountain, "Pine Hollow");
+            funds.Receive(LedgerCategory.LoanDrawn, 500_000, LedgerSource.Resort, "For the trial");
+            long start = funds.BalanceCents;
+            long pipes = guns.Quote(plain, new[] { 0, 1, 2 }, 2), water = guns.NextSize.UpgradeDollars, cat = cats.Settings.Of(GroomerKind.Standard).Dollars;
+            Assert.IsTrue(guns.Install(plain, new[] { 0, 1, 2 }, 2, funds) && guns.Enlarge(funds) && cats.Buy(GroomerKind.Standard, funds));
+            Assert.AreEqual((pipes + water + cat) * 100, start - funds.BalanceCents);
+            CollectionAssert.AreEquivalent(new[] { pipes * 100, water * 100, cat * 100 }, funds.Entries.Where(e => LedgerCategories.Section(e.Category) == LedgerSection.Capital).Select(e => e.Cents));
+
+            business.RunDay();
+            long crew = mountain.GroomingAhead().Dollars * 100;
+            Assert.IsTrue(business.SkipToMorning());
+            var night = mountain.Night;
+            Assert.AreEqual(night.Cents(guns.Settings), Spent(2, LedgerCategory.Snowmaking), 300.0, "what the night log says is booked, but for the odd cents of each trail");
+            Assert.AreEqual((crew, crew), ((long)night.GroomingCents, Spent(2, LedgerCategory.Grooming)), "the crew that was announced, not the area");
+            business.RunDay();
+            Assert.AreEqual(crew, Spent(2, LedgerCategory.Grooming), "the day adds nothing");
+            Assert.AreEqual(1, funds.Entries.Count(e => e.Day == 2 && e.Category == LedgerCategory.Overhead), "the crews' pay is in those prices");
+            var report = business.LastDay.Report;
+            Assert.AreEqual((Spent(2, LedgerCategory.Snowmaking), Spent(2, LedgerCategory.Grooming)), (report.Of(LedgerCategory.Snowmaking), report.Of(LedgerCategory.Grooming)));
+            Assert.Greater(report.Of(LedgerCategory.Snowmaking), 0);
+            Assert.IsNull(funds.Ledger.Check());
+
+            long Spent(int day, LedgerCategory category) => funds.Entries.Where(e => e.Day == day && e.Category == category).Sum(e => e.Cents);
+        }
+
+        /// <summary>The same three days with every trail in this state each morning; the weather and the calendar are the same.</summary>
+        (double Snow, double Reputation, double Next) ThreeDaysOn(SnowPack pack)
+        {
+            var business = Start(Snowy(Frost));
+            business.FixedModifiers = new DemandModifiers(0.5, 1.0);
+            var mountain = business.Operations;
+            foreach (var trail in mountain.Snow.Trails) (trail.Care.Target, trail.Care.Grooming) = (SnowTarget.Off, GroomingPolicy.Never);
+            for (int day = 0; day < 3; day++)
+            {
+                business.SkipToMorning();
+                foreach (var trail in mountain.Snow.Trails)
+                    for (int i = 0; i < trail.Segments.Count; i++) trail.Put(i, pack);
+                mountain.Assess();
+                if (day == 0) Assert.AreEqual(1.0, business.OpenShare, 1e-9);
+                business.RunDay();
+            }
+
+            var skied = _resort.Guests.Roster.Guests.Where(g => g.Satisfaction.Count(SatisfactionDriver.Snow) > 0).ToList();
+            foreach (var trail in mountain.Snow.Trails)
+                for (int i = 0; i < trail.Segments.Count; i++) trail.Put(i, pack);
+            mountain.Assess();
+            return (skied.Average(g => g.Satisfaction.Total(SatisfactionDriver.Snow)), business.Reputation.Score, business.Forecast().Total);
+        }
+
+        [Test]
+        public void GoodSnow_MakesTheResortsName_AndIceSpoilsIt()
+        {
+            var good = ThreeDaysOn(new SnowPack { NaturalCm = 70, Corduroy = 1 });
+            var ice = ThreeDaysOn(new SnowPack { NaturalCm = 70, Ice = 1 });
+            Assert.Greater(good.Snow, ice.Snow + 3.0, "points a guest");
+            Assert.Greater(good.Reputation, ice.Reputation + 0.5);
+            Assert.Greater(good.Next, ice.Next, "guests come by the name; nothing else tells them of the snow");
+        }
+
+        [Test]
+        public void ClosedTrails_CostGuestsAtOnce_AndTheSnowBringsThemBack()
+        {
+            var business = Start(Snowy(Frost));
+            var mountain = business.Operations;
+            Lay(mountain, 60);
+            double all = business.Forecast().Total;
+            Lay(mountain, 5, "Birch Run", "Pine Hollow");
+            double one = business.Forecast().Total;
+            Assert.That(one, Is.InRange(all * 0.2, all * 0.95));
+            Lay(mountain, 60);
+            Assert.AreEqual(all, business.Forecast().Total, 1e-6);
+        }
+
         // 10.9 Opening and closing
 
         static void Lay(MountainOperations mountain, double cm, params string[] trails)

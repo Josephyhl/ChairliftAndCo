@@ -1659,6 +1659,20 @@ all day. The player's own closure (`TrailCare.Closed`, "Keep closed" on the trai
 - **Alerts** lead to the page that helps: trails closed for lack of snow, thin cover, guns short of water, limit or cash, snowcats short of time.
   Warm weather is no alert: nothing can be done about it, and the forecast page says what the guns can do on each day.
 
+### Snow in the books and in the guests' minds (Step 10.12: `MountainDayTests`)
+
+Nothing new was needed: each effect has one way into the economy, and the tests hold it to that.
+
+- **Money**: guns, reservoir and snowcats are assets like lifts, with their price in *Investment* and their wear in *Depreciation*. What they use every night stands
+  under *Snowmaking* and *Grooming* alone. Their unit prices contain the labour and the maintenance, so no other line may charge those again. A trail's daily upkeep
+  (Step 8.8) is for the ground, not for the snow.
+- **Demand**: closed trails take their part out of what the resort can offer (`OpenShare`, D101), at once. The quality of the snow has no factor of its own: it works
+  through satisfaction, then reputation (Step 10.4). The weather's factors (Step 9.8) stay as they were, and fresh powder is worth something to demand only there,
+  so one snowfall is never counted twice.
+- **Before buying**: every purchase shows its price and what it changes at night; the snow window shows the next 24 hours' cost ahead of time.
+- **Settings**: `SnowSettings`, `SnowmakingSettings`, `GroomingSettings` and `EconomySettings` hold every figure. The 250 guests of an ordinary day and the 3,000 of the
+  region are those of M9.
+
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
 - **Season**: that of the calendar (Step 9.1). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.
