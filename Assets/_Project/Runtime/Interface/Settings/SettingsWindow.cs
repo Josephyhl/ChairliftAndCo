@@ -91,16 +91,15 @@ namespace ChairliftCo.Runtime.Interface
             _auto = new Switch(on => ui.Business.AutoContinue = on);
             _boards = new Switch(on => ui.Traffic.WaitBoardsEnabled = on);
             _readouts = new Switch(on => Options.Readouts = on);
-            VisualElement left = Kit.Column(), right = Kit.Column();
+            VisualElement games = Kit.Column(), screen = Kit.Column();
             if (ui.Campaign != null)
-                left.With(Heading("SAVING"), Option("Automatic saves", "Every morning and evening, on leaving, and while you play.", _save), Option("Minutes between them", null, _minutes));
-            left.With(Heading("THE SCREEN").Margin(top: left.childCount > 0 ? 14f : 0f), Option("Size of buttons and text", null, _size), Option("Reduced motion", "Panels come at once, and nothing moves that need not.", _calm),
-                Option("Moving mountain behind the main menu", null, _living));
+                games.With(Heading("SAVING"), Option("Automatic saves", "Every morning and evening, on leaving, and while you play.", _save), Option("Minutes between them", null, _minutes));
             if (ui.Business != null)
-                right.With(Heading("THIS RESORT"), Option("The next day opens by itself", "Without the evening's report and time to plan.", _auto), Option("Waiting times at the lifts", "The boards beside every lift line.", _boards));
-            if (ui.Options.HasReadouts) right.Add(Option("Developer readouts", "Raw figures of the simulation, for testing.", _readouts));
-            if (right.childCount == 0) Add(left.Wide(600f));
-            else Columns(left, right);
+                games.With(Heading("THIS RESORT").Margin(top: games.childCount > 0 ? 14f : 0f), Option("The next day opens by itself", "Without the evening's report and time to plan.", _auto), Option("Waiting times at the lifts", "The boards beside every lift line.", _boards));
+            screen.With(Heading("THE SCREEN"), Option("Size of buttons and text", null, _size), Option("Reduced motion", "Panels come at once, and nothing moves that need not.", _calm),
+                Option("Moving mountain behind the main menu", null, _living));
+            if (ui.Options.HasReadouts) screen.Add(Option("Developer readouts", "Raw figures of the simulation, for testing.", _readouts));
+            Columns(games, screen);
         }
 
         public override void Refresh()
