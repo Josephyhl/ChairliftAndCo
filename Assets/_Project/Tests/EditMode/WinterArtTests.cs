@@ -280,6 +280,28 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void Lamps_AreKnownToEveryCellTheyReach()
+        {
+            var random = new System.Random(7);
+            float Any(float most) => (float)random.NextDouble() * most;
+            var places = Enumerable.Range(0, ResortLamps.Most).Select(i => new Vector4(Any(2000f) - 1000f, Any(500f), Any(1500f) - 1000f, 5f + Any(60f))).ToArray();
+            var reached = new float[ResortLamps.Cells * ResortLamps.Cells];
+            var grid = ResortLamps.Reach(places, places.Length, reached);
+            for (int i = 0; i < places.Length; i++)
+                for (int k = 0; k < 200; k++)
+                {
+                    // Any spot in reach, looked up the way LampLight in Winter.hlsl does.
+                    float angle = Any(6.2831853f), away = places[i].w * Mathf.Sqrt(Any(1f));
+                    float east = (places[i].x + away * Mathf.Cos(angle) - grid.x) * grid.z, north = (places[i].z + away * Mathf.Sin(angle) - grid.y) * grid.z;
+                    Assert.That(east, Is.InRange(0f, ResortLamps.Cells - 0.001f));
+                    Assert.That(north, Is.InRange(0f, ResortLamps.Cells - 0.001f));
+                    Assert.AreNotEqual(0u, (uint)reached[(int)north * ResortLamps.Cells + (int)east] & (1u << i), $"lamp {i} at {away:0.0} m");
+                }
+
+            Assert.Less(reached.Count(c => c > 0f), reached.Length / 4, "most of the mountain needs no lamp");
+        }
+
+        [Test]
         public void Lamps_BeyondTheMostAreLeftOutFarthestFirst()
         {
             var camera = new GameObject("Eye").AddComponent<Camera>();

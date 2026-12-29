@@ -440,13 +440,16 @@ Shader "ChairliftCo/Terrain Snow"
                     {
                         gradient *= 1.0 - 0.8 * run.icy * groomed;
                         // Powder: soft pillows. Hardpack: scraped streaks down the run. Slush: lumps.
-                        laid += 0.085 * run.powder * LayerFade(footprint, 7.0) * Noised(map / 7.0 + 2.0).yz;
+                        if (run.powder > 0.0) laid += 0.085 * run.powder * LayerFade(footprint, 7.0) * Noised(map / 7.0 + 2.0).yz;
                         RunFrame lane = (RunFrame)0;
                         if (run.hardpack + run.moguls > 0.0) lane = RunFrameAt(map, run.meters);
-                        float3 scrape = Noised(float2(lane.across / 1.1, lane.along / 13.0)) * lane.clear_;
-                        laid += 0.075 * run.hardpack * LayerFade(footprint, 1.1) * scrape.y * lane.rightward;
-                        shade -= run.hardpack * (0.045 * scrape.x * LayerFade(footprint, 1.1) + 0.05 * Noised(map / 9.0 + 4.0).x);
-                        laid += 0.10 * run.slush * LayerFade(footprint, 1.6) * Noised(map / 1.6 + 7.0).yz;
+                        if (run.hardpack > 0.0)
+                        {
+                            float3 scrape = Noised(float2(lane.across / 1.1, lane.along / 13.0)) * lane.clear_;
+                            laid += 0.075 * run.hardpack * LayerFade(footprint, 1.1) * scrape.y * lane.rightward;
+                            shade -= run.hardpack * (0.045 * scrape.x * LayerFade(footprint, 1.1) + 0.05 * Noised(map / 9.0 + 4.0).x);
+                        }
+                        if (run.slush > 0.0) laid += 0.10 * run.slush * LayerFade(footprint, 1.6) * Noised(map / 1.6 + 7.0).yz;
                         float moguls = run.moguls * smoothstep(0.4, 2.2, g.inside) * lane.clear_;
                         if (moguls > 0.0)
                         {

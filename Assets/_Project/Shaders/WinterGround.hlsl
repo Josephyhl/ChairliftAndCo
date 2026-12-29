@@ -119,8 +119,10 @@ float Covered(float t, float2 map, float crest, float footprint)
 {
     if (t >= 1.0) return 1.0;
     if (t <= 0.0) return 0.0;
-    float uneven = 0.55 * Noised(map / 41.0).x + 0.42 * Noised(map / 14.0 + 4.0).x
-        + 0.34 * Noised(map / 4.6 + 9.0).x * FinerThan(footprint, 4.6) + 0.22 * Noised(map / 1.5 + 2.0).x * FinerThan(footprint, 1.5);
+    float uneven = 0.55 * Noised(map / 41.0).x + 0.42 * Noised(map / 14.0 + 4.0).x;
+    float fine = FinerThan(footprint, 4.6), finer = FinerThan(footprint, 1.5);
+    if (fine > 0.0) uneven += 0.34 * Noised(map / 4.6 + 9.0).x * fine;
+    if (finer > 0.0) uneven += 0.22 * Noised(map / 1.5 + 2.0).x * finer;
     float edge = clamp(0.5 + uneven + 0.30 * crest, 0.07, 0.93);
     return smoothstep(edge - 0.07, edge + 0.07, t);
 }
@@ -134,11 +136,12 @@ half3 Ground(float2 map, float steep, float worn, float footprint, inout float2 
     half3 grass = lerp(half3(0.108, 0.150, 0.052), half3(0.262, 0.222, 0.098), (half)dry);
     grass = lerp(grass, half3(0.215, 0.205, 0.092), (half)(0.55 * worn)); // mown
     half3 soil = lerp(half3(0.150, 0.098, 0.062), half3(0.215, 0.160, 0.112), (half)patch_.z);
-    float bare = 0.62 * Noised(map / 17.0 + 8.0).x + 0.40 * Noised(map / 5.0).x * near;
+    float bare = 0.62 * Noised(map / 17.0 + 8.0).x;
+    if (near > 0.0) bare += 0.40 * Noised(map / 5.0).x * near;
     float earth = smoothstep(0.24, 0.40, bare + 0.62 * steep + 0.10 * worn);
     half3 color = lerp(grass, soil, (half)earth);
-    float stones = smoothstep(0.40, 0.47, Noised(map / 2.7 + 13.0).x + 0.18 * steep) * FinerThan(footprint, 2.7);
-    color = lerp(color, half3(0.205, 0.185, 0.175), (half)stones);
+    float stones = FinerThan(footprint, 2.7);
+    if (stones > 0.0) color = lerp(color, half3(0.205, 0.185, 0.175), (half)(stones * smoothstep(0.40, 0.47, Noised(map / 2.7 + 13.0).x + 0.18 * steep)));
     color *= (half)(0.86 + 0.20 * field.z + 0.20 * (patch_.z - 0.5) * near);
     gradient += 0.10 * field.xy + 0.16 * patch_.xy * near;
     return color * (half)(1.0 - 0.30 * _WinterLook.y);
