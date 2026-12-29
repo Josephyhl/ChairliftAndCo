@@ -39,6 +39,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly ICampaign _campaign;
         readonly Dictionary<string, Texture2D> _kept = new Dictionary<string, Texture2D>();
         readonly List<string> _order = new List<string>(); // the last used at the end
+        readonly HashSet<SavePicture> _places = new HashSet<SavePicture>(); // where one of them shows
         readonly List<(SavePicture Place, SaveSummary Save)> _wanted = new List<(SavePicture, SaveSummary)>();
 
         public SavePictures(ICampaign campaign) => _campaign = campaign;
@@ -56,6 +57,7 @@ namespace ChairliftCo.Runtime.Interface
             if (key != null && _kept.TryGetValue(key, out var picture))
             {
                 Used(key);
+                _places.Add(place);
                 place.Show(picture);
                 return;
             }
@@ -78,6 +80,7 @@ namespace ChairliftCo.Runtime.Interface
                 if (picture != null)
                 {
                     if (read) Keep(key, picture);
+                    _places.Add(place);
                     place.Show(picture);
                 }
 
@@ -102,8 +105,17 @@ namespace ChairliftCo.Runtime.Interface
             if (_order.Count <= Most) return;
             string oldest = _order[0];
             _order.RemoveAt(0);
+            _places.RemoveWhere(place => place.Key == oldest && Emptied(place));
             UnityEngine.Object.Destroy(_kept[oldest]);
             _kept.Remove(oldest);
+        }
+
+        /// <summary>A place whose picture is given back asks for it again when it is next seen.</summary>
+        static bool Emptied(SavePicture place)
+        {
+            place.Key = null;
+            place.Show(null);
+            return true;
         }
 
         void Used(string key)
@@ -115,6 +127,9 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>Gives the memory back; what is shown is read again when it is asked for.</summary>
         public void Dispose()
         {
+            foreach (var place in _places) Emptied(place);
+            _places.Clear();
+            foreach (var wanted in _wanted) wanted.Place.Key = null;
             foreach (var picture in _kept.Values) UnityEngine.Object.Destroy(picture);
             _kept.Clear();
             _order.Clear();

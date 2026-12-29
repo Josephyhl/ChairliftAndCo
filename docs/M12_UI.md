@@ -138,6 +138,40 @@ matters. Invariant culture always, whatever the computer is set to.
 - **From a file** lists what lies in `ICampaign.SharedFolder` and opens the folder; the game has no file dialog of the system.
 - **`Question`** can now have a third answer and a field to write in. Enter gives the answer that does something, unless the question is red.
 
+### The menu in the game (12B.6, 12B.7)
+
+- **`GameMenus`** owns what belongs to menus in the running game: the menu, *Save Game*, *Load Game*, *Settings*, the veil behind them, the curtain and the news of saves. `ResortUi` opens
+  and closes them like its other panels (`MainPanel.Menu` and everything after it). Esc goes back one step: question, window, menu, game.
+- **Time** stands still in all of them by the pause `ResortUi.HoldTime` always had: it ends with the menu, and one that the player made stays. The veil keeps every click from the mountain, and
+  no letter reaches a tool.
+- **`Departure`** is the one way out: to the title, to another save or for good. With something to lose it asks: *Cancel*, *Exit without saving*, *Save and exit*. Saving first is an automatic
+  save, and only when it has succeeded does the game go.
+- **`GamePicture`** draws the player's camera once more into 16:9 (640 × 360, JPEG, about 60 to 120 KB). A camera does not see the interface, the pointer or the readouts, so nothing has to be hidden.
+- **Notices**: automatic saves are a small plate beside the resort's sign (*Saving…*, *Saved*) and get a loud word only when they fail. Everything the player asked for ends with a toast in the
+  words of `SaveWords.Done`.
+- Without an `ICampaign` in the scene there is no saving, loading or title, and *Start Over* is where *Return to Main Menu* would be.
+
+### Settings (12B.8)
+
+- One window for the title and the game: *General*, *Graphics*, *Controls*, *Keys*. What belongs to a running resort is shown only there. Everything is kept in `PlayerPrefs`, nothing in a save;
+  automatic saves are `ICampaign.Autosave` and `AutosaveMinutes`.
+- **`GraphicsOptions`**: *High* is the game as it is shipped. Lower settings go on a copy of the render pipeline asset; the asset itself never changes. VSync is on unless the player says otherwise
+  (before M12 the frame rate had no limit at all).
+- **`CameraOptions`**: speed and zoom from 40 to 200 %, both directions can be turned around. Dragging the map is not affected, the ground stays under the pointer.
+- **No sound settings**: the game has no sound yet, so there is nothing to set.
+
+### Loading and transitions (12B.9)
+
+- **`Curtain`** is closed whenever one place becomes another. The work behind it begins when nothing is seen any more and the curtain opens when it is done; there is no waiting for its own sake.
+  The chair on the cable rides as far as `SaveTask.Progress` or the building of the mountain has come; where nobody knows how far that is, it rides on without a figure.
+- A load that fails before the old game is gone leaves it as it was, with the reason. One that fails later ends at the title, which says why.
+
+### Keyboard and screens (12B.10)
+
+- **`KeyWalk`** walks over the buttons and fields of what is on top (question, window, menu) with arrows and Tab. In the game without a menu the keys belong to the camera. The ring shows only
+  while the keys are used.
+- Looked at in 1280 × 720, 1440 × 900, 1920 × 1080, 2560 × 1440, 3024 × 1964 and 2560 × 1080: `tools/m12_menus.sh gallery size Sizes`.
+
 ## Progress
 
 | Step | What | State |
@@ -148,9 +182,9 @@ matters. Invariant culture always, whatever the computer is set to.
 | 12B.3 | New game | done, with made-up saves |
 | 12B.4 | Difficulty | done |
 | 12B.5 | Saves | done, with made-up saves |
-| 12B.6 | The menu in the game | |
-| 12B.7 | Pictures and notices | |
-| 12B.8 | Settings | |
-| 12B.9 | Loading and transitions | |
-| 12B.10 | Keyboard, sizes, screens | |
+| 12B.6 | The menu in the game | done, with made-up saves |
+| 12B.7 | Pictures and notices | done |
+| 12B.8 | Settings | done |
+| 12B.9 | Loading and transitions | done, with made-up saves |
+| 12B.10 | Keyboard, sizes, screens | done |
 | 12B.11 | Review, measurements, real saves | |

@@ -4,7 +4,9 @@
     "references": [
         "UnityEngine.TestRunner",
         "ChairliftCo.Core",
-        "ChairliftCo.Runtime"
+        "ChairliftCo.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

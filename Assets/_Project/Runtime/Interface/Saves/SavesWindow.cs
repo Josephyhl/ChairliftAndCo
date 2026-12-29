@@ -96,10 +96,8 @@ namespace ChairliftCo.Runtime.Interface
         sealed class ShelfPage : Page
         {
             readonly SaveShelf _shelf;
-            readonly SavePictures _pictures;
             readonly Action<SaveSummary> _load;
-            readonly ScrollView _list;
-            readonly List<SaveRow> _rows = new List<SaveRow>();
+            readonly SaveList _list;
             readonly EmptyNote _empty;
             readonly VisualElement _both;
             readonly SaveCard _card;
@@ -110,26 +108,25 @@ namespace ChairliftCo.Runtime.Interface
             public ShelfPage(UiContext ui, SaveShelf shelf, SavePictures pictures, Action<SaveSummary> load) : base(ui)
             {
                 _shelf = shelf;
-                _pictures = pictures;
                 _load = load;
                 _kinds = new Pills(i => shelf.Kind = i == 0 ? (SaveKind?)null : (SaveKind)(i - 1), "All", "Manual", "Automatic", "Season end").Set(0);
                 _orders = new Pills(i => shelf.Order = (SaveOrder)i, "Latest", "Name", "Progress").Set(0);
-                _list = List();
-                _list.verticalScroller.valueChanged += v => ShowPictures();
-                _list.contentViewport.RegisterCallback<GeometryChangedEvent>(e => ShowPictures());
+                _list = new SaveList(pictures);
                 _empty = new EmptyNote("history", Palette.Blue, "");
                 _card = new SaveCard(ui, shelf, pictures);
-                _both = Kit.Row(_list.Class("save__list"), _card).Class("stretch").Grow();
+                _both = Kit.Row(_list, _card).Class("stretch").Grow();
                 _both.style.flexBasis = 0f;
                 this.With(Kit.Row(_kinds, Kit.Spring(), Kit.Text("Sort by", "soft small").Margin(right: 10f), _orders).Margin(bottom: 14f), _both, _empty);
             }
+
+            public override void Opened() => _list.schedule.Execute(_list.ShowPictures);
 
             public override void Refresh()
             {
                 _kinds.Set(_shelf.Kind == null ? 0 : (int)_shelf.Kind + 1);
                 var saves = Ui.Campaign.Saves;
                 if (!Same(saves) || _shownAs != (_shelf.Kind, _shelf.Order)) Fill(saves);
-                bool any = _rows.Count > 0, reading = Ui.Campaign.ReadingSaves;
+                bool any = _list.Count > 0, reading = Ui.Campaign.ReadingSaves;
                 _both.Show(any);
                 _empty.Show(!any);
                 if (!any)
@@ -139,7 +136,7 @@ namespace ChairliftCo.Runtime.Interface
                     else _empty.Say("None of this kind", "There are other saves under “All”.");
                 }
 
-                foreach (var row in _rows) row.On = row.Save.Id == _shelf.Chosen?.Id;
+                _list.Mark(_shelf.Chosen?.Id);
                 _card.Show(_shelf.Chosen);
             }
 
@@ -168,31 +165,10 @@ namespace ChairliftCo.Runtime.Interface
                     _conditions.Add(save.Condition);
                 }
 
-                _list.Clear();
-                _rows.Clear();
-                foreach (var (company, list) in _shelf.Listed())
+                _list.Fill(_shelf.Listed(), true, save => _shelf.Choose(save.Id), save =>
                 {
-                    _list.Add(Kit.Row(Heading(company).Class("save__company")));
-                    foreach (var save in list)
-                    {
-                        var row = new SaveRow(save, () => _shelf.Choose(save.Id), () =>
-                        {
-                            if (save.Condition == SaveCondition.Good && _shelf.Doing == null) _load(save);
-                        });
-                        _rows.Add(row);
-                        _list.Add(row);
-                    }
-                }
-
-                _list.schedule.Execute(ShowPictures);
-            }
-
-            /// <summary>Only what can be seen is read.</summary>
-            void ShowPictures()
-            {
-                var seen = _list.contentViewport.worldBound;
-                foreach (var row in _rows)
-                    if (row.worldBound.Overlaps(seen)) _pictures.Show(row.Picture, row.Save);
+                    if (save.Condition == SaveCondition.Good && _shelf.Doing == null) _load(save);
+                });
             }
         }
 
@@ -211,10 +187,10 @@ namespace ChairliftCo.Runtime.Interface
             {
                 _shelf = shelf;
                 _list = List();
-                _empty = new EmptyNote("door", Palette.Blue, "No game files here", "Put a .chairlift file into this folder and it shows up. An exported save lands here too.");
+                _empty = new EmptyNote("folder", Palette.Blue, "No game files here", "Put a .chairlift file into this folder and it shows up. An exported save lands here too.");
                 this.With(new Plate(PlateLook.Ice, 15f).Class("row save__folder").With(new Icon("info", 28f, Palette.Blue.Main),
                     Kit.Column(Kit.Text("A game from another computer comes as a .chairlift file. It becomes a save of its own and replaces nothing.", "wrap"), Kit.Text(ui.Campaign.SharedFolder, "soft small wrap")).Grow().Margin(left: 14f, right: 14f),
-                    Kit.Push(Palette.Snow, null, "Open the folder", OpenFolder)), _list, _empty);
+                    Kit.Push(Palette.Snow, "folder", "Open the folder", OpenFolder)), _list, _empty);
             }
 
             public Action Done { get; set; }
@@ -245,7 +221,7 @@ namespace ChairliftCo.Runtime.Interface
                 _shown = names;
                 _list.Clear();
                 foreach (string file in files)
-                    _list.Add(new ListRow(() => _shelf.Import(file, Done), new Badge("door", Palette.Blue, 42f, 13f).Class("save__file"), Kit.Column(Kit.Text(Path.GetFileNameWithoutExtension(file), "bold save__name"), Kit.Text(About(file), "soft small")).Class("save__what"),
+                    _list.Add(new ListRow(() => _shelf.Import(file, Done), new Badge("folder", Palette.Blue, 42f, 13f).Class("save__file"), Kit.Column(Kit.Text(Path.GetFileNameWithoutExtension(file), "bold save__name"), Kit.Text(About(file), "soft small")).Class("save__what"),
                         Kit.Text("Import", "bold").Ink(Palette.Blue.Dark), new Icon("right", 24f, Palette.Blue.Dark)));
                 _list.Show(files.Count > 0);
                 _empty.Show(files.Count == 0);

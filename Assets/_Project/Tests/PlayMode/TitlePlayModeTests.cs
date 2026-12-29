@@ -68,6 +68,13 @@ namespace ChairliftCo.Tests.PlayMode
         /// <summary>The button with these words that shows, or null.</summary>
         PuffButton Button(string words) => Root.Query<PuffButton>().Build().Where(b => Showing(b) && b.Query<Label>().Build().Any(l => l.text == words)).FirstOrDefault();
 
+        /// <summary>What is behind the curtain begins when it is closed.</summary>
+        static IEnumerator Until(System.Func<bool> done)
+        {
+            for (int i = 0; i < 300 && !done(); i++) yield return null;
+            Assert.IsTrue(done());
+        }
+
         static void Click(VisualElement e)
         {
             using var submit = NavigationSubmitEvent.GetPooled();
@@ -85,7 +92,7 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.AreSame(Palette.Night, Button("New Game").Tone);
             Assert.IsTrue(go.Query<Label>().Build().Any(l => l.text.Contains(_campaign.Latest.ResortName)), "the save it goes on with");
             Click(go);
-            Assert.IsNotNull(_campaign.Loading);
+            yield return Until(() => _campaign.Loading != null);
             Assert.IsTrue(_title.Curtain.IsClosed, "the curtain is closed while it loads");
             _campaign.FailNext = SaveProblem.Damaged;
             _campaign.FinishTask();
@@ -150,7 +157,8 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.IsFalse(_campaign.Started != null, "looking around starts nothing");
 
             Click(Button("Start the game"));
-            Assert.IsNotNull(_campaign.Started);
+            Assert.IsTrue(_title.Curtain.IsClosed);
+            yield return Until(() => _campaign.Started != null);
             Assert.AreEqual("雪山度假村", _campaign.Started.ResortName);
             Assert.AreEqual(GameDifficulty.Sandbox, _campaign.Started.Difficulty);
             Assert.AreEqual(NewCompany.DefaultYear, _campaign.Started.Year);

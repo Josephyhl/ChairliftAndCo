@@ -53,6 +53,9 @@ namespace ChairliftCo.Runtime.Interface
             return day > today.AddDays(-7) ? Kit.Count((today - day).Days, "day") + " ago" : utc.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>When the running game was last saved.</summary>
+        public static string Last(SaveSummary save) => save == null ? "Not saved yet" : "Last saved " + Ago(save.SavedAtUtc, DateTime.UtcNow);
+
         /// <summary>Date and time on the player's own clock.</summary>
         public static string When(DateTime utc)
         {

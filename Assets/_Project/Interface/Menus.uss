@@ -409,3 +409,46 @@
     margin-bottom: 14px;
     padding: 13px 16px 13px 22px;
 }
+
+/* ---- the menu in the game ---- */
+.veil--menu {
+    background-color: rgba(14, 28, 54, 0.32);
+}
+
+.menu__card {
+    margin-bottom: 12px;
+    padding: 16px 20px 16px 20px;
+}
+
+.menu__resort {
+    font-size: 26px;
+}
+
+.save__wrong {
+    min-height: 22px;
+    margin: 5px 0 9px 4px;
+}
+
+.savesign {
+    position: absolute;
+    left: 366px;
+    top: 28px;
+    height: 36px;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 15px 0 11px;
+}
+
+.savesign > .icon {
+    margin-right: 8px;
+}
+
+.sign__name--long {
+    font-size: 23px;
+}
+
+.sign__name--longest {
+    padding: 0 16px;
+    font-size: 17px;
+    white-space: normal;
+}

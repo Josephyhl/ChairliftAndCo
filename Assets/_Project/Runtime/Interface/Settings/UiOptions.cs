@@ -34,6 +34,11 @@ namespace ChairliftCo.Runtime.Interface
             _size = Clamp(PlayerPrefs.GetInt(SizeKey, 100));
         }
 
+        /// <summary>How the picture is made, and how the camera is steered.</summary>
+        public GraphicsOptions Graphics { get; } = new GraphicsOptions();
+
+        public CameraOptions Camera { get; set; } = new CameraOptions(null);
+
         /// <summary>Percent of the normal size.</summary>
         public int Size
         {
@@ -71,6 +76,20 @@ namespace ChairliftCo.Runtime.Interface
         {
             get => PlayerPrefs.GetInt(LivingKey, 1) != 0;
             set => PlayerPrefs.SetInt(LivingKey, value ? 1 : 0);
+        }
+
+        /// <summary>Everything as it is when the game is new, but for the size of the window.</summary>
+        public void Reset()
+        {
+            Size = 100;
+            ReducedMotion = false;
+            MovingBackground = true;
+            Graphics.Quality = 2;
+            Graphics.Shadows = 3;
+            Graphics.Weather = Graphics.Sync = true;
+            Graphics.Limit = 1;
+            Camera.Speed = Camera.Zoom = 100;
+            Camera.ZoomTurned = Camera.TiltTurned = false;
         }
 
         public bool HasReadouts => _showReadouts != null;

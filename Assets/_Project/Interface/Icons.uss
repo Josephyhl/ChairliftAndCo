@@ -50,6 +50,8 @@
 .icon--pencil { background-image: url("Icons/pencil.svg"); }
 .icon--play { background-image: url("Icons/play.svg"); }
 .icon--plus { background-image: url("Icons/plus.svg"); }
+.icon--save { background-image: url("Icons/save.svg"); }
+.icon--folder { background-image: url("Icons/folder.svg"); }
 .icon--power { background-image: url("Icons/power.svg"); }
 .icon--question { background-image: url("Icons/question.svg"); }
 .icon--rental { background-image: url("Icons/rental.svg"); }

@@ -33,6 +33,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly Label _title, _percent, _tip;
         readonly LiftLine _line;
         Func<double> _progress;
+        Action _then;
         float _shade;
 
         public Curtain()
@@ -57,12 +58,18 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>Nothing moves that need not.</summary>
         public bool Calm { get; set; }
 
+        /// <summary>It was closed to leave this scene, and only <see cref="Open"/> or the next scene ends that.</summary>
+        public bool Stays { get; private set; }
+
         /// <summary>Closes in front of everything.</summary>
         /// <param name="progress">How far the work is, 0–1; NaN or nothing when nobody knows.</param>
-        public void Close(string title, Func<double> progress = null, bool atOnce = false)
+        /// <param name="then">Done when nothing is seen any more; it leaves this scene, so the curtain stays.</param>
+        public void Close(string title, Func<double> progress = null, bool atOnce = false, Action then = null)
         {
             _title.text = title;
             _progress = progress;
+            _then = then;
+            Stays = then != null;
             if (!IsClosed) _tip.text = Tips[(int)((uint)Environment.TickCount % Tips.Length)];
             IsClosed = true;
             if (atOnce || Calm) _shade = 1f;
@@ -72,11 +79,25 @@ namespace ChairliftCo.Runtime.Interface
             Draw(0f);
         }
 
-        /// <summary>Closes for a load and opens again when it has ended; what comes of it is the caller's to tell.</summary>
-        public void Follow(SaveTask task, string title, bool atOnce = false) => Close(title, () => task.Progress, atOnce);
+        /// <summary>Closes, begins a task when nothing is seen any more, and hands it over when it has ended. It opens again only if the task failed.</summary>
+        public void Follow(string title, Func<SaveTask> begin, Action<SaveTask> ended)
+        {
+            SaveTask task = null;
+            Close(title, () => task?.Progress ?? double.NaN, then: () =>
+            {
+                task = begin();
+                task.Finished += t =>
+                {
+                    if (!t.Succeeded) Open();
+                    ended(t);
+                };
+            });
+        }
 
         public void Open()
         {
+            _then = null;
+            Stays = false;
             IsClosed = false;
             pickingMode = PickingMode.Ignore;
         }
@@ -88,6 +109,10 @@ namespace ChairliftCo.Runtime.Interface
             _shade = Calm ? IsClosed ? 1f : 0f : Mathf.MoveTowards(_shade, IsClosed ? 1f : 0f, Mathf.Min(seconds, 0.05f) / FadeSeconds); // a long frame of loading does not swallow the fade
             Draw(seconds);
             if (_shade <= 0f) this.Show(false);
+            if (_shade < 1f || _then == null) return;
+            var then = _then;
+            _then = null;
+            then();
         }
 
         void Draw(float seconds)

@@ -18,6 +18,11 @@ namespace ChairliftCo.Runtime.Interface
         MapViews,
         Season,
         Menu,
+
+        /// <summary>From here on what the menu leads to: time stands still there too, and Esc goes back to the menu.</summary>
+        SaveGame,
+        LoadGame,
+        Settings,
     }
 
     /// <summary>The row of large buttons at the bottom left: everything the game can do starts here.</summary>
@@ -53,7 +58,7 @@ namespace ChairliftCo.Runtime.Interface
                 Tile(MainPanel.MapViews, Palette.Purple, "map", "Map", "V", "See slopes, difficulty and waiting times on the mountain."),
                 Tile(MainPanel.Season, Palette.Blue, "calendar", "Winter", "K", "How the winter has gone and what lies ahead."),
                 Divider(),
-                Tile(MainPanel.Menu, Palette.Slate, "menu", "Menu", "Esc", "Options, keys, sandbox and starting over."));
+                Tile(MainPanel.Menu, Palette.Slate, "menu", "Menu", "Esc", "Save, load, settings and leaving."));
         }
 
         public PuffButton this[MainPanel panel] => _buttons[(int)panel];

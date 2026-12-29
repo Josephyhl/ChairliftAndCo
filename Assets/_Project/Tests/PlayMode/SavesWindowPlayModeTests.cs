@@ -120,6 +120,7 @@ namespace ChairliftCo.Tests.PlayMode
             // A load that fails comes back to where it was asked for.
             Click(Button("Load this game"));
             Assert.IsTrue(_title.Curtain.IsClosed);
+            yield return Until(() => _campaign.Loading != null);
             _campaign.FailNext = SaveProblem.Damaged;
             _campaign.FinishTask();
             Assert.IsFalse(_title.Curtain.IsClosed);
@@ -159,6 +160,11 @@ namespace ChairliftCo.Tests.PlayMode
             Click(Button("Back"));
             yield return null;
             Assert.AreEqual(0, Kept(), "the memory is given back");
+            Click(Button("Load Game"));
+            for (int i = 0; i < 20 && Kept() == 0; i++) yield return null;
+            yield return null;
+            var shown = Root.Query<SavePicture>().Build().Where(p => p.style.backgroundImage.value.texture != null).ToList();
+            Assert.AreEqual((1, 2), (Kept(), shown.Count), "and read again when it is opened again");
             yield return Leave();
         }
 

@@ -18,9 +18,11 @@ namespace ChairliftCo.Runtime.Interface
             _ui = ui;
             this.Class("sign");
             generateVisualContent += Draw;
-            var name = Kit.Text("Chairlift & Co.", "sign__name").At(left: 0f, right: 0f, top: Rope).Tall(Board);
+            string resort = ui.Campaign?.Current?.ResortName;
+            var name = Kit.Text(string.IsNullOrWhiteSpace(resort) ? "Chairlift & Co." : resort, "sign__name").At(left: 0f, right: 0f, top: Rope).Tall(Board);
             var stars = Kit.Box("row center").At(left: Inset, right: Inset, top: Rope + Board + Between).Tall(Small);
             for (int i = 0; i < _stars.Length; i++) stars.Add(_stars[i] = new Icon("star", 26f).Margin(left: 3f, right: 3f));
+            if (name.text.Length > 15) name.Class(name.text.Length > 24 ? "sign__name--longest" : "sign__name--long");
             this.With(name, stars);
             ui.Tips.On(stars, () => ("Resort rating", Kit.Of("Reputation {0:0} of 100. Happy guests tell their friends.", _ui.Business.Reputation.Score)));
         }

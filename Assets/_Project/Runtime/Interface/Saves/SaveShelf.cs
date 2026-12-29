@@ -43,6 +43,9 @@ namespace ChairliftCo.Runtime.Interface
             }
         }
 
+        /// <summary>Only the saves of this company; nothing for all.</summary>
+        public Func<string> OnlyOf { get; set; }
+
         public SaveOrder Order
         {
             get => _order;
@@ -82,7 +85,8 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>The saves to show, by company. The companies stand in the order of the first of their saves.</summary>
         public List<(string Company, List<SaveSummary> Saves)> Listed()
         {
-            var saves = Campaign.Saves.Where(s => _kind == null || s.Kind == _kind);
+            string company = OnlyOf?.Invoke();
+            var saves = Campaign.Saves.Where(s => (_kind == null || s.Kind == _kind) && (company == null || s.CompanyId == company));
             var names = StringComparer.CurrentCultureIgnoreCase;
             saves = _order == SaveOrder.Name ? saves.OrderBy(s => SaveWords.Company(s), names).ThenBy(s => s.Name, names)
                 : _order == SaveOrder.Progress ? saves.OrderByDescending(s => s.Day).ThenByDescending(s => s.GameTime)

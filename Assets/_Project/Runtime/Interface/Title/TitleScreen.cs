@@ -43,6 +43,7 @@ namespace ChairliftCo.Runtime.Interface
         Window _open;
         NewGameWindow _company;
         SavesWindow _saves;
+        SettingsWindow _preferences;
         PuffButton _opener;
         Func<Vector2, bool> _covers;
         float _sinceRefresh = float.PositiveInfinity;
@@ -69,7 +70,7 @@ namespace ChairliftCo.Runtime.Interface
             _ui.Options.Step(showcase.View.pixelWidth, showcase.View.pixelHeight);
             _root.EnableInClassList("ui--still", _curtain.Calm = _ui.Options.ReducedMotion);
             showcase.Moving = _ui.Options.MovingBackground && !_ui.Options.ReducedMotion;
-            if (_curtain.IsClosed && showcase.Ready && !(_ui.Campaign.Loading is { IsDone: false })) _curtain.Open();
+            if (_curtain.IsClosed && !_curtain.Stays && showcase.Ready && !(_ui.Campaign.Loading is { IsDone: false })) _curtain.Open();
             _curtain.Step(seconds);
             _veil.style.opacity = showcase.Veil;
             if (showcase.Veil > 0f) _veil.style.backgroundColor = showcase.Dusk ? DuskVeil : SnowVeil;
@@ -90,6 +91,7 @@ namespace ChairliftCo.Runtime.Interface
             _asset = _document.panelSettings;
             _document.panelSettings = _panelSettings = Instantiate(_asset); // the player's size never changes the asset
             _ui = new UiContext { Campaign = Campaign, View = showcase.View, Options = new UiOptions(_panelSettings, null) };
+            _ui.Options.Graphics.Apply();
             _root = _document.rootVisualElement;
             _root.Clear();
             _root.Class("ui").pickingMode = PickingMode.Ignore;
@@ -110,19 +112,20 @@ namespace ChairliftCo.Runtime.Interface
             _new = Choice("resort", "New Game", () => Turn(_company, _new));
             _saves = new SavesWindow(_ui, Load, Shut);
             _load = Choice("history", "Load Game", () => Turn(_saves, _load));
-            _settings = Choice("settings", "Settings", () => { });
-            _settings.Blocked = "This comes with the next step of M12.";
+            _preferences = new SettingsWindow(_ui, Shut);
+            _settings = Choice("settings", "Settings", () => Turn(_preferences, _settings));
             _menu = Kit.Column(_continue, _new, _load, _settings, Choice("power", "Quit", Campaign.Quit)).Class("title__menu");
             _front = Kit.Box("layer", new TitleSign(), _menu, new Plate(PlateLook.Night, 13f, false, 3).Class("title__version").With(Kit.Text("Version " + Application.version, "night-soft small")));
             _curtain = new Curtain();
-            _root.With(_veil, _front, windows.With(_company, _saves, toasts, _question), tips, _curtain);
+            _root.With(_veil, _front, windows.With(_company, _saves, _preferences, toasts, _question), tips, _curtain);
             _root.RegisterCallback<GeometryChangedEvent>(e => Arrange());
             _pointer = new GamePointer(_ui, _root, null);
             _walk = new KeyWalk(_root, Scope);
             UiFocus.Covers = _covers = at => true;
             Campaign.SavesChanged += Refresh;
-            if (Campaign.Loading is { IsDone: false } load) _curtain.Follow(load, "Loading", true);
+            if (Campaign.Loading is { IsDone: false } load) _curtain.Close("Loading", () => load.Progress, true);
             else _curtain.Close("Waking the mountain", () => showcase.Progress, true);
+            if (Campaign.Loading is { IsDone: true, Succeeded: false } failed) _ui.Say(SaveWords.Done(failed), ToastKind.Bad); // it failed when the old game was gone already
             Refresh();
             return true;
         }
@@ -138,6 +141,7 @@ namespace ChairliftCo.Runtime.Interface
             _root?.Clear();
             if (_document != null) _document.panelSettings = _asset;
             if (_panelSettings != null) Destroy(_panelSettings);
+            if (Application.isEditor) GraphicsOptions.Restore();
             _ui = null;
             _open = null;
         }
@@ -165,26 +169,17 @@ namespace ChairliftCo.Runtime.Interface
         }
 
         /// <summary>Loads a save behind the curtain. If it fails the title is still here and says why.</summary>
-        public void Load(SaveSummary save)
+        public void Load(SaveSummary save) => _curtain.Follow("Loading " + save.ResortName, () => Campaign.Load(save.Id), t =>
         {
-            var task = Campaign.Load(save.Id);
-            _curtain.Follow(task, "Loading " + save.ResortName);
-            task.Finished += t =>
-            {
-                if (t.Succeeded || _ui == null) return;
-                _curtain.Open();
-                _ui.Say(SaveWords.Done(t), ToastKind.Bad);
-            };
-        }
+            if (!t.Succeeded) _ui?.Say(SaveWords.Done(t), ToastKind.Bad);
+        });
 
         /// <summary>Starts a company behind the curtain; the next scene takes over from there.</summary>
         void Begin(NewCompany company)
         {
             company.CompanyName = company.CompanyName.Trim();
             company.ResortName = company.ResortName.Trim();
-            Shut();
-            _curtain.Close("Opening " + company.ResortName);
-            Campaign.StartNew(company);
+            _curtain.Close("Opening " + company.ResortName, then: () => Campaign.StartNew(company));
         }
 
         // ---- Windows ----
@@ -202,13 +197,22 @@ namespace ChairliftCo.Runtime.Interface
             Arrange();
         }
 
+        /// <summary>Opens the first, second or third window of the menu, or none.</summary>
+        public void Show(int window)
+        {
+            Shut();
+            if (window == 0) Turn(_company, _new);
+            else if (window == 1) Turn(_saves, _load);
+            else if (window == 2) Turn(_preferences, _settings);
+        }
+
         void Shut()
         {
             if (_open == null) return;
             _open.Close();
             _opener.Selected = false;
             _open = null;
-            if (_walk.Current != null) _walk.Put(_opener);
+            if (_walk.Walking) _walk.Put(_opener);
             Arrange();
         }
 

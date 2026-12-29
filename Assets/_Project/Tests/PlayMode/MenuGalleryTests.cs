@@ -21,7 +21,7 @@ namespace ChairliftCo.Tests.PlayMode
     /// Pictures of the menus as they are drawn, for people to look at: run by name through tools/m12_menus.sh. CHAIRLIFT_GALLERY is the folder to
     /// write to, CHAIRLIFT_SHOTS an optional regular expression on the names of the pictures to take.
     /// </summary>
-    public sealed class MenuGalleryTests
+    public sealed partial class MenuGalleryTests
     {
         const string TitlePath = "Assets/_Project/Scenes/Title.unity";
 
@@ -83,10 +83,91 @@ namespace ChairliftCo.Tests.PlayMode
             Press("Cancel");
             Press("From a file");
             yield return Shot("saves-files");
+            Press("Settings");
+            yield return Shot("title-settings");
         }
 
+        [UnityTest, Explicit("Pictures for people to look at: run by name."), Timeout(180_000)]
+        public IEnumerator Game()
+        {
+            var campaign = WithPictures(false);
+            yield return OpenGame(1920, 1080, campaign);
+            campaign.Hold = true;
+            campaign.SaveAutomatically();
+            yield return Shot("game-autosave");
+            campaign.FinishTask();
+            campaign.Hold = false;
+            campaign.HasUnsavedProgress = true;
+            _game.Open(MainPanel.Menu);
+            yield return Shot("game-menu");
+            Press("Save Game");
+            yield return Wait(0.3f);
+            Field(0).value = "雪季第二天 Bluebird morning";
+            yield return Shot("game-save");
+            Press("Before the new quad");
+            yield return Shot("game-save-replace");
+            Press("Back");
+            Press("Load Game");
+            yield return Shot("game-load");
+            Press("Back");
+            Press("Return to Main Menu");
+            yield return Shot("game-leave");
+            Press("Cancel");
+            Press("Settings");
+            yield return Shot("game-settings");
+            Press("Graphics");
+            yield return Shot("game-settings-graphics");
+            Press("Controls");
+            yield return Shot("game-settings-controls");
+            Press("Keys");
+            yield return Shot("game-settings-keys");
+        }
+
+        static readonly (string Name, int Width, int Height)[] Screens = { ("720p", 1280, 720), ("1440x900", 1440, 900), ("1440p", 2560, 1440), ("retina", 3024, 1964), ("wide", 2560, 1080) };
+
+        /// <summary>The largest windows on every screen the game is made for.</summary>
+        [UnityTest, Explicit("Pictures for people to look at: run by name."), Timeout(180_000)]
+        public IEnumerator Sizes()
+        {
+            PlayerPrefs.SetInt("title.moving", 0);
+            yield return OpenTitle(Screens[0].Width, Screens[0].Height, WithPictures());
+            PlayerPrefs.DeleteKey("title.moving");
+            foreach (var (name, width, height) in Screens)
+            {
+                if (!Wanted("size-" + name)) continue;
+                Draw(width, height, _title.Showcase.View, _title.GetComponent<UIDocument>());
+                yield return Wait(0.5f);
+                Shoot("size-" + name + "-title");
+                foreach (string window in new[] { "New Game", "Load Game", "Settings" })
+                {
+                    _title.Show(window == "New Game" ? 0 : window == "Load Game" ? 1 : 2);
+                    yield return Wait(0.5f);
+                    Shoot("size-" + name + "-" + window.Split(' ')[0].ToLowerInvariant());
+                }
+
+                _title.Show(-1);
+            }
+        }
+
+        IEnumerator OpenGame(int width, int height, ICampaign campaign)
+        {
+            void Loaded(Scene scene, LoadSceneMode mode) => Object.FindAnyObjectByType<ResortUi>().Campaign = campaign;
+            PlayerPrefs.SetInt("ui.welcomed", 1);
+            SceneManager.sceneLoaded += Loaded;
+            SceneManager.LoadScene(GamePath);
+            yield return null;
+            SceneManager.sceneLoaded -= Loaded;
+            _game = Object.FindAnyObjectByType<ResortUi>();
+            while (_game.Context == null) yield return null;
+            Draw(width, height, _game.Context.View, _game.GetComponent<UIDocument>());
+            yield return Wait(1.5f);
+        }
+
+        const string GamePath = "Assets/_Project/Scenes/StarterResort.unity";
+        ResortUi _game;
+
         /// <summary>Made-up saves with a picture each where a real one would have it.</summary>
-        static SampleCampaign WithPictures()
+        static SampleCampaign WithPictures(bool atTitle = true)
         {
             string folder = System.IO.Path.Combine(Application.dataPath, "_Project/Interface/Pictures");
             var pictures = new[] { "NewEngland.jpg", "LiftLine.jpg" }.Select(f => File.ReadAllBytes(System.IO.Path.Combine(folder, f))).ToArray();
@@ -96,11 +177,11 @@ namespace ChairliftCo.Tests.PlayMode
             campaign.Save("雪季第一天 First powder");
             campaign.Save("Before the very last storm of the winter");
             campaign.TakePicture = null;
-            campaign.ReturnToTitle();
+            if (atTitle) campaign.ReturnToTitle();
             return campaign;
         }
 
-        VisualElement Root => _title.GetComponent<UIDocument>().rootVisualElement;
+        VisualElement Root => (_game != null ? _game.GetComponent<UIDocument>() : _title.GetComponent<UIDocument>()).rootVisualElement;
 
         static bool Showing(VisualElement e)
         {

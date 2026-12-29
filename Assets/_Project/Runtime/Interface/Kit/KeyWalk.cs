@@ -38,6 +38,9 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>Whether a button has the ring: Enter is its own then.</summary>
         public bool OnButton => Current is Button;
 
+        /// <summary>The player walks with the keys now; a click ends it.</summary>
+        public bool Walking => _root.ClassListContains(RingClass);
+
         void Move(NavigationMoveEvent e)
         {
             _root.focusController?.IgnoreEvent(e);

@@ -1,30 +1,50 @@
 using System;
+using ChairliftCo.Core.Companies;
+using ChairliftCo.Core.Saves;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace ChairliftCo.Runtime.Interface
 {
-    /// <summary>The menu: going on, the sandbox, starting over and quitting; how the game looks; and what the keys do.</summary>
+    /// <summary>
+    /// The menu in the game (M11, 12B.6): going on, saving, loading, the settings and the ways out at the left; whose game this is and when it was
+    /// last saved at the right. In a scene without saves there is no saving, loading or title, and starting over instead.
+    /// </summary>
     public sealed class MenuWindow : Window
     {
-        public MenuWindow(UiContext ui, UiOptions options, Action help, Action close) : base("menu", "Menu", Palette.Slate, 940f, 600f, close, ("Game", new GamePage(ui, options, help, close)), ("Keys", new KeysPage(ui)))
-        {
-        }
-    }
-
-    public sealed class GamePage : Page
-    {
-        readonly UiOptions _options;
-        readonly Stepper _size;
-        readonly Switch _auto, _boards, _full, _readouts;
+        readonly UiContext _ui;
         readonly PuffButton _sandbox, _over;
-        readonly Label _note;
+        readonly Label _resort, _company, _last, _more, _version;
+        readonly Icon _sign;
+        readonly Line _date, _level, _cash, _played;
 
-        public GamePage(UiContext ui, UiOptions options, Action help, Action close) : base(ui)
+        public MenuWindow(UiContext ui, Departure departure, Action<MainPanel> open, Action help, Action close) : base("menu", "Menu", Palette.Slate, 860f, 640f, close)
         {
-            _options = options;
+            _ui = ui;
+            bool saves = ui.Campaign != null;
             PuffButton Large(Tone tone, string icon, string text, Action act) => Kit.Push(tone, icon, text, act, 58f).Class("menu__button").Margin(bottom: 12f);
-            _sandbox = Large(Palette.Purple, "sandbox", "Sandbox", () => ui.Ask(new Question
+            var left = Kit.Column(Large(Palette.Green, "play", "Resume", close)).Wide(310f);
+            if (saves) left.With(Large(Palette.Blue, "save", "Save Game", () => open(MainPanel.SaveGame)), Large(Palette.Blue, "history", "Load Game", () => open(MainPanel.LoadGame)));
+            left.With(Large(Palette.Slate, "settings", "Settings", () => open(MainPanel.Settings)), Large(Palette.Slate, "question", "How to Play", help));
+            _over = Large(Palette.Amber, "restart", "Start Over", () => ui.Ask(new Question
+            {
+                Icon = "restart", Title = "Start over?", Yes = "Start over", No = "Keep playing", Text = "This resort is lost: every lift, trail and building, and the money too.",
+                Do = () => ui.Business.StartOver(),
+            }));
+            if (saves) left.Add(Large(Palette.Amber, "home", "Return to Main Menu", departure.ToTitle));
+            else left.Add(_over);
+            left.Add(Large(Palette.Red, "power", "Quit Game", saves ? () => departure.Quit() : () => ui.Ask(new Question
+            {
+                Icon = "power", Title = "Quit the game?", Yes = "Quit", No = "Stay", Text = "This resort is not kept: next time you start from the beginning.", Do = GameExit.Quit,
+            })));
+
+            _resort = Kit.Text("Chairlift & Co.", "bold wrap menu__resort");
+            _company = Kit.Text("", "soft wrap");
+            var card = new Plate(PlateLook.Card, 16f).Class("menu__card").With(_resort, _company.Margin(bottom: 10f), _date = new Line("Date"), _level = new Line("Difficulty"), _cash = new Line("Cash"), _played = new Line("Played"));
+            _last = Kit.Text("", "bold wrap");
+            _more = Kit.Text("", "soft small wrap");
+            var saved = new Plate(PlateLook.Ice, 15f).Class("row option").With(_sign = new Icon("save", 30f), Kit.Column(_last, _more).Grow().Margin(left: 14f));
+            _sandbox = Kit.Push(Palette.Purple, "sandbox", "Open", () => ui.Ask(new Question
             {
                 Icon = "sandbox", Tone = Palette.Purple, Title = "Go on without limits?", Yes = "Open the sandbox", No = "Not now",
                 Text = "You can build whatever you like, whatever it costs. There is no goal in the sandbox, and no way back but starting over.",
@@ -34,92 +54,32 @@ namespace ChairliftCo.Runtime.Interface
                     ui.Say("The sandbox is open. Build away!", ToastKind.Good);
                 },
             }));
-            _over = Large(Palette.Amber, "restart", "Start over", () => ui.Ask(new Question
-            {
-                Icon = "restart", Tone = Palette.Red, Title = "Start over?", Yes = "Start over", No = "Keep playing", Text = "This resort is lost: every lift, trail and building, and the money too.",
-                Do = () => ui.Business.StartOver(),
-            }));
-            var quit = Large(Palette.Red, "power", "Quit", () => ui.Ask(new Question { Icon = "power", Tone = Palette.Red, Title = "Quit the game?", Yes = "Quit", No = "Stay", Text = "This resort is not kept: next time you start from the beginning.", Do = GameExit.Quit }));
-            ui.Tips.On(_sandbox, "Sandbox", "Play without counting the money.");
-            var left = Kit.Column(Large(Palette.Green, "play", "Back to the mountain", close), Large(Palette.Blue, "question", "How to play", help), _sandbox, _over, quit).Wide(300f);
-
-            _size = new Stepper(d =>
-            {
-                options.Size = UiOptions.Clamp(options.Size + 10 * d);
-                Refresh();
-            }, 92f, 40f);
-            _auto = new Switch(on => ui.Business.AutoContinue = on);
-            _boards = new Switch(on => ui.Traffic.WaitBoardsEnabled = on);
-            _full = new Switch(on => options.FullScreen = on);
-            _readouts = new Switch(on => options.Readouts = on);
-            var right = Kit.Column(
-                Heading("OPTIONS"),
-                Option("Size of buttons and text", null, _size),
-                Option("Full screen", null, _full),
-                Option("The next day opens by itself", "Without the evening's report and time to plan.", _auto),
-                Option("Waiting times at the lifts", "The boards beside every lift line.", _boards)).Grow().Margin(left: 34f);
-            if (options.HasReadouts) right.Add(Option("Developer readouts", "Raw figures of the simulation, for testing.", _readouts));
-            _note = Kit.Text("", "soft small wrap");
-            var row = Kit.Row(left, right);
-            row.style.alignItems = Align.FlexStart;
-            this.With(row, Kit.Spring(), _note);
-        }
-
-        static VisualElement Option(string name, string about, VisualElement control)
-        {
-            var words = Kit.Column(Kit.Text(name, "bold"));
-            if (about != null) words.Add(Kit.Text(about, "soft small wrap"));
-            return new Plate(PlateLook.Ice, 13f).Class("row option").With(words.Grow().Margin(right: 14f), control);
+            ui.Tips.On(_sandbox, () => ("Sandbox", _sandbox.Blocked));
+            var sandbox = new Plate(PlateLook.Ice, 15f).Class("row option").With(Kit.Column(Kit.Text("Sandbox", "bold"), Kit.Text("Go on without counting the money.", "soft small wrap")).Grow().Margin(right: 14f), _sandbox);
+            _version = Kit.Text("", "soft small");
+            foreach (var line in new[] { _level, _played }) line.Show(saves);
+            saved.Show(saves);
+            var row = Kit.Row(left, Kit.Column(card, saved, sandbox, Kit.Spring(), _version).Grow().Margin(left: 30f)).Class("stretch").Grow();
+            Body.Add(row);
         }
 
         public override void Refresh()
         {
-            _size.Set(_options.Size + "%");
-            _size.Less.Blocked = _options.Size <= UiOptions.Smallest ? "Smaller would be hard to read." : null;
-            _size.More.Blocked = _options.Size >= UiOptions.Largest ? "Larger would hide the mountain." : null;
-            _auto.Set(Ui.Business.AutoContinue);
-            _boards.Set(Ui.Traffic.WaitBoardsEnabled);
-            _full.Set(_options.FullScreen);
-            _readouts.Set(_options.Readouts);
-            _sandbox.Blocked = Ui.Funds.Unlimited ? "You are in the sandbox already." : null;
-            _over.Blocked = Ui.Business.CanStartOver ? null : "This map cannot be loaded again from here.";
-            _note.text = "Chairlift & Co. " + Application.version + " · " + Ui.DateName(Ui.Business.Day);
-        }
-    }
-
-    /// <summary>What the keys do. Everything can be clicked as well.</summary>
-    public sealed class KeysPage : Page
-    {
-        static readonly (string Heading, (string Keys, string What)[] Lines)[] Groups =
-        {
-            ("THE CAMERA", new[] { ("W A S D", "Move (or drag with the mouse)"), ("Q E", "Turn (or drag the right button)"), ("R F", "Look from higher or lower"), ("Z X", "Closer, farther (or the wheel)"), ("H", "Back to where you started") }),
-            ("TIME", new[] { ("Space", "Pause and go on"), ("1 2 3 4", "Real time to very fast"), ("P", "Skip to morning"), ("N", "Open the day") }),
-            ("PANELS", new[] { ("L T B", "Build lifts, trails, buildings"), ("G O J", "Guests, resort, snow"), ("M V K", "Money, map views, winter"), ("Esc", "Close, or this menu") }),
-            ("BUILDING", new[] { ("Click", "Set a station, point or building"), ("Enter", "Build what is drawn"), ("Backspace", "Take back the last point or building"), ("C", "The next kind"), ("[ ]", "Trail width, turn a building") }),
-        };
-
-        public KeysPage(UiContext ui) : base(ui)
-        {
-            VisualElement left = Kit.Column().Grow(), right = Kit.Column().Grow().Margin(left: 30f);
-            for (int i = 0; i < Groups.Length; i++)
-            {
-                var column = i == 0 || i == 1 ? left : right;
-                column.Add(Heading(Groups[i].Heading).Margin(top: column.childCount > 0 ? 18f : 0f, bottom: 4f));
-                foreach (var (keys, what) in Groups[i].Lines)
-                {
-                    var caps = Kit.Row().Wide(152f);
-                    foreach (string key in keys.Split(' ')) if (key.Length > 0) caps.Add(new Plate(PlateLook.Card, 8f).Class("keycap").With(Kit.Text(key, "bold small middle")));
-                    column.Add(Kit.Row(caps, Kit.Text(what, "wrap").Grow()).Class("keyline"));
-                }
-            }
-
-            var row = Kit.Row(left, right);
-            row.style.alignItems = Align.FlexStart;
-            this.With(Kit.Text("Everything can be done with the mouse; these are shortcuts.", "soft").Margin(bottom: 14f), row);
-        }
-
-        public override void Refresh()
-        {
+            _date.Set(_ui.DateName(_ui.Business.Day) + ", " + _ui.Business.Calendar.DateOf(_ui.Business.Day).Year);
+            _cash.Set(_ui.Funds.Unlimited ? "no limit" : Kit.Dollars(_ui.Funds.BalanceCents));
+            _sandbox.Blocked = _ui.Funds.Unlimited ? "You are in the sandbox already." : null;
+            _over.Blocked = _ui.Business.CanStartOver ? null : "This map cannot be loaded again from here.";
+            _version.text = "Chairlift & Co. " + Application.version;
+            if (_ui.Campaign?.Current is not SaveSummary now) return;
+            _resort.text = now.ResortName;
+            _company.text = now.CompanyName;
+            _level.Set(DifficultyPreset.Of(now.Difficulty).Name);
+            _played.Set(SaveWords.Played(now.PlaytimeSeconds));
+            bool safe = !_ui.Campaign.HasUnsavedProgress;
+            _sign.Show(safe ? "check" : "save").Tint(safe ? Palette.Good : Palette.Amber.Dark);
+            _last.text = SaveWords.Last(Departure.LastOf(_ui.Campaign));
+            _more.text = (safe ? "Nothing has happened since." : "What happened since is not saved yet.")
+                + (_ui.Campaign.Autosave ? Kit.Of(" The game saves itself every {0} minutes of play.", _ui.Campaign.AutosaveMinutes) : " Automatic saves are switched off.");
         }
     }
 }
