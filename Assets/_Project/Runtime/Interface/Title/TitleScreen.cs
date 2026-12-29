@@ -42,6 +42,7 @@ namespace ChairliftCo.Runtime.Interface
         KeyWalk _walk;
         Window _open;
         NewGameWindow _company;
+        SavesWindow _saves;
         PuffButton _opener;
         Func<Vector2, bool> _covers;
         float _sinceRefresh = float.PositiveInfinity;
@@ -107,13 +108,14 @@ namespace ChairliftCo.Runtime.Interface
                 .Holding(new Icon("play", 40f), Kit.Column(Kit.Text("Continue", "puff__text status__open"), _latest).Margin(left: 14f));
             _company = new NewGameWindow(_ui, Begin, Shut);
             _new = Choice("resort", "New Game", () => Turn(_company, _new));
-            _load = Choice("history", "Load Game", () => { });
+            _saves = new SavesWindow(_ui, Load, Shut);
+            _load = Choice("history", "Load Game", () => Turn(_saves, _load));
             _settings = Choice("settings", "Settings", () => { });
-            _load.Blocked = _settings.Blocked = "This comes with the next step of M12.";
+            _settings.Blocked = "This comes with the next step of M12.";
             _menu = Kit.Column(_continue, _new, _load, _settings, Choice("power", "Quit", Campaign.Quit)).Class("title__menu");
             _front = Kit.Box("layer", new TitleSign(), _menu, new Plate(PlateLook.Night, 13f, false, 3).Class("title__version").With(Kit.Text("Version " + Application.version, "night-soft small")));
             _curtain = new Curtain();
-            _root.With(_veil, _front, windows.With(_company, toasts, _question), tips, _curtain);
+            _root.With(_veil, _front, windows.With(_company, _saves, toasts, _question), tips, _curtain);
             _root.RegisterCallback<GeometryChangedEvent>(e => Arrange());
             _pointer = new GamePointer(_ui, _root, null);
             _walk = new KeyWalk(_root, Scope);
@@ -131,6 +133,7 @@ namespace ChairliftCo.Runtime.Interface
             if (UiFocus.Covers == _covers) UiFocus.Covers = null;
             UiFocus.IsTyping = UiFocus.IsAsking = false;
             Campaign.SavesChanged -= Refresh;
+            _open?.Close();
             _pointer.Dispose();
             _root?.Clear();
             if (_document != null) _document.panelSettings = _asset;
@@ -170,7 +173,7 @@ namespace ChairliftCo.Runtime.Interface
             {
                 if (t.Succeeded || _ui == null) return;
                 _curtain.Open();
-                _ui.Say(t.Message, ToastKind.Bad);
+                _ui.Say(SaveWords.Done(t), ToastKind.Bad);
             };
         }
 
@@ -233,6 +236,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             var keyboard = Keyboard.current;
             if (keyboard == null || !Application.isFocused || _curtain.IsClosed) return;
+            if (_question.IsOpen && !_walk.OnButton && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame)) _question.Enter();
             if (!keyboard.escapeKey.wasPressedThisFrame) return;
             if (_question.IsOpen) _question.Close();
             else if (_open == _company) _company.Back();

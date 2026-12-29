@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using ChairliftCo.Core.Saves;
 using ChairliftCo.Runtime.Interface;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
@@ -57,6 +58,46 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Shot("difficulty");
             Press("Sandbox");
             yield return Shot("difficulty-sandbox");
+        }
+
+        [UnityTest, Explicit("Pictures for people to look at: run by name."), Timeout(180_000)]
+        public IEnumerator Saves()
+        {
+            PlayerPrefs.SetInt("title.moving", 0);
+            yield return OpenTitle(1920, 1080, WithPictures());
+            PlayerPrefs.DeleteKey("title.moving");
+            Press("Load Game");
+            yield return Shot("saves");
+            Press("Broken");
+            yield return Shot("saves-damaged");
+            Press("First snow");
+            yield return Shot("saves-backup");
+            Press("From the future");
+            yield return Shot("saves-newer");
+            Press("Morning");
+            Press("Delete");
+            yield return Shot("saves-delete");
+            Press("Keep it");
+            Press("Rename");
+            yield return Shot("saves-rename");
+            Press("Cancel");
+            Press("From a file");
+            yield return Shot("saves-files");
+        }
+
+        /// <summary>Made-up saves with a picture each where a real one would have it.</summary>
+        static SampleCampaign WithPictures()
+        {
+            string folder = System.IO.Path.Combine(Application.dataPath, "_Project/Interface/Pictures");
+            var pictures = new[] { "NewEngland.jpg", "LiftLine.jpg" }.Select(f => File.ReadAllBytes(System.IO.Path.Combine(folder, f))).ToArray();
+            var campaign = new SampleCampaign(false);
+            int next = 0;
+            campaign.TakePicture = () => pictures[next++ % pictures.Length];
+            campaign.Save("雪季第一天 First powder");
+            campaign.Save("Before the very last storm of the winter");
+            campaign.TakePicture = null;
+            campaign.ReturnToTitle();
+            return campaign;
         }
 
         VisualElement Root => _title.GetComponent<UIDocument>().rootVisualElement;
@@ -118,12 +159,19 @@ namespace ChairliftCo.Tests.PlayMode
             return string.IsNullOrEmpty(shots) || Regex.IsMatch(name, shots);
         }
 
-        IEnumerator OpenTitle(int width, int height)
+        IEnumerator OpenTitle(int width, int height, ICampaign campaign = null)
         {
             var load = EditorSceneManager.LoadSceneAsyncInPlayMode(TitlePath, new LoadSceneParameters(LoadSceneMode.Single));
             float from = Time.realtimeSinceStartup;
             while (!load.isDone) yield return null;
             _title = Object.FindAnyObjectByType<TitleScreen>();
+            if (campaign != null)
+            {
+                _title.enabled = false;
+                _title.Campaign = campaign;
+                _title.enabled = true;
+            }
+
             Draw(width, height, _title.Showcase.View, null);
             float longest = 0f, last = Time.realtimeSinceStartup;
             while (_title.Context == null || !_title.Showcase.Ready)

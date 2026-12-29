@@ -273,3 +273,139 @@
     margin-top: 12px;
     justify-content: space-between;
 }
+
+/* ---- questions that need more room or a word ---- */
+.question--wide {
+    width: 660px;
+}
+
+.question__words {
+    align-self: stretch;
+    margin-top: 16px;
+}
+
+.question__wrong {
+    min-height: 22px;
+    margin-top: 5px;
+}
+
+/* ---- saved games ---- */
+.tag {
+    align-self: flex-end;
+    height: 25px;
+    padding: 0 10px;
+    border-radius: 12px;
+    justify-content: center;
+}
+
+.save__list {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.save__company {
+    margin: 6px 0 7px 4px;
+}
+
+.save__row {
+    min-height: 80px;
+    padding: 8px 16px 8px 8px;
+}
+
+.save__picture {
+    overflow: hidden;
+    background-color: rgb(150, 186, 222);
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.save__thumb {
+    flex-shrink: 0;
+    width: 114px;
+    height: 64px;
+    margin-right: 16px;
+    border-radius: 9px;
+}
+
+.save__what {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.save__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.save__when {
+    flex-shrink: 0;
+    align-items: flex-end;
+    margin-left: 14px;
+}
+
+.save__card {
+    flex-shrink: 0;
+    width: 474px;
+    margin-left: 6px;
+    padding: 12px 12px 14px 12px;
+}
+
+.save__big {
+    height: 253px;
+    flex-shrink: 1;
+    border-radius: 10px;
+}
+
+.save__kind {
+    position: absolute;
+    left: 9px;
+    top: 9px;
+}
+
+.save__text {
+    flex-shrink: 0;
+    margin: 9px 6px 12px 6px;
+}
+
+.save__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 23px;
+}
+
+.save__facts {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-top: 7px;
+}
+
+.save__facts--right {
+    margin-left: 28px;
+}
+
+.save__facts .line {
+    min-height: 25px;
+}
+
+.save__facts .line__name,
+.save__facts .line__value {
+    font-size: 16px;
+}
+
+.save__trouble {
+    margin: 9px 0 2px 0;
+}
+
+.save__saved {
+    margin-top: 7px;
+}
+
+.save__file {
+    margin-right: 14px;
+}
+
+.save__folder {
+    margin-bottom: 14px;
+    padding: 13px 16px 13px 22px;
+}

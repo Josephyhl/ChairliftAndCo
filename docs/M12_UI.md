@@ -127,6 +127,17 @@ matters. Invariant culture always, whatever the computer is set to.
 - **Levels** are the four of `DifficultyPreset.All`, signed like trails: circle, square, diamond. Every figure is the preset's; better than Normal is green, worse red.
 - Names are written in the usual text field, so every script and input method works; what the interface's own font lacks comes from the system's (checked with Chinese and accents).
 
+### Saved games (12B.5)
+
+- **`SavesWindow`** is the same in the title and in the game: by company at the left, everything known of the chosen save at the right, the one thing to do with it at the bottom. It reads
+  `SaveSummary` only. Who opened it does the loading, because only they know what would be lost.
+- **`SaveShelf`** holds the filter, the order, the choice and the task under way; it asks before deleting, blocks every button while something runs and says how it ended with the
+  task's own words. Nothing is called done before `SaveTask.Succeeded`.
+- **What cannot be loaded** has a tag in the list, a sentence that says what can be done, and a blocked button with the reason. A save with a backup offers *Recover the backup* instead.
+- **`SavePictures`** reads a picture when its row is first seen, one a frame, keeps 24 and gives them all back when the window closes. A save without one shows the mountain's sign.
+- **From a file** lists what lies in `ICampaign.SharedFolder` and opens the folder; the game has no file dialog of the system.
+- **`Question`** can now have a third answer and a field to write in. Enter gives the answer that does something, unless the question is red.
+
 ## Progress
 
 | Step | What | State |
@@ -136,7 +147,7 @@ matters. Invariant culture always, whatever the computer is set to.
 | 12B.2 | The living mountain behind it | done |
 | 12B.3 | New game | done, with made-up saves |
 | 12B.4 | Difficulty | done |
-| 12B.5 | Saves | |
+| 12B.5 | Saves | done, with made-up saves |
 | 12B.6 | The menu in the game | |
 | 12B.7 | Pictures and notices | |
 | 12B.8 | Settings | |

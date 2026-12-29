@@ -20,7 +20,7 @@ case "${1:-}" in
         code=$?
         grep -E '\[Title setup\]|\[Bootstrap setup\]|error CS|Exception' "$ROOT/Logs/title-scene.log"
         exit $code ;;
-    gallery) CHAIRLIFT_SHOTS="${2:-}" test_run "(Gallery|Windows)" ;;
+    gallery) CHAIRLIFT_SHOTS="${2:-}" test_run "${3:-(Gallery|Windows|Saves)}" ;;
     pictures) test_run Pictures ;;
     measure) test_run Measure ;;
     *) sed -n '2,8p' "${BASH_SOURCE[0]}"; exit 64 ;;
