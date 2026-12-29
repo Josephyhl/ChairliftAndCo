@@ -21,7 +21,7 @@ namespace ChairliftCo.Core.Lifts
     /// and board from the front, so nobody boards before anyone who joined earlier; a guest is in the queue
     /// at most once. Keeps the waits of everyone who boarded (for the panel and, in M6, wait estimates).
     /// </summary>
-    public sealed class LiftQueue
+    public sealed partial class LiftQueue
     {
         readonly List<QueuedGuest> _line = new List<QueuedGuest>();
         readonly HashSet<int> _waiting = new HashSet<int>();

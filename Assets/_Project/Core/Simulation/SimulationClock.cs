@@ -26,7 +26,7 @@ namespace ChairliftCo.Core.Simulation
     /// are released by later calls. While paused, real time does not advance the simulation.
     /// </para>
     /// </remarks>
-    public sealed class SimulationClock
+    public sealed partial class SimulationClock
     {
         public const double DefaultTickDurationSeconds = 0.1;
         public const double DefaultSpeed = 1.0;

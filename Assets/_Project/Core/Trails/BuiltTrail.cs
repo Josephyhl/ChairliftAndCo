@@ -21,7 +21,7 @@ namespace ChairliftCo.Core.Trails
     }
 
     /// <summary>One end of a trail and what it connects to.</summary>
-    public readonly struct TrailEnd
+    public readonly partial struct TrailEnd
     {
         TrailEnd(TrailEndKind kind, int trailId, double distanceMeters, string stationName, MapPoint point, int liftId = 0, bool upperStation = false)
         {
@@ -72,7 +72,7 @@ namespace ChairliftCo.Core.Trails
     /// at confirmation, the clearing that removed its trees, its profile (3.7), difficulty (3.8), and its
     /// name, price and end connections (3.9). Graph edges join it in M6.
     /// </summary>
-    public sealed class BuiltTrail
+    public sealed partial class BuiltTrail
     {
         public BuiltTrail(int id, IReadOnlyList<MapPoint> controlPoints, IReadOnlyList<MapPoint> centerline, double widthMeters, ExclusionZone clearing, int treesCleared,
             TrailProfile profile = default, DifficultyRating difficulty = default, string name = null, TrailQuote quote = default, TrailEnd? start = null, TrailEnd? end = null, int inheritedSnowGuns = 0)
@@ -141,7 +141,7 @@ namespace ChairliftCo.Core.Trails
         /// trail) instead of coming down from a top station. Guests ski it to reach another lift, not as a run. It stays one when
         /// that lift is taken down.
         /// </summary>
-        public bool IsConnector { get; }
+        public bool IsConnector { get; private set; }
 
         /// <summary>Whether the trail is open to skiers: always false until lifts serve trails (M4–M6).</summary>
         public bool IsOpen => false;

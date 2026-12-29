@@ -645,6 +645,16 @@ namespace ChairliftCo.Runtime.Construction
             return Sell(last) ? last : null;
         }
 
+        /// <summary>The buildings and what goes on in them (Step 12.5).</summary>
+        public BuildingsState Capture() => BuildingsState.Of(Plan, TicketWindows, Rentals, Parking, Restaurants);
+
+        /// <summary>Puts saved buildings in place of those the map came with (Step 12.3). Nothing is paid, felled or announced.</summary>
+        public void Restore(BuildingsState state)
+        {
+            Deactivate();
+            state.Restore(Plan, _tickets, _rentals, _parking, _restaurants, Funds);
+        }
+
         void SyncTerrain()
         {
             var query = terrain != null ? terrain.Query : null;

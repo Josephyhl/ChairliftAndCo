@@ -7,7 +7,7 @@ using ChairliftCo.Core.Spatial;
 namespace ChairliftCo.Core.Buildings
 {
     /// <summary>One parking lot's spaces today (Step 7.7): every space is free or holds one guest's car.</summary>
-    public sealed class ParkingLotSpaces
+    public sealed partial class ParkingLotSpaces
     {
         readonly HashSet<int> _cars = new HashSet<int>();
 
@@ -71,7 +71,7 @@ namespace ChairliftCo.Core.Buildings
     /// space; when that one is full it goes on to the next lot of the resort; when every lot is full it cannot park, is not
     /// admitted and leaves a bad review. A departing guest's car frees its space.
     /// </summary>
-    public sealed class Parking
+    public sealed partial class Parking
     {
         /// <summary>Spaces a new lot has open: half of the 400 marked on its 80 × 180 m (D75); its two upgrades open the rest (Step 8.7).</summary>
         public static int SpacesOf(FacilitySpec spec) => spec.Kind == FacilityKind.ParkingLot ? 200 : 0;

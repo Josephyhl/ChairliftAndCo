@@ -9,7 +9,7 @@ namespace ChairliftCo.Core.Buildings
     /// One rental counter and its stock of ski and board sets (Step 7.6): the base lodge's desk or a rental shop. Every set is
     /// in exactly one place, so available + out = sets at all times, and rented today = out + returned.
     /// </summary>
-    public sealed class RentalDesk
+    public sealed partial class RentalDesk
     {
         internal RentalDesk(FacilitySite site, int sets, int counters = 1, FacilityOperationsSettings ops = null)
         {
@@ -109,7 +109,7 @@ namespace ChairliftCo.Core.Buildings
     /// a set is taken off the rack when a counter starts fitting it (so a set is never promised twice), and it pays when the
     /// fitting is done. A desk that runs dry sends the guests reaching its counter to another desk with sets (once), or away.
     /// </summary>
-    public sealed class Rentals
+    public sealed partial class Rentals
     {
         public Rentals(FacilityOperationsSettings ops = null)
         {

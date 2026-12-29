@@ -58,7 +58,7 @@ namespace ChairliftCo.Core.Buildings
     /// machines sell (one administrator looks after them). Its line is a <see cref="ServiceQueue"/>: one server per window or
     /// machine, <see cref="FacilityOperationsSettings.TicketSeconds"/> per sale, so the machine count sets the throughput.
     /// </summary>
-    public sealed class TicketPoint
+    public sealed partial class TicketPoint
     {
         internal readonly Dictionary<int, long> Prices = new Dictionary<int, long>();
 
@@ -101,7 +101,7 @@ namespace ChairliftCo.Core.Buildings
     /// so far (the lodge first on a tie): a day guest buys its ticket there (paid once, never refunded), a passholder has its
     /// pass scanned without a sale. Service is immediate; lines and staff at the windows come with Step 7.8.
     /// </summary>
-    public sealed class TicketWindows
+    public sealed partial class TicketWindows
     {
         readonly List<FacilitySite> _windows = new List<FacilitySite>();
         readonly List<AdmissionRecord> _records = new List<AdmissionRecord>();

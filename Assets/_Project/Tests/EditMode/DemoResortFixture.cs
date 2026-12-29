@@ -47,7 +47,7 @@ namespace ChairliftCo.Tests.EditMode
         /// <param name="restaurants">Link the traffic to the facility tool so restaurants serve hungry guests (Step 7.4).</param>
         /// <param name="layout">The whole demo resort, or what a new game starts with (Step 8.2).</param>
         /// <param name="funds">The player's cash; $50,000 unless given.</param>
-        public DemoResortFixture(int guests = 60, bool timed = false, bool restaurants = false, ResortLayout layout = ResortLayout.Demo, Funds funds = null)
+        public DemoResortFixture(int guests = 60, bool timed = false, bool restaurants = false, ResortLayout? layout = ResortLayout.Demo, Funds funds = null)
         {
             _timed = timed;
             _restaurants = restaurants;
@@ -87,10 +87,13 @@ namespace ChairliftCo.Tests.EditMode
             builder.LiftTool = Lifts;
             builder.TrailTool = Trails;
             builder.BuildOnStart = false;
-            builder.Layout = layout;
-            var report = builder.Build();
-            Assert.IsTrue(report.Complete, report.ToString());
-            Report = report;
+            if (layout.HasValue)
+            {
+                builder.Layout = layout.Value;
+                var report = builder.Build();
+                Assert.IsTrue(report.Complete, report.ToString());
+                Report = report;
+            }
 
             Guests = _simulationObject.AddComponent<ResortGuests>();
             Guests.Terrain = View;

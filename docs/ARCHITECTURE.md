@@ -1742,10 +1742,10 @@ them in full ("R" or "G17") keeps that.
 M12 is built in two branches at once: worlds, saves and restoring on `feature/m12-core`, the main menu and everything seen on `feature/m12-ui`. `ICampaign` is all that
 stands between them; it is changed only on `feature/m12-core`.
 
-- **Where it is**: a component beside `ResortBusiness`, so the interface asks `business.GetComponent<ICampaign>()`. Null means a scene without saves (the demo resort and the seeded map,
-  and every scene until the branches are joined): no title, and a menu as before. `SampleCampaign` is one in memory with every kind and condition of save, to build and test menus with.
-- **One scene.** The title stands in front of the resort scene: `AtTitle` is true when the program has started, the simulation is held and the mountain can be looked at. `StartNew` and `Load`
-  load that scene again, which takes the interface with it; the next one finds `AtTitle` false.
+- **Where it is**: `Campaign`, a component beside `ResortBusiness` in the starter scene and beside the title screen in the title scene, so the interface asks `GetComponent<ICampaign>()`. Null
+  means a scene without saves (the demo resort and the seeded map): a menu as before. `SampleCampaign` is one in memory with every kind and condition of save, to build and test menus with.
+- **Two scenes.** The program begins in the title scene, where `AtTitle` is true and no company is. `StartNew` and `Load` load the resort's scene, also when it is the one that runs; what it begins with is
+  handed over. `ReturnToTitle` goes back, and so does a game that could not be put back together: there `Loading` is the task that failed, to be told once.
 - **Loading** has two halves. The save is read and checked while the old game stands: a failure there changes nothing. Then the scene is loaded, and `Loading` is still the same task in the new
   one until everything stands. A curtain is closed at `Load`, closed from the first frame when `Loading` is not null, and opened at `Finished`.
 - **Tasks** (`SaveTask`) always end, with `Succeeded` or with a `Problem` for the program and a `Message` for the player, on the main thread. Whoever listens late is told at once.
@@ -1757,6 +1757,55 @@ stands between them; it is changed only on `feature/m12-core`.
 - **Difficulty**: all figures are in `DifficultyPreset.All`; the menu shows them from there. Regions are in `WorldRegion.All`, with what a company starts with.
 - **Files**: `Export` and `Import` take paths. Unity has no file dialog in a player, so there is `SharedFolder`, where exports go and imports are looked for.
 - **Automatic saves**: `Autosave` and `AutosaveMinutes` are the player's, not the company's. Whether the minutes are shown in the settings is the menu's decision.
+
+### A saved game (M12.1–12.5, D114: `Core/Companies/CompanyState.cs`, one `…State.cs` beside every domain)
+
+A save is one company: its name and id, difficulty, first year and seed, its money, its part of the world, the clock, its resorts and where the player looks.
+
+```
+CompanyState
+├─ Finance      the ledger, every entry with the resort it belongs to; loans are entries like all others
+├─ World        world id; the regions it knows with id, place and whether they are its own
+├─ Clock        ticks, what is left over of one, speed, paused            (the day is the ledger's)
+├─ View         where the camera looks and from where
+└─ Resorts[]    id, name, region
+   ├─ Ground      seed, generator version, checksum of the heights        (generated again, then compared)
+   ├─ Clearings   what was felled; Trails, Lifts, Buildings with their ids, names, inputs and orders
+   ├─ Business    phase, prices, reputation, awareness, solvency, passes, assets, days, the day's forecast
+   ├─ Mountain    M10's MountainState
+   └─ Traffic     guests, their ways, lines, chairs, orders, meals, seats, requests, timers
+```
+
+- **Rule**: kept is what somebody decided or what chance has brought. What follows from it is worked out again: ground, forest, snow nets, graphs, conditions, statistics, the weather (seed and date), the
+  models. Chance needs no state of its own: every draw comes from the seed, the day and the thing it is about (`DeterministicRandom`).
+- **States** are plain `[Serializable]` data with public fields. A class that has something to keep is `partial`; `Capture()` and `Restore(state)` or `Of(state)` stand in the `…State.cs` beside it, as M10 began it. What is
+  only looked up (dictionaries) is written in the order of its keys, so the same game is always the same bytes.
+- **Order of loading** (`ResortBusiness.Restore`): economy and ledger, clearings, ground and its checksum, lifts, trails, buildings, prices and all the business remembers, the mountain, the guests. Nothing is paid, felled,
+  opened or announced again: the constructors that charge are not called, and the ledger's keys would refuse a second charge.
+- **More resorts, more regions**: the ledger tells entries apart by resort, `FinancialReport` and `AssetRegister` read one resort's or the whole company's, ids of regions never change. This version shows one resort; a file with more is refused with a
+  sentence instead of losing one. Only `Resorts[active]` is read into the scene, so a region can later be loaded by itself.
+
+### Files of saved games (M12.2, M12.7: `Core/Saves/StateFormat.cs`, `SaveFile.cs`, `SaveStore.cs`, `Core/Companies/CompanyFile.cs`)
+
+- **`StateFormat`** writes the states as binary, every number to the last bit, little-endian. The names and kinds of all fields come first, once: a field that is new keeps its default, one that is gone is passed over, and no type is ever
+  named in the file, so a file can make nothing but the state that is asked for.
+- **`SaveFile`**: a mark, versions, lengths, SHA-256 of the head and of the body, then the summary, the picture and the game (Deflate). Lists of saves read the head only.
+- **Versions**: `SaveSchema.Current` goes up only when a field changes its meaning; `CompanyFile.Upgrades` then takes an older state there. The file it came from is not touched. Newer files are shown and refused. `Tests/EditMode/Saves/noon-v1.chairlift`
+  is a game of version 1 that every later version has to read.
+- **Writing**: into a `.tmp`, read back and checked, then put in the place of the old one, which stays as `.backup`. Whatever is interrupted leaves the old save or the new one; the next start puts right what is left over.
+- **Foreign files**: before a game is played or taken in, `CompanyFile` looks through it: names, enums, years, ids that point at nothing, points off the map, figures that are none, numbers of guests, trails and lifts. File names are ids of the
+  game's own, never something from the file. An import whose company is known already becomes a company of its own.
+- **Where**: `Application.persistentDataPath`, `Saves` for the game and `Shared` for exports and imports.
+
+### Saving while the game runs (M12.5, M12.6: `Runtime/Simulation/Campaign.cs`, `Core/Saves/SaveLibrary.cs`)
+
+- **The moment**: after all updates of a frame, when every tick is finished. The states are copied on the main thread; bytes, compression, checksums and files are the worker's, which does one thing after another. No save overlaps another, and
+  the worker touches nothing of Unity.
+- **By itself**: in the evening, in the morning, after every ten minutes of play, on leaving, and at the end of a season (kept for good; of the others the latest five of each company). When evening and morning come in one frame it is one save.
+- **Something to lose**: time, day and money tell it at once. While they stand still the whole game is compared with the bytes of the last save, so an order, a name or a price counts without anybody having to announce it.
+- **Leaving**: the window stays open until the save is on the disk. If it fails, or automatic saves are off, the player is asked.
+- **Loading** reads and checks on the worker while the old game stands. The new scene puts the state in before its first update and holds the clock until everything stands.
+- A resort scene started from the editor has a company of its own, is played as before and never saves by itself.
 
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
@@ -2172,6 +2221,7 @@ stands between them; it is changed only on `feature/m12-core`.
 | D111 | 2026-12-28 | A winter begins on November 1 with a preseason, and the player chooses the day it opens. Days before it are operating days without guests, settled the way a day closed by the weather is; a quarter of the overhead is owed | The owner's brief. One kind of day keeps the calendar, the weather, loans, reports and the skipped night as they are, and the snow needs no second clock. No date is promised, so that the weather and the snow guns decide together when a winter starts |
 | D112 | 2026-12-29 | M12 with the owner's revised scope is built in two branches at once, with `ICampaign` between them, committed first and to both. A save is a whole company. Loading always loads the scene again | The same way of working as D109, which let art and simulation go on without waiting. A fresh scene has nothing left over from the game before, so nothing can be there twice; `StartOver` has done it since M8 |
 | D113 | 2026-12-29 | Unlocking upgrades (12.6 of the first plan) is put off to a later milestone about progression (owner, 2026-12-29) | M12 is about keeping what there is. Which upgrades are earned, and how, belongs with the goals of a longer campaign |
+| D114 | 2026-12-29 | A save keeps decisions and chance, not what follows from them, as plain states beside each class, written in full precision by a small format of the game's own (M12.2) | Carries on from M10's `MountainState`. `JsonUtility` rounds doubles and Unity has no other serializer without a package or without types named in the file. A loaded game has to go on to the last bit, which only shows when the same bytes come back |
 | D106 | 2026-12-28 | The resort's daily overhead is $6,000 instead of $2,500; nothing else of the economy changed for M9 | Measured at the gate: the region brings the inherited resort nearly twice the guests of M8 and the winter has 126 days instead of the 60 assumed, so it earned $1.1 million untouched. With $6,000 an ordinary day earns what it did in M8, and a day's costs are close to those of the design's example day (§4). One fixed amount leaves prices, demand and what buildings and lifts are worth to the player alone, makes quiet and stormy days cost something, and is one number to turn back (`EconomySettings.OverheadDollars`) |
 | D110 | 2026-12-28 | The game has its own pointer in five looks, and a drag holds the ground under it instead of moving the map by a speed (A14, asked for by the owner). Turning goes by the share of the screen, about twice as far as before | The map lagged because `Mouse.delta` on a Mac tells a quarter of the way, and up and down the tilt was left out on top. A larger factor would have been right for one screen, one tilt and one slope only; ground that stays under the pointer is right for all of them and needs no setting. The system's cursor is used rather than a picture drawn by the game, which would trail the hand by a frame or more whenever the frame rate drops. (D109 is M10's and comes with its branches) |
 | D108 | 2026-12-28 | The first alpha, 0.1.0-alpha (asked for by the owner): releases have the starter resort as their only scene and lose the developer panels while the scene is built. Player settings: version `0.1.0-alpha`, company `Josephyhl`, bundle id `com.josephyhl.chairliftandco`. macOS universal, signed ad hoc; Windows x64 with Mono | A switch hidden in the menu would still ship the panels and their keys. Taking them out at build time leaves the scenes, the setup and the tests as they are. The template's `DefaultCompany` would have named the players' settings and log folders, and changing it later moves them. Notarizing needs a paid Apple developer account, and IL2CPP for Windows can only be built on Windows |

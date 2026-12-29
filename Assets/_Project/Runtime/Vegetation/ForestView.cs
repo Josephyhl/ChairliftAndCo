@@ -184,6 +184,14 @@ namespace ChairliftCo.Runtime.Vegetation
             Rebuild();
         }
 
+        /// <summary>The ground a saved game has cleared, in place of what is there (Step 12.3); the trees around it grow from their seed.</summary>
+        public void Restore(IEnumerable<ExclusionZone> clearings)
+        {
+            _clearings.Clear();
+            _clearings.AddRange(clearings);
+            if (Trees != null) Rebuild();
+        }
+
         /// <summary>
         /// Cuts a hard-edged clearing (no feather) by removing exactly the trees it covers — the forest
         /// <see cref="Rebuild"/> would place with the clearing — without placing the others again. The clearing

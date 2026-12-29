@@ -8,7 +8,7 @@ namespace ChairliftCo.Core.Lifts
     /// A lift that was built (Step 4.9): the checked line it was built on (terminals, stations, towers and
     /// cable), its chairs and capacity, what it cost and the lift-line clearing, and how it runs (Step 4.10).
     /// </summary>
-    public sealed class BuiltLift
+    public sealed partial class BuiltLift
     {
         public BuiltLift(int id, string name, LiftPlacementReport report, LiftChairSet chairs, LiftCapacity capacity, LiftQuote quote,
             ExclusionZone clearing, int treesCleared, double builtAtSeconds = 0.0)
@@ -50,7 +50,7 @@ namespace ChairliftCo.Core.Lifts
     }
 
     /// <summary>The lifts built so far, in build order, with ids that are never reused.</summary>
-    public sealed class LiftNetwork
+    public sealed partial class LiftNetwork
     {
         readonly List<BuiltLift> _lifts = new List<BuiltLift>();
         int _nextId = 1;

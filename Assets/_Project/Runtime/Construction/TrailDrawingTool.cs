@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Lifts;
@@ -631,6 +632,33 @@ namespace ChairliftCo.Runtime.Construction
             SetDraft(fresh);
             TrailBuilt?.Invoke(this, trail);
             return trail;
+        }
+
+        /// <summary>
+        /// Puts saved trails on the empty ground (Step 12.3), shaped again from the points they were drawn with. Nothing is paid, felled or
+        /// announced: that happened when they were built, and the clearings come back with the forest.
+        /// </summary>
+        public void Restore(TrailsState state)
+        {
+            Deactivate();
+            DiscardBuilt(removeClearings: false);
+            _query = _builtQuery = terrain.Query;
+            foreach (var saved in state.Trails)
+            {
+                _path.Rebuild(saved.Points.Select(p => new MapPoint(p.Item1, p.Item2)).ToArray(), _query.Field.Frame);
+                _corridor.Rebuild(_path, saved.WidthMeters, _query.Field.Frame);
+                _ribbon.Rebuild(_path, _corridor, _query);
+                _metrics.Compute(_path, _query);
+                var profile = _metrics.ToProfile();
+                var trail = BuiltTrail.Of(saved, _path.Points, profile, TrailDifficulty.Rate(profile, saved.WidthMeters, _difficulty));
+                _network.Add(trail);
+                AddBuiltMesh(trail);
+                AddBuiltSign(trail, _path.Points, _corridor.Left, _corridor.Right);
+            }
+
+            _network.ContinueFrom(state.NextId);
+            _query = null;
+            _pathDraft = null;
         }
 
         void AddBuiltMesh(BuiltTrail trail)

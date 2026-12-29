@@ -109,7 +109,7 @@ namespace ChairliftCo.Core.Lifts
     /// Actual throughput from boarding events (Step 4.8): riders who boarded in a time window, scaled to an
     /// hour. Events are recorded in time order.
     /// </summary>
-    public sealed class ThroughputMeter
+    public sealed partial class ThroughputMeter
     {
         readonly List<(double time, int riders)> _boardings = new List<(double, int)>();
 

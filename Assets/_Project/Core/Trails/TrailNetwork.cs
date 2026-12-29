@@ -9,7 +9,7 @@ namespace ChairliftCo.Core.Trails
     /// be removed. Trails connect only at junctions the player made deliberately — a trail that starts or
     /// ends on another's centerline. A trail that merely crosses another stays unconnected.
     /// </summary>
-    public sealed class TrailNetwork
+    public sealed partial class TrailNetwork
     {
         readonly List<BuiltTrail> _trails = new List<BuiltTrail>();
 

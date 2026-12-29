@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Lifts;
@@ -268,6 +269,29 @@ namespace ChairliftCo.Runtime.Construction
             _hover.Invalidate();
             LiftBuilt?.Invoke(this, lift);
             return lift;
+        }
+
+        /// <summary>
+        /// Puts saved lifts on ground without any (Step 12.3), with everybody on their seats and in the lines (12.5). Their towers and ropes
+        /// follow from where they stand; nothing is paid, felled or announced.
+        /// </summary>
+        public void Restore(LiftsState state)
+        {
+            Deactivate();
+            if (_lifts.Count > 0) throw new InvalidOperationException("There are lifts already.");
+            var forest = terrain.GetComponent<ForestView>();
+            foreach (var saved in state.Lines)
+            {
+                var preset = LiftPreset.All.First(p => p.Id == saved.Preset);
+                var report = LiftPlacementCheck.Check(new MapPoint(saved.LowerEast, saved.LowerNorth), new MapPoint(saved.UpperEast, saved.UpperNorth), terrain.Query,
+                    forest != null ? forest.Exclusions : null, forest != null ? forest.StarterSites : null, settings: _settings);
+                var chairs = LiftChairSet.Place(report.Cable, preset);
+                var lift = new BuiltLift(saved.Id, saved.Name, report, chairs, LiftCapacity.For(chairs, report.LowerStation, report.UpperStation), LiftQuote.Of(saved.Quote), LineClearing(report, saved.Id), saved.TreesCleared, saved.BuiltAtSeconds);
+                lift.Operation.Restore(saved.Operation);
+                _lifts.Add(lift);
+            }
+
+            _lifts.NextId = state.NextId;
         }
 
         /// <summary>The view drawing a built lift (in build order).</summary>

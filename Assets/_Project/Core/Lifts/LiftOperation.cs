@@ -59,7 +59,7 @@ namespace ChairliftCo.Core.Lifts
     /// (<see cref="SimulatedOccupancy"/>), spread evenly over the dispatches — a labelled development
     /// fixture. Closing stops boarding and drains the line; removal is refused while anyone is aboard.
     /// </summary>
-    public sealed class LiftOperation
+    public sealed partial class LiftOperation
     {
         /// <summary>Seat value for a simulated rider (no guest id).</summary>
         public const int SimulatedRider = -1;

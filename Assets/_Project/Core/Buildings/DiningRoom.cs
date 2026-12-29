@@ -9,7 +9,7 @@ namespace ChairliftCo.Core.Buildings
     /// restaurant's real limit (owner, 2026-12-27): a full room sends guests elsewhere (Step 7.4). One seat per guest;
     /// taking and giving back always balance.
     /// </summary>
-    public sealed class DiningRoom
+    public sealed partial class DiningRoom
     {
         /// <summary>Seats keep this far inside the walls.</summary>
         public const double WallMarginMeters = 2.0;
@@ -116,7 +116,7 @@ namespace ChairliftCo.Core.Buildings
     }
 
     /// <summary>The dining rooms of a plan's facilities (Step 7.3), kept in step with it: a room for each facility with seats.</summary>
-    public sealed class DiningRoomSet
+    public sealed partial class DiningRoomSet
     {
         readonly List<DiningRoom> _rooms = new List<DiningRoom>();
         int _planVersion = -1;

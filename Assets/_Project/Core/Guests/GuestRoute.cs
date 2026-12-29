@@ -39,7 +39,7 @@ namespace ChairliftCo.Core.Guests
     /// (in its skiing direction, start to end); later steps add lift rides and walks. Optionally carries the
     /// ground elevation at each point (Step 5.5), so movement can read the pitch ahead. Immutable.
     /// </summary>
-    public sealed class GuestRoute
+    public sealed partial class GuestRoute
     {
         readonly MapPoint[] _points;
         readonly double[] _distances;

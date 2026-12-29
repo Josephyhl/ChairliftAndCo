@@ -189,7 +189,7 @@ namespace ChairliftCo.Core.Buildings
     /// guest, and what is left at closing is wasted; so prepared = sold + left (+ wasted after closing). Ingredients are an
     /// expense when eaten or wasted, not when bought (Step 8.5), so a day's profit holds exactly the food of that day.
     /// </summary>
-    public sealed class Restaurant
+    public sealed partial class Restaurant
     {
         readonly List<InLineEntry> _line = new List<InLineEntry>();
         readonly Dictionary<int, double> _endsAt = new Dictionary<int, double>();
@@ -546,7 +546,7 @@ namespace ChairliftCo.Core.Buildings
     /// one. A guest who finds the food gone everywhere, or waits too long, leaves hungry. More capacity means a
     /// larger one (Step 8.7) or another: seats are the limit.
     /// </summary>
-    public sealed class Restaurants
+    public sealed partial class Restaurants
     {
         readonly DiningRoomSet _rooms = new DiningRoomSet();
         readonly List<Restaurant> _all = new List<Restaurant>();

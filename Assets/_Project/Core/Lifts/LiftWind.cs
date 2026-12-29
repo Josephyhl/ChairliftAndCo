@@ -126,7 +126,7 @@ namespace ChairliftCo.Core.Lifts
     }
 
     /// <summary>Follows the wind at one lift: worse at once, better only after the gusts have stayed down for a while.</summary>
-    public sealed class LiftWindWatch
+    public sealed partial class LiftWindWatch
     {
         double _calmFrom = double.NaN;
 

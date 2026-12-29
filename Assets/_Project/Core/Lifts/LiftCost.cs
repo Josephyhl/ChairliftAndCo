@@ -63,7 +63,7 @@ namespace ChairliftCo.Core.Lifts
     }
 
     /// <summary>What a lift costs to build and to keep, in whole dollars, with the counts it was priced on.</summary>
-    public readonly struct LiftQuote
+    public readonly partial struct LiftQuote
     {
         public LiftQuote(long terminals, long towers, long rope, long chairs, long clearing, long dailyUpkeep,
             int towerCount, double ropeMeters, int chairCount, int trees, double hourlyRunning = 0.0)

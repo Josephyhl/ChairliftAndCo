@@ -9,7 +9,7 @@ namespace ChairliftCo.Core.Buildings
     /// A built facility (Step 7.1 placed, 7.3 built): a stable id, a name ("Restaurant 2"), where it stands, and whether
     /// it came with the inherited resort (the starter lodge: already paid for, never removed).
     /// </summary>
-    public sealed class FacilitySite
+    public sealed partial class FacilitySite
     {
         public FacilitySite(int id, string name, FacilityFootprint footprint, bool starter = false)
         {
@@ -60,7 +60,7 @@ namespace ChairliftCo.Core.Buildings
     /// "Lodge 2") and are not reused either. Since Step 7.3 a site is a built facility; the starter lodge, if any, comes
     /// first under its own name and is never removed.
     /// </summary>
-    public sealed class FacilityPlan
+    public sealed partial class FacilityPlan
     {
         readonly List<FacilitySite> _sites = new List<FacilitySite>();
         readonly int[] _named = new int[FacilityCatalog.Count];

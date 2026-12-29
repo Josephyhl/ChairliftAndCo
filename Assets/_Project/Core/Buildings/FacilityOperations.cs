@@ -98,7 +98,7 @@ namespace ChairliftCo.Core.Buildings
     /// at most once; one who waits <see cref="MaxWaitSeconds"/> without being started leaves. The caller may refuse to start a
     /// guest whose resource is gone; it is then taken out of the line as <see cref="ServiceEventKind.Unavailable"/>.
     /// </summary>
-    public sealed class ServiceQueue
+    public sealed partial class ServiceQueue
     {
         readonly List<(int guest, double joined, double patience)> _line = new List<(int guest, double joined, double patience)>();
         readonly List<(int guest, double started, double ends, double waited)> _busy = new List<(int, double, double, double)>();
