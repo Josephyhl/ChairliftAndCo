@@ -97,5 +97,38 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.AreEqual(1, guns.ReservoirLevel);
             yield return Leave();
         }
+
+        [UnityTest]
+        public IEnumerator TheNight_IsWatchedOrSkipped_FromTheStatusPanel()
+        {
+            yield return Load(Snowy);
+            Assert.IsFalse(Showing(Root.Q("skip-night")), "the first day begins in the morning");
+            Assert.IsTrue(Business.OpenDay());
+            yield return RunTheDay();
+            Assert.IsTrue(Showing(Root.Q("skip-night")));
+            Assert.AreEqual("The evening before", Text("status__day"));
+            double evening = Business.Hour;
+            yield return Refreshed();
+            Assert.AreEqual(evening, Business.Hour, "time stands still until the player lets it go on");
+
+            Root.Q<StatusPanel>().SetSpeed(3);
+            for (int i = 0; i < 20; i++) yield return null;
+            Assert.IsTrue(Business.TimePasses);
+            Assert.Greater(Business.Hour, evening);
+            Assert.AreEqual(DayPhase.Planning, Business.Phase);
+            Assert.AreEqual(0, _ui.Traffic.Guests.Roster.Present);
+            Root.Q<StatusPanel>().TogglePause();
+            double stopped = Business.Hour;
+            yield return Refreshed();
+            Assert.AreEqual(stopped, Business.Hour);
+
+            Click(Root.Q("skip-night"));
+            Assert.AreEqual(9.0, Business.Hour, 1e-9);
+            yield return Refreshed();
+            Assert.IsFalse(Showing(Root.Q("skip-night")));
+            Assert.AreEqual(DayPhase.Planning, Business.Phase, "opening is the player's");
+            Assert.AreEqual(300_00, Business.Funds.Entries.Where(e => e.Day == 2 && e.Category == LedgerCategory.Grooming).Sum(e => e.Cents));
+            yield return Leave();
+        }
     }
 }

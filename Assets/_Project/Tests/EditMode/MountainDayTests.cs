@@ -194,6 +194,72 @@ namespace ChairliftCo.Tests.EditMode
             List<LedgerEntry> SnowBills(int day) => funds.Entries.Where(e => e.Day == day && e.Category == LedgerCategory.Snowmaking).ToList();
         }
 
+        // 10.8 Day and night
+
+        [Test]
+        public void ANight_ComesToTheSame_WatchedSkippedOrSleptThrough()
+        {
+            var results = new List<(List<SnowPack> Snow, double Water, string Ledger)>();
+            for (int way = 0; way < 3; way++)
+            {
+                var business = Start(_ => Frost);
+                var mountain = business.Operations;
+                Assert.IsFalse(business.IsNight, "the first morning");
+                Assert.IsFalse(business.SkipToMorning());
+                int mornings = 0;
+                business.MorningCame += b => mornings++;
+                for (int day = 1; day <= 2; day++)
+                {
+                    business.RunDay();
+                    Assert.IsTrue(business.IsNight);
+                    Assert.That(business.Hour, Is.InRange(16.0, 20.0));
+                    Assert.AreEqual(day, mountain.Day, "the evening is still that of the day that has ended");
+                    if (way == 1)
+                        while (!business.PassNight(mountain.Hours + 0.37)) Assert.AreEqual(day, business.LastDay.Day);
+                    if (way == 2) Assert.IsTrue(business.SkipToMorning());
+                    if (way > 0)
+                    {
+                        Assert.IsFalse(business.IsNight);
+                        Assert.AreEqual(9.0, business.Hour, 1e-9);
+                        Assert.AreEqual(DayPhase.Planning, business.Phase, "nobody has opened yet");
+                        Assert.Greater(mountain.Night.CubicMeters, 0.0);
+                    }
+                }
+
+                Assert.AreEqual(way == 2 ? 2 : 0, mornings);
+                business.OpenDay();
+                results.Add((PacksOf(business), mountain.Snowmaking.UsedWaterCubicMeters, string.Join("\n", _resort.Funds.Entries.Select(e => e.Day + " " + e.Seconds + " " + e.Category + " " + e.Source.Id + " " + e.Cents))));
+            }
+
+            foreach (var other in results.Skip(1))
+            {
+                CollectionAssert.AreEqual(results[0].Snow, other.Snow);
+                Assert.AreEqual(results[0].Water, other.Water);
+                Assert.AreEqual(results[0].Ledger, other.Ledger);
+            }
+        }
+
+        [Test]
+        public void NoNightPasses_WhileBillsAreOverdue_AndItsOwnBillKeepsNobodyFromOpening()
+        {
+            foreach (bool skipped in new[] { false, true })
+            {
+                var business = Start(Snowy(Frost));
+                var funds = _resort.Funds;
+                funds.Charge(LedgerCategory.Overhead, funds.Balance + 1_000, LedgerSource.Resort, "Everything lost");
+                for (int day = 0; day < 6 && business.Solvency.State != SolvencyState.MustSettle; day++) business.RunDay();
+                Assert.AreEqual(SolvencyState.MustSettle, business.Solvency.State);
+                double evening = business.Operations.Hours;
+                Assert.IsFalse(business.OpenDay() || business.SkipToMorning());
+                Assert.AreEqual(evening, business.Operations.Hours);
+
+                funds.Receive(LedgerCategory.LoanDrawn, 50 - funds.Balance, LedgerSource.Resort, "Just enough");
+                Assert.AreEqual(skipped, skipped && business.SkipToMorning());
+                Assert.IsTrue(business.OpenDay());
+                Assert.Less(funds.BalanceCents, 0, "the snowcat was out");
+            }
+        }
+
         // 10.7 Grooming
 
         [Test]

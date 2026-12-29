@@ -190,6 +190,13 @@ namespace ChairliftCo.Runtime.Interface
             return minutes < 60 ? minutes + " min" : minutes / 60 + " h " + minutes % 60 + " min";
         }
 
+        /// <summary>"06:40", from hours since midnight.</summary>
+        public static string TimeOfDay(double hour)
+        {
+            int minutes = (int)Math.Floor(hour * 60.0 + 1e-6) % (24 * 60);
+            return (minutes / 60).ToString("00", CultureInfo.InvariantCulture) + ":" + (minutes % 60).ToString("00", CultureInfo.InvariantCulture);
+        }
+
         /// <summary>How long a line takes, in words.</summary>
         public static string Wait(double seconds) => seconds < 5.0 ? "no wait" : "about " + Span(seconds);
 

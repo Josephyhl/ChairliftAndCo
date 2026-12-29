@@ -194,6 +194,7 @@ namespace ChairliftCo.Runtime.Interface
             ui.Trails.TrailBuilt += Built;
             ui.Trails.TrailRemoved += Gone;
             business.PhaseChanged += DayTurned;
+            business.MorningCame += TellTheNight;
             ui.Buildings.AskToSell = site => BuildingCard.AskToSell(ui, site);
             _after = gameObject.AddComponent<AfterCamera>();
             _after.Step = _marks.Step;
@@ -223,7 +224,12 @@ namespace ChairliftCo.Runtime.Interface
             }
 
             if (_ui.Buildings != null) _ui.Buildings.AskToSell = null;
-            if (business != null) business.PhaseChanged -= DayTurned;
+            if (business != null)
+            {
+                business.PhaseChanged -= DayTurned;
+                business.MorningCame -= TellTheNight;
+            }
+
             if (_after != null) Destroy(_after);
             ShowReadouts(true);
             TakeLetters(false);
@@ -282,7 +288,8 @@ namespace ChairliftCo.Runtime.Interface
             {
                 if (keyboard.spaceKey.wasPressedThisFrame) _status.TogglePause();
                 for (int i = 0; i < GameSpeeds.All.Count; i++)
-                    if (keyboard[Key.Digit1 + i].wasPressedThisFrame && !_ui.Planning) _status.SetSpeed(i);
+                    if (keyboard[Key.Digit1 + i].wasPressedThisFrame && (!_ui.Planning || _ui.Business.IsNight)) _status.SetSpeed(i);
+                if (keyboard.pKey.wasPressedThisFrame) _status.SkipNight();
             }
 
             if (keyboard.nKey.wasPressedThisFrame && _ui.Planning) NextDay();
@@ -412,15 +419,15 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>Time stands still while the menu is open.</summary>
         void HoldTime(bool hold)
         {
-            if (hold && !_pausedByMenu && !_ui.Planning && !_ui.Clock.IsPaused)
+            if (hold && !_pausedByMenu && _ui.Business.TimePasses)
             {
                 _pausedByMenu = true;
-                _ui.Clock.Pause();
+                _ui.Business.TimePasses = false;
             }
             else if (!hold && _pausedByMenu)
             {
                 _pausedByMenu = false;
-                if (!_ui.Planning) _ui.Clock.Resume();
+                _ui.Business.TimePasses = true;
             }
         }
 
@@ -450,6 +457,13 @@ namespace ChairliftCo.Runtime.Interface
             if (_windows.ContainsKey(_panel)) Shut(_panel);
             _report.Tell();
             _report.Open();
+            Refresh();
+        }
+
+        /// <summary>What the night has brought, in a word; the Snow panel has the rest.</summary>
+        void TellTheNight(ResortBusiness b)
+        {
+            _ui.Say(_ui.DateName(b.Day) + ", " + Kit.TimeOfDay(b.Hour) + ". " + SnowWords.Night(b), ToastKind.Info);
             Refresh();
         }
 

@@ -19,7 +19,7 @@ namespace ChairliftCo.Runtime.Simulation
     /// <summary>Where the business stands (Step 8.3).</summary>
     public enum DayPhase
     {
-        /// <summary>Between days: the clock stands still; the player builds, sets prices and opens the next day.</summary>
+        /// <summary>Between days: the player builds, sets prices, looks after the snow and opens the next day; the night passes when they let it (M10).</summary>
         Planning,
 
         /// <summary>The operating day runs.</summary>
@@ -76,7 +76,7 @@ namespace ChairliftCo.Runtime.Simulation
         double _openShare;
         long _surveyed;
         SeasonPasses _passes;
-        bool _held;
+        bool _held, _watching;
         readonly AssetRegister _assets = new AssetRegister();
         readonly Solvency _solvency = new Solvency();
         Bank _bank;
@@ -309,8 +309,11 @@ namespace ChairliftCo.Runtime.Simulation
 
         WeatherSequence Weather => _weather ??= new WeatherSequence(Economy.Region.Climate, guests.Seed, Calendar);
 
-        /// <summary>The hour of the day (24 hours, with fractions): opening time while the player plans.</summary>
-        public double Hour => traffic.Day.OpensAtHour + (Phase == DayPhase.Open ? traffic.ServiceSeconds / 3600.0 : 0.0);
+        /// <summary>The hour of the day (24 hours, with fractions).</summary>
+        public double Hour => Phase == DayPhase.Planning && Operations != null ? Operations.HourOfDay : traffic.Day.OpensAtHour + (Phase == DayPhase.Open ? traffic.ServiceSeconds / 3600.0 : 0.0);
+
+        /// <summary>The weather of the date it is now: in the evening still that of the day that has ended.</summary>
+        public DayWeather WeatherNow => Phase == DayPhase.Planning && Operations != null ? Operations.Weather : WeatherOn(SeasonEnded != null ? Day - 1 : Day);
 
         /// <summary>The day the player plans: this one until it opens, then the next.</summary>
         public int PlannedDay => Phase == DayPhase.Open ? Day + 1 : Day;
@@ -325,6 +328,50 @@ namespace ChairliftCo.Runtime.Simulation
 
         /// <summary>Raised when a day has opened, and when one has closed.</summary>
         public event Action<ResortBusiness> PhaseChanged;
+
+        /// <summary>How much faster than a day of skiing the night goes by at the same speed: at 100× it takes a minute.</summary>
+        public const double NightPace = 10.0;
+
+        /// <summary>
+        /// Whether hours without guests lie ahead of the next opening: the evening and the night, or a day the weather keeps the resort shut. The player
+        /// watches them (<see cref="TimePasses"/>), skips them (<see cref="SkipToMorning"/>) or just opens the next day: the snow, the water and the bill
+        /// come out the same.
+        /// </summary>
+        public bool IsNight => Phase == DayPhase.Planning && SeasonEnded == null && Operations != null && Operations.Hours < Operations.OpeningOf(Day);
+
+        /// <summary>Whether time passes now, by day or by night; set it to stop the clock or let it go on.</summary>
+        public bool TimePasses
+        {
+            get => Phase == DayPhase.Open ? clock != null && !clock.IsPaused : _watching && IsNight;
+            set
+            {
+                if (Phase == DayPhase.Planning) _watching = value && IsNight && MayOpen;
+                else if (clock != null && value) clock.Resume();
+                else if (clock != null) clock.Pause();
+            }
+        }
+
+        /// <summary>Raised when the player has let the night pass: it is opening time.</summary>
+        public event Action<ResortBusiness> MorningCame;
+
+        /// <summary>Goes to the next opening at once; false when it is that late already, or a bill is overdue.</summary>
+        public bool SkipToMorning()
+        {
+            if (!PassNight(double.PositiveInfinity)) return false;
+            MorningCame?.Invoke(this);
+            return true;
+        }
+
+        /// <summary>Works through the night up to <paramref name="hours"/> (of <see cref="MountainOperations.Hours"/>). Its bill comes in the morning; true then.</summary>
+        public bool PassNight(double hours)
+        {
+            if (!IsNight || !MayOpen) return false;
+            _operations.RunTo(Math.Min(hours, _operations.OpeningOf(Day)));
+            if (IsNight) return false;
+            _operations.Pay("night", 0.0);
+            _watching = false;
+            return true;
+        }
 
         /// <summary>The visitors to expect on the day being planned, at the planned prices with what is open now.</summary>
         public DemandForecast Forecast() => ForecastFor(PlannedDay);
@@ -417,6 +464,9 @@ namespace ChairliftCo.Runtime.Simulation
             if (clock != null) clock.Pause();
         }
 
+        /// <summary>Whether no bill is overdue: until it is paid no day opens and no night passes.</summary>
+        bool MayOpen => Funds.Unlimited || _solvency.MayOpen(Funds.BalanceCents, WithinReach);
+
         /// <summary>
         /// Opens the day: locks the planned prices, draws the day's visitors from the demand they make and starts the clock at
         /// opening. False while a day is running, while bills are overdue, after a bankruptcy (Step 8.10), or between two winters
@@ -426,15 +476,10 @@ namespace ChairliftCo.Runtime.Simulation
         {
             if (Phase == DayPhase.Open || SeasonEnded != null || traffic == null || guests == null || Funds == null) return false;
             _sandboxUsed |= Funds.Unlimited;
-            if (!Funds.Unlimited && !_solvency.MayOpen(Funds.BalanceCents, WithinReach)) return false;
+            if (!MayOpen) return false;
+            PassNight(double.PositiveInfinity);
             _held = true;
             var mountain = Operations;
-            if (mountain != null)
-            {
-                mountain.RunTo(mountain.OpeningOf(Day)); // the night, or a day the resort stayed shut
-                mountain.Pay("night", 0.0);
-            }
-
             traffic.Mountain = mountain;
             var economy = Economy;
             traffic.FacilityTool.Plan.OpenDay(); // buildings the owner opened or closed
@@ -591,6 +636,7 @@ namespace ChairliftCo.Runtime.Simulation
                 return;
             }
 
+            if (_watching && PassNight(_operations.Hours + Time.unscaledDeltaTime * (clock != null ? clock.Speed : 1.0) * NightPace / 3600.0)) MorningCame?.Invoke(this);
             if (openAtStart && _days.Count == 0 && ResortReady() && traffic.Offer().Skiable) OpenDay();
         }
 

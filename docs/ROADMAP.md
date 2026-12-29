@@ -198,7 +198,7 @@ Milestone status: **In progress** · scope revised by the owner on 2026-12-28 (t
 | 10.5 | Snowmaking | Verified (batch) | `git log --grep '10.5'` |
 | 10.6 | Reservoir management | Verified (batch) | `git log --grep '10.6'` |
 | 10.7 | Grooming | Verified (batch) | `git log --grep '10.7'` |
-| 10.8 | Continuous day and night | Planned |  |
+| 10.8 | Continuous day and night | Verified (batch) | `git log --grep '10.8'` |
 | 10.9 | Trail opening and closure | Planned |  |
 | 10.10 | Mountain integration | Planned |  |
 | 10.11 | Snow management interface | Planned |  |

@@ -1601,6 +1601,25 @@ nothing drawn may change what it says. The simulation behind it can change witho
 - **Money**: each snowcat that goes out costs its nightly price, one entry a morning in `Grooming`. The old charge by area (`OperatingExpenses.ChargeGrooming`) only
   remains for a resort without simulated snow.
 
+### Day and night (Step 10.8, D109)
+
+A day has 24 hours. The operating day runs on the tick clock as before (9:00 to 16:00 and until the last guest has gone); the rest belongs to
+`MountainOperations`, which works at full hours only. After the evening's accounts `ResortBusiness.IsNight` holds until the next opening, and the
+player has three ways through it that come to the same snow, water and ledger, to the cent (`ANight_ComesToTheSame_WatchedSkippedOrSleptThrough`):
+
+- watch it: `TimePasses` with the speeds of the day, `NightPace` (10) times as fast, so the night takes a minute at 100×;
+- skip it: `SkipToMorning()`;
+- open the next day: `OpenDay()` works through what is left of the night first. One click a day is still enough.
+
+All of them go through `PassNight(hours)`. The night's bill is posted when it is morning, at second 0 of the new day. No night passes while a bill is
+overdue, just as no day opens. A day the weather keeps the resort shut leaves 24 such hours.
+
+- The ledger's day turns with the evening's accounts, the date of the mountain at midnight. The status panel keeps showing the day being planned
+  ("the evening before", with the clock) and only the temperature and wind of the moment come from `WeatherNow`.
+- The tick clock stands still by night: no lift turns and nobody skis. There is no night skiing.
+- The art gets `Date`, `HourOfDay` and `Daylight` (sunrise and sunset by date) from `IMountainConditions`. The light itself is the art branch's
+  (its Step 10.6); until that is merged the night looks like the day.
+
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
 - **Season**: that of the calendar (Step 9.1). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.

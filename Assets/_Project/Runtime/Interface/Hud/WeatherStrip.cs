@@ -54,7 +54,7 @@ namespace ChairliftCo.Runtime.Interface
             var w = Weather;
             double hour = _ui.Business.Hour;
             _icon.Show(Words.IconOf(w.Kind)).Tint(TintOf(w.Kind));
-            _now.text = Words.Degrees(w.TemperatureAt(hour));
+            _now.text = Words.Degrees(_ui.Business.WeatherNow.TemperatureAt(hour));
             _range.text = Words.Degrees(w.MinC).TrimEnd('°') + "/" + Words.Degrees(w.MaxC);
             bool rain = w.RainMm > 0 && w.RainMm > w.SnowCm;
             _fall.Show(w.SnowCm > 0 || w.RainMm > 0);
@@ -67,7 +67,7 @@ namespace ChairliftCo.Runtime.Interface
             _high.Set(Words.Degrees(w.MaxC) + "C");
             _snow.Set(Kit.Number(w.SnowCm) + " cm");
             _rain.Set(Kit.Number(w.RainMm) + " mm");
-            _steady.Set(Kit.Number(w.WindAt(hour)) + " km/h");
+            _steady.Set(Kit.Number(_ui.Business.WeatherNow.WindAt(hour)) + " km/h");
             _gust.Set(Kit.Number(w.GustKmh) + " km/h");
             _guests.Set(WindWords.Effect(impact), impact.Factor < 0.995 ? Palette.WarnOnNight : impact.Factor > 1.005 ? Palette.GoodOnNight : Color.white);
             var (lifts, color) = Lifts(impact.Closed);
@@ -106,7 +106,7 @@ namespace ChairliftCo.Runtime.Interface
         string Tip()
         {
             var w = Weather;
-            string text = "Now " + Words.Degrees(w.TemperatureAt(_ui.Business.Hour)) + "C; " + Words.Degrees(w.MinC) + " to " + Words.Degrees(w.MaxC) + " today.";
+            string text = "Now " + Words.Degrees(_ui.Business.WeatherNow.TemperatureAt(_ui.Business.Hour)) + "C; " + Words.Degrees(w.MinC) + " to " + Words.Degrees(w.MaxC) + (_ui.Business.IsNight ? " on the day to come." : " today.");
             if (w.SnowCm > 0) text += "\n" + Kit.Number(w.SnowCm) + " cm of snow.";
             if (w.RainMm > 0) text += "\n" + Kit.Number(w.RainMm) + " mm of rain.";
             return text + "\nWind " + Kit.Number(w.WindKmh) + " km/h on average, gusts up to " + Kit.Number(w.GustKmh) + " km/h.\n" + WindWords.Parts(_ui.Business.ImpactOn(Shown), w);

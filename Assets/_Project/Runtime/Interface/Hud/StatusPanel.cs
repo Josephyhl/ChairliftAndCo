@@ -18,7 +18,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly MoodFace _face;
         readonly DayTrack _track;
         readonly WeatherStrip _weather;
-        readonly PuffButton _pause, _open;
+        readonly PuffButton _pause, _open, _skip;
         readonly PuffButton[] _speeds = new PuffButton[GameSpeeds.All.Count];
         MoodSummary _summary;
 
@@ -68,20 +68,20 @@ namespace ChairliftCo.Runtime.Interface
             // The day while it runs.
             _day = Kit.Text("", "night-soft status__day");
             _clock = Kit.Text("", "night status__clock");
-            _pause = ui.Tips.On(Speed("pause", TogglePause), () => (_ui.Clock.IsPaused ? "Go on" : "Pause", "Time stands still; you can still build and look around."), "Space");
+            _pause = ui.Tips.On(Speed("pause", TogglePause), () => _ui.Business.TimePasses ? ("Pause", "Time stands still; you can still build and look around.") : ("Go on", _ui.Planning ? "Watch the night go by, " + Kit.Number(Simulation.ResortBusiness.NightPace) + " times as fast as a day." : "The day goes on."), "Space");
             var speeds = Kit.Row(_pause.Margin(right: 12f));
             string[] icons = { "play", "fast2", "fast3", "fast4" };
             for (int i = 0; i < _speeds.Length; i++)
             {
                 int index = i;
-                _speeds[i] = ui.Tips.On(Speed(icons[i], () => SetSpeed(index)), () => (GameSpeeds.Name(index), GameSpeeds.Describe(index, _ui.Traffic.Day.CloseSeconds)), (i + 1).ToString());
+                _speeds[i] = ui.Tips.On(Speed(icons[i], () => SetSpeed(index)), () => (GameSpeeds.Name(index), GameSpeeds.Describe(index, _ui.Traffic.Day.CloseSeconds) + (_ui.Business.SimulateSnow ? ", the night " + Kit.Span((24.0 * 3600.0 - _ui.Traffic.Day.CloseSeconds) / GameSpeeds.All[index] / Simulation.ResortBusiness.NightPace) : "")), (i + 1).ToString());
                 speeds.Add(_speeds[i].Margin(right: i + 1 < _speeds.Length ? 6f : 0f));
             }
 
             _track = new DayTrack().Margin(top: 12f);
             var hours = Kit.Column(_day, _clock);
             hours.pickingMode = PickingMode.Position;
-            ui.Tips.On(hours, () => ("Opening hours", DayTip()));
+            ui.Tips.On(hours, () => _ui.Planning ? ("Before the resort opens", "The snow guns and the snowcats work, and the weather goes on. You can build and change everything meanwhile.") : ("Opening hours", DayTip()));
             _running = Kit.Column(Kit.Row(hours, Kit.Spring(), speeds), _track).Class("status__time");
 
             // Between days.
@@ -94,7 +94,9 @@ namespace ChairliftCo.Runtime.Interface
             }, 18f, 6f).Tall(78f);
             _open.Holding(_openIcon, Kit.Column(_openTitle, _openText).Margin(left: 12f));
             ui.Tips.On(_open, () => _ui.Business.SeasonEnded != null ? ("The winter is over", "Look back on it, then go on to the next one.") : (WindWords.Shut(_ui) != null ? "Stay closed today" : "Open the resort", OpenTip()), "N");
-            _planning = Kit.Column(_open).Class("status__time");
+            _skip = ui.Tips.On(new PuffButton(Palette.Night, SkipNight, 18f, 6f).Size(84f, 78f).Holding(new Icon("moon", 40f)), () => ("Skip to morning", "The night's work is done at once and paid for, just as if you had watched it. The resort stays closed until you open it."), "P");
+            _skip.name = "skip-night";
+            _planning = Kit.Row(_open.Grow(), _skip.Margin(left: 10f)).Class("status__time");
 
             _weather = new WeatherStrip(ui);
             plate.With(money, wells, date.Margin(top: 10f), _weather.Margin(top: 10f), _running, _planning);
@@ -106,9 +108,8 @@ namespace ChairliftCo.Runtime.Interface
 
         public void TogglePause()
         {
-            if (_ui.Planning) return;
-            if (_ui.Clock.IsPaused) _ui.Clock.Resume();
-            else _ui.Clock.Pause();
+            if (_ui.Planning && !_ui.Business.IsNight) return;
+            LetPass(!_ui.Business.TimePasses);
             TimeChosen?.Invoke();
             Refresh();
         }
@@ -116,8 +117,20 @@ namespace ChairliftCo.Runtime.Interface
         public void SetSpeed(int index)
         {
             _ui.Clock.SetSpeed(GameSpeeds.All[index]);
-            if (_ui.Clock.IsPaused && !_ui.Planning) _ui.Clock.Resume();
+            LetPass(true);
             TimeChosen?.Invoke();
+            Refresh();
+        }
+
+        void LetPass(bool on)
+        {
+            _ui.Business.TimePasses = on;
+            if (on && _ui.Business.IsNight && !_ui.Business.TimePasses) _ui.Say(_ui.Business.CashWarning(), ToastKind.Bad); // first the bills
+        }
+
+        public void SkipNight()
+        {
+            if (_ui.Business.IsNight && !_ui.Business.SkipToMorning()) _ui.Say(_ui.Business.CashWarning(), ToastKind.Bad);
             Refresh();
         }
 
@@ -183,8 +196,12 @@ namespace ChairliftCo.Runtime.Interface
             _season.style.color = holiday != null ? Palette.Hex(0xFFCF5A) : new StyleColor(StyleKeyword.Null);
             _season.text = over ? "Winter " + business.SeasonEnded.Name + " is over" : holiday != null ? holiday.Name : "Day " + calendar.DayOfSeason(shown) + " of " + calendar.DaysIn(calendar.SeasonOf(shown));
             _weather.Refresh();
-            _running.Show(!planning);
+            bool night = business.IsNight;
+            _running.Show(!planning || night);
+            _track.Show(!planning);
             _planning.Show(planning);
+            _skip.Show(night);
+            if (night) (_day.text, _clock.text) = (NightText(business), Kit.TimeOfDay(business.Hour));
             if (planning)
             {
                 string blocker = over ? null : OpenBlocker(_ui), shut = WindWords.Shut(_ui);
@@ -203,18 +220,23 @@ namespace ChairliftCo.Runtime.Interface
                 _day.style.color = held || stage == OperatingStage.LastChair ? Palette.Hex(0xFFC75A) : stage == OperatingStage.Closing ? Palette.Hex(0xFF9E8A) : new StyleColor(StyleKeyword.Null);
                 _clock.text = _ui.Traffic.Day.TimeOfDay(now);
                 _track.Set(now / _ui.Traffic.Day.CloseSeconds, _ui.Traffic.Day.LastChairSeconds / _ui.Traffic.Day.CloseSeconds);
-                bool paused = _ui.Clock.IsPaused;
-                _pause.Selected = paused;
-                int speed = GameSpeeds.IndexOf(_ui.Clock.Speed);
-                for (int i = 0; i < _speeds.Length; i++)
-                {
-                    _speeds[i].Tone = !paused && i == speed ? Palette.Green : Palette.Night;
-                    _speeds[i].Selected = !paused && i == speed;
-                }
-
-                _pause.Tone = paused ? Palette.Amber : Palette.Night;
             }
+
+            if (night) _day.style.color = new StyleColor(StyleKeyword.Null);
+            bool paused = !business.TimePasses;
+            _pause.Selected = paused;
+            int speed = GameSpeeds.IndexOf(_ui.Clock.Speed);
+            for (int i = 0; i < _speeds.Length; i++)
+            {
+                _speeds[i].Tone = !paused && i == speed ? Palette.Green : Palette.Night;
+                _speeds[i].Selected = !paused && i == speed;
+            }
+
+            _pause.Tone = paused ? Palette.Amber : Palette.Night;
         }
+
+        /// <summary>What part of the hours before the next opening it is.</summary>
+        static string NightText(Simulation.ResortBusiness business) => business.Hour >= business.Traffic.Day.OpensAtHour ? business.Hour < 16.0 ? "Closed today" : "The evening before" : business.Hour < 5.0 ? "The night before" : "Early morning";
 
         /// <summary>"Last chair at 16:00": what part of its day the resort is in.</summary>
         static string StageText(GuestTraffic traffic, OperatingStage stage)
