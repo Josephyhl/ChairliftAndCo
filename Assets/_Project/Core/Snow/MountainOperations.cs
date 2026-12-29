@@ -31,7 +31,9 @@ namespace ChairliftCo.Core.Snow
         int _worked;
         SnowSegmentView[] _view = Array.Empty<SnowSegmentView>();
         readonly List<SnowmakerView> _guns = new List<SnowmakerView>();
-        (int, bool) _gunsSeen = (-1, false);
+        readonly HashSet<int> _open = new HashSet<int>();
+        int _openVersion;
+        (int, bool, int) _gunsSeen = (-1, false, 0);
 
         /// <param name="funds">What the work on the snow is paid from; its settings have every rule and price.</param>
         /// <param name="graph">How the trails hang together now.</param>
@@ -89,6 +91,7 @@ namespace ChairliftCo.Core.Snow
                 for (int hour = 0; hour < (before > 0 ? 24 : opens); hour++) Snow.Step(AirOf(_weather(firstDay, before), _calendar.DateOf(firstDay).AddDays(-before), hour));
             Snowmaking.StartSeason();
             Grooming.StartSeason();
+            Assess();
             Night = new NightLog();
             Hours = OpeningOf(firstDay);
             _worked = (firstDay - 1) * 24 + opens;
@@ -120,14 +123,51 @@ namespace ChairliftCo.Core.Snow
             Snowmaking.Work(hour, weather.MinC, weather.MaxC, IsSkied, CashCents, Night);
             Grooming.Work(hour + 1, Night);
             if ((hour + 1) % 24 == Grooming.Settings.StartsAtHour) Grooming.Plan(day, hour + 1, _graph(), _trails, _garage);
+            Assess();
             Snow.Touch();
+        }
+
+        /// <summary>Looks at which trails have enough snow. It is done every hour by itself; between two looks a trail stays as it is.</summary>
+        public void Assess()
+        {
+            foreach (var trail in Snow.Trails)
+            {
+                bool enough = trail.ThinnestCm >= trail.Need.MinimumCm + (GuestsHere && !trail.HasSnowToOpen ? Snow.Settings.ReopensAboveCm : 0.0);
+                if (enough == trail.HasSnowToOpen) continue;
+                trail.HasSnowToOpen = enough;
+                Night.Turned(trail.Trail.Id, enough);
+            }
+        }
+
+        /// <summary>Whether guests may ski a trail (Step 10.9): it has enough snow and the player does not keep it closed.</summary>
+        public bool IsOpen(int trailId) => Snow.Of(trailId)?.IsOpen ?? true;
+
+        /// <summary>Goes up whenever a trail has opened or closed, so that routes are looked for again only then.</summary>
+        public int OpenVersion
+        {
+            get
+            {
+                int open = 0;
+                bool same = true;
+                foreach (var trail in Snow.Trails)
+                {
+                    if (!trail.IsOpen) continue;
+                    open++;
+                    same &= _open.Contains(trail.Trail.Id);
+                }
+
+                if (same && open == _open.Count) return _openVersion;
+                _open.Clear();
+                foreach (var trail in Snow.Trails) if (trail.IsOpen) _open.Add(trail.Trail.Id);
+                return ++_openVersion;
+            }
         }
 
         /// <summary>Whether guests ski a trail now: its snow guns wait until the lifts have closed.</summary>
         bool IsSkied(TrailSnow trail) => GuestsHere && IsSkied(trail, _worked);
 
         /// <summary>The same for any hour of a day the resort opens.</summary>
-        bool IsSkied(TrailSnow trail, int hour) => hour % 24 >= (int)OpensAtHour && hour % 24 < Snowmaking.EveningHour && !trail.Care.Closed;
+        bool IsSkied(TrailSnow trail, int hour) => hour % 24 >= (int)OpensAtHour && hour % 24 < Snowmaking.EveningHour && trail.IsOpen;
 
         /// <summary>What the snow guns will do in the next 24 hours if the days are as <paramref name="expected"/> (by operating day, at the base).</summary>
         public SnowmakingEstimate SnowmakingAhead(Func<int, (double MinC, double MaxC)> expected, IDictionary<int, SnowBill> byTrail = null) =>
@@ -163,7 +203,11 @@ namespace ChairliftCo.Core.Snow
             return new HourAir(weather.TemperatureAt(middle), weather.SnowCm / 24.0, weather.RainMm / 24.0, sun * (1.0 - 0.75 * weather.Cloud));
         }
 
-        void Follow(TrailNetwork trails) => Snow.Follow(trails.Trails);
+        void Follow(TrailNetwork trails)
+        {
+            Snow.Follow(trails.Trails);
+            Assess();
+        }
 
         /// <summary>Lets go of the trails; a resort that is taken down does not listen any more.</summary>
         public void Dispose() => _trails.Changed -= Follow;
@@ -205,7 +249,7 @@ namespace ChairliftCo.Core.Snow
         {
             get
             {
-                var now = (Snow.Version, GuestsHere);
+                var now = (Snow.Version, GuestsHere, OpenVersion);
                 if (now == _gunsSeen) return _guns;
                 _gunsSeen = now;
                 _guns.Clear();

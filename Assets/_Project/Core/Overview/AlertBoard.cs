@@ -27,6 +27,9 @@ namespace ChairliftCo.Core.Overview
 
         /// <summary>The list of all lifts.</summary>
         Lifts,
+
+        /// <summary>The snow panel, at the trail with the given id if there is one.</summary>
+        Snow,
     }
 
     /// <summary>One thing the player should know. Alerts with the same key are the same matter.</summary>

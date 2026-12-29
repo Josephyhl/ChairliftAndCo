@@ -450,7 +450,7 @@ namespace ChairliftCo.Runtime.Interface
             if (b.OpensByItself)
             {
                 long profit = day.Report.OperatingProfitCents;
-                _ui.Say(_ui.DateName(day.Day) + ": " + Kit.Change(profit) + ", " + (day.Closed ? "closed by the weather, " : "") + Kit.Count(day.Visitors.Admitted, "guest") + (double.IsNaN(day.Visitors.AverageSatisfaction) ? "" : ", mood " + Kit.Number(day.Visitors.AverageSatisfaction)) + ".", profit < 0 ? ToastKind.Bad : ToastKind.Good);
+                _ui.Say(_ui.DateName(day.Day) + ": " + Kit.Change(profit) + ", " + (day.Closed ? WindWords.ClosedBy(day) + ", " : "") + Kit.Count(day.Visitors.Admitted, "guest") + (double.IsNaN(day.Visitors.AverageSatisfaction) ? "" : ", mood " + Kit.Number(day.Visitors.AverageSatisfaction)) + ".", profit < 0 ? ToastKind.Bad : ToastKind.Good);
                 return;
             }
 
@@ -554,6 +554,7 @@ namespace ChairliftCo.Runtime.Interface
                 case AlertTarget.Facility: Visit(_ui.Buildings.Plan.Find(alert.TargetId)); break;
                 case AlertTarget.Lifts: OpenAt(MainPanel.Resort, ResortWindow.Lifts); break;
                 case AlertTarget.BuildBuilding: if (_panel != MainPanel.Buildings) Open(MainPanel.Buildings); break;
+                case AlertTarget.Snow: OpenAt(MainPanel.Snow, SnowWindow.Guns); break;
                 case AlertTarget.Guest: OpenAt(MainPanel.Guests, 0); break;
                 case AlertTarget.Money: OpenAt(MainPanel.Money, MoneyWindow.Bank); break;
                 case AlertTarget.Prices: OpenAt(MainPanel.Money, MoneyWindow.Prices); break;

@@ -83,6 +83,8 @@ namespace ChairliftCo.Runtime.Interface
         public static string Problem(UiContext ui, BuiltTrail trail, HashSet<int> skied)
         {
             if (trail.End.Kind == TrailEndKind.Open) return "ends in the open";
+            var snow = ui.Operations?.Snow.Of(trail.Id);
+            if (snow != null && !snow.IsOpen) return snow.Care.Closed ? "you keep it closed" : "too little snow";
             if (!skied.Contains(trail.Id)) return "nobody gets here";
             return null;
         }

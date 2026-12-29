@@ -41,12 +41,19 @@ namespace ChairliftCo.Runtime.Interface
             return found;
         }
 
-        /// <summary>Why the weather keeps the resort closed on the day that is planned, or null.</summary>
+        /// <summary>Why the resort stays closed on the day that is planned, as things are now, or null.</summary>
         public static string Shut(UiContext ui)
         {
             var b = ui.Business;
-            return ui.Planning && b.SeasonEnded == null && b.ImpactOn(b.Day).Closed ? Closure(b.ImpactOn(b.Day).Closure, b.WeatherOn(b.Day)) : null;
+            if (!ui.Planning || b.SeasonEnded != null) return null;
+            return b.ImpactOn(b.Day).Closed ? Closure(b.ImpactOn(b.Day).Closure, b.WeatherOn(b.Day)) : b.NoTrailOpen ? "no trail is open" : null;
         }
+
+        /// <summary>Whether no trail may open yet and the night is still to come: morning may change that.</summary>
+        public static bool WaitsForMorning(UiContext ui) => ui.Business.IsNight && ui.Business.NoTrailOpen && !ui.Business.ImpactOn(ui.Business.Day).Closed;
+
+        /// <summary>"closed by the weather", of a day that is over.</summary>
+        public static string ClosedBy(Core.Economy.BusinessDay day) => day.Closure == Core.Economy.DayClosure.Weather ? "closed by the weather" : "closed, no trail was open";
 
         /// <summary>"70 cm of snow".</summary>
         public static string Closure(WeatherClosure closure, DayWeather weather) => closure == WeatherClosure.Snow ? Kit.Number(weather.SnowCm) + " cm of snow" : Kit.Number(weather.RainMm) + " mm of rain";

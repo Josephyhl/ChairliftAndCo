@@ -5,6 +5,16 @@ using ChairliftCo.Core.Weather;
 
 namespace ChairliftCo.Core.Economy
 {
+    /// <summary>Why the resort stayed closed for a day.</summary>
+    public enum DayClosure
+    {
+        None,
+        Weather,
+
+        /// <summary>No trail had enough snow, or the player kept them all closed (Step 10.9).</summary>
+        NoTrail,
+    }
+
     /// <summary>One finished operating day (Step 8.3): the prices it was run at, who was expected and came, and what they thought.</summary>
     public sealed class BusinessDay
     {
@@ -47,8 +57,10 @@ namespace ChairliftCo.Core.Economy
 
         public WeatherImpact Impact { get; set; } = new WeatherImpact(WeatherClosure.None, 1.0, 1.0, 1.0, 1.0, 1.0, 0);
 
-        /// <summary>The weather kept the resort closed: nobody came, and only the fixed costs were owed.</summary>
-        public bool Closed => Impact.Closed;
+        /// <summary>Why nobody could come, if so: only the fixed costs were owed then.</summary>
+        public DayClosure Closure { get; set; }
+
+        public bool Closed => Closure != DayClosure.None;
 
         /// <summary>Guests who would have come in ordinary weather; 0 when the weather drew more.</summary>
         public double KeptAway => Math.Max(0.0, -Forecast.ByWeather);

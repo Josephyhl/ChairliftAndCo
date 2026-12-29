@@ -169,6 +169,7 @@ namespace ChairliftCo.Runtime.Interface
             "no ticket window" => new LostReason("ticket", "Nowhere to buy a ticket", "Build a lodge or a ticket office.", MainPanel.Buildings),
             "nothing to ski" => new LostReason("trail", "Nothing they could ski", "Easier runs, and lifts that are open.", MainPanel.Trails),
             "every lift was on wind hold" => new LostReason("wind", "Every lift was on wind hold", "Lifts that stand more wind keep running.", MainPanel.Lifts),
+            "every trail was closed" => new LostReason("snow", "Every trail was closed", "Make snow, or wait until some falls.", MainPanel.Snow),
             "came after the last admission" => new LostReason("clock", "Came too late", "Nobody new is let in during the last hour.", MainPanel.None),
             "the day was over" => new LostReason("clock", "Still in line at closing", "Shorter lines for tickets and gear.", MainPanel.Buildings),
             _ when cause.StartsWith("cannot afford", StringComparison.Ordinal) => new LostReason("money", "Too dear for them", "Lower the ticket or the rental price.", MainPanel.Money),

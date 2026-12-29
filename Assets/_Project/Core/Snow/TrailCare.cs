@@ -44,7 +44,7 @@ namespace ChairliftCo.Core.Snow
         public GroomingPolicy Grooming = GroomingPolicy.Automatic;
         public CarePriority Groomers = CarePriority.Normal;
 
-        /// <summary>Kept closed by the player, whatever the snow.</summary>
+        /// <summary>Kept closed by the player, whatever the snow; it opens again only when they say so.</summary>
         public bool Closed;
 
         /// <summary>The last night a snowcat was here, counted from the first of the game; negative for never.</summary>

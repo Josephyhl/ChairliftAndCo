@@ -137,6 +137,7 @@ namespace ChairliftCo.Runtime.Simulation
                 var query = traffic.Terrain.Query;
                 _operations = new MountainOperations(Funds, traffic.TrailTool.Network, () => traffic.Graph, Garage(), query, query.HeightAt(traffic.Graph.Base.Point), Calendar, WeatherOfDate, traffic.Day.OpensAtHour);
                 _operations.StartSeason(Day);
+                traffic.Mountain = _operations;
                 return _operations;
             }
         }
@@ -351,6 +352,9 @@ namespace ChairliftCo.Runtime.Simulation
             }
         }
 
+        /// <summary>Whether there are lifts and trails enough, but every trail is closed now (Step 10.9): the resort cannot open like this.</summary>
+        public bool NoTrailOpen => Operations != null && traffic.AllTrailsClosed;
+
         /// <summary>Raised when the player has let the night pass: it is opening time.</summary>
         public event Action<ResortBusiness> MorningCame;
 
@@ -379,6 +383,7 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>The same for any day from now on, as if nothing but the date changed until then (Step 9.5).</summary>
         public DemandForecast ForecastFor(int day)
         {
+            _ = Operations; // the snow decides what is open
             var offer = traffic.Offer();
             return DemandModel.Forecast(offer, Prices, Reputation.Score, Economy, ModifiersOn(day), PassForecastFor(day, offer), OrdinaryDemand);
         }
@@ -422,6 +427,7 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>Looks at the resort again when something was built, torn down, opened or closed.</summary>
         void Survey()
         {
+            _ = Operations;
             long stamp = traffic.MeasureStamp();
             if (_appeal != null && stamp == _surveyed) return;
             _surveyed = stamp;
@@ -470,7 +476,7 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>
         /// Opens the day: locks the planned prices, draws the day's visitors from the demand they make and starts the clock at
         /// opening. False while a day is running, while bills are overdue, after a bankruptcy (Step 8.10), or between two winters
-        /// until the player goes on (Step 9.1). A day the weather keeps the resort closed (Step 9.8) is over at once, without guests.
+        /// until the player goes on (Step 9.1). A day the weather keeps the resort closed (Step 9.8), or without a trail that may open (Step 10.9), is over at once, without guests.
         /// </summary>
         public bool OpenDay()
         {
@@ -480,7 +486,6 @@ namespace ChairliftCo.Runtime.Simulation
             PassNight(double.PositiveInfinity);
             _held = true;
             var mountain = Operations;
-            traffic.Mountain = mountain;
             var economy = Economy;
             traffic.FacilityTool.Plan.OpenDay(); // buildings the owner opened or closed
             Posted = Prices.Copy();
@@ -494,7 +499,7 @@ namespace ChairliftCo.Runtime.Simulation
             var weather = WeatherOn(day);
             traffic.SetWind(GustsOf(weather), economy.LiftWind);
             traffic.StartDay();
-            bool shut = ImpactOn(day).Closed;
+            bool shut = ImpactOn(day).Closed || NoTrailOpen;
             ChargeTheDay(0.0, shut);
             if (shut)
             {
@@ -527,7 +532,7 @@ namespace ChairliftCo.Runtime.Simulation
             return true;
         }
 
-        /// <summary>The evening's accounts of a day that ran, or of one the weather kept <paramref name="shut"/>.</summary>
+        /// <summary>The evening's accounts of a day that ran, or of one the weather or the snow kept <paramref name="shut"/>.</summary>
         void Settle(VisitorStats visitors, double seconds, bool shut)
         {
             ChargeTheDay(seconds, shut);
@@ -549,6 +554,7 @@ namespace ChairliftCo.Runtime.Simulation
             {
                 Weather = WeatherOn(Day),
                 Impact = ImpactOn(Day),
+                Closure = !shut ? DayClosure.None : ImpactOn(Day).Closed ? DayClosure.Weather : DayClosure.NoTrail,
                 HeldHours = Lifts.Sum(l => l.Operation.HeldSeconds) / 3600.0,
                 SlowHours = Lifts.Sum(l => l.Operation.SlowSeconds) / 3600.0,
             });

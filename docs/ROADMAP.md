@@ -199,7 +199,7 @@ Milestone status: **In progress** · scope revised by the owner on 2026-12-28 (t
 | 10.6 | Reservoir management | Verified (batch) | `git log --grep '10.6'` |
 | 10.7 | Grooming | Verified (batch) | `git log --grep '10.7'` |
 | 10.8 | Continuous day and night | Verified (batch) | `git log --grep '10.8'` |
-| 10.9 | Trail opening and closure | Planned |  |
+| 10.9 | Trail opening and closure | Verified (batch) | `git log --grep '10.9'` |
 | 10.10 | Mountain integration | Planned |  |
 | 10.11 | Snow management interface | Planned |  |
 | 10.12 | Economy and guest integration | Planned |  |

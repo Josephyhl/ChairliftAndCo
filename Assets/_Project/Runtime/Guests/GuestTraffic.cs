@@ -121,13 +121,15 @@ namespace ChairliftCo.Runtime.Guests
         readonly Dictionary<(int node, GuestSkill skill), LiftApproach> _toBase = new Dictionary<(int node, GuestSkill skill), LiftApproach>();
         readonly Dictionary<(int lift, GuestSkill skill), List<RunOption>> _homeOptions = new Dictionary<(int lift, GuestSkill skill), List<RunOption>>();
         readonly List<Guest> _arrivalOrder = new List<Guest>();
-        int _nextArrival, _arrivalRosterCount = -1, _homeVersion = -1;
+        int _nextArrival, _arrivalRosterCount = -1;
+        long _homeStamp = -1;
         ResortDaySettings _day;
         readonly Dictionary<int, int> _loops = new Dictionary<int, int>();
         readonly List<BuiltLift> _liftScratch = new List<BuiltLift>();
         readonly ResortGraphCache _graphs = new ResortGraphCache();
         readonly Dictionary<int, List<RunOption>> _optionsFromTop = new Dictionary<int, List<RunOption>>();
-        int _optionsVersion = -1, _approachesVersion = -1;
+        long _optionsStamp = -1;
+        int _approachesVersion = -1;
         Riders _riders;
         GuestMovement _movement;
         GuestFiguresView _view;
@@ -373,33 +375,83 @@ namespace ChairliftCo.Runtime.Guests
             }
         }
 
-        /// <summary>The ways down from a lift's top station (Step 6.4), listed once per graph.</summary>
+        ResortGraph _openGraph;
+        (int Graph, int Open) _openKey;
+
+        /// <summary>Goes up whenever <see cref="OpenGraph"/> has become another one: what was found in the old one no longer holds.</summary>
+        int _routesVersion;
+
+        /// <summary><see cref="Graph"/> without the trails that are closed now, for want of snow or by the player (Step 10.9): where guests may go.</summary>
+        public ResortGraph OpenGraph
+        {
+            get
+            {
+                var graph = Graph;
+                var now = (_graphs.Version, Mountain?.OpenVersion ?? -1);
+                if (_openGraph != null && now == _openKey) return _openGraph;
+                _openKey = now;
+                _routesVersion++;
+                bool closed = false;
+                if (Mountain != null) foreach (var trail in Mountain.Snow.Trails) closed |= !trail.IsOpen;
+                return _openGraph = closed ? graph.Without(id => !Mountain.IsOpen(id)) : graph;
+            }
+        }
+
+        /// <summary>
+        /// The ways down from a lift's top station (Step 6.4) by trails that are open, listed once until a trail or lift opens or closes. With real snow
+        /// those that end where nothing leads back to the base are left out (Step 10.9).
+        /// </summary>
         public IReadOnlyList<RunOption> OptionsFromTop(int liftId)
         {
-            var graph = Graph;
-            if (_optionsVersion != _graphs.Version)
+            var graph = OpenGraph;
+            long stamp = Mountain != null ? LiftStamp(out _) : _routesVersion;
+            if (_optionsStamp != stamp)
             {
                 _optionsFromTop.Clear();
-                _optionsVersion = _graphs.Version;
+                _snowSeen.Clear();
+                _optionsStamp = stamp;
             }
 
             if (!_optionsFromTop.TryGetValue(liftId, out var options))
             {
-                options = RunOptions.From(graph, graph.LiftTop(liftId), trailTool != null ? trailTool.Network : null);
-                _optionsFromTop[liftId] = options;
+                _optionsFromTop[liftId] = options = WaysDown(graph, liftId);
+                if (Mountain != null)
+                {
+                    var reach = ReachWith(graph, l => l.Operation.IsOpen);
+                    options.RemoveAll(o => !reach.Returns(o.Destination));
+                }
             }
 
             SeeTheSnow(liftId, options);
             return options;
         }
 
-        readonly Dictionary<int, (int Graph, int Snow)> _snowSeen = new Dictionary<int, (int, int)>();
+        /// <summary>The same with every trail that stands, closed or not.</summary>
+        public IReadOnlyList<RunOption> AllOptionsFromTop(int liftId)
+        {
+            var graph = Graph;
+            if (ReferenceEquals(graph, OpenGraph)) return OptionsFromTop(liftId);
+            if (_allOptionsVersion != _graphs.Version)
+            {
+                _allOptions.Clear();
+                _allOptionsVersion = _graphs.Version;
+            }
+
+            return _allOptions.TryGetValue(liftId, out var options) ? options : _allOptions[liftId] = WaysDown(graph, liftId);
+        }
+
+        readonly Dictionary<int, List<RunOption>> _allOptions = new Dictionary<int, List<RunOption>>();
+        int _allOptionsVersion = -1;
+
+        List<RunOption> WaysDown(ResortGraph graph, int liftId) => RunOptions.From(graph, graph.LiftTop(liftId), trailTool != null ? trailTool.Network : null);
+
+        readonly Dictionary<int, int> _snowSeen = new Dictionary<int, int>();
 
         /// <summary>What the snow adds to each way down from a lift, looked at again when it has changed: once an hour at most (Step 10.4).</summary>
         void SeeTheSnow(int liftId, IReadOnlyList<RunOption> options)
         {
             if (Mountain == null) return;
-            var now = (_graphs.Version, Mountain.SnowVersion);
+            int now = Mountain.SnowVersion;
             if (_snowSeen.TryGetValue(liftId, out var seen) && seen == now) return;
             _snowSeen[liftId] = now;
             double weight = Mountain.Snow.Settings.ChoiceWeight;
@@ -436,11 +488,11 @@ namespace ChairliftCo.Runtime.Guests
         /// </summary>
         public IReadOnlyDictionary<int, LiftApproach> ApproachesFrom(ResortNode from, GuestSkill skill)
         {
-            var graph = Graph;
-            if (_approachesVersion != _graphs.Version)
+            var graph = OpenGraph;
+            if (_approachesVersion != _routesVersion)
             {
                 _approaches.Clear();
-                _approachesVersion = _graphs.Version;
+                _approachesVersion = _routesVersion;
             }
 
             if (from == null) return new SortedDictionary<int, LiftApproach>();
@@ -498,7 +550,7 @@ namespace ChairliftCo.Runtime.Guests
                 LiftApproach way = null;
                 if (!dropOff && !ways.TryGetValue(lift.Id, out way)) continue;
                 var op = lift.Operation;
-                candidates.Add(new LiftCandidate(lift.Id, lift.Name, way != null ? way.WalkMeters : 0.0, op.State == LiftState.Open, op.Queue.Count,
+                candidates.Add(new LiftCandidate(lift.Id, lift.Name, way != null ? way.WalkMeters : 0.0, TakesGuests(lift), op.Queue.Count,
                     HeadingTo(lift, way != null ? way.Seconds : 0.0), op.SeatsPerChair, op.IntervalSeconds, op.RideSeconds,
                     OptionsFromTop(lift.Id), way?.Path, way != null ? way.SkiSeconds : 0.0, way?.Note));
             }
@@ -589,8 +641,9 @@ namespace ChairliftCo.Runtime.Guests
         public System.Func<double, double> GustAt { get; private set; }
 
         LiftWindSettings _windSettings;
-        bool _suspended, _heldAll;
-        long _heldStamp = -1;
+        string _suspended, _nothingRuns;
+        long _runsStamp = -1, _returnStamp = -1;
+        readonly HashSet<int> _returning = new HashSet<int>();
 
         /// <summary>The wind of the day about to start; it stays until the next.</summary>
         public void SetWind(System.Func<double, double> gustAt, LiftWindSettings settings)
@@ -599,19 +652,25 @@ namespace ChairliftCo.Runtime.Guests
             _windSettings = settings;
         }
 
-        /// <summary>Nobody new is let in: every lift guests could use is on wind hold (Step 9.8). It ends by itself.</summary>
-        public bool AdmissionsSuspended => _suspended;
+        /// <summary>Nobody new is let in: every lift guests could use is on wind hold (Step 9.8), or every trail is closed (Step 10.9). It ends by itself.</summary>
+        public bool AdmissionsSuspended => _suspended != null;
 
-        const string AllHeld = "every lift was on wind hold";
+        /// <summary>Whether that is for want of an open trail.</summary>
+        public bool SuspendedForSnow => ReferenceEquals(_suspended, AllClosed);
+
+        const string AllHeld = "every lift was on wind hold", AllClosed = "every trail was closed";
 
         /// <summary>Every lift follows the wind at the start of a tick; when none is left that guests could use, whoever waits for a ticket or gear is sent home.</summary>
         void FeelTheWind(GuestRoster roster, double seconds, double tickSeconds)
         {
-            if (GustAt == null) return;
-            double gust = GustAt(seconds), counts = seconds < Day.CloseSeconds ? tickSeconds : 0.0;
-            foreach (var lift in liftTool.Lifts.Lifts) lift.Operation.FeelWind(_windSettings, gust, seconds, counts);
-            bool suspended = HoldsAll();
-            if (suspended && !_suspended && roster != null && facilityTool != null)
+            if (GustAt != null)
+            {
+                double gust = GustAt(seconds), counts = seconds < Day.CloseSeconds ? tickSeconds : 0.0;
+                foreach (var lift in liftTool.Lifts.Lifts) lift.Operation.FeelWind(_windSettings, gust, seconds, counts);
+            }
+
+            string suspended = NothingRuns();
+            if (suspended != null && _suspended == null && roster != null && facilityTool != null)
             {
                 foreach (var guest in roster.Guests)
                 {
@@ -619,17 +678,34 @@ namespace ChairliftCo.Runtime.Guests
                     bool ticket = facilityTool.TicketWindows.Of(guest.Id) != null;
                     facilityTool.TicketWindows.Drop(guest.Id);
                     facilityTool.Rentals.Drop(guest.Id);
-                    NotServed(roster, guest, ticket ? GuestRequestKind.Rental : GuestRequestKind.Ticket, seconds, AllHeld);
+                    NotServed(roster, guest, ticket ? GuestRequestKind.Rental : GuestRequestKind.Ticket, seconds, suspended);
                 }
             }
 
             _suspended = suspended;
         }
 
-        bool HoldsAll()
+        /// <summary>Why no lift takes guests that would on a calm day with snow; null as long as one does, and at a resort that has none to offer.</summary>
+        string NothingRuns()
         {
-            bool held = false;
-            long stamp = _graphs.Version;
+            long stamp = LiftStamp(out bool held);
+            if (!held && Mountain == null) return null;
+            if (stamp == _runsStamp) return _nothingRuns;
+            _runsStamp = stamp;
+            if (LiftsRunning().Count > 0) return _nothingRuns = null;
+            return _nothingRuns = held && LiftsInUse().Count > 0 ? AllHeld : AllTrailsClosed ? AllClosed : null;
+        }
+
+        /// <summary>Whether there would be skiing if the trails were not closed, and there is none (Step 10.9).</summary>
+        public bool AllTrailsClosed => Mountain != null && LiftsInUse().Count == 0 && LiftsWhere(l => l.Operation.IsOpen, true).Count > 0;
+
+        /// <summary>While it stays the same, so does what can be reached with the lifts and trails that are open.</summary>
+        long LiftStamp(out bool held)
+        {
+            _ = OpenGraph;
+            held = false;
+            long stamp = _routesVersion;
+            if (liftTool == null) return stamp;
             foreach (var lift in liftTool.Lifts.Lifts)
             {
                 var state = lift.Operation.State;
@@ -637,11 +713,35 @@ namespace ChairliftCo.Runtime.Guests
                 stamp = unchecked(stamp * 31 + (int)state);
             }
 
-            if (!held) return false;
-            if (stamp == _heldStamp) return _heldAll;
-            _heldStamp = stamp;
-            return _heldAll = LiftsRunning().Count == 0 && LiftsInUse().Count > 0;
+            return stamp;
         }
+
+        /// <summary>
+        /// Whether a lift takes guests now: it runs, and there is an open way from its top back to the base, if need be with another lift that runs
+        /// (Step 10.9). Whoever is up there already still gets down.
+        /// </summary>
+        public bool TakesGuests(BuiltLift lift)
+        {
+            if (lift.Operation.State != LiftState.Open) return false;
+            if (Mountain == null) return true;
+            long stamp = LiftStamp(out _);
+            if (stamp != _returnStamp)
+            {
+                _returnStamp = stamp;
+                _returning.Clear();
+                var reach = ReachWith(OpenGraph, l => l.Operation.State == LiftState.Open);
+                foreach (var l in liftTool.Lifts.Lifts) if (LeadsBack(l, OpenGraph, reach)) _returning.Add(l.Id);
+            }
+
+            return _returning.Contains(lift.Id);
+        }
+
+        ResortReach ReachWith(ResortGraph graph, System.Func<BuiltLift, bool> runs) =>
+            ResortReach.FromBase(graph, e => e.Kind != ResortEdgeKind.Lift || liftTool.Lifts.Find(e.LiftId) is BuiltLift lift && runs(lift));
+
+        /// <summary>Whether there is a way down from a lift, and with real snow also back to the base.</summary>
+        bool LeadsBack(BuiltLift lift, ResortGraph graph, ResortReach reach) =>
+            (ReferenceEquals(graph, OpenGraph) ? OptionsFromTop(lift.Id) : AllOptionsFromTop(lift.Id)).Count > 0 && (Mountain == null || reach.Returns(graph.LiftTop(lift.Id)));
 
         /// <summary>The mountain whose snow the guests ski (M10); its hours pass with the ticks of the day. Null: always groomed.</summary>
         public MountainOperations Mountain { get; set; }
@@ -660,8 +760,8 @@ namespace ChairliftCo.Runtime.Guests
             DayByDay = true;
             DayEnded = DayOver = false;
             _openedAtHours = Mountain?.Hours ?? 0.0;
-            _suspended = false;
-            _heldStamp = -1;
+            _suspended = null;
+            _runsStamp = _returnStamp = -1;
             _movement = null; // its time starts at 0 again
             _snowSeen.Clear();
             _liftTimeOffset = 0.0;
@@ -792,23 +892,22 @@ namespace ChairliftCo.Runtime.Guests
         /// The open lifts guests can use: they can get to its queue from the base, on foot, by trails or by riding other open lifts, and
         /// there is a way down from its top. A lift out in the forest without one draws nobody.
         /// </summary>
-        /// <param name="ifAllRan">As if every lift that stands were open (Step 9.6).</param>
-        public List<BuiltLift> LiftsInUse(bool ifAllRan = false) => LiftsWhere(l => ifAllRan || l.Operation.IsOpen);
+        /// <param name="ifAllRan">As if every lift and trail that stands were open (Step 9.6).</param>
+        public List<BuiltLift> LiftsInUse(bool ifAllRan = false) => LiftsWhere(l => ifAllRan || l.Operation.IsOpen, ifAllRan);
 
         /// <summary>Those of them that take guests at this moment: a lift on wind hold does not, nor one that only it leads to (Step 9.8).</summary>
         public List<BuiltLift> LiftsRunning() => LiftsWhere(l => l.Operation.State == LiftState.Open);
 
-        List<BuiltLift> LiftsWhere(System.Func<BuiltLift, bool> runs)
+        List<BuiltLift> LiftsWhere(System.Func<BuiltLift, bool> runs, bool allTrails = false)
         {
             var used = new List<BuiltLift>();
             if (!LiftsCarryGuests) return used;
-            var graph = Graph;
-            bool Runs(BuiltLift lift) => lift != null && runs(lift);
-            var reach = ResortReach.FromBase(graph, e => e.Kind != ResortEdgeKind.Lift || Runs(liftTool.Lifts.Find(e.LiftId)));
+            var graph = allTrails ? Graph : OpenGraph;
+            var reach = ReachWith(graph, runs);
             foreach (var lift in liftTool.Lifts.Lifts)
             {
                 var bottom = graph.LiftBottom(lift.Id);
-                if (Runs(lift) && bottom != null && reach.Reaches(bottom) && OptionsFromTop(lift.Id).Count > 0) used.Add(lift);
+                if (runs(lift) && bottom != null && reach.Reaches(bottom) && LeadsBack(lift, graph, reach)) used.Add(lift);
             }
 
             return used;
@@ -820,7 +919,7 @@ namespace ChairliftCo.Runtime.Guests
         /// </summary>
         public ResortMeasures Measure(bool ifAllRan)
         {
-            var lifts = LiftsInUse(ifAllRan).Select(l => new LiftTerrain(l, OptionsFromTop(l.Id).SelectMany(o => o.TrailIds).Distinct().ToList()));
+            var lifts = LiftsInUse(ifAllRan).Select(l => new LiftTerrain(l, (ifAllRan ? AllOptionsFromTop(l.Id) : OptionsFromTop(l.Id)).SelectMany(o => o.TrailIds).Distinct().ToList()));
             var tool = FacilityTool;
             var sites = tool != null ? tool.Plan.Sites.Where(s => ifAllRan || (DayEnded ? s.OpensNext : s.IsOpen)) : null;
             return ResortMeasures.Of(lifts, trailTool != null ? trailTool.Network : null, sites, tool != null ? tool.TicketWindows.Operations : null, tool != null ? tool.Restaurants.Settings : null);
@@ -830,8 +929,8 @@ namespace ChairliftCo.Runtime.Guests
         public long MeasureStamp()
         {
             if (!LiftsCarryGuests) return -1;
-            _ = Graph;
-            long stamp = _graphs.Version;
+            _ = OpenGraph;
+            long stamp = _routesVersion;
             void Mix(long v) => stamp = unchecked(stamp * 1_000_003 + v);
             foreach (var lift in liftTool.Lifts.Lifts) Mix(2 * lift.Id + (lift.Operation.IsOpen ? 1 : 0));
             if (trailTool != null) foreach (var trail in trailTool.Network.Trails) Mix(trail.Id);
@@ -990,7 +1089,7 @@ namespace ChairliftCo.Runtime.Guests
                 bool dropOff = graph.OutOf(graph.Base).Count == 0;
                 var choice = ChooseLift(guest, graph.Base, dropOff);
                 if (Go(roster, guest, choice, dropOff ? (MapPoint?)null : graph.Base.Point, seconds, afterDescent: false)) return;
-                reason = HoldsAll() ? AllHeld : "nothing to ski" + (choice != null ? " (" + choice.Describe() + ")" : "");
+                reason = NothingRuns() ?? "nothing to ski" + (choice != null ? " (" + choice.Describe() + ")" : "");
             }
 
             Depart(roster, guest, DepartureKind.Left, reason, seconds);
@@ -1098,14 +1197,14 @@ namespace ChairliftCo.Runtime.Guests
 
                 var to = trip.ToLift;
                 bool built = LiftsCarryGuests && ReferenceEquals(liftTool.Lifts.Find(to.Id), to);
-                if (built && to.Operation.State == LiftState.Open)
+                if (built && TakesGuests(to))
                 {
                     JoinQueue(roster, guest.Id, to, seconds, trip.AfterDescent);
                     return;
                 }
 
                 // The lift stopped boarding or was removed on the way: choose again from its bottom station.
-                if (built) guest.Satisfaction.Add(SatisfactionDriver.Closures, -Day.ClosurePoints, seconds, to.Name + (to.Operation.State == LiftState.WindHold ? " went on wind hold" : " closed") + " while it was on its way");
+                if (built) guest.Satisfaction.Add(SatisfactionDriver.Closures, -Day.ClosurePoints, seconds, to.Name + WhyNot(to) + " while it was on its way");
                 Continue(roster, guest, built ? Graph.LiftBottom(to.Id) : null, arrival.Route.End, seconds, trip.AfterDescent);
                 return;
             }
@@ -1277,7 +1376,7 @@ namespace ChairliftCo.Runtime.Guests
                 if (GoEat(roster, guest, at, null, standingAt, seconds, afterDescent)) return;
                 var choice = ChooseLift(guest, at);
                 if (Go(roster, guest, choice, standingAt, seconds, afterDescent)) return;
-                reason = HoldsAll() ? AllHeld : "nothing to ski from " + at.Name + (choice != null ? " (" + choice.Describe() + ")" : "");
+                reason = NothingRuns() ?? "nothing to ski from " + at.Name + (choice != null ? " (" + choice.Describe() + ")" : "");
             }
 
             GoHome(roster, guest, at, standingAt, seconds, reason);
@@ -1306,18 +1405,24 @@ namespace ChairliftCo.Runtime.Guests
             }
 
             var home = ToBase(at, guest.Skill);
+            if (home == null)
+            {
+                var (lift, way) = HomeLift(guest, at);
+                if (lift != null)
+                {
+                    SendTo(roster, guest, lift, way.Path, standingAt, seconds, afterDescent: false);
+                    return;
+                }
+
+                // The trails that closed behind it are the only way home left (Step 10.9): it may still take them.
+                if (!ReferenceEquals(Graph, OpenGraph)) home = LiftApproaches.ToBase(Graph, at, trailTool != null ? trailTool.Network : null, guest.Skill);
+            }
+
             if (home != null)
             {
                 var legs = TripLegs(standingAt, home.Path, null);
                 if (legs.Count == 0) Depart(roster, guest, DepartureKind.Left, reason, seconds);
                 else BeginLeg(roster, guest, new GuestTrip(null, false, legs, reason));
-                return;
-            }
-
-            var (lift, way) = HomeLift(guest, at);
-            if (lift != null)
-            {
-                SendTo(roster, guest, lift, way.Path, standingAt, seconds, afterDescent: false);
                 return;
             }
 
@@ -1331,7 +1436,7 @@ namespace ChairliftCo.Runtime.Guests
             SyncHomeCaches();
             if (!_toBase.TryGetValue((from.Index, skill), out var way))
             {
-                way = LiftApproaches.ToBase(Graph, from, trailTool != null ? trailTool.Network : null, skill);
+                way = LiftApproaches.ToBase(OpenGraph, from, trailTool != null ? trailTool.Network : null, skill);
                 _toBase[(from.Index, skill)] = way;
             }
 
@@ -1360,11 +1465,11 @@ namespace ChairliftCo.Runtime.Guests
 
         void SyncHomeCaches()
         {
-            var graph = Graph;
-            if (_homeVersion == _graphs.Version && graph != null) return;
+            long stamp = LiftStamp(out _);
+            if (_homeStamp == stamp) return;
             _toBase.Clear();
             _homeOptions.Clear();
-            _homeVersion = _graphs.Version;
+            _homeStamp = stamp;
         }
 
         /// <summary>The open lift reachable from <paramref name="from"/> with a way home from its top, quickest to ride (walk, wait and ride), ties by id.</summary>
@@ -1378,7 +1483,7 @@ namespace ChairliftCo.Runtime.Guests
             foreach (var lift in liftTool.Lifts.Lifts)
             {
                 var op = lift.Operation;
-                if (op.State != LiftState.Open || !ways.TryGetValue(lift.Id, out var way) || HomeOptions(guest, lift.Id).Count == 0) continue;
+                if (!TakesGuests(lift) || !ways.TryGetValue(lift.Id, out var way) || HomeOptions(guest, lift.Id).Count == 0) continue;
                 double t = way.Seconds + LiftWaits.Seconds(op.Queue.Count, op.SeatsPerChair, op.IntervalSeconds) + op.RideSeconds;
                 if (t < bestSeconds - 1e-9 || System.Math.Abs(t - bestSeconds) <= 1e-9 && best != null && lift.Id < best.Id)
                 {
@@ -1438,7 +1543,7 @@ namespace ChairliftCo.Runtime.Guests
             {
                 var guest = _arrivalOrder[_nextArrival++];
                 if (guest.State != GuestState.Expected || guest.Needs.Arrived) continue;
-                string refused = Day.TooLate(seconds) ?? (_suspended ? AllHeld : null);
+                string refused = Day.TooLate(seconds) ?? _suspended;
                 var parking = Parking;
                 if (refused == null && parking != null && !parking.HasSpace)
                 {
@@ -1483,6 +1588,13 @@ namespace ChairliftCo.Runtime.Guests
             }
         }
 
+        static string WhyNot(BuiltLift lift) => lift.Operation.State switch
+        {
+            LiftState.WindHold => " went on wind hold",
+            LiftState.Open => " had no open trail down any more",
+            _ => " closed",
+        };
+
         /// <summary>
         /// Guests queued for a lift that closed (Step 6.8) leave its queue in queue order, each counted once, and choose again from
         /// its bottom station (or go home); riders aboard unload as usual.
@@ -1492,7 +1604,7 @@ namespace ChairliftCo.Runtime.Guests
             foreach (var lift in liftTool.Lifts.Lifts)
             {
                 var op = lift.Operation;
-                if (op.Queue.Count == 0 || op.State == LiftState.Open || op.State == LiftState.Stopped) continue;
+                if (op.Queue.Count == 0 || op.State == LiftState.Stopped || TakesGuests(lift)) continue;
                 var drained = new List<int>();
                 op.Queue.Clear(drained);
                 var at = Graph.LiftBottom(lift.Id);
@@ -1505,7 +1617,7 @@ namespace ChairliftCo.Runtime.Guests
                     guest.History.RecordWait(waited);
                     ClosureReroutes++;
                     guest.Satisfaction.Add(SatisfactionDriver.Closures, -Day.ClosurePoints, seconds,
-                        lift.Name + (op.State == LiftState.WindHold ? " went on wind hold" : " closed") + " while it queued (after " + GuestSatisfaction.Duration(waited) + ")");
+                        lift.Name + WhyNot(lift) + " while it queued (after " + GuestSatisfaction.Duration(waited) + ")");
                     Continue(roster, guest, at, entry, seconds, afterDescent: false);
                 }
             }
@@ -1678,7 +1790,7 @@ namespace ChairliftCo.Runtime.Guests
             if (roster.CountIn(GuestState.Expected) == 0) return;
             int open = 0;
             foreach (var lift in liftTool.Lifts.Lifts)
-                if (lift.Operation.State == LiftState.Open && OptionsFromTop(lift.Id).Count > 0) open++;
+                if (TakesGuests(lift) && OptionsFromTop(lift.Id).Count > 0) open++;
             if (open == 0 || seconds - _lastBaseArrival < departureSpacingSeconds / open - 1e-9) return;
             _lastBaseArrival = seconds;
             var graph = Graph;
@@ -1739,6 +1851,7 @@ namespace ChairliftCo.Runtime.Guests
         {
             var trails = trailTool != null ? trailTool.Network : null;
             var options = OptionsFromTop(lift.Id);
+            if (options.Count == 0) options = AllOptionsFromTop(lift.Id); // the last trail closed while it was in the air: it may still ski down
             if (timedArrivals && LeavingNow(guest, seconds) != null)
             {
                 var home = HomeOptions(guest, lift.Id);

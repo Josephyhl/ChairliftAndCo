@@ -146,7 +146,7 @@ namespace ChairliftCo.Core.Snow
         {
             int since = night - trail.Care.GroomedNight, every = trail.Care.Grooming switch { GroomingPolicy.Daily => 1, GroomingPolicy.EverySecondDay => 2, GroomingPolicy.EveryThirdDay => 3, _ => 0 };
             if (every > 0) return since >= every ? 1.0 + Math.Min(since - every, 30) * 0.1 : 0.0;
-            if (trail.Care.Grooming != GroomingPolicy.Automatic || !trail.HasSnowToOpen || trail.Care.Closed) return 0.0;
+            if (trail.Care.Grooming != GroomingPolicy.Automatic || !trail.IsOpen) return 0.0;
             double need = Need(trail);
             return need >= Settings.AutomaticFrom ? need : 0.0;
         }

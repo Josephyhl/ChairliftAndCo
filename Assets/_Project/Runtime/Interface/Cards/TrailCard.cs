@@ -18,7 +18,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly Notes _notes = new Notes();
         readonly TextField _name;
         readonly VisualElement _rename;
-        readonly PuffButton _remove;
+        readonly PuffButton _remove, _close;
         BuiltTrail _trail, _drawn;
 
         public TrailCard(UiContext ui) : base(ui, Palette.Blue)
@@ -46,7 +46,13 @@ namespace ChairliftCo.Runtime.Interface
             Body.With(_rename, Kit.Column(_rating, _why).Margin(bottom: 12f), _chart, grid, Kit.Row(Kit.Text("How crowded it is", "soft"), Kit.Spring(), _crowd).Margin(bottom: 5f), _full, Heading("WHERE IT LEADS"), _notes);
             ui.Tips.On(_full, "Crowding", Kit.Of("Guests by the hectare of its own snow. From {0:0} on they have to look out for each other, from {1:0} on they are in each other's way.", TrailCrowds.BusyPerHectare, TrailCrowds.CrowdedPerHectare));
             _remove = Kit.Push(Palette.Red, "trash", "Remove", Remove, 42f);
-            Footer.With(Kit.Spring(), ui.Tips.On(_remove, "Give the trail up", "Nothing is paid back."));
+            _close = Kit.Push(Palette.Blue, "lock", "Keep closed", () =>
+            {
+                var care = Ui.Operations.Snow.Of(_trail.Id).Care;
+                care.Closed = !care.Closed;
+                Refresh();
+            }, 42f);
+            Footer.With(ui.Tips.On(_close, () => Ui.Operations?.Snow.Of(_trail.Id)?.Care.Closed == true ? ("Let it open", "It opens by itself as soon as it has enough snow.") : ("Keep it closed", "Until you say otherwise, whatever the snow. Whoever is on it skis down; its snow guns can work by day.")), Kit.Spring(), ui.Tips.On(_remove, "Give the trail up", "Nothing is paid back."));
         }
 
         protected override object Subject => _trail;
@@ -108,10 +114,12 @@ namespace ChairliftCo.Runtime.Interface
             var snow = Ui.Operations?.Snow.Of(t.Id);
             _surface.Show(snow != null);
             _snow.Show(snow != null);
+            _close.Show(snow != null);
             if (snow != null)
             {
                 _surface.Set(Words.Condition(snow.MainCondition(Ui.Operations.Snow.Settings)));
                 _snow.Set(Kit.Of("{0:0}–{1:0} cm", snow.ThinnestCm, snow.DeepestCm));
+                _close.Say(snow.Care.Closed ? "Let it open" : "Keep closed");
             }
 
             var open = Ui.Traffic.OpenTrails();
@@ -126,7 +134,8 @@ namespace ChairliftCo.Runtime.Interface
             _notes.Begin();
             End(t.Start, true);
             End(t.End, false);
-            if (!open.Contains(t.Id)) _notes.Say(NoteKind.Warning, "Nobody skis here: no open lift brings guests to its start.");
+            if (snow != null) SnowWords.Opening(_notes, snow);
+            if (!open.Contains(t.Id) && snow?.IsOpen != false) _notes.Say(NoteKind.Warning, "Nobody skis here: no open lift brings guests to its start.");
             if (t.Profile.HasSustainedUphill) _notes.Say(NoteKind.Warning, "Guests have to push uphill on the way.");
             _notes.End();
             string blocker = Ui.Trails.RemovalBlocker(t.Id);

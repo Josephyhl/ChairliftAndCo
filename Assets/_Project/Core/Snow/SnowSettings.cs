@@ -131,6 +131,9 @@ namespace ChairliftCo.Core.Snow
         /// <summary>By <see cref="DifficultyLevel"/>: green, blue, black, double black.</summary>
         public SnowNeed[] Needs { get; set; } = { new SnowNeed(10, 20, 30), new SnowNeed(15, 25, 35), new SnowNeed(20, 30, 40), new SnowNeed(25, 35, 45) };
 
+        /// <summary>While guests are here a trail that has closed for want of snow opens again only with so much more than its minimum: not every other hour.</summary>
+        public double ReopensAboveCm { get; set; } = 2.0;
+
         public SnowNeed NeedOf(DifficultyLevel level) => Needs[Math.Clamp((int)level, 0, Needs.Length - 1)];
 
         public void Validate()
@@ -146,6 +149,7 @@ namespace ChairliftCo.Core.Snow
             if (!(MogulsFullDegrees > MogulsFromDegrees)) throw new ArgumentException("Bumps grow faster on steeper slopes.");
             if (Liking == null || Liking.GetLength(0) != 4 || Liking.GetLength(1) != 7) throw new ArgumentException("Each of the four skills has its liking for each of the seven surfaces.");
             foreach (double liking in Liking) if (!(liking >= -1.0 && liking <= 1.0)) throw new ArgumentException("How a surface is liked is between -1 and 1.");
+            if (!(ReopensAboveCm >= 0.0)) throw new ArgumentException("A trail opens again with no less snow than it closes with.");
             if (!(FairDislike >= 0.0) || !(RunPoints >= 0.0) || !(ChoiceWeight >= 0.0)) throw new ArgumentException("The weights of the snow must not be negative.");
             if (Needs == null || Needs.Length != 4) throw new ArgumentException("Each of the four difficulties needs its depths.");
             foreach (var need in Needs)

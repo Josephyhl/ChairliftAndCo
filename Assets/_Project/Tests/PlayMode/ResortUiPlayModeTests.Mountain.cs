@@ -28,7 +28,7 @@ namespace ChairliftCo.Tests.PlayMode
         [UnityTest]
         public IEnumerator TheSnow_IsOnTheMap_AndOnTheTrailsCard()
         {
-            yield return Load(Snowy);
+            yield return Load(Snowy, covered: false);
             var context = _ui.Context;
             var snow = context.Operations.Snow;
             Click(ButtonSaying("Map"));
@@ -53,7 +53,7 @@ namespace ChairliftCo.Tests.PlayMode
         [UnityTest]
         public IEnumerator SnowGunsAndSnowcats_AreBoughtAndToldWhatToDo_InTheSnowWindow()
         {
-            yield return Load(Snowy);
+            yield return Load(Snowy, covered: false);
             var mountain = _ui.Context.Operations;
             var guns = mountain.Snowmaking;
             Press("Snow");
@@ -101,7 +101,7 @@ namespace ChairliftCo.Tests.PlayMode
         [UnityTest]
         public IEnumerator TheNight_IsWatchedOrSkipped_FromTheStatusPanel()
         {
-            yield return Load(Snowy);
+            yield return Load(Snowy, covered: false);
             Assert.IsFalse(Showing(Root.Q("skip-night")), "the first day begins in the morning");
             Assert.IsTrue(Business.OpenDay());
             yield return RunTheDay();
@@ -128,6 +128,41 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.IsFalse(Showing(Root.Q("skip-night")));
             Assert.AreEqual(DayPhase.Planning, Business.Phase, "opening is the player's");
             Assert.AreEqual(300_00, Business.Funds.Entries.Where(e => e.Day == 2 && e.Category == LedgerCategory.Grooming).Sum(e => e.Cents));
+            yield return Leave();
+        }
+
+        [UnityTest]
+        public IEnumerator WithoutAnOpenTrail_TheStatusPanelWaitsForSnow_AndATrailIsKeptClosedFromItsCard()
+        {
+            yield return Load(b => b.FixedWeather = _ => new DayWeather(-9, -4), covered: false);
+            yield return Refreshed();
+            Assert.AreEqual(("Stay closed today", "No trail is open"), (Text("status__open"), Text("status__opentext")));
+            Assert.IsTrue(Showing(ButtonSaying("Stay closed today")));
+            Assert.IsNotNull(Root.Query<Label>(className: "alert__title").Build().Where(l => Showing(l) && l.text == "No trail is open").FirstOrDefault());
+            _ui.Context.Tips.Refresh();
+            Root.Q<StatusPanel>().OpenDay();
+            yield return Refreshed();
+            Assert.AreEqual((2, DayPhase.Planning, DayClosure.NoTrail), (Business.Day, Business.Phase, Business.LastDay.Closure));
+            Assert.AreEqual("On to the morning", Text("status__open"));
+            Root.Q<StatusPanel>().OpenDay();
+            Assert.AreEqual((2, 9.0), (Business.Day, Business.Hour), "the night has passed, nothing has opened");
+
+            var mountain = Business.Operations;
+            Cover(17.0);
+            yield return Refreshed();
+            Assert.AreEqual("Open the resort", Text("status__open"));
+            var birch = _ui.Context.Trails.Network.Trails.Single(t => t.Name == "Birch Run");
+            _ui.Context.Selection.Select(birch);
+            yield return Refreshed();
+            Assert.IsTrue(Showing(ButtonSaying("Keep closed")));
+            Assert.IsNotNull(Root.Query<Label>().Build().Where(l => Showing(l) && l.text.StartsWith("Thin cover, 17 cm")).FirstOrDefault());
+            double guests = Business.Forecast().Total;
+            Click(ButtonSaying("Keep closed"));
+            yield return Refreshed();
+            Assert.IsFalse(mountain.IsOpen(birch.Id));
+            Assert.Less(Business.Forecast().Total, guests);
+            Click(ButtonSaying("Let it open"));
+            Assert.IsTrue(mountain.IsOpen(birch.Id));
             yield return Leave();
         }
     }

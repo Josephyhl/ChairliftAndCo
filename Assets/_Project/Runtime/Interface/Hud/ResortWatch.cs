@@ -107,6 +107,12 @@ namespace ChairliftCo.Runtime.Interface
             if (ui.Planning)
             {
                 string shut = WindWords.Shut(ui);
+                if (shut != null && !impact.Closed)
+                {
+                    found.Add(new Alert("no-trail", ui.Business.IsNight ? AlertLevel.Warning : AlertLevel.Critical, "snow", "No trail is open", "Without one the resort stays closed. Make snow, or look at what keeps them closed.", AlertTarget.Snow));
+                    return;
+                }
+
                 if (shut != null)
                 {
                     found.Add(new Alert("storm", AlertLevel.Critical, Words.IconOf(weather.Kind), "The weather closes the resort", shut + " today: no guests, no tickets, no lifts. Only the fixed costs are owed.", AlertTarget.Lifts));
@@ -133,7 +139,9 @@ namespace ChairliftCo.Runtime.Interface
             foreach (var lift in ui.Lifts.Lifts.Lifts)
                 if (lift.Operation.State == LiftState.WindHold) held.Add(lift);
                 else if (lift.Operation.State == LiftState.Open && lift.Operation.Wind == LiftWindState.Reduced) slow.Add(lift);
-            if (ui.Traffic.AdmissionsSuspended)
+            if (ui.Traffic.SuspendedForSnow)
+                found.Add(new Alert("no-trail", AlertLevel.Critical, "snow", "Every trail is closed", "Nobody new is let in until one opens again.", AlertTarget.Snow));
+            else if (ui.Traffic.AdmissionsSuspended)
                 found.Add(new Alert("all-held", AlertLevel.Critical, "wind", "Every lift is on wind hold", "Nobody new is let in until one runs again.", held.Count == 1 ? AlertTarget.Lift : AlertTarget.Lifts, held.Count == 1 ? held[0].Id : 0));
             else if (held.Count == 1)
                 found.Add(new Alert("held-" + held[0].Id, AlertLevel.Warning, "wind", held[0].Name + " is on wind hold", "Its guests go to other lifts. It runs again once the gusts stay below " + Kit.Number(WindWords.LimitsOf(ui, held[0].Preset).HoldKmh) + " km/h.", AlertTarget.Lift, held[0].Id));

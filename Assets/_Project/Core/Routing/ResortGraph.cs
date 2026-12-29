@@ -246,6 +246,35 @@ namespace ChairliftCo.Core.Routing
             return g;
         }
 
+        /// <summary>
+        /// The same resort without the trails that are closed (Step 10.9). It shares places and pieces with this one, so a guest standing at a place of the
+        /// one stands at the same place in the other.
+        /// </summary>
+        public ResortGraph Without(Func<int, bool> isClosed)
+        {
+            var g = new ResortGraph();
+            foreach (var node in _nodes)
+            {
+                g._nodes.Add(node);
+                g._out.Add(new List<ResortEdge>());
+                g._in.Add(new List<ResortEdge>());
+            }
+
+            foreach (var edge in _edges)
+            {
+                if (edge.Kind == ResortEdgeKind.Trail && isClosed(edge.TrailId)) continue;
+                g._edges.Add(edge);
+                g._out[edge.From.Index].Add(edge);
+                g._in[edge.To.Index].Add(edge);
+            }
+
+            foreach (var pair in _liftBottom) g._liftBottom.Add(pair.Key, pair.Value);
+            foreach (var pair in _liftTop) g._liftTop.Add(pair.Key, pair.Value);
+            foreach (var pair in _stations) g._stations.Add(pair.Key, pair.Value);
+            foreach (var pair in _trailEdges) if (!isClosed(pair.Key)) g._trailEdges.Add(pair.Key, pair.Value);
+            return g;
+        }
+
         // Trail building state (only during Build).
         Dictionary<int, BuiltTrail> _trailById;
         Dictionary<int, double> _length;

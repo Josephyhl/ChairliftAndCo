@@ -151,7 +151,8 @@ namespace ChairliftCo.Runtime.Interface
                 _guests.text = Kit.Count(v.Admitted, "guest");
                 _guestsAbout.text = "got in" + (v.LostTotal > 0 ? "; " + Kit.Number(v.LostTotal) + " more did not." : ", and nobody was turned away.");
                 long profit = done.Report.OperatingProfitCents;
-                if (done.Closed) _notes.Say(NoteKind.Warning, "Closed: " + WindWords.Closure(done.Impact.Closure, done.Weather) + ". The weather kept about " + Kit.Number(done.KeptAway) + " guests away.");
+                if (done.Closure == Core.Economy.DayClosure.NoTrail) _notes.Say(NoteKind.Warning, "Closed: no trail was open.");
+                else if (done.Closed) _notes.Say(NoteKind.Warning, "Closed: " + WindWords.Closure(done.Impact.Closure, done.Weather) + ". The weather kept about " + Kit.Number(done.KeptAway) + " guests away.");
                 else if (done.Weather != null) _notes.Say(NoteKind.Info, Weather(done.Weather) + (done.HeldHours >= 0.1 ? Kit.Of(" The lifts stood on wind hold for {0:0.0} hours.", done.HeldHours) : ""));
                 _notes.Say(profit < 0 ? NoteKind.Warning : NoteKind.Good, "The day " + (profit < 0 ? "lost " : "earned ") + Kit.Dollars(Math.Abs(profit)) + ".");
                 if (!double.IsNaN(v.AverageSatisfaction)) _notes.Say(NoteKind.Info, "Mood on the way home: " + Kit.Number(v.AverageSatisfaction) + " of 100.");

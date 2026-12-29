@@ -100,7 +100,7 @@ namespace ChairliftCo.Runtime.Interface
             _passes.Set(Kit.Number(s.PassesSold), Kit.Count(s.Holders, "holder"));
             var said = new List<string> { Kit.Number(s.SnowCm) + " cm of snow and " + Kit.Number(s.RainMm) + " mm of rain" };
             if (s.PowderDays > 0) said.Add(Kit.Count(s.PowderDays, "powder day"));
-            if (s.ClosedDays > 0) said.Add(Kit.Count(s.ClosedDays, "day") + " closed by the weather");
+            if (s.ClosedDays > 0) said.Add(Kit.Count(s.ClosedDays, "day") + " closed");
             if (s.HeldHours >= 0.5) said.Add(Kit.Count((long)Math.Round(s.HeldHours), "hour") + " of wind holds");
             _weather.text = string.Join(", ", said) + ". The weather " + (Math.Abs(s.ByWeather) < 0.5 ? "changed little." : s.ByWeather < 0.0 ? "kept about " + Kit.Number(-s.ByWeather) + " guests away." : "brought about " + Kit.Number(s.ByWeather) + " guests more.");
             _rows.Clear();

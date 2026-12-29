@@ -19,7 +19,7 @@ namespace ChairliftCo.Core.Snow
         /// <summary>Trails a snowcat has finished with.</summary>
         public List<int> Groomed = new List<int>();
 
-        /// <summary>Trails that had enough snow in the evening and no longer, and the other way round.</summary>
+        /// <summary>Trails that had enough snow in the evening and no longer have, and the other way round.</summary>
         public List<int> Lost = new List<int>(), Gained = new List<int>();
 
         public double CubicMeters
@@ -45,6 +45,11 @@ namespace ChairliftCo.Core.Snow
             bill.Add(cubicMeters, unitCost);
             Snow[trailId] = bill;
             WaterCubicMeters += water;
+        }
+
+        internal void Turned(int trailId, bool enoughSnow)
+        {
+            if (!(enoughSnow ? Lost : Gained).Remove(trailId)) (enoughSnow ? Gained : Lost).Add(trailId);
         }
 
         internal void Limited(SnowmakingLimit by)

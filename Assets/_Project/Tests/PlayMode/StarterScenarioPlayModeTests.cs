@@ -18,7 +18,7 @@ namespace ChairliftCo.Tests.PlayMode
             for (int frame = 0; frame < 60; frame++)
             {
                 var business = Object.FindAnyObjectByType<ResortBusiness>();
-                if (business != null && business.Funds != null && business.Traffic.Offer().Skiable) yield break;
+                if (business != null && business.Funds != null && (business.NoTrailOpen || business.Traffic.Offer().Skiable)) yield break;
                 yield return null;
             }
 

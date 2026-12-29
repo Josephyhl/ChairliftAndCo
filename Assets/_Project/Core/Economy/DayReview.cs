@@ -69,6 +69,12 @@ namespace ChairliftCo.Core.Economy
                     guests == 0 ? "as many guests" : N(Math.Abs(guests)) + (guests > 0 ? " more guests" : " fewer guests"), parts.Count > 0 ? ": " + string.Join(", ", parts) : ""));
             }
 
+            if (day.Closure == DayClosure.NoTrail)
+            {
+                lines.Add("The resort stayed closed: no trail was open. The fixed costs of " + M(FixedCents(r)) + " are owed all the same.");
+                return lines;
+            }
+
             if (day.Closed)
             {
                 lines.Add(string.Format(CultureInfo.InvariantCulture, "The weather kept the resort closed ({0}). About {1:0} guests would have come. The fixed costs of {2} are owed all the same.",

@@ -96,7 +96,9 @@ namespace ChairliftCo.Tests.EditMode
         {
             var lab = Lab(waterFor: 50);
             var (open, closed) = (Equipped(lab, 400), Equipped(lab, 600));
+            foreach (var s in open.Segments) open.Put(s.Index, new SnowPack { NaturalCm = 20 });
             closed.Care.Closed = true;
+            lab.Mountain.Assess();
             lab.Mountain.GuestsHere = true;
             lab.Mountain.RunTo(16.0);
             Assert.AreEqual(0.0, MadeOn(open));

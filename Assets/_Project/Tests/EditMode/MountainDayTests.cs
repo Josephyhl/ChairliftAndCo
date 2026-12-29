@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Core.Weather;
@@ -37,6 +38,9 @@ namespace ChairliftCo.Tests.EditMode
 
         /// <summary>Three weeks of snow before the season, then <paramref name="then"/>.</summary>
         static Func<int, DayWeather> Snowy(DayWeather then) => day => day < 1 ? new DayWeather(-8, -3, snowCm: 12) : then;
+
+        /// <summary>Just enough to open, and frost from then on: the guns have work every night.</summary>
+        static DayWeather Thin(int day) => day < 1 ? new DayWeather(-8, -3, snowCm: 4) : Frost;
 
         /// <summary>A handful of guests: what is looked at here is the mountain.</summary>
         static readonly DemandModifiers Quiet = new DemandModifiers(0.06, 1.0);
@@ -170,7 +174,7 @@ namespace ChairliftCo.Tests.EditMode
         [Test]
         public void TheNightsSnow_IsPaidInTheMorning_TheDaysAtClosing_AndNewGunsWearOut()
         {
-            var business = Start(_ => Frost);
+            var business = Start(Thin);
             var (mountain, funds) = (business.Operations, _resort.Funds);
             var (green, blue, plain) = (Named(mountain, "First Tracks"), Named(mountain, "Birch Run"), Named(mountain, "Pine Hollow"));
             Assert.IsTrue(green.Care.Guns.Concat(blue.Care.Guns).All(level => level == 1), "what the resort was taken over with");
@@ -202,7 +206,7 @@ namespace ChairliftCo.Tests.EditMode
             var results = new List<(List<SnowPack> Snow, double Water, string Ledger)>();
             for (int way = 0; way < 3; way++)
             {
-                var business = Start(_ => Frost);
+                var business = Start(Thin);
                 var mountain = business.Operations;
                 Assert.IsFalse(business.IsNight, "the first morning");
                 Assert.IsFalse(business.SkipToMorning());
@@ -282,6 +286,137 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(2, funds.Entries.Single(e => e.Category == LedgerCategory.Grooming).Day);
             foreach (var trail in mountain.Snow.Trails) Assert.AreEqual(SnowCondition.Groomed, trail.MainCondition(mountain.Snow.Settings));
             Assert.AreEqual(3, mountain.Night.Groomed.Count);
+        }
+
+        // 10.9 Opening and closing
+
+        static void Lay(MountainOperations mountain, double cm, params string[] trails)
+        {
+            foreach (var trail in mountain.Snow.Trails)
+                if (trails.Length == 0 || trails.Contains(trail.Trail.Name))
+                    for (int i = 0; i < trail.Segments.Count; i++) trail.Put(i, new SnowPack { NaturalCm = cm });
+            mountain.Assess();
+        }
+
+        /// <summary>Runs the day until an hour of it.</summary>
+        void Until(double hour) => _resort.Traffic.AdvanceTicks((long)Math.Round(((hour - 9.0) * 3_600.0 - _resort.Traffic.LiftSeconds) * 10.0));
+
+        HashSet<string> SkiedSince(double hour) => new HashSet<string>(_resort.Guests.Roster.Guests.SelectMany(g => g.Satisfaction.Events)
+            .Where(e => e.Driver == SatisfactionDriver.Snow && e.Seconds > (hour - 9.0) * 3600.0).Select(e => e.Reason.Substring(e.Reason.IndexOf(" on ", StringComparison.Ordinal) + 4)));
+
+        [Test]
+        public void ATrailClosedAtNoon_IsSkiedToItsEnd_AndByNobodyAfterwards()
+        {
+            var business = Start(Snowy(Frost));
+            business.FixedModifiers = new DemandModifiers(0.5, 1.0);
+            var mountain = business.Operations;
+            Named(mountain, "Birch Run").Care.Target = SnowTarget.Maximum;
+            Lay(mountain, 60);
+            Assert.IsTrue(business.OpenDay());
+            Until(12.0);
+            var before = SkiedSince(9.0);
+            CollectionAssert.IsSupersetOf(before, new[] { "First Tracks", "Birch Run" });
+            double share = business.OpenShare, appeal = business.Appeal.Target;
+            Named(mountain, "Birch Run").Care.Closed = true;
+            Assert.IsFalse(_resort.Traffic.OpenTrails().Contains(Named(mountain, "Birch Run").Trail.Id), "at once");
+            Assert.Less(business.OpenShare, share, "less to come for");
+            Assert.AreEqual(appeal, business.Appeal.Target, "it is still what the resort has");
+            int recovered = _resort.Traffic.Recoveries;
+            Until(12.5);
+            Until(15.9);
+            CollectionAssert.DoesNotContain(SkiedSince(12.5), "Birch Run");
+            CollectionAssert.Contains(SkiedSince(12.5), "First Tracks");
+            Assert.AreEqual(recovered, _resort.Traffic.Recoveries, "nobody is left on the mountain");
+            Assert.Greater(Named(mountain, "Birch Run").Segments.Sum(s => Named(mountain, "Birch Run")[s.Index].MadeCm), 0.0, "its guns work by day now");
+        }
+
+        [Test]
+        public void WhenTheLastTrailCloses_NobodyBoards_EverybodyGetsHome_AndSnowOpensItAgain()
+        {
+            var business = Start(Snowy(Frost));
+            business.FixedModifiers = new DemandModifiers(0.5, 1.0);
+            var (mountain, traffic) = (business.Operations, _resort.Traffic);
+            foreach (var trail in mountain.Snow.Trails) trail.Care.Target = SnowTarget.Off;
+            Lay(mountain, 60);
+            Assert.IsTrue(business.OpenDay());
+            Until(10.2);
+            var lift = _resort.Lifts.Lifts.Lifts[0];
+            Assert.Greater(lift.Operation.RidersAboard, 0);
+            Assert.IsTrue(traffic.TakesGuests(lift));
+            Lay(mountain, 5);
+            int boarded = lift.Operation.Queue.TotalBoarded;
+            Until(10.21);
+            Assert.AreEqual((LiftState.Open, false), (lift.Operation.State, traffic.TakesGuests(lift)));
+            Assert.IsTrue(traffic.AdmissionsSuspended && traffic.SuspendedForSnow);
+            Assert.AreEqual(0, lift.Operation.Queue.Count);
+            Until(11.3);
+            Assert.AreEqual(boarded, lift.Operation.Queue.TotalBoarded);
+            Assert.AreEqual(0, _resort.Guests.Roster.Present, "whoever was up there has skied down and gone home");
+            Assert.AreEqual(0, traffic.Recoveries);
+            Assert.Greater(traffic.Visitors().Lost.Where(l => l.Key == "every trail was closed").Sum(l => l.Value), 0);
+
+            Lay(mountain, 60);
+            Until(11.31);
+            Assert.IsFalse(traffic.AdmissionsSuspended);
+            Until(12.5);
+            Assert.Greater(lift.Operation.Queue.TotalBoarded, boarded, "it goes on by itself");
+        }
+
+        [Test]
+        public void WithoutAnOpenTrail_TheResortStaysClosed_AndSnowIsMadeAllDay()
+        {
+            var business = Start(_ => Frost);
+            var (mountain, funds) = (business.Operations, _resort.Funds);
+            Assert.IsTrue(business.NoTrailOpen);
+            Assert.IsFalse(_resort.Traffic.Offer().Skiable);
+            Assert.AreEqual(0.0, business.Forecast().Total);
+            var day = business.RunDay();
+            Assert.AreEqual((DayClosure.NoTrail, 0), (day.Closure, day.Visitors.Admitted));
+            Assert.Greater(day.Report.Of(LedgerCategory.Overhead), 0);
+            Assert.AreEqual(0, day.Report.RevenueCents);
+            Assert.AreEqual(9.0, business.Hour, "the whole day lies ahead");
+            business.PassNight(mountain.Hours + 6.0);
+            Assert.Greater(mountain.Snowmaking.MadeCubicMeters, 0.0, "by day");
+
+            // Night after night until one of them has enough.
+            for (int i = 0; i < 20 && business.NoTrailOpen; i++)
+            {
+                if (business.SkipToMorning() && !business.NoTrailOpen) break;
+                Assert.AreEqual(DayClosure.NoTrail, business.RunDay().Closure);
+            }
+
+            Assert.IsFalse(business.NoTrailOpen);
+            Assert.IsNotEmpty(mountain.Night.Gained);
+            Assert.AreEqual(DayClosure.None, business.RunDay().Closure);
+            Assert.Greater(business.LastDay.Visitors.Admitted, 0);
+            Assert.IsNull(funds.Ledger.Check());
+        }
+
+        [Test]
+        public void ALift_WithoutAnOpenWayBackToTheBase_TakesNobody_AndNobodySkisToIt()
+        {
+            _resort = new DemoResortFixture(guests: 0, timed: true, restaurants: true);
+            var business = _resort.NewBusiness(snow: true);
+            business.FixedModifiers = Quiet;
+            business.FixedWeather = Snowy(Frost);
+            var (mountain, traffic) = (business.Operations, _resort.Traffic);
+            Lay(mountain, 80);
+            BuiltLift summit = _resort.Lifts.Lifts.Find(2), ridge = _resort.Lifts.Lifts.Find(3);
+            bool Westward(int lift) => traffic.OptionsFromTop(lift).Any(o => o.Destination.LiftId == ridge.Id);
+            Assert.IsTrue(traffic.TakesGuests(summit) && traffic.TakesGuests(ridge) && Westward(summit.Id));
+
+            Named(mountain, "Upper Traverse").Care.Closed = true;
+            Assert.IsFalse(traffic.TakesGuests(ridge), "its other trails only lead back to itself");
+            Assert.IsEmpty(traffic.OptionsFromTop(ridge.Id));
+            Assert.IsFalse(Westward(summit.Id), "nor does anyone ski down to it");
+            Assert.IsTrue(traffic.TakesGuests(summit));
+            CollectionAssert.DoesNotContain(traffic.LiftsInUse(), ridge);
+            CollectionAssert.Contains(traffic.LiftsInUse(ifAllRan: true), ridge);
+            Assert.IsTrue(business.OpenDay());
+            Until(12.0);
+            Assert.AreEqual(0, ridge.Operation.Queue.TotalBoarded);
+            Assert.Greater(summit.Operation.Queue.TotalBoarded, 0);
+            Assert.AreEqual(0, traffic.Recoveries);
         }
 
         static TrailSnow Named(MountainOperations mountain, string name) => mountain.Snow.Trails.Single(t => t.Trail.Name == name);

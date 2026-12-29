@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Overview;
@@ -33,7 +34,8 @@ namespace ChairliftCo.Tests.PlayMode
         ResortBusiness Business => _ui.Business;
 
         /// <param name="before">What to change in the scene before its first frame.</param>
-        IEnumerator Load(System.Action<ResortBusiness> before = null)
+        /// <param name="covered">With good snow on every trail; else what the weather has left there.</param>
+        IEnumerator Load(System.Action<ResortBusiness> before = null, bool covered = true)
         {
             void Loaded(Scene scene, LoadSceneMode mode) => before?.Invoke(Object.FindAnyObjectByType<ResortBusiness>());
             SceneManager.sceneLoaded += Loaded;
@@ -43,11 +45,27 @@ namespace ChairliftCo.Tests.PlayMode
             for (int frame = 0; frame < 120; frame++)
             {
                 _ui = Object.FindAnyObjectByType<ResortUi>();
-                if (_ui != null && _ui.Context != null && _ui.Traffic.Offer().Skiable) yield break;
+                if (_ui != null && _ui.Context != null && (_ui.Traffic.AllTrailsClosed || _ui.Traffic.Offer().Skiable))
+                {
+                    if (!covered) yield break;
+                    Cover(100.0);
+                    yield return Refreshed();
+                    yield break;
+                }
+
                 yield return null;
             }
 
             Assert.Fail("The interface was not up within 120 frames.");
+        }
+
+        /// <summary>Lays snow on every trail.</summary>
+        void Cover(double cm)
+        {
+            var mountain = Business.Operations;
+            foreach (var trail in mountain.Snow.Trails)
+                for (int i = 0; i < trail.Segments.Count; i++) trail.Put(i, new SnowPack { NaturalCm = cm });
+            mountain.Assess();
         }
 
         /// <summary>Leaves the other tests an empty scene.</summary>
@@ -717,6 +735,7 @@ namespace ChairliftCo.Tests.PlayMode
             Click(ButtonSaying("The winter is over"));
             yield return Refreshed();
             Click(ButtonSaying("On to winter 2027"));
+            Cover(100.0); // the summer took the snow
             yield return Refreshed();
             Assert.IsNull(Business.SeasonEnded);
             Assert.AreEqual(("Thu, Nov 25", "Thanksgiving", "Open the resort"), (Text("status__date"), Text("status__season"), Text("status__open")));
@@ -943,6 +962,7 @@ namespace ChairliftCo.Tests.PlayMode
         {
             yield return Load();
             Business.FixedWeather = _ => new ChairliftCo.Core.Weather.DayWeather(-4, 2, windKmh: 35, gustKmh: 75, gustHour: 11.0, gustHours: 2.0);
+            Cover(100.0); // other weather is another winter
             var lift = _ui.Context.Lifts.Lifts.Lifts[0];
             Label Alert(string title) => Root.Query<Label>(className: "alert__title").Build().Where(l => Showing(l) && l.text == title).ToList().SingleOrDefault();
             yield return Refreshed();

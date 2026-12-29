@@ -51,14 +51,14 @@ namespace ChairliftCo.Runtime.Interface
             if (day == null) return;
             var before = b.Days.Count > 1 ? b.Days[b.Days.Count - 2] : null;
             var r = day.Report;
-            Title = _ui.DateName(day.Day) + (day.Closed ? ": closed by the weather" : " is over");
+            Title = _ui.DateName(day.Day) + (day.Closed ? ": " + WindWords.ClosedBy(day) : " is over");
             long profit = r.OperatingProfitCents;
             _verdict.text = profit < 0 ? "The resort lost" : "The resort earned";
             _result.text = Kit.Dollars(Math.Abs(profit));
             _result.style.color = profit < 0 ? Palette.Bad : Palette.Good;
             _cash.text = Kit.Dollars(r.ClosingCashCents) + " in cash";
             var v = day.Visitors;
-            _guests.Set(Kit.Number(v.Admitted), day.Closed ? "the weather kept about " + Kit.Number(day.KeptAway) + " away" : before == null ? v.LostTotal > 0 ? Kit.Count(v.LostTotal, "more", "more") + " did not stay" : null : Than(v.Admitted - before.Visitors.Admitted));
+            _guests.Set(Kit.Number(v.Admitted), day.Closed ? day.KeptAway >= 1.0 ? "the weather kept about " + Kit.Number(day.KeptAway) + " away" : null : before == null ? v.LostTotal > 0 ? Kit.Count(v.LostTotal, "more", "more") + " did not stay" : null : Than(v.Admitted - before.Visitors.Admitted));
             bool mood = !double.IsNaN(v.AverageSatisfaction);
             _face.Set(mood ? v.AverageSatisfaction / 100.0 : double.NaN);
             _moodValue.text = mood ? Kit.Number(v.AverageSatisfaction) : "—";
@@ -72,7 +72,7 @@ namespace ChairliftCo.Runtime.Interface
             {
                 // The first line repeats the result that stands above in large.
                 if (said++ == 0 || said > Most + 1) continue;
-                bool bad = line.Contains("went home") || line.Contains("kept the resort closed") || line.Contains("wind hold") || line.Contains("got none") || line.Contains("thrown away") || line.Contains("stayed away") || line.Contains("too dear") || line.Contains("Nobody") || line.Contains("raise prices") || line.Contains("more than it sold");
+                bool bad = line.Contains("went home") || line.Contains("the resort closed") || line.Contains("stayed closed") || line.Contains("wind hold") || line.Contains("got none") || line.Contains("thrown away") || line.Contains("stayed away") || line.Contains("too dear") || line.Contains("Nobody") || line.Contains("raise prices") || line.Contains("more than it sold");
                 _notes.Say(bad ? NoteKind.Warning : NoteKind.Info, line);
             }
 
@@ -98,7 +98,7 @@ namespace ChairliftCo.Runtime.Interface
         public override void Refresh()
         {
             bool over = _ui.Business.SeasonEnded != null;
-            _next.Say(over ? "How the winter went" : (WindWords.Shut(_ui) != null ? "Closed too: " : "Open ") + _ui.DateName(_ui.Business.Day));
+            _next.Say(over ? "How the winter went" : WindWords.WaitsForMorning(_ui) ? "On to the morning" : (WindWords.Shut(_ui) != null ? "Closed too: " : "Open ") + _ui.DateName(_ui.Business.Day));
             _next.Blocked = over ? null : StatusPanel.OpenBlocker(_ui);
         }
     }

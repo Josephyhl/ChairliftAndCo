@@ -127,8 +127,11 @@ namespace ChairliftCo.Core.Snow
 
         public SnowCondition ConditionOf(int index, SnowSettings settings) => Packs[index].Condition(Need.FairCm, settings);
 
-        /// <summary>Whether every stretch has the least snow its difficulty asks for.</summary>
-        public bool HasSnowToOpen => ThinnestCm >= Need.MinimumCm;
+        /// <summary>Whether it had enough snow when that was last looked at, once an hour: below its minimum a trail closes by itself, and opens again (Step 10.9).</summary>
+        public bool HasSnowToOpen { get; internal set; }
+
+        /// <summary>Whether guests may ski it.</summary>
+        public bool IsOpen => HasSnowToOpen && !Care.Closed;
 
         /// <summary>The thinnest stretch: what decides whether the trail may open.</summary>
         public double ThinnestCm
