@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Randomness;
 using ChairliftCo.Core.Terrain;
+using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Terrain;
 using UnityEngine;
 
@@ -9,7 +11,7 @@ namespace ChairliftCo.Runtime.Simulation
     /// <summary>
     /// The game's guest roster (Step 5.1): generated on first use from the linked terrain's seed (else the
     /// default seed) with <see cref="InitialGuests"/> guests, all expected. Moving guests come in 5.3–5.9;
-    /// arrivals replace the fixed initial count in M6–M7. Not saved yet (saving is M10).
+    /// arrivals replace the fixed initial count in M6–M7.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Chairlift & Co./Resort Guests")]
@@ -77,6 +79,15 @@ namespace ChairliftCo.Runtime.Simulation
             _rosterSeed = Seed;
             _roster = new GuestRoster(DeterministicRandom.DaySeed(Seed, day), Settings);
             _roster.Generate(visitors);
+            return _roster;
+        }
+
+        /// <summary>The people of a saved day in place of these (Step 12.5); <paramref name="requests"/> gets what they asked for.</summary>
+        public GuestRoster Restore(GuestsState state, TrailNetwork trails, List<GuestRequest> requests)
+        {
+            _rosterSeed = Seed;
+            _roster = new GuestRoster(state.Seed, Settings);
+            _roster.Restore(state, trails, requests);
             return _roster;
         }
     }

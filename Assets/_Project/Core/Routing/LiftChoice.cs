@@ -158,7 +158,7 @@ namespace ChairliftCo.Core.Routing
     }
 
     /// <summary>A guest's choice of the lift to queue for next: every lift with its score or rejection, and the one taken.</summary>
-    public sealed class LiftChoice
+    public sealed partial class LiftChoice
     {
         internal LiftChoice(int guestId, ResortNode from, IReadOnlyList<LiftOptionScore> options, LiftOptionScore chosen)
         {
@@ -166,6 +166,7 @@ namespace ChairliftCo.Core.Routing
             From = from;
             Options = options;
             Chosen = chosen;
+            foreach (var o in options) if (o.Suitable) SuitableCount++;
         }
 
         public int GuestId { get; }
@@ -203,15 +204,8 @@ namespace ChairliftCo.Core.Routing
             }
         }
 
-        public int SuitableCount
-        {
-            get
-            {
-                int n = 0;
-                foreach (var o in Options) if (o.Suitable) n++;
-                return n;
-            }
-        }
+        /// <summary>How many of the options would have done.</summary>
+        public int SuitableCount { get; private set; }
 
         /// <summary>
         /// "Lift 2: walk 211 m · ~3 s wait · 1850 m run (best of 4 lifts; here ~6 min)", "Lift 1: here · ~45 s wait ·

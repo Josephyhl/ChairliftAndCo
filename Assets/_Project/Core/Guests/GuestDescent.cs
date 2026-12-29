@@ -30,7 +30,7 @@ namespace ChairliftCo.Core.Guests
     /// walks on to that lift's queue entry), or to the base. <see cref="Route"/> is one polyline over all
     /// of it, with the ground elevation, for <see cref="GuestMovement"/>.
     /// </summary>
-    public sealed class GuestDescent
+    public sealed partial class GuestDescent
     {
         internal GuestDescent(BuiltLift fromLift, IReadOnlyList<DescentLeg> legs, BuiltLift toLift, GuestRoute route)
         {

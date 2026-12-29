@@ -3,12 +3,14 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using ChairliftCo.Core.Buildings;
+using ChairliftCo.Core.Companies;
 using ChairliftCo.Core.Demo;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Trails;
+using ChairliftCo.Core.Weather;
 using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Simulation;
@@ -35,6 +37,17 @@ namespace ChairliftCo.Tests.EditMode
             Resort.Guests.GameSeed = seed;
             Business = Resort.NewBusiness(ordinary: !winter, snow: winter, preseason: winter);
             if (!winter) Business.FixedModifiers = new DemandModifiers(visitors, 1.0);
+        }
+
+        /// <summary>A saved resort in a scene of its own (M12): the bare mountain first, then everything as it was.</summary>
+        public EconomyLab(int seed, LedgerState ledger, ResortState saved, EconomySettings economy = null, Func<int, DayWeather> weather = null)
+        {
+            Resort = new DemoResortFixture(guests: 0, timed: true, restaurants: true, layout: null, funds: new Funds(0, false, economy));
+            Resort.Guests.GameSeed = seed;
+            Business = Resort.NewBusiness(ordinary: false, snow: true, preseason: true);
+            if (weather != null) Business.FixedWeather = weather;
+            Funds.Ledger.Restore(ledger);
+            Business.Restore(saved);
         }
 
         /// <summary>A second area beside the lodge: a short double chair and a wide beginners' run.</summary>

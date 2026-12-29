@@ -41,7 +41,7 @@ namespace ChairliftCo.Core.Guests
     /// One guest: a stable id and the attributes drawn for it from the seed and its profile (Step 6.1), and its
     /// history of the day (6.4), its hunger, energy and requests (6.6) and its satisfaction with what moved it (6.7).
     /// </summary>
-    public sealed class Guest
+    public sealed partial class Guest
     {
         internal Guest(int id, GuestProfileKind profile, GuestSkill skill, GuestEquipment equipment, GuestAdmission admission,
             bool ownsGear, long budget, double patienceSeconds, double variety, int jacket, double hunger = 0.0, double energy = 1.0,
@@ -137,7 +137,7 @@ namespace ChairliftCo.Core.Guests
     /// other attributes. Ids start at 1 and are never reused. The roster keeps a count per
     /// state, and every guest is in exactly one state.
     /// </summary>
-    public sealed class GuestRoster
+    public sealed partial class GuestRoster
     {
         readonly List<Guest> _guests = new List<Guest>();
         readonly Dictionary<int, Guest> _byId = new Dictionary<int, Guest>();

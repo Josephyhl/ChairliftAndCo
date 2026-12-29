@@ -316,7 +316,7 @@ namespace ChairliftCo.Core.Economy
     /// How well the region knows the resort (Step 9.6): the demand of an ordinary day follows what the resort has to offer a part of the
     /// way each day, up after building and down after tearing down. Prices, weather, the date and closed lifts act at once and are not in here.
     /// </summary>
-    public sealed class Awareness
+    public sealed partial class Awareness
     {
         readonly double _share;
 

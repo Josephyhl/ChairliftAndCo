@@ -98,7 +98,7 @@ namespace ChairliftCo.Core.Guests
     /// behind a slower one steps sideways off its line to pass, and drifts back once clear (the total offset
     /// always stays inside the trail).
     /// </summary>
-    public sealed class GuestMovement
+    public sealed partial class GuestMovement
     {
         sealed class Mover
         {

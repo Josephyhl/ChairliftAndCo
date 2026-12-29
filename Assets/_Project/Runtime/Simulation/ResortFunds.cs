@@ -4,8 +4,8 @@ using UnityEngine;
 namespace ChairliftCo.Runtime.Simulation
 {
     /// <summary>
-    /// The resort's cash for this session (Step 3.9): <see cref="Funds"/> created on first use from the
-    /// starting cash and sandbox setting. Construction tools spend from it. Not saved yet (saving is M10).
+    /// The resort's cash (Step 3.9): <see cref="Funds"/> created on first use from the
+    /// starting cash and sandbox setting. Construction tools spend from it. <see cref="Campaign"/> sets both for a company.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Chairlift & Co./Resort Funds")]

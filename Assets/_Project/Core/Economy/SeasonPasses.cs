@@ -85,7 +85,7 @@ namespace ChairliftCo.Core.Economy
     /// buy the next one. How many sell
     /// follows the pass price against the day ticket, the reputation and the days left.
     /// </summary>
-    public sealed class SeasonPasses
+    public sealed partial class SeasonPasses
     {
         /// <summary>Passes sold on one day at one price.</summary>
         sealed class Batch

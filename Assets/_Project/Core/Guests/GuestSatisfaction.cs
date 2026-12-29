@@ -158,7 +158,7 @@ namespace ChairliftCo.Core.Guests
     /// difficulties and new trails); waits beyond comfort, impatient choices, forced descents, long walks, time hungry or tired
     /// with nowhere to go, unaffordable wants and stranding at a top station deduct.
     /// </summary>
-    public sealed class GuestSatisfaction
+    public sealed partial class GuestSatisfaction
     {
         readonly List<SatisfactionEvent> _events = new List<SatisfactionEvent>();
         readonly double[] _totals = new double[DriverCount];

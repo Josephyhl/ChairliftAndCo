@@ -72,7 +72,7 @@ namespace ChairliftCo.Runtime.Simulation
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(60)] // after GuestTraffic ran the frame's ticks
     [AddComponentMenu("Chairlift & Co./Resort Business")]
-    public sealed class ResortBusiness : MonoBehaviour
+    public sealed partial class ResortBusiness : MonoBehaviour
     {
         [SerializeField] SimulationClockDriver clock;
         [SerializeField] ResortGuests guests;
@@ -165,14 +165,19 @@ namespace ChairliftCo.Runtime.Simulation
         {
             get
             {
-                if (_operations != null || !simulateSnow || traffic == null || traffic.TrailTool == null || traffic.Terrain == null || traffic.Terrain.Query == null) return _operations;
-                var query = traffic.Terrain.Query;
-                _operations = new MountainOperations(Funds, traffic.TrailTool.Network, () => traffic.Graph, Garage(), query, query.HeightAt(traffic.Graph.Base.Point), Calendar, WeatherOfDate, traffic.Day.OpensAtHour, traffic.Terrain.Mountain?.ReservoirAt);
-                _operations.Opens = day => !Preparing && (day > Day || day == Day && !ImpactOn(day).Closed);
+                if (_operations != null || !BuildOperations()) return _operations;
                 _operations.StartSeason(Day);
-                traffic.Mountain = _operations;
-                return _operations;
+                return traffic.Mountain = _operations;
             }
+        }
+
+        bool BuildOperations()
+        {
+            if (!simulateSnow || traffic == null || traffic.TrailTool == null || traffic.Terrain == null || traffic.Terrain.Query == null) return false;
+            var query = traffic.Terrain.Query;
+            _operations = new MountainOperations(Funds, traffic.TrailTool.Network, () => traffic.Graph, Garage(), query, query.HeightAt(traffic.Graph.Base.Point), Calendar, WeatherOfDate, traffic.Day.OpensAtHour, traffic.Terrain.Mountain?.ReservoirAt);
+            _operations.Opens = day => !Preparing && (day > Day || day == Day && !ImpactOn(day).Closed);
+            return true;
         }
 
         /// <summary>The snowcats park at the northwest corner of the base pad, beside the trails and out of the guests' way.</summary>

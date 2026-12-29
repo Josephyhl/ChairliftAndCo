@@ -191,7 +191,7 @@ namespace ChairliftCo.Core.Guests
     /// and only counts if the rest of its budget covers it, so the intended spend never exceeds the budget. Nothing is charged:
     /// requests stay pending until the services of M7 fulfil them (and charge once, then).
     /// </summary>
-    public sealed class GuestNeeds
+    public sealed partial class GuestNeeds
     {
         readonly Guest _guest;
         readonly List<GuestRequest> _requests = new List<GuestRequest>();

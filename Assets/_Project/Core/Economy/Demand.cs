@@ -112,7 +112,7 @@ namespace ChairliftCo.Core.Economy
     /// ordinary day (<see cref="Baseline"/>) to who is expected on this one (<see cref="Total"/>). Passholders come out of the same
     /// region, so the more of them there are, the fewer day guests are left; ticket prices only move the day guests.
     /// </summary>
-    public sealed class DemandForecast
+    public sealed partial class DemandForecast
     {
         internal DemandForecast(ResortOffer offer, double baseline, double passBaseline, double passVisits, int cap, long priceDollars, double priceFactor, double renterFactor, double extrasFactor, double reputation, double reputationFactor, DemandModifiers modifiers)
         {
@@ -272,7 +272,7 @@ namespace ChairliftCo.Core.Economy
     /// What people say about the resort, 0–100 (Step 8.3): each evening it moves part of the way toward what the day's guests
     /// thought on leaving, and it counts from the next morning.
     /// </summary>
-    public sealed class Reputation
+    public sealed partial class Reputation
     {
         readonly DemandSettings _settings;
 

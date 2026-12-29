@@ -169,7 +169,7 @@ namespace ChairliftCo.Core.Routing
     }
 
     /// <summary>A guest's decision at a place: every option with its score or rejection, and the one taken.</summary>
-    public sealed class RunChoice
+    public sealed partial class RunChoice
     {
         internal RunChoice(int guestId, ResortNode from, IReadOnlyList<RunOptionScore> options, RunOptionScore chosen, bool forced)
         {
@@ -178,6 +178,8 @@ namespace ChairliftCo.Core.Routing
             Options = options;
             Chosen = chosen;
             Forced = forced;
+            foreach (var o in options) if (o.Suitable) SuitableCount++;
+            RejectedCount = options.Count - SuitableCount;
         }
 
         public int GuestId { get; }
@@ -191,21 +193,16 @@ namespace ChairliftCo.Core.Routing
         /// <summary>No option was suitable, so the guest took the easiest way down (a deduction for 6.7).</summary>
         public bool Forced { get; }
 
-        public int SuitableCount
-        {
-            get
-            {
-                int n = 0;
-                foreach (var o in Options) if (o.Suitable) n++;
-                return n;
-            }
-        }
+        /// <summary>How many of the options would have done.</summary>
+        public int SuitableCount { get; private set; }
+
+        /// <summary>How many were too hard.</summary>
+        public int RejectedCount { get; private set; }
 
         /// <summary>"Ridgeline → Pine Hollow to Lift 1 bottom station (best of 12 suitable; 5 too hard)".</summary>
         public string Describe(TrailNetwork trails)
         {
-            int suitable = SuitableCount;
-            int rejected = Options.Count - suitable;
+            int suitable = SuitableCount, rejected = RejectedCount;
             return string.Format(CultureInfo.InvariantCulture, "{0} ({1}{2})", Chosen.Option.Describe(trails),
                 Forced ? "forced: nothing suitable, easiest taken" : "best of " + suitable + " suitable",
                 rejected > 0 && !Forced ? "; " + rejected + " too hard" : "");

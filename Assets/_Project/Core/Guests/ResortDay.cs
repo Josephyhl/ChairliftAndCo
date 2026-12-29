@@ -208,7 +208,7 @@ namespace ChairliftCo.Core.Guests
     /// The record of a guest's departure (Step 6.8): when, how, the main reason, and what the day was like — satisfaction,
     /// intended spending, runs skied, time waited and the driver that took the most satisfaction.
     /// </summary>
-    public sealed class GuestDeparture
+    public sealed partial class GuestDeparture
     {
         public GuestDeparture(Guest guest, double seconds, DepartureKind kind, string reason, string where = null)
         {

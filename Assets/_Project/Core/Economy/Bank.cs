@@ -98,7 +98,7 @@ namespace ChairliftCo.Core.Economy
     /// paid, so cash can close below zero; that alone ends nothing. After the days of grace the shortfall has to be covered before
     /// the next day opens, and only if nothing within reach covers it is the resort bankrupt.
     /// </summary>
-    public sealed class Solvency
+    public sealed partial class Solvency
     {
         public SolvencyState State { get; private set; }
 

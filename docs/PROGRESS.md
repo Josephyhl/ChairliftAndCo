@@ -507,6 +507,16 @@ tools), 60 guests, one simulated hour.
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
 
+### Steps 12.1 to 12.11 · Saves and companies: the core (D112–D115) — In progress on `feature/m12-core`
+
+Scope revised by the owner on 2026-12-29: eleven steps, worlds, saves and restoring on `feature/m12-core`, everything seen on `feature/m12-ui`. How it works is described in ARCHITECTURE.md from "Saves and the menus" on.
+
+- **12.2 Format**: `StateFormat` (every number to the last bit), `SaveFile` (versions, SHA-256, Deflate), `SaveStore` (temporary file, check, backup, recovery). 40 tests, among them interrupted and damaged files.
+- **12.3 Terrain and construction**: the ground and the forest are made again from the seed and compared with a checksum; clearings, trails, lifts and buildings come back with their ids and orders, without a cost, a refund or a felled tree.
+  440 EditMode tests of trails, lifts, buildings and routes.
+- **12.4 and 12.5 Economy, weather, snow and people**: `SavedDayTests` plays a game on and a copy of it that went through the bytes of a save, and compares every field of both, to the last bit: at once, during the day, at its end,
+  and on the next one, with weather, forecasts and money. At opening, when the first cars come, in the morning, at noon, in the afternoon, after closing; long lines; lifts held by the wind; trails worn bare; a snowstorm; a night of
+  snowmaking and grooming; the preseason; the end of a winter; bankruptcy; a dozen saves in one day; everything the player can build, sell, name and order; a lift taken down with people on their way to it.
 ### M10 · A second pair of eyes — Verified (batch)
 
 An independent read of the whole change found seven faults and three suspicions. All were followed up and put right, those of the rules with a test of their own.

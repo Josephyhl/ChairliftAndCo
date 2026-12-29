@@ -70,7 +70,7 @@ namespace ChairliftCo.Runtime.Guests
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(50)] // after SimulationClockDriver advanced the clock this frame
     [AddComponentMenu("Chairlift & Co./Guest Traffic")]
-    public sealed class GuestTraffic : MonoBehaviour
+    public sealed partial class GuestTraffic : MonoBehaviour
     {
         public const float DefaultSpeedMetersPerSecond = 8f;
         public const int DefaultGuestsPerTrail = 12;

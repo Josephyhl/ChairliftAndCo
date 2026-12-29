@@ -1807,6 +1807,22 @@ CompanyState
 - **Loading** reads and checks on the worker while the old game stands. The new scene puts the state in before its first update and holds the clock until everything stands.
 - A resort scene started from the editor has a company of its own, is played as before and never saves by itself.
 
+### Difficulty (M12.9, D115: `Core/Companies/Difficulty.cs`, `CompanyEconomy.cs`)
+
+| | Easy | Normal | Hard | Sandbox |
+|---|---|---|---|---|
+| Starting cash | $150,000 | $50,000 | $30,000 | no limit |
+| Building, equipment | 80 % | 100 % | 120 % | free |
+| Operating cost | 80 % | 100 % | 115 % | 0 to 200 % |
+| Guests who would come | 120 % | 100 % | 90 % | 50 to 300 % |
+| Interest on a loan, a day | 0.2 % | 0.3 % | 0.4 % | 0.3 % |
+| Interest below zero, a day | 0.7 % | 1 % | 1.3 % | none |
+| Days of grace below zero | 3 | 1 | 0 | never bankrupt |
+
+- **One place**: `DifficultyPreset.All`, provisional. `CompanyEconomy.Of` makes an `EconomySettings` of it once, when the scene begins; no rule of the economy asks for a difficulty. Normal is the settings of M8 to M10, untouched.
+- **The same winters** at every level: weather and snow come from the seed alone. The sandbox may leave the resort open in a storm, which is the one weather rule there is to switch.
+- **What a company keeps** is its level and the sandbox's figures, not the prices: a preset that is balanced later is balanced for running companies too.
+
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
 - **Season**: that of the calendar (Step 9.1). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.

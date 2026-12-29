@@ -55,7 +55,7 @@ namespace ChairliftCo.Core.Guests
     }
 
     /// <summary>One day's guests in numbers (Step 8.3): who came, who got in, why others did not, and what they thought.</summary>
-    public sealed class VisitorStats
+    public sealed partial class VisitorStats
     {
         /// <summary>Everyone who set out.</summary>
         public int Visitors { get; private set; }

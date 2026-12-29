@@ -8,7 +8,7 @@ namespace ChairliftCo.Core.Guests
     /// can favour trails not yet skied and the inspector (6.9) can show the last decision; since 6.5 also its lift
     /// choices, how often each lift was chosen (6.5b) and how far it walked between lifts. Satisfaction (6.7) and spending (6.6) add to it later. Not saved yet.
     /// </summary>
-    public sealed class GuestHistory
+    public sealed partial class GuestHistory
     {
         readonly Dictionary<int, int> _runs = new Dictionary<int, int>();
         readonly Dictionary<int, int> _lifts = new Dictionary<int, int>();

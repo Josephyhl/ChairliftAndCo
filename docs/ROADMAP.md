@@ -231,9 +231,9 @@ the main menu and everything seen on `feature/m12-ui`, with `ICampaign` between 
 |---|---|---|---|
 | 12.1 | Persistent world architecture | Planned |  |
 | 12.2 | Save format | In progress | `StateFormatTests`, `SaveStoreTests`; not used by the game yet |
-| 12.3 | Terrain and construction | Planned |  |
-| 12.4 | Economy, calendar, weather and snow | Planned |  |
-| 12.5 | Save anywhere and exact restoration | Planned |  |
+| 12.3 | Terrain and construction | Verified (batch) | `git log --grep 'Step 12.3'` |
+| 12.4 | Economy, calendar, weather and snow | Verified (batch) | `git log --grep 'Step 12.4'` |
+| 12.5 | Save anywhere and exact restoration | In progress: every state and its comparison; not in the game yet | `git log --grep '12.5'` |
 | 12.6 | Manual and automatic saves | Planned |  |
 | 12.7 | Safety, export and import | In progress | `SaveStoreTests` (interrupted writes, damage, imports); not used by the game yet |
 | 12.8 | Contract with the menus | In progress | `git log --grep 'M12 contract'` |
