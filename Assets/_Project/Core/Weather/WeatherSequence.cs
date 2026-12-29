@@ -11,8 +11,8 @@ namespace ChairliftCo.Core.Weather
     /// </summary>
     public sealed class WeatherSequence
     {
-        /// <summary>Days reckoned ahead of a season, so that its first day already comes out of some weather.</summary>
-        const int DaysBefore = 21;
+        /// <summary>Days reckoned ahead of a season, so that its first day already comes out of some weather and finds the snow it has left (Step 10.2).</summary>
+        public const int DaysBefore = 21;
 
         readonly ClimateSettings _climate;
         readonly int _seed;
@@ -30,27 +30,26 @@ namespace ChairliftCo.Core.Weather
         /// <summary>The weather of operating day <paramref name="day"/>, from 1.</summary>
         public DayWeather On(int day) => Of(day, 0);
 
-        /// <summary>The weather of the date before operating day <paramref name="day"/>: of the evening before, on a season's first day too.</summary>
-        public DayWeather Before(int day) => Of(day, -1);
+        /// <summary>The weather of the date <paramref name="days"/> before operating day <paramref name="day"/>: on a season's first day too, up to <see cref="DaysBefore"/>.</summary>
+        public DayWeather Before(int day, int days = 1) => Of(day, -days);
 
         DayWeather Of(int day, int offset)
         {
             int season = _calendar.SeasonOf(day);
             if (!_seasons.TryGetValue(season, out var days)) _seasons.Add(season, days = Winter(season));
-            return days[day - _calendar.FirstDayOf(season) + 1 + offset];
+            return days[day - _calendar.FirstDayOf(season) + DaysBefore + offset];
         }
 
-        /// <summary>The day before the season and all of its days, one coming out of the other.</summary>
+        /// <summary>The weeks before the season and all of its days, one coming out of the other.</summary>
         DayWeather[] Winter(int season)
         {
-            var days = new DayWeather[_calendar.DaysIn(season) + 1];
+            var days = new DayWeather[DaysBefore + _calendar.DaysIn(season)];
             var opening = _calendar.OpeningOf(season);
             var state = new State();
-            for (int i = -DaysBefore; i < days.Length - 1; i++)
+            for (int i = 0; i < days.Length; i++)
             {
-                var date = opening.AddDays(i);
-                var weather = Next(ref state, date, DeterministicRandom.ForItem(_seed, RandomStreams.Weather, (ulong)(date.Ticks / TimeSpan.TicksPerDay)));
-                if (i >= -1) days[i + 1] = weather;
+                var date = opening.AddDays(i - DaysBefore);
+                days[i] = Next(ref state, date, DeterministicRandom.ForItem(_seed, RandomStreams.Weather, (ulong)(date.Ticks / TimeSpan.TicksPerDay)));
             }
 
             return days;

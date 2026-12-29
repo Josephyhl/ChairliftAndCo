@@ -2,6 +2,7 @@ using System;
 using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Seasons;
+using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Core.Weather;
 
@@ -173,6 +174,9 @@ namespace ChairliftCo.Core.Economy
         /// <summary>How far ahead the weather is forecast, and how surely (Step 9.9).</summary>
         public ForecastSettings Forecast { get; set; } = new ForecastSettings();
 
+        /// <summary>How snow falls, melts and wears, and how much of it a trail needs (M10).</summary>
+        public SnowSettings Snow { get; set; } = new SnowSettings();
+
         /// <summary>How passes sell and how often their holders come (Step 8.4).</summary>
         public SeasonPassSettings Passes { get; set; } = new SeasonPassSettings();
 
@@ -263,6 +267,8 @@ namespace ChairliftCo.Core.Economy
             LiftWind.Validate();
             if (Forecast == null) throw new ArgumentException("Forecast settings are needed.");
             Forecast.Validate();
+            if (Snow == null) throw new ArgumentException("Snow settings are needed.");
+            Snow.Validate();
             if (Passes == null) throw new ArgumentException("Season pass settings are needed.");
             Passes.Validate();
             if (Financing == null || Goal == null) throw new ArgumentException("Financing and goal settings are needed.");

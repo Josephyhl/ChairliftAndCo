@@ -1543,6 +1543,21 @@ nothing drawn may change what it says. The simulation behind it can change witho
 - **`SampleMountainConditions`** stands in for the simulation: all seven conditions along every trail, guns beside the first trail and a snowcat on it from
   18:00 to 2:00. Date, hour, weather and depth can be set, so every look can be made without playing. `MountainConditionsTests` holds it to the contract.
 
+### Snow (Steps 10.1 and 10.2: `Core/Snow/SnowSettings.cs`, `SnowPack.cs`, `TrailSnow.cs`, `MountainSnow.cs`, `MountainOperations.cs`)
+- **`SnowPack`** is the snow in one place: natural snow with its loose part, machine-made snow (cm), and a surface of four figures 0–1: wet, ice, bumps, corduroy.
+  Everything that can happen to snow is a method of it (weather, runs, a snowcat, a gun), used alike for trails and open ground.
+- **Centimeters for the player, millimeters of water for the books**: a centimeter of loose, settled and made snow weighs 1, 2.2 and 4.5 mm. Settling changes the
+  depth, never the weight. Fallen + made − melted − carried off by skis = what lies there, to the last digit (`SnowTests.NoWaterIsLost…`).
+- **Trails** have a stretch of their own every 50 m or so (`TrailSnow`), cut along the centerline as junctions are measured, with height, slope, sun exposure and area
+  fixed when it is built. Its areas add up to the area the trail was quoted with. A trail built later inherits the natural snow of its ground and nothing more.
+- **The rest of the mountain** needs no grid: the weather is the same everywhere, so open ground differs only by height and exposure. A table of 25 m bands × 5 exposures
+  stands for all of it (some 70 packs), read by interpolation at any point.
+- **Weather by height**: 0.65 °C colder and a tenth more snow every 100 m above the base; rain comes down as snow where it freezes. Melt comes from warmth, from the sun by
+  its height, the clouds and the slope's aspect, and from rain. Machine-made snow is twice as dense and melts slower, so it lasts longest.
+- **Time** (`MountainOperations`): hours since the midnight before operating day 1, 24 to a day. The work of an hour is done when it is full, and only then, so real time,
+  100× and one leap over the night give the same snow. Nothing runs per frame.
+- **A winter's start** is worked out from the three weeks of weather before it (`WeatherSequence.Before`), so the first morning is bare, dusted or white by the seed.
+
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
 - **Season**: that of the calendar (Step 9.1). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.

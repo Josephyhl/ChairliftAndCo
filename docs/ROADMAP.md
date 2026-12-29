@@ -191,7 +191,7 @@ Milestone status: **In progress** · scope revised by the owner on 2026-12-28 (t
 | Step | Title | Status | Commit |
 |---|---|---|---|
 | — | The contract between simulation and art | Verified (batch) | `git log --grep 'M10 contract'` |
-| 10.1 | Snow simulation | Planned |  |
+| 10.1 | Snow simulation | Verified (batch) | `git log --grep 'Step 10.1'` |
 | 10.2 | Natural snowfall and melting | Planned |  |
 | 10.3 | Seven snow conditions | Planned |  |
 | 10.4 | Skier wear | Planned |  |
