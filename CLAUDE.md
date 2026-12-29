@@ -18,7 +18,8 @@ Close the Unity editor for this project first; batch mode cannot share it.
 - `tools/verify.sh test` — EditMode + PlayMode tests
 - `tools/verify.sh compile` — compiler check only
 - `tools/verify.sh setup` — create/update `Assets/_Project/Scenes/Bootstrap.unity` and `DemoResort.unity` (demo map: `docs/DEMO_RESORT.md`)
-- `tools/verify.sh build` — macOS development player in `Builds/macOS/`
+- `tools/verify.sh build` — macOS game as players get it (release, no developer panels) in `Builds/macOS/`; `build-windows` needs Windows Build Support
+- `tools/release.sh macos | windows` — build and pack the ZIP for players into `Builds/Release/<version>/` (never uploads)
 - `tools/verify.sh all` — tests + build
 Logs: `Logs/Verification/latest/` (`unity.log`, `summary.txt`, `results.xml`). Unity exit 198 = Unity Hub not running or signed out; the script starts Hub.
 

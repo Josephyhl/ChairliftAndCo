@@ -26,6 +26,7 @@ namespace ChairliftCo.Runtime.Interface
         int _size;
         bool _readouts;
 
+        /// <param name="showReadouts">Shows and hides the readouts for development; null in a release, which has none.</param>
         public UiOptions(PanelSettings panel, Action<bool> showReadouts)
         {
             _panel = panel;
@@ -57,6 +58,8 @@ namespace ChairliftCo.Runtime.Interface
                 else Screen.SetResolution(most.width * 4 / 5, most.height * 4 / 5, FullScreenMode.Windowed);
             }
         }
+
+        public bool HasReadouts => _showReadouts != null;
 
         public bool Readouts
         {

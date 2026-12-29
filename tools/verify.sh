@@ -9,7 +9,9 @@
 #   playmode   Run PlayMode tests
 #   test       editmode + playmode
 #   setup      Run the scene setup (may update Assets/_Project/Scenes/Bootstrap.unity and DemoResort.unity)
-#   build      Build a macOS development player into Builds/macOS/
+#   build      Build the macOS game as players get it into Builds/macOS/
+#   build-windows  The same for Windows x64 into Builds/Windows/ChairliftAndCo/ (needs Unity's
+#              "Windows Build Support (Mono)" module)
 #   all        editmode + playmode + build
 #
 # Every Unity run writes to Logs/Verification/<UTC timestamp>-<command>/:
@@ -30,6 +32,7 @@
 #   1   other Unity failure (compiler errors, exception, build failure)
 #   10  Unity editor not found  11  Unity Hub not running / could not start
 #   12  the project is open in another Unity instance
+#   13  the Unity module for the platform is not installed
 #   64  usage error
 #   198 Unity licensing failure (normally means Hub is not signed in)
 
@@ -37,7 +40,8 @@ set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG_ROOT="$PROJECT_ROOT/Logs/Verification"
-BUILD_APP="$PROJECT_ROOT/Builds/macOS/ChairliftAndCo.app"
+MAC_PLAYER="$PROJECT_ROOT/Builds/macOS/ChairliftAndCo.app"
+WINDOWS_FOLDER="$PROJECT_ROOT/Builds/Windows/ChairliftAndCo"
 HUB_PROCESS="Unity Hub.app/Contents/MacOS/Unity Hub"
 
 usage() {
@@ -156,7 +160,7 @@ summarize() {
     case "$name" in
         setup) extra=$(grep '\[Bootstrap setup\]' "$log" 2>/dev/null | sed 's/^\[Bootstrap setup\] //' | paste -sd ' ' -)
                if [[ -n "$extra" ]]; then extra="[Bootstrap setup] $extra"; else extra="no setup result in log"; fi ;;
-        build) extra=$(grep -m1 'Build Finished' "$log" 2>/dev/null || echo "no build result in log") ;;
+        build*) extra=$(grep -m1 'Build Finished' "$log" 2>/dev/null || echo "no build result in log") ;;
     esac
 
     {
@@ -203,14 +207,21 @@ cmd_setup() {
     summarize setup
 }
 
+# cmd_build <command> <Unity build target> <ReleaseBuild method> <player to write> <what to delete first>
 cmd_build() {
-    rm -rf "$BUILD_APP"
-    mkdir -p "$(dirname "$BUILD_APP")"
-    begin_run build
-    invoke_unity -quit -buildTarget OSXUniversal -buildOSXUniversalPlayer "$BUILD_APP"
-    if [[ $RUN_CODE -eq 0 && ! -d "$BUILD_APP" ]]; then RUN_CODE=1; fi
-    summarize build
-    [[ $RUN_CODE -eq 0 ]] && echo "player:       ${BUILD_APP#$PROJECT_ROOT/}" && echo
+    rm -rf "$5"
+    mkdir -p "$(dirname "$4")"
+    begin_run "$1"
+    invoke_unity -quit -buildTarget "$2" -executeMethod "ChairliftCo.Editor.Release.ReleaseBuild.$3" -releaseOutput "$4"
+    if [[ $RUN_CODE -eq 0 && ! -e "$4" ]]; then RUN_CODE=1; fi
+    summarize "$1"
+    [[ $RUN_CODE -eq 0 ]] && echo "player:       ${4#$PROJECT_ROOT/}" && echo
+}
+
+ensure_windows_support() {
+    local editor="${UNITY%/Unity.app/*}"
+    [[ -d "$editor/PlaybackEngines/WindowsStandaloneSupport" || -d "$editor/Unity.app/Contents/PlaybackEngines/WindowsStandaloneSupport" ]] ||
+        die 13 "Unity $UNITY_VERSION has no Windows Build Support. Add 'Windows Build Support (Mono)' in Unity Hub > Installs > $UNITY_VERSION > Add modules."
 }
 
 main() {
@@ -220,7 +231,7 @@ main() {
     for arg in "$@"; do
         case "$arg" in
             -h | --help) usage; exit 0 ;;
-            compile | editmode | playmode | setup | build) commands+=("$arg") ;;
+            compile | editmode | playmode | setup | build | build-windows) commands+=("$arg") ;;
             test) commands+=(editmode playmode) ;;
             all) commands+=(editmode playmode build) ;;
             *) echo "error: unknown command '$arg'" >&2; usage >&2; exit 64 ;;
@@ -228,6 +239,7 @@ main() {
     done
 
     resolve_unity
+    [[ " ${commands[*]} " == *" build-windows "* ]] && ensure_windows_support
     ensure_project_closed
     ensure_hub
     mkdir -p "$LOG_ROOT"
@@ -239,9 +251,10 @@ main() {
             editmode) cmd_tests EditMode ;;
             playmode) cmd_tests PlayMode ;;
             setup) cmd_setup ;;
-            build) cmd_build ;;
+            build) cmd_build build OSXUniversal MacOS "$MAC_PLAYER" "$MAC_PLAYER" ;;
+            build-windows) cmd_build build-windows Win64 Windows "$WINDOWS_FOLDER/ChairliftAndCo.exe" "$WINDOWS_FOLDER" ;;
         esac
-        report+=("$(printf '%-9s exit %-3s %s' "$cmd" "$RUN_CODE" "$(exit_meaning "$RUN_CODE")")")
+        report+=("$(printf '%-13s exit %-3s %s' "$cmd" "$RUN_CODE" "$(exit_meaning "$RUN_CODE")")")
         [[ $overall -eq 0 && $RUN_CODE -ne 0 ]] && overall=$RUN_CODE
     done
 

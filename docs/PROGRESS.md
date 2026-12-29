@@ -4,7 +4,7 @@
 
 - **Last verified step:** the M11 interface fixes (batch), after 9.9 and the M9 gate; 11.7 still lacks its snow view, which needs M10
 - **Milestone:** M9 · Calendar, regional market and weather — Verified 2026-12-28 (batch), scope revised by the owner on 2026-12-28 (D97), gate met (M11 In progress: open for the snow view and the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
-- **Now:** nothing under way; M10 and M12 wait for the owner's word. Open for the owner: playing M9, and whether the daily overhead of D106 feels right
+- **Now:** the first alpha, 0.1.0-alpha, is packed for macOS and Windows and not published (D108); the Windows package still has to be tried on a PC. M10 and M12 wait for the owner's word. Open for the owner: playing M9, and whether the daily overhead of D106 feels right
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
 - **Owner change 2026-12-28 (balancing, D82):** lunch demand peaks around noon (each guest its own lunchtime, 11:00–14:00); waits before giving up are per facility and per guest (tickets 15–30 min, rentals 20–40, restaurants 5–20); giving up on a restaurant sends a guest to another restaurant or back to skiing, never home
@@ -384,6 +384,26 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### Alpha 0.1.0 · First release package (D108) — macOS verified on one Mac; Windows built, needs verification on a PC
+
+Asked for by the owner on 2026-12-28: playable packages for macOS and Windows, not published. Prices, balance, play and looks are as they were.
+
+- **Developer tools**: the business panel, the terrain inspection panel and their picking are taken out of the scene while a release is built, and the menu does not offer
+  the switch. Play Mode in the editor keeps them.
+- **Player settings**: version `0.1.0-alpha`, company `Josephyhl`, bundle id `com.josephyhl.chairliftandco`. The starter resort is the only scene in the build.
+- **Packages**: `tools/release.sh macos` and `tools/release.sh windows` make the ZIPs with the player's readme and checksums in `Builds/Release/0.1.0-alpha/` (ignored by Git).
+  Windows Build Support (Mono) was added to the editor for it. Without the module the script says so and stops with exit code 13.
+- **Texts and pictures**: `docs/release/README.txt` and `docs/release/itch.md`; ten screenshots and a cover, taken in the release build, beside the package.
+- **Tests**: new `ReleaseSceneTests` and an interface test that plays without the developer panels. EditMode 913 of 913, PlayMode 28 of 28.
+- **Checked in the release build** with a temporary script added to a copy of the project (1920 × 1080, Apple M1 Pro): playable about 4 to 5 s after the start, the welcome
+  on the first start, no developer tools in the scene, all eight windows, a whole day at 100×, starting over; the same with the Intel half under Rosetta. No exception.
+- **Checked with the packaged app**: checksum, signature, contents, a start from the unpacked ZIP: the resort is built, no error in the log, no network connection seen. The Mac was locked,
+  so the game was paused behind the lock screen and nobody has played this very app yet.
+- **Checked of the Windows package**, on the Mac only: the build ends without an error, the program and its libraries are 64-bit, the scene is as large as in the macOS build, the version
+  and the readme are right, and no debug files are in the ZIP. It has never been started.
+- **Not checked**: the game running on Windows (start, looks, fonts, speed); a Mac with an Intel processor; other macOS versions than the one here; the warning macOS shows for a downloaded, unnotarized app; a whole winter in the release build.
+- **Left as they are**: the app's icon is Unity's, and Unity's splash screen shows first.
 
 ### M11 · Interface fixes (D107) — Verified (batch)
 

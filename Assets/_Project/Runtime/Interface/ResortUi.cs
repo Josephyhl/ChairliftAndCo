@@ -130,7 +130,7 @@ namespace ChairliftCo.Runtime.Interface
             _document = document;
             _asset = document.panelSettings;
             document.panelSettings = _panelSettings = Instantiate(_asset);
-            _options = new UiOptions(_panelSettings, ShowReadouts);
+            _options = new UiOptions(_panelSettings, inspectionPanel != null || businessPanel != null ? ShowReadouts : (System.Action<bool>)null);
             _root = document.rootVisualElement;
             _root.Clear();
             _root.AddToClassList("ui");

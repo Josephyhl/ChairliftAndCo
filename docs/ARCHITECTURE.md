@@ -1678,7 +1678,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 - **What it is**: UI Toolkit on one `UIDocument` (scene object `Interface`, set up by the scene setup). `ResortUi` builds the parts
   once the resort is up and refreshes what is open five times a second. It holds **no game state**: it reads the simulation, the
   ledger and the roster, and its buttons call the same methods the developer panels call (`ResortBusiness`, the three construction
-  tools, `SimulationClockDriver`). The IMGUI panels stay for development, hidden until the menu's switch shows them.
+  tools, `SimulationClockDriver`). The IMGUI panels stay for development, hidden until the menu's switch shows them; built games are without them and without the switch (D108).
 - **Parts**, each a folder: `Kit` (panels, buttons, switches, sliders, steppers, tables, charts, tips, words and number formats),
   `Hud` (main bar, status, goal, sign, alerts, camera buttons, toasts), `Build` (lift, trail and building panels, the card of the
   draft, the tag at the pointer), `Cards` (guest, lift, trail, building), `Windows` (Guests, Resort, Money, Menu, evening report,
@@ -1789,17 +1789,25 @@ reference; every model, palette and interface stays original (design doc §1). R
   settings and unrelated objects are left alone; the file is saved only when something changed.
 - Refuses to run while any open scene has unsaved changes (the menu first offers to save).
 
+### Release builds (`Editor/Release/ReleaseBuild.cs`, `tools/release.sh`)
+- `ReleaseBuild.MacOS` and `ReleaseBuild.Windows` (batch entries; `-releaseOutput <path>`) build `StarterResort.unity` and nothing else, without
+  the Development option and from a clean build cache. A failed build throws, so the batch run fails too.
+- `ReleaseScene` takes `BusinessPanel`, `TerrainInspectionPanel` and `TerrainPickingMode` out of every scene that goes into a build without
+  the Development option. The scenes in the project keep them, so Play Mode does. `UiOptions` gets no switch for readouts then, and the menu does not offer it.
+- `tools/verify.sh build` and `build-windows` run them; `tools/release.sh` adds the player's readme (`docs/release/README.txt`), writes the game's
+  proper name into the app, signs it ad hoc and zips it into `Builds/Release/<version>/` with checksums. The version is `bundleVersion` in the player settings.
+
 ## Development fixtures
 
 | Fixture | Stands in for | Replace when |
 |---|---|---|
-| IMGUI terrain inspection and business panels, hidden behind the menu's "Developer readouts" switch since D96 | — (the interface took their place for players) | Kept for development |
+| IMGUI terrain inspection and business panels, hidden behind the menu's "Developer readouts" switch since D96, not in built games since D108 | — (the interface took their place for players) | Kept for development |
 | Flat terrain (`HeightField.Flat`) | Generated mountain, in mesh tests only | Kept as a test fixture; no longer shown in the scene since Step 1.3 |
 | Terrain visible only in Play Mode | Edit-mode terrain preview | When an editing tool needs it (inspection works in Play Mode) |
 | Guest roster of a set size generated up front, still used by scenes and tests without `ResortBusiness` | The day's demand (`DemandModel`, 8.3) | Kept for tests of single systems |
 | The ledger is not saved | Saved games | M10 (saving) |
 | Trail removal keeps the clearing and refunds nothing | Regrowth or replanting, salvage | If playtests ask for it |
-| `Assets/Scenes/SampleScene.unity` (template) | Second in the build list after `StarterResort.unity` (8.10), nothing opens it | When the template is removed |
+| `Assets/Scenes/SampleScene.unity` (template) | Second in the editor's build list after `StarterResort.unity` (8.10), nothing opens it; releases build the starter resort alone (D108) | When the template is removed |
 | `EconomyLab`, `M8Experiments` and `M9Experiments` (tests, M8 and M9 gates) | A player running the starter resort for days with one thing changed, or for whole winters; explicit, run by name | Kept for balancing |
 | `MapFrame.Default` and `MountainSettings` defaults in code; seed on `TerrainView` | An authored map configuration asset | When the map size or seed must be chosen outside code (new-game setup) |
 | Development loop (`TimedArrivals` off, used by the older demo tests): guests appear at the base one at a time (spacing ÷ open lifts) and never leave | Timed arrivals and departures (the default since 6.8) | Kept for tests of lift and run choice |
@@ -1916,6 +1924,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D100 | 2026-12-28 | A holiday takes the place of the weekday instead of multiplying it, and both act on the whole crowd, passholders included | A Christmas Saturday at 1.8 × 2.0 would be a day no resort is built for. One factor a day can be read off the calendar |
 | D101 | 2026-12-28 | A resort's appeal is a sum of saturating measures of what guests can really use, compared with the inherited resort; the region learns of it a fifth of the way each day; closed lifts, prices, date and weather act at once | Points for each lift and run (D86) paid for stubs, runs on top of each other and lifts to nowhere. Ground counted once, a network counted by new ground and services counted against need leave nothing to gain from building the same thing again. Reputation stays outside, so that it counts once |
 | D106 | 2026-12-28 | The resort's daily overhead is $6,000 instead of $2,500; nothing else of the economy changed for M9 | Measured at the gate: the region brings the inherited resort nearly twice the guests of M8 and the winter has 126 days instead of the 60 assumed, so it earned $1.1 million untouched. With $6,000 an ordinary day earns what it did in M8, and a day's costs are close to those of the design's example day (§4). One fixed amount leaves prices, demand and what buildings and lifts are worth to the player alone, makes quiet and stormy days cost something, and is one number to turn back (`EconomySettings.OverheadDollars`) |
+| D108 | 2026-12-28 | The first alpha, 0.1.0-alpha (asked for by the owner): releases have the starter resort as their only scene and lose the developer panels while the scene is built. Player settings: version `0.1.0-alpha`, company `Josephyhl`, bundle id `com.josephyhl.chairliftandco`. macOS universal, signed ad hoc; Windows x64 with Mono | A switch hidden in the menu would still ship the panels and their keys. Taking them out at build time leaves the scenes, the setup and the tests as they are. The template's `DefaultCompany` would have named the players' settings and log folders, and changing it later moves them. Notarizing needs a paid Apple developer account, and IL2CPP for Windows can only be built on Windows |
 | D107 | 2026-12-28 | M11 fixes, asked for by the owner. An alert put away comes back when its matter gets worse. A shortage of yesterday is told until enough was added for those who went without, not until anything was. A restaurant takes no order for meals the cash cannot pay for, and the day waits while the meals ordered cost more than there is; the usual number of meals stays a running cost, owed even without cash. The ends of a trail at a lift are in the open once the lift is taken down | "Out of cash" was hidden with "Cash is getting low" because both have one key, and any alert that gets worse had the same fault, so the rule belongs to the board and not to the cash. How much is enough can be counted for gear, spaces and meals; for lines it is known only that there are more counters, windows or seats than when guests gave up. The food was the only thing the owner could order beyond the cash without being told its price. Refusing the usual meals as well would have closed a resort that D93 lets go on for a day. Changing the trail itself puts right its card, the list, the map and the graph at once, instead of a check in each of them |
 | D105 | 2026-12-28 | The forecast is what will be, plus errors that belong to each date and shrink as it comes nearer; it is told as ranges and chances of 40 ways the day could go | The same evening has to tell the same however often it is opened, and must not touch the simulation. Errors fixed for each date do both, and let a forecast settle on the truth instead of jumping about. Ranges and chances come out of one set of days, so demand, closures, lifts and powder never contradict each other |
 | D104 | 2026-12-28 | Wind limits belong to the kind of lift, without exposure or one limit for all; a hold sends the line on and closes the door only when no lift is left. These are the game's numbers, not safety standards | The owner's table. It makes the choice between a cheap double and a six-seater matter on a windy day, and one wind give different answers side by side |

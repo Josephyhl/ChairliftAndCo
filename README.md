@@ -11,7 +11,8 @@ The design baseline is [Chairlift_and_Co.md](Chairlift_and_Co.md). Progress is t
 > Status: the business simulation (M8), its interface (M11) and the winter with its calendar, market and weather (M9) are complete.
 > The management loop is playable with the mouse from a small inherited resort: build lifts, trails and buildings, set prices, plan
 > for holidays and storms, open the day, choose how fast it runs, read the accounts, borrow and expand, winter after winter. Snow on
-> the ground and grooming (M10) and saved games (M12) are still to come.
+> the ground and grooming (M10) and saved games (M12) are still to come. The first playable alpha, 0.1.0-alpha, is packed for macOS
+> and Windows and not published yet; the Windows package has not been tried on a PC.
 
 ## Screenshots
 
@@ -32,10 +33,9 @@ The design baseline is [Chairlift_and_Co.md](Chairlift_and_Co.md). Progress is t
 | Unity Editor | **6000.4.6f1** | Install through Unity Hub. The exact version is in `ProjectSettings/ProjectVersion.txt`. |
 | Unity Hub | any current | Must be running and signed in for batch-mode commands (see Troubleshooting). |
 | Unity license | Personal, Student or Pro | Activated in Unity Hub → Preferences → Licenses. |
-| macOS | Apple silicon tested | Development and the macOS player target. Windows is a later build target (M14). |
+| macOS | Apple silicon tested | Development and the macOS player target. |
+| Windows Build Support (Mono) | same as the editor | Only for the Windows package: Unity Hub → Installs → 6000.4.6f1 → Add modules. |
 | Git | 2.x | |
-
-Windows Build Support is not required until M14.
 
 ## Getting started
 
@@ -58,6 +58,7 @@ Windows Build Support is not required until M14.
    and 24 trails (21 runs and 3 connectors between lifts) build themselves on a demo map (see [docs/DEMO_RESORT.md](docs/DEMO_RESORT.md)).
 7. To play outside the editor, close the project there, run `tools/verify.sh build` and open
    `Builds/macOS/ChairliftAndCo.app`. It starts in full screen on the inherited hill of step 5; **Menu** has the switch to a window.
+   This is the game as players get it, without the developer readouts.
 
 ## Playing (Play Mode)
 
@@ -71,7 +72,7 @@ Everything can be done with the mouse; the keys are shortcuts, listed in the gam
 | **Money** | Results of the last days, prices, the accounts down to each entry, the bank | M |
 | **Map** | Waits, crowding, connections, difficulty and steepness in color | V |
 | **Winter** | The season so far, the calendar with its holidays, the market, what draws guests here, the weather and its forecast | K |
-| **Menu** | Size of the interface, full screen, sandbox, start over, developer readouts | Esc |
+| **Menu** | Size of the interface, full screen, sandbox, start over; in the editor also the developer readouts | Esc |
 | Pause and four speeds (bottom right) | Real time, 10×, 30×, 100× | Space, 1–4 |
 | **Weather row** (bottom right) | Temperature, snow or rain and wind now; click it for more, or the button beside it for the seven-day forecast | |
 | **Open the resort** | Starts the day; on a day the weather closes the resort, ends it | N |
@@ -88,7 +89,7 @@ Click a guest, lift, trail or building for its card. Click an alert at the left 
 There are camera buttons above the clock as well. The camera never goes below the terrain; tilt is limited to 10–85° and
 distance to 25–3,500 m.
 
-**Developer readouts** (switch in the menu): the raw figures of the simulation as text, with elevation, slope, grade, aspect and slope band
+**Developer readouts** (switch in the menu, only in the editor: built games are without them): the raw figures of the simulation as text, with elevation, slope, grade, aspect and slope band
 under the pointer. **I** hides the panel at the top left, **,** and **.** go through the guests.
 
 ## Running tests and checks
@@ -106,7 +107,8 @@ tools/verify.sh test
 | `tools/verify.sh playmode` | Runs PlayMode tests |
 | `tools/verify.sh test` | EditMode + PlayMode |
 | `tools/verify.sh setup` | Creates or updates the bootstrap, demo resort and starter resort scenes (can modify `Bootstrap.unity`, `DemoResort.unity` and `StarterResort.unity`) |
-| `tools/verify.sh build` | Builds a macOS development player into `Builds/macOS/` |
+| `tools/verify.sh build` | Builds the macOS game as players get it: `Builds/macOS/ChairliftAndCo.app` |
+| `tools/verify.sh build-windows` | Builds the Windows x64 game into `Builds/Windows/` (needs Windows Build Support) |
 | `tools/verify.sh all` | EditMode + PlayMode + build |
 
 Each run writes `unity.log`, `summary.txt` and (for tests) `results.xml` to
@@ -116,6 +118,17 @@ Test runs keep the GPU (no `-nographics`) because some EditMode tests render the
 setup and build run without it. Without a graphics device those rendering tests report inconclusive.
 
 Inside the editor the same tests are available in **Window → General → Test Runner**.
+
+## Release packages
+
+```bash
+tools/release.sh macos
+```
+
+builds the game and packs it with the player's readme into `Builds/Release/<version>/ChairliftAndCo-<version>-macOS.zip`, with
+`SHA256SUMS.txt` beside it; `tools/release.sh windows` does the same for Windows x64. The version is the one in
+**Project Settings → Player**. Nothing is uploaded. The macOS app is signed ad hoc and not notarized, so players have to allow
+it once; the readme says how. The player's readme and the text for the itch.io page are in [docs/release](docs/release).
 
 ## Repository layout
 
@@ -128,8 +141,10 @@ Assets/_Project/
   Scenes/      Bootstrap, DemoResort and StarterResort, generated by the setup command
   Tests/       EditMode and PlayMode test assemblies
 Assets/Settings/   URP pipeline assets from the project template
-docs/              Architecture, roadmap, progress, asset license log; images/ has the pictures on this page
-tools/verify.sh    Batch verification
+docs/              Architecture, roadmap, progress, asset license log; images/ has the pictures on this page,
+                   release/ the player's readme and the itch.io text
+tools/verify.sh    Batch verification and builds
+tools/release.sh   Packages for players
 ```
 
 Generated folders (`Library/`, `Temp/`, `Logs/`, `Builds/`, `UserSettings/`) are ignored by Git.

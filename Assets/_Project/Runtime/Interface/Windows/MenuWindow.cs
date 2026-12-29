@@ -57,8 +57,8 @@ namespace ChairliftCo.Runtime.Interface
                 Option("Size of buttons and text", null, _size),
                 Option("Full screen", null, _full),
                 Option("The next day opens by itself", "Without the evening's report and time to plan.", _auto),
-                Option("Waiting times at the lifts", "The boards beside every lift line.", _boards),
-                Option("Developer readouts", "Raw figures of the simulation, for testing.", _readouts)).Grow().Margin(left: 34f);
+                Option("Waiting times at the lifts", "The boards beside every lift line.", _boards)).Grow().Margin(left: 34f);
+            if (options.HasReadouts) right.Add(Option("Developer readouts", "Raw figures of the simulation, for testing.", _readouts));
             _note = Kit.Text("", "soft small wrap");
             var row = Kit.Row(left, right);
             row.style.alignItems = Align.FlexStart;

@@ -592,6 +592,37 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Leave();
         }
 
+        /// <summary>A release leaves the tools for development out of its scene (ReleaseScene, D108).</summary>
+        [UnityTest]
+        public IEnumerator Menu_OffersNoReadouts_WhereThereAreNone_AndTheGameIsWhole()
+        {
+            yield return Load(b =>
+            {
+                Object.DestroyImmediate(Object.FindAnyObjectByType<ChairliftCo.Runtime.Inspection.BusinessPanel>());
+                Object.DestroyImmediate(Object.FindAnyObjectByType<ChairliftCo.Runtime.Inspection.TerrainInspectionPanel>());
+                Object.DestroyImmediate(Object.FindAnyObjectByType<ChairliftCo.Runtime.Construction.TerrainPickingMode>());
+            });
+            _ui.Open(MainPanel.Menu);
+            yield return Refreshed();
+            Assert.IsFalse(Root.Query<Label>().Build().Any(l => l.text == "Developer readouts"));
+            Assert.AreEqual(1, Root.Query<Label>().Build().Where(l => l.text == "Waiting times at the lifts").ToList().Count);
+            _ui.Open(MainPanel.Menu);
+            foreach (var (panel, on) in new (MainPanel, System.Func<bool>)[] { (MainPanel.Lifts, () => _ui.Context.Lifts.IsActive), (MainPanel.Trails, () => _ui.Context.Trails.IsActive), (MainPanel.Buildings, () => _ui.Context.Buildings.IsActive) })
+            {
+                _ui.Open(panel);
+                yield return Refreshed();
+                Assert.IsTrue(on(), panel + " can be built");
+            }
+
+            _ui.Open(MainPanel.Buildings);
+            Click(ButtonSaying("Open the resort"));
+            _ui.Traffic.AdvanceTicks(6_000);
+            yield return Refreshed();
+            Assert.AreEqual(DayPhase.Open, Business.Phase);
+            Assert.Greater(_ui.Traffic.Guests.Roster.Present, 0);
+            yield return Leave();
+        }
+
         /// <summary>Steps 9.2 and 9.3: the status says what part of the day it is; the camera and the panels work while time stands still; and the menu does not undo a pause of the player's.</summary>
         [UnityTest, Timeout(300_000)]
         public IEnumerator TheDaysStages_AreShown_AndAPauseOfThePlayersStays()

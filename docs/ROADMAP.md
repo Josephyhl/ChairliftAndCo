@@ -257,4 +257,4 @@ Milestone status: **Planned** · estimate 12–25 h
 | 14.5 | Add bounded tracks | Planned |  |
 | 14.6 | Mix audio | Planned |  |
 | 14.7 | Guide the first session | Planned |  |
-| 14.8 | Produce desktop builds | Planned |  |
+| 14.8 | Produce desktop builds | Planned (tools and the first packages for macOS and Windows made early for 0.1.0-alpha, D108; Windows still to be tried on a PC) |  |
