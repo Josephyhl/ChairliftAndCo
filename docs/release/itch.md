@@ -1,4 +1,4 @@
-# itch.io page for 0.1.0-alpha
+# itch.io page for 0.2.0-alpha
 
 Not published yet. Copy the parts into the page's form.
 
@@ -9,7 +9,7 @@ Not published yet. Copy the parts into the page's form.
 | Classification, kind | Games, Downloadable |
 | Release status | In development |
 | Pricing | No payments (or "$0 or donate") |
-| Uploads | `ChairliftAndCo-0.1.0-alpha-macOS.zip` (macOS) and `ChairliftAndCo-0.1.0-alpha-Windows-x64.zip` (Windows). Try the Windows one on a PC first |
+| Uploads | `ChairliftAndCo-0.2.0-alpha-macOS.zip` (macOS) and `ChairliftAndCo-0.2.0-alpha-Windows-x64.zip` (Windows). Try the Windows one on a PC first |
 | Genre | Simulation |
 | Tags | management, tycoon, ski, winter, snow, building, singleplayer, 3d, low-poly, alpha |
 | Inputs, languages | Keyboard, mouse; English |
@@ -34,6 +34,7 @@ their friends how it was.
 - **Draw your own trails** point by point. The slope of the ground makes them green, blue or black, and junctions let trails merge
   and split.
 - **Run the base**: ticket offices, rental shops, restaurants and parking lots. Decide how many meals the kitchens prepare.
+- **Make snow**: snow falls, wears off, turns to ice and melts. Snow guns and snowcats work at night; the reservoir, the cold and your cash set the limits.
 - **Plan ahead**: weekends, holidays and powder days bring crowds; wind stops lifts and a snowstorm can close the resort. The forecast
   looks seven days ahead and is sometimes wrong.
 - **Read the books**: a report every evening, accounts down to each ticket and bowl of soup, prices to set and a bank to borrow from.
@@ -44,17 +45,16 @@ after winter, or open the sandbox and build whatever you like.
 
 ### This is an early alpha
 
-- **There are no saved games yet.** Quitting loses your resort. Plan for one sitting.
+- Games can be saved at any moment and save themselves. Later versions are meant to open them, but an alpha makes no promise.
 - No sound or music yet.
 - One mountain, one starting resort, English only, mouse and keyboard.
-- Snow on the ground and grooming are not part of the game yet.
 - Prices and demand are still being balanced. Tell me what felt too easy or too hard!
 
 ### Controls
 
 Everything works with the mouse: drag to move, right-drag to turn, wheel to zoom, click things to look at them. **Space** pauses, **1–4**
 set the speed, **N** opens the day, **L T B** build lifts, trails and buildings, **Esc** closes a panel or opens the menu. The full list is
-in the game under Menu > Keys and in the README.
+in the game under Settings > Keys and in the README.
 
 ## Install instructions
 
@@ -67,7 +67,7 @@ On macOS 12 to 14: right-click the app and choose Open.
 
 ## Cover image and screenshots
 
-They are beside the package, in `Builds/Release/0.1.0-alpha/itch/` (not in Git). All were taken in the release build at 1920 × 1080.
+**They are still those of 0.1.0-alpha**, in `Builds/Release/0.1.0-alpha/itch/` (not in Git), and show neither the title nor the snow of today: take new ones before this page is published. All were taken in the release build at 1920 × 1080.
 **2, 3, 6, 9 and 10** are an untouched game on its first days. **1, 4, 5, 7, 8** and the cover show a resort that was enlarged by script:
 two lifts, four trails, a rental shop, a ticket office, a restaurant and a parking lot, built with money the script took away again, on a day made
 busier than usual. A player gets there later in the winter, not on day 4.

@@ -1,12 +1,16 @@
 CHAIRLIFT & CO.
-Version 0.1.0-alpha
+Version 0.2.0-alpha
 
 Run a small ski hill you have inherited: one old double chair, three
-runs, a lodge, a parking lot and $50,000. Build lifts, trails and
-buildings, look after your guests and make the winter pay.
+runs, a lodge, a parking lot and, on Normal, $50,000. Build lifts,
+trails and buildings, look after your guests and make the winter pay.
 
 This is an early alpha. It is playable from the first day to the end of
-the winter and beyond, but unfinished, and IT CANNOT SAVE (see below).
+the winter and beyond, but unfinished.
+
+New since 0.1.0: saved games, a title with several companies and four
+levels of difficulty, snow that falls, wears and melts, snow guns and
+snowcats, and a preseason in which you get the mountain ready.
 
 
 STARTING THE GAME
@@ -24,18 +28,24 @@ Windows 10 or 11, 64-bit
   Run ChairliftAndCo.exe. Keep it in its folder with the other files.
   If SmartScreen appears, choose "More info", then "Run anyway".
 
-The game starts in full screen. Menu > Full screen switches to a window.
+The game starts in full screen. Settings > Graphics switches to a window.
 
 
 HOW IT IS PLAYED
 
-1. Time stands still while you plan. Look at the forecast, set prices,
+1. It begins on November 1, before the winter. Snow guns make snow by
+   themselves when it is cold enough. "Wait a day" lets a day and its
+   night pass; "Open for Season" starts the winter as soon as a trail
+   has enough snow.
+2. Time stands still while you plan. Look at the forecast, set prices,
    build, and decide how many meals the kitchens prepare.
-2. Open the resort. A day runs from 9:00 to 16:00; at the fastest speed
+3. Open the resort. A day runs from 9:00 to 16:00; at the fastest speed
    it takes about four minutes. You can pause and build at any time.
-3. Watch what comes up at the left: long lines, sold-out kitchens, no
+4. Watch what comes up at the left: long lines, sold-out kitchens, no
    rental gear, full parking. Click a message to go to what it is about.
-4. In the evening a report shows what the day earned and what went wrong.
+5. In the evening a report shows what the day earned and what went wrong.
+   At night guns and snowcats work; watch them, or skip to the morning.
+   The Snow panel says which trails get snow and are groomed.
 
 Every skier is a guest with a skill, a mood, an appetite and a budget.
 Click one to see what they think. Happy guests spread the word; weekends,
@@ -48,6 +58,21 @@ point. Lift stations and other trails are magnets. A trail only connects
 where it starts or ends; trails that merely cross do not join.
 
 
+SAVED GAMES
+
+Save at any moment with Menu > Save Game. The game also saves by itself
+every morning and evening, every few minutes while you play, when a
+winter ends and when you leave; the latest five of these are kept for
+each company. "Continue" at the title goes on with your latest save.
+Export writes a save to a file that you can take to another computer.
+
+A tool you have in your hand, such as a trail you are still drawing, is
+not saved. Later versions are meant to open your saves, but this is an
+alpha: there is no promise. The files are in the folder Saves inside
+  macOS    ~/Library/Application Support/Josephyhl/
+  Windows  %USERPROFILE%\AppData\LocalLow\Josephyhl\
+
+
 YOUR FIRST GOAL: A GOOD WEEK
 
 Over seven days in a row
@@ -55,14 +80,15 @@ Over seven days in a row
   - own $50,000 (loans do not count),
   - send your guests home happy (75 of 100).
 After that the mountain is yours for as long as you like. The bank lends
-money, but bills you cannot pay by the end of the next day can cost you
-the resort. The sandbox in the menu takes away the limits on spending.
+money, but bills you cannot pay can cost you the resort: on Easy you have
+three days to find the money, on Normal one, on Hard none. The sandbox
+in the menu takes away the limits on spending.
 
 
 CONTROLS
 
 Everything can be done with the mouse. The keys are shortcuts; the game
-lists them under Menu > Keys.
+lists them under Settings > Keys.
 
   Move           Drag, or W A S D / arrow keys (Shift: faster)
   Turn           Drag with the right button, or Q E
@@ -73,9 +99,11 @@ lists them under Menu > Keys.
   Pause          Space
   Speed          1 2 3 4
   Open the day   N
+  Skip the night P
 
   Lifts, trails, buildings     L  T  B
   Guests, resort, money        G  O  M
+  Snow                         J
   Map views, winter            V  K
   Close, or the menu           Esc
 
@@ -89,13 +117,8 @@ lists them under Menu > Keys.
 
 KNOWN LIMITATIONS
 
-- NO SAVED GAMES. Quitting, closing the window or "Start over" loses
-  your resort. Only the size of the interface is remembered. Saving is
-  planned for a later version.
 - There is no sound or music.
 - One mountain and one starting resort.
-- Snow on the ground does not change yet, and grooming cannot be chosen
-  trail by trail.
 - Lifts and trails can be removed but bring no money back; buildings
   sell for half of what they are worth.
 - A lift built again in the same place does not take its old trails

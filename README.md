@@ -12,8 +12,8 @@ The design baseline is [Chairlift_and_Co.md](Chairlift_and_Co.md). Progress is t
 > ground (M10) are complete. The management loop is playable with the mouse from a small inherited resort: make and groom snow by night,
 > open the season when the mountain is ready, build lifts, trails and buildings, set prices, plan for holidays, storms and warm spells,
 > choose how fast a day runs, read the accounts, borrow and expand, winter after winter. The game begins at a title of its own; several companies
-> at four levels of difficulty can be saved at any moment, by hand and by themselves, and sent as files (M12). The first
-> playable alpha, 0.1.0-alpha, is packed for macOS and Windows and not published yet; it is older than the snow, and the Windows package
+> at four levels of difficulty can be saved at any moment, by hand and by themselves, and sent as files (M12). The
+> second alpha, 0.2.0-alpha, has all of this; it is packed for macOS and Windows and not published yet, and the Windows package
 > has not been tried on a PC.
 
 ## Screenshots

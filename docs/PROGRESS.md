@@ -5,7 +5,7 @@
 - **Last verified step:** 12.11 (batch), with 12.1 to 12.10 and the menus joined to them
 - **Milestone:** M12 · Saves, companies and the main menu — Verified 2026-12-29 (batch and in the built game), scope revised by the owner on 2026-12-29, gate met; open for the owner's own play (M10 · Snow operations — Verified 2026-12-29 (batch), scope revised by the owner on 2026-12-28, gate met; M9 Verified 2026-12-28 (batch), scope revised (D97), gate met; M11 In progress: open for the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **M10 · Snow operations** (owner's revised scope of 2026-12-28, thirteen steps, D109, D111): Verified 2026-12-29 (batch), gate met. Built on `feature/m10-gameplay` with `feature/m10-art` joined to it, and merged into `main` with the owner's approval of 2026-12-29
-- **Now:** the first alpha, 0.1.0-alpha, is packed for macOS and Windows and not published (D108); the Windows package still has to be tried on a PC. M12 was built on `feature/m12-core` with `feature/m12-ui` joined to it, and merged into `main` with the owner's approval of 2026-12-29; M13 waits for the owner's word. Open for the owner: playing M12, playing M10 and M9, whether the preseason's overhead should fall from 25 to 15 % and larger reservoirs should tempt more (M10 gate, balance), whether the daily overhead of D106 feels right, and how the new drag feels in the hand (it came after the alpha was packed)
+- **Now:** the second alpha, 0.2.0-alpha, is packed for macOS and Windows and not published (D108); the Windows package still has to be tried on a PC. M12 was built on `feature/m12-core` with `feature/m12-ui` joined to it, and merged into `main` with the owner's approval of 2026-12-29; M13 waits for the owner's word. Open for the owner: playing M12, playing M10 and M9, whether the preseason's overhead should fall from 25 to 15 % and larger reservoirs should tempt more (M10 gate, balance), whether the daily overhead of D106 feels right, and how the new drag feels in the hand (it came after the alpha was packed)
 - **Owner request 2026-12-28 (A14, D110):** a pointer in the style of the interface, and a map that answers a drag more readily
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -672,6 +672,18 @@ Asked for by the owner on 2026-12-28: another pointer, in the style of the inter
 - **Checked in the built game on this Mac's Retina screen**, in a window, with a script that moved the mouse: all five looks at the right places, photographed; sharp; the snow
   held was 0.2 pixels from the pointer after a drag of 271.
 - **Not checked**: a drag by a real hand; Windows, where the engine's own cursor shows the pictures; a pointer enlarged in the system's settings; other Macs.
+
+### Alpha 0.2.0 · Packages with the snow and the saves — macOS starts from the package; Windows built, needs verification on a PC
+
+Asked for by the owner on 2026-12-29: macOS and Windows versions of `main` with M12 in it. Not published.
+
+- **Version** `0.2.0-alpha`: M9's winters were in the first alpha, M10's snow and M12's saves, title and levels are new. The packages of 0.1.0-alpha stay as they were.
+- **Packages**: `tools/release.sh macos windows` made both ZIPs with the readme and checksums in `Builds/Release/0.2.0-alpha/` (48 and 41 MB), from `89f74dc` with only the version and the player's texts changed.
+- **Texts**: `docs/release/README.txt` tells how the preseason, the nights and the saves work, and no longer says that nothing can be saved. `docs/release/itch.md` follows; its pictures are still those of 0.1.0-alpha.
+- **Checked of both**: checksums, version, readme, no debug files, the title and the starter resort as the only scenes. macOS: signature (ad hoc), Apple silicon and Intel in one app. Windows: program and libraries are 64-bit.
+- **Checked with the packaged Mac app**: it starts from the unpacked ZIP, also its Intel half under Rosetta, without an error in the log, and writes nothing into the folder of saves by starting. Saving, leaving and going on were
+  tried in the packaged build of the same code for M12.
+- **Not checked**: the game running on Windows; a Mac with an Intel processor; other macOS versions; the warning macOS shows for a downloaded app. The tests were not run again: no code changed since the M12 gate.
 
 ### Alpha 0.1.0 · First release package (D108) — macOS verified on one Mac; Windows built, needs verification on a PC
 
