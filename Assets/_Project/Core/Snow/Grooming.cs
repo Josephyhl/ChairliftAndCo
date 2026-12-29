@@ -200,7 +200,10 @@ namespace ChairliftCo.Core.Snow
             return new GroomingOutlook(line.Select(t => t.Trail).ToList(), area, crew, crew.Sum(cat => Settings.Of(cat.Kind).NightDollars), over);
         }
 
-        /// <summary>Hands out the work of a night, the first in line first; a snowcat that is full leaves the rest of a trail to the next.</summary>
+        /// <summary>
+        /// Hands out the work of a night, the first in line first; a snowcat that is full leaves the rest of a trail to the next. All but the last finish the
+        /// stretch they are on, so that a crew that manages the ground together leaves nothing over.
+        /// </summary>
         internal void Plan(int night, double startsAt, ResortGraph graph, TrailNetwork trails, MapPoint garage)
         {
             foreach (var cat in _fleet)
@@ -235,7 +238,7 @@ namespace ChairliftCo.Core.Snow
                         continue;
                     }
 
-                    while (at < crew.Count && left < area)
+                    while (at < crew.Count && (at + 1 < crew.Count ? left <= 0.0 : left < area))
                     {
                         Close(i - 1);
                         at++;

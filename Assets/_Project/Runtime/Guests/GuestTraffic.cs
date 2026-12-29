@@ -426,11 +426,11 @@ namespace ChairliftCo.Runtime.Guests
             return options;
         }
 
-        /// <summary>The same with every trail that stands, closed or not.</summary>
+        /// <summary>The same with every trail that stands, closed or not, wherever it leads.</summary>
         public IReadOnlyList<RunOption> AllOptionsFromTop(int liftId)
         {
             var graph = Graph;
-            if (ReferenceEquals(graph, OpenGraph)) return OptionsFromTop(liftId);
+            if (Mountain == null) return OptionsFromTop(liftId);
             if (_allOptionsVersion != _graphs.Version)
             {
                 _allOptions.Clear();
@@ -730,7 +730,7 @@ namespace ChairliftCo.Runtime.Guests
                 _returnStamp = stamp;
                 _returning.Clear();
                 var reach = ReachWith(OpenGraph, l => l.Operation.State == LiftState.Open);
-                foreach (var l in liftTool.Lifts.Lifts) if (LeadsBack(l, OpenGraph, reach)) _returning.Add(l.Id);
+                foreach (var l in liftTool.Lifts.Lifts) if (LeadsBack(l, OpenGraph, reach, OptionsFromTop(l.Id))) _returning.Add(l.Id);
             }
 
             return _returning.Contains(lift.Id);
@@ -740,8 +740,8 @@ namespace ChairliftCo.Runtime.Guests
             ResortReach.FromBase(graph, e => e.Kind != ResortEdgeKind.Lift || liftTool.Lifts.Find(e.LiftId) is BuiltLift lift && runs(lift));
 
         /// <summary>Whether there is a way down from a lift, and with real snow also back to the base.</summary>
-        bool LeadsBack(BuiltLift lift, ResortGraph graph, ResortReach reach) =>
-            (ReferenceEquals(graph, OpenGraph) ? OptionsFromTop(lift.Id) : AllOptionsFromTop(lift.Id)).Count > 0 && (Mountain == null || reach.Returns(graph.LiftTop(lift.Id)));
+        bool LeadsBack(BuiltLift lift, ResortGraph graph, ResortReach reach, IReadOnlyList<RunOption> waysDown) =>
+            waysDown.Count > 0 && (Mountain == null || reach.Returns(graph.LiftTop(lift.Id)));
 
         /// <summary>The mountain whose snow the guests ski (M10); its hours pass with the ticks of the day. Null: always groomed.</summary>
         public MountainOperations Mountain { get; set; }
@@ -907,7 +907,7 @@ namespace ChairliftCo.Runtime.Guests
             foreach (var lift in liftTool.Lifts.Lifts)
             {
                 var bottom = graph.LiftBottom(lift.Id);
-                if (runs(lift) && bottom != null && reach.Reaches(bottom) && LeadsBack(lift, graph, reach)) used.Add(lift);
+                if (runs(lift) && bottom != null && reach.Reaches(bottom) && LeadsBack(lift, graph, reach, allTrails ? AllOptionsFromTop(lift.Id) : OptionsFromTop(lift.Id))) used.Add(lift);
             }
 
             return used;
@@ -1591,7 +1591,7 @@ namespace ChairliftCo.Runtime.Guests
         static string WhyNot(BuiltLift lift) => lift.Operation.State switch
         {
             LiftState.WindHold => " went on wind hold",
-            LiftState.Open => " had no open trail down any more",
+            LiftState.Open => " had no open way back to the base any more",
             _ => " closed",
         };
 
@@ -1851,7 +1851,7 @@ namespace ChairliftCo.Runtime.Guests
         {
             var trails = trailTool != null ? trailTool.Network : null;
             var options = OptionsFromTop(lift.Id);
-            if (options.Count == 0) options = AllOptionsFromTop(lift.Id); // the last trail closed while it was in the air: it may still ski down
+            if (options.Count == 0) options = AllOptionsFromTop(lift.Id); // the last trail, or the lift that leads back, closed while it was in the air: it may still ski down
             if (timedArrivals && LeavingNow(guest, seconds) != null)
             {
                 var home = HomeOptions(guest, lift.Id);

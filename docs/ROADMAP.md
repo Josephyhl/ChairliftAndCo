@@ -207,7 +207,7 @@ Milestone status: **In progress** · scope revised by the owner on 2026-12-28 (t
 
 ## M11 · Management interface
 
-Milestone status: **In progress** · estimate 8–14 h · taken before M9 and M10 at the owner's request (2026-12-28, A13, D96) · gate met in batch (see PROGRESS.md); six interface faults put right on 2026-12-28 (D107, `git log --grep 'M11 fixes'`); the game's own pointer and a map drag that holds the ground, asked for by the owner on 2026-12-28 (A14, D110, `git log --grep 'M11 pointer'`), are Verified (batch); open for the snow view of 11.7, which waits for M10, and for the owner's own play
+Milestone status: **In progress** · estimate 8–14 h · taken before M9 and M10 at the owner's request (2026-12-28, A13, D96) · gate met in batch (see PROGRESS.md); six interface faults put right on 2026-12-28 (D107, `git log --grep 'M11 fixes'`); the game's own pointer and a map drag that holds the ground, asked for by the owner on 2026-12-28 (A14, D110, `git log --grep 'M11 pointer'`), are Verified (batch); open for the owner's own play
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
@@ -217,7 +217,7 @@ Milestone status: **In progress** · estimate 8–14 h · taken before M9 and M1
 | 11.4 | Show guest segments | Verified (batch) | `git log --grep 'M11:'` |
 | 11.5 | Map waits | Verified (batch) | `git log --grep 'M11:'` |
 | 11.6 | Map crowding | Verified (batch) | `git log --grep 'M11:'` |
-| 11.7 | Integrate terrain, connectivity and snow overlays | In progress (terrain and connections done; snow with M10) | `git log --grep 'M11:'` |
+| 11.7 | Integrate terrain, connectivity and snow overlays | Verified (batch); snow views with M10 (10.3, 10.11) | `git log --grep 'M11:'` |
 | 11.8 | Prioritize alerts | Verified (batch) | `git log --grep 'M11:'` |
 
 ## M12 · Saves and progression

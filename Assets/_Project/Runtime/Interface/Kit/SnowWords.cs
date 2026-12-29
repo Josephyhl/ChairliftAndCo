@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ChairliftCo.Core.Snow;
 using ChairliftCo.Runtime.Simulation;
@@ -8,16 +9,19 @@ namespace ChairliftCo.Runtime.Interface
     public static class SnowWords
     {
         /// <summary>Whether a trail is open, and what the depth of its thinnest stretch means.</summary>
-        public static void Opening(Notes notes, TrailSnow trail)
+        public static void Opening(Notes notes, MountainOperations mountain, TrailSnow trail)
         {
             var need = trail.Need;
-            string now = Kit.Number(trail.ThinnestCm) + " cm at its thinnest";
+            string now = Thinnest(trail);
             if (trail.Care.Closed) notes.Say(NoteKind.Warning, "You keep it closed.");
-            if (!trail.HasSnowToOpen) notes.Say(trail.Care.Closed ? NoteKind.Info : NoteKind.Error, (trail.Care.Closed ? "It has " : "Closed: ") + now + ", and it needs " + Kit.Number(need.MinimumCm) + " to open.");
+            if (!trail.HasSnowToOpen) notes.Say(trail.Care.Closed ? NoteKind.Info : NoteKind.Error, (trail.Care.Closed ? "It has " : "Closed: ") + now + ", and it needs " + Kit.Number(mountain.LeastToOpenCm(trail)) + " to open.");
             else if (trail.ThinnestCm < need.FairCm) notes.Say(NoteKind.Warning, "Thin cover, " + now + ": guests mind until it has " + Kit.Number(need.FairCm) + ".");
             else if (trail.ThinnestCm < need.GoodCm) notes.Say(NoteKind.Info, "Fair cover, " + now + ". From " + Kit.Number(need.GoodCm) + " on nobody minds.");
             else notes.Say(NoteKind.Good, "Good cover, " + now + ".");
         }
+
+        /// <summary>"11 cm at its thinnest"; a trail without enough snow never seems to have enough.</summary>
+        public static string Thinnest(TrailSnow trail) => Kit.Number(trail.HasSnowToOpen ? trail.ThinnestCm : Math.Floor(trail.ThinnestCm)) + " cm at its thinnest";
 
         /// <summary>The hint at the button that keeps a trail closed or lets it open.</summary>
         public static (string Title, string Text) Closing(TrailSnow trail) => trail != null && trail.Care.Closed

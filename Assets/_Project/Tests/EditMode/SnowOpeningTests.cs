@@ -55,6 +55,7 @@ namespace ChairliftCo.Tests.EditMode
 
             // With guests about it does not open and close every other hour.
             mountain.GuestsHere = true;
+            Assert.AreEqual(least + 2.0, mountain.LeastToOpenCm(trail));
             Lay(trail, 60, least + 1.0);
             mountain.Assess();
             Assert.IsFalse(trail.IsOpen);
@@ -64,6 +65,7 @@ namespace ChairliftCo.Tests.EditMode
             Lay(trail, 60, least);
             mountain.Assess();
             Assert.IsTrue(trail.IsOpen, "enough is enough");
+            Assert.AreEqual(least, mountain.LeastToOpenCm(trail));
         }
 
         [Test]

@@ -116,7 +116,10 @@ namespace ChairliftCo.Runtime.Simulation
         public bool AutoContinue { get => autoContinue; set => autoContinue = value; }
 
         /// <summary>Whether the next day opens by itself once one has closed: not when the player has to decide something first.</summary>
-        public bool OpensByItself => autoContinue && SeasonEnded == null && !Preparing && (Funds.Unlimited || _solvency.State == SolvencyState.Sound) && traffic.FacilityTool.FoodBlocker == null;
+        public bool OpensByItself => autoContinue && SeasonEnded == null && !Preparing && IsSound && !NoTrailOpen && traffic.FacilityTool.FoodBlocker == null;
+
+        /// <summary>Whether no day has closed without cash since the bills were last paid.</summary>
+        bool IsSound => Funds.Unlimited || _solvency.State == SolvencyState.Sound;
 
         /// <summary>The resort's cash and ledger: those the building tools spend from.</summary>
         public Funds Funds => traffic != null && traffic.FacilityTool != null ? traffic.FacilityTool.Funds : null;
@@ -165,6 +168,7 @@ namespace ChairliftCo.Runtime.Simulation
                 if (_operations != null || !simulateSnow || traffic == null || traffic.TrailTool == null || traffic.Terrain == null || traffic.Terrain.Query == null) return _operations;
                 var query = traffic.Terrain.Query;
                 _operations = new MountainOperations(Funds, traffic.TrailTool.Network, () => traffic.Graph, Garage(), query, query.HeightAt(traffic.Graph.Base.Point), Calendar, WeatherOfDate, traffic.Day.OpensAtHour, traffic.Terrain.Mountain?.ReservoirAt);
+                _operations.Opens = day => !Preparing && (day > Day || day == Day && !ImpactOn(day).Closed);
                 _operations.StartSeason(Day);
                 traffic.Mountain = _operations;
                 return _operations;
@@ -407,6 +411,14 @@ namespace ChairliftCo.Runtime.Simulation
             _operations.Pay("night", 0.0);
             _watching = false;
             return true;
+        }
+
+        /// <summary>Lets so many hours of the night go by. Getting ready goes on day by day until the resort can open, or until the cash is gone.</summary>
+        public void Watch(double hours)
+        {
+            if (!PassNight(_operations.Hours + hours)) return;
+            MorningCame?.Invoke(this);
+            if (Preparing && !CanOpenSeason && OpenDay() && IsSound) TimePasses = true;
         }
 
         /// <summary>What the season's opening needs (Step 10.13), and what of it is missing this morning.</summary>
@@ -724,12 +736,7 @@ namespace ChairliftCo.Runtime.Simulation
                 return;
             }
 
-            if (_watching && PassNight(_operations.Hours + Time.unscaledDeltaTime * (clock != null ? clock.Speed : 1.0) * NightPace / 3600.0))
-            {
-                MorningCame?.Invoke(this);
-                if (Preparing && !CanOpenSeason && OpenDay()) TimePasses = true; // getting ready goes on day by day until the resort can open
-            }
-
+            if (_watching) Watch(Time.unscaledDeltaTime * (clock != null ? clock.Speed : 1.0) * NightPace / 3600.0);
             if (openAtStart && _days.Count == 0 && ResortReady() && traffic.Offer().Skiable) OpenDay();
         }
 

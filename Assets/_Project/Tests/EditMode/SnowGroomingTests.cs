@@ -119,6 +119,19 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void ACrewThatManagesTheGroundTogether_LeavesNoStretchOver()
+        {
+            var lab = Lab(GroomerKind.Used, GroomerKind.Used);
+            var trails = Enumerable.Range(0, 6).Select(i => Trail(lab, 200 + 100 * i, Bumpy, GroomingPolicy.Daily)).ToList();
+            var grooming = lab.Mountain.Grooming;
+            grooming.Settings.Kinds[(int)GroomerKind.Used].SquareMetersPerNight = trails.Sum(t => t.AreaSquareMeters) / 2.0 + 1.0; // hardly more than there is to do
+            Assert.IsEmpty(lab.Mountain.GroomingAhead().LeftOver);
+            lab.Mountain.RunTo(33.0);
+            Assert.IsEmpty(grooming.LeftOver);
+            foreach (var trail in trails) Assert.IsTrue(IsGroomed(lab, trail), trail.Trail.Name);
+        }
+
+        [Test]
         public void OnlyAsManyGoOutAsTheWorkNeeds_TheCheapestThatManage()
         {
             var grooming = Lab(GroomerKind.Used, GroomerKind.Standard, GroomerKind.Advanced, GroomerKind.Used).Mountain.Grooming;

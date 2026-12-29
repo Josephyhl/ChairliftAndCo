@@ -121,6 +121,41 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void Watching_GoesOnDayByDay_ButNotOnceTheCashIsGone()
+        {
+            var business = Start(_ => Mild);
+            var funds = _resort.Funds;
+            Assert.IsTrue(business.OpenDay());
+            business.TimePasses = true;
+            business.Watch(24.0);
+            Assert.AreEqual((3, true), (business.Day, business.TimePasses), "the next day goes by as well");
+            Assert.IsTrue(funds.Charge(LedgerCategory.Construction, funds.Balance - 100, LedgerSource.Resort, "Spent", "spent", 0.0));
+            business.Watch(24.0);
+            Assert.AreEqual((4, false), (business.Day, business.TimePasses), "short of cash: the player has to see to it");
+            Assert.Less(funds.BalanceCents, 0);
+            Assert.AreEqual(SolvencyState.Short, business.Solvency.State);
+        }
+
+        [Test]
+        public void TheSnowAhead_CountsTheDaysBeforeTheOpening_AsDaysWithoutGuests()
+        {
+            var business = Start(_ => Frost);
+            Lay(business, 20);
+            var mountain = business.Operations;
+            Assert.IsTrue(business.CanOpenSeason, "its trails are open");
+            double Told() => mountain.SnowmakingAhead(_ => (Frost.MinC, Frost.MaxC)).CubicMeters;
+            double told = Told(), made = mountain.Snowmaking.MadeCubicMeters;
+            Assert.IsTrue(business.WaitADay());
+            Assert.AreEqual(told, mountain.Snowmaking.MadeCubicMeters - made, 0.02 * told, "the guns worked by day too");
+
+            Assert.IsTrue(business.OpenSeason());
+            told = Told();
+            made = mountain.Snowmaking.MadeCubicMeters;
+            _resort.Traffic.AdvanceTicks(36_000);
+            Assert.AreEqual(0.0, mountain.Snowmaking.MadeCubicMeters - made, "guests are here");
+        }
+
+        [Test]
         public void ANewWinter_IsClosedAgain_AndOldPassesAreRenewedWhenItOpens()
         {
             var business = Start(_ => Frost, days: 3);

@@ -144,12 +144,15 @@ namespace ChairliftCo.Core.Snow
         {
             foreach (var trail in Snow.Trails)
             {
-                bool enough = trail.ThinnestCm >= trail.Need.MinimumCm + (GuestsHere && !trail.HasSnowToOpen ? Snow.Settings.ReopensAboveCm : 0.0);
+                bool enough = trail.ThinnestCm >= LeastToOpenCm(trail);
                 if (enough == trail.HasSnowToOpen) continue;
                 trail.HasSnowToOpen = enough;
                 Night.Turned(trail.Trail.Id, enough);
             }
         }
+
+        /// <summary>The depth a trail needs at its thinnest to be open: a little more to open again while guests are here.</summary>
+        public double LeastToOpenCm(TrailSnow trail) => trail.Need.MinimumCm + (GuestsHere && !trail.HasSnowToOpen ? Snow.Settings.ReopensAboveCm : 0.0);
 
         /// <summary>Whether guests may ski a trail (Step 10.9): it has enough snow and the player does not keep it closed.</summary>
         public bool IsOpen(int trailId) => Snow.Of(trailId)?.IsOpen ?? true;
@@ -181,9 +184,12 @@ namespace ChairliftCo.Core.Snow
         /// <summary>The same for any hour of a day the resort opens.</summary>
         bool IsSkied(TrailSnow trail, int hour) => hour % 24 >= (int)OpensAtHour && hour % 24 < Snowmaking.EveningHour && trail.IsOpen;
 
+        /// <summary>Whether guests are to be expected on an operating day, for looking ahead: on others the snow guns need not wait for the evening.</summary>
+        public Func<int, bool> Opens { get; set; } = _ => true;
+
         /// <summary>What the snow guns will do in the next 24 hours if the days are as <paramref name="expected"/> (by operating day, at the base).</summary>
         public SnowmakingEstimate SnowmakingAhead(Func<int, (double MinC, double MaxC)> expected, IDictionary<int, SnowBill> byTrail = null) =>
-            Snowmaking.Estimate(_worked, 24, hour => expected(DayAt(hour)), IsSkied, CashCents, byTrail);
+            Snowmaking.Estimate(_worked, 24, hour => expected(DayAt(hour)), (trail, hour) => IsSkied(trail, hour) && Opens(DayAt(hour)), CashCents, byTrail);
 
         /// <summary>What the snowcats will do the next time they go out, as things are now.</summary>
         public GroomingOutlook GroomingAhead() => Grooming.Ahead(DayAt(Hours + 24 - Grooming.Settings.StartsAtHour));

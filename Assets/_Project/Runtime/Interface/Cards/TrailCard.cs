@@ -80,9 +80,10 @@ namespace ChairliftCo.Runtime.Interface
         void Remove()
         {
             var trail = _trail;
+            bool guns = Ui.Operations?.Snow.Of(trail.Id)?.Care.HasGuns ?? false;
             Ui.Ask(new Question
             {
-                Icon = "trash", Title = "Give " + trail.Name + " up?", Yes = "Give it up", Text = "It cost " + Funds.Format(trail.Quote.Total) + " and nothing is paid back. Its clearing stays.",
+                Icon = "trash", Title = "Give " + trail.Name + " up?", Yes = "Give it up", Text = "It cost " + Funds.Format(trail.Quote.Total) + " and nothing is paid back" + (guns ? ", for its snow guns neither: they go with it" : "") + ". Its clearing stays.",
                 Do = () =>
                 {
                     string problem = Ui.Trails.RemoveTrail(trail.Id);
@@ -137,7 +138,7 @@ namespace ChairliftCo.Runtime.Interface
             _notes.Begin();
             End(t.Start, true);
             End(t.End, false);
-            if (snow != null) SnowWords.Opening(_notes, snow);
+            if (snow != null) SnowWords.Opening(_notes, Ui.Operations, snow);
             if (!open.Contains(t.Id) && snow?.IsOpen != false) _notes.Say(NoteKind.Warning, "Nobody skis here: no open lift brings guests to its start.");
             if (t.Profile.HasSustainedUphill) _notes.Say(NoteKind.Warning, "Guests have to push uphill on the way.");
             _notes.End();

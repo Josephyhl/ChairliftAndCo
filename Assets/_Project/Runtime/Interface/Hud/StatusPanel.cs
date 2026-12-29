@@ -347,7 +347,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             var b = _ui.Business;
             var calendar = b.Calendar;
-            if (b.SeasonEnded != null) return "Over. The next one opens on " + _ui.DateName(b.Day) + ".";
+            if (b.SeasonEnded != null) return "Over. The next one begins on " + _ui.DateName(b.Day) + ".";
             int left = calendar.DaysLeftAfter(b.Day);
             var kind = b.BusyDay(b.Day);
             if (b.Preparing) return "Day " + calendar.DayOfSeason(b.Day) + " of " + calendar.DaysIn(b.Season) + ". The resort opens when you say so. " + WinterPage.Usual(b);

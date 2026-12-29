@@ -179,9 +179,9 @@ namespace ChairliftCo.Runtime.Interface
             }
 
             string Lost(TrailSnow trail) => mountain.Night.Lost.Contains(trail.Trail.Id) ? "It has lost its snow since last evening: " : "";
-            string Has(TrailSnow trail) => Kit.Number(trail.ThinnestCm) + " cm at its thinnest, ";
+            string Has(TrailSnow trail) => SnowWords.Thinnest(trail) + ", ";
             if (open && closed.Count == 1)
-                found.Add(new Alert("snow-closed", AlertLevel.Warning, "snow", closed[0].Trail.Name + " is closed", Words.Sentence(Lost(closed[0]) + Has(closed[0]) + "and it needs " + Kit.Number(closed[0].Need.MinimumCm) + "."), AlertTarget.Snow, SnowWindow.Overview));
+                found.Add(new Alert("snow-closed", AlertLevel.Warning, "snow", closed[0].Trail.Name + " is closed", Words.Sentence(Lost(closed[0]) + Has(closed[0]) + "and it needs " + Kit.Number(mountain.LeastToOpenCm(closed[0])) + "."), AlertTarget.Snow, SnowWindow.Overview));
             else if (open && closed.Count > 1)
                 found.Add(new Alert("snow-closed", AlertLevel.Warning, "snow", Kit.Number(closed.Count) + " trails are closed", "They have too little snow to open.", AlertTarget.Snow, SnowWindow.Overview));
             if (thin.Count == 1)

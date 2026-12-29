@@ -474,6 +474,36 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void DaysThatOpenByThemselves_WaitForThePlayer_WhenNoTrailIsOpen()
+        {
+            var business = Start(_ => Frost);
+            business.AutoContinue = true;
+            Assert.IsTrue(business.NoTrailOpen && !business.OpensByItself);
+            Assert.IsTrue(business.OpenDay());
+            Assert.AreEqual((2, DayClosure.NoTrail), (business.Day, business.LastDay.Closure), "one day, not the whole winter");
+        }
+
+        [Test]
+        public void WhereNothingLeadsBackFrom_ThoseUpThereStillFindAWayDown_WithEveryTrailOpen()
+        {
+            _resort = new DemoResortFixture(guests: 0, timed: true, restaurants: true);
+            var business = _resort.NewBusiness(snow: true);
+            business.FixedWeather = Snowy(Frost);
+            Lay(business.Operations, 80);
+            var traffic = _resort.Traffic;
+            var ridge = _resort.Lifts.Lifts.Find(3);
+            int across = Named(business.Operations, "Upper Traverse").Trail.Id;
+            var around = traffic.AllOptionsFromTop(ridge.Id).First(o => o.Destination.LiftId == ridge.Id && !o.TrailIds.Contains(across)).TrailIds.ToList();
+            var others = _resort.Trails.Network.Trails.Select(t => t.Id).Except(around).ToList();
+            while (others.RemoveAll(id => _resort.Trails.RemoveTrail(id) == null) > 0) { } // those that others join go last
+            Assert.IsNull(_resort.Trails.Network.Find(across));
+            Assert.AreSame(traffic.Graph, traffic.OpenGraph, "every trail is open");
+            Assert.IsFalse(traffic.TakesGuests(ridge), "its other trails only lead back to itself");
+            Assert.IsEmpty(traffic.OptionsFromTop(ridge.Id));
+            Assert.IsNotEmpty(traffic.AllOptionsFromTop(ridge.Id), "for whoever was in the air");
+        }
+
+        [Test]
         public void ALift_WithoutAnOpenWayBackToTheBase_TakesNobody_AndNobodySkisToIt()
         {
             _resort = new DemoResortFixture(guests: 0, timed: true, restaurants: true);

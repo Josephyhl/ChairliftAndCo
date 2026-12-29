@@ -186,8 +186,8 @@ namespace ChairliftCo.Runtime.Interface
         protected override Row Make() => new OverviewRow(this);
 
         /// <summary>"Open", "Needs 4 cm more", "Kept closed".</summary>
-        public static string Standing(TrailSnow trail) =>
-            trail.Care.Closed ? "Kept closed" : !trail.HasSnowToOpen ? "Needs " + Kit.Number(Math.Max(1.0, Math.Ceiling(trail.Need.MinimumCm - trail.ThinnestCm))) + " cm more" : trail.ThinnestCm < trail.Need.FairCm ? "Open, thin cover" : "Open";
+        public static string Standing(MountainOperations mountain, TrailSnow trail) =>
+            trail.Care.Closed ? "Kept closed" : !trail.HasSnowToOpen ? "Needs " + Kit.Number(Math.Max(1.0, Math.Ceiling(mountain.LeastToOpenCm(trail) - trail.ThinnestCm))) + " cm more" : trail.ThinnestCm < trail.Need.FairCm ? "Open, thin cover" : "Open";
 
         protected override void Sum()
         {
@@ -224,11 +224,11 @@ namespace ChairliftCo.Runtime.Interface
             _why.text = Words.About(trail.MainCondition(Mountain.Snow.Settings));
             _strip.Set(trail.Segments.Count, i => FieldOf(trail, i));
             _notes.Begin();
-            SnowWords.Opening(_notes, trail);
+            SnowWords.Opening(_notes, Mountain, trail);
             if (Mountain.Night.Lost.Contains(trail.Trail.Id)) _notes.Say(NoteKind.Warning, "It has lost the snow to open since last evening.");
             else if (Mountain.Night.Gained.Contains(trail.Trail.Id)) _notes.Say(NoteKind.Good, "It has got the snow to open since last evening.");
             _notes.End();
-            _minimum.Set(Kit.Number(trail.Need.MinimumCm) + " cm");
+            _minimum.Set(Kit.Number(Mountain.LeastToOpenCm(trail)) + " cm");
             _good.Set(Kit.Number(trail.Need.GoodCm) + " cm");
             _thinnest.Set(Kit.Number(trail.ThinnestCm) + " cm", MapViews.ColorOfDepth(trail.ThinnestCm, trail.Need) == MapViews.Trouble ? Palette.Bad : (Color?)null);
             _average.Set(Kit.Number(trail.AverageCm) + " cm");
@@ -257,7 +257,7 @@ namespace ChairliftCo.Runtime.Interface
 
             public override void Refresh()
             {
-                Small.text = Standing(Snow);
+                Small.text = Standing(_page.Mountain, Snow);
                 Small.style.color = Snow.Care.Closed ? Palette.SoftInk : !Snow.HasSnowToOpen ? Palette.Bad : Snow.ThinnestCm < Snow.Need.FairCm ? Palette.Warn : Palette.Good;
                 _strip.Set(Snow.Segments.Count, i => _page.FieldOf(Snow, i));
                 _surface.text = Words.Condition(Snow.MainCondition(_page.Mountain.Snow.Settings));

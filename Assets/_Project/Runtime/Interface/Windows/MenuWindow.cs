@@ -94,7 +94,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             ("THE CAMERA", new[] { ("W A S D", "Move (or drag with the mouse)"), ("Q E", "Turn (or drag the right button)"), ("R F", "Look from higher or lower"), ("Z X", "Closer, farther (or the wheel)"), ("H", "Back to where you started") }),
             ("TIME", new[] { ("Space", "Pause and go on"), ("1 2 3 4", "Real time to very fast"), ("P", "Skip to morning"), ("N", "Open the day") }),
-            ("PANELS", new[] { ("L T B", "Build lifts, trails, buildings"), ("G O M", "Guests, resort, money"), ("V", "Map views"), ("Esc", "Close, or this menu") }),
+            ("PANELS", new[] { ("L T B", "Build lifts, trails, buildings"), ("G O J", "Guests, resort, snow"), ("M V K", "Money, map views, winter"), ("Esc", "Close, or this menu") }),
             ("BUILDING", new[] { ("Click", "Set a station, point or building"), ("Enter", "Build what is drawn"), ("Backspace", "Take back the last point or building"), ("C", "The next kind"), ("[ ]", "Trail width, turn a building") }),
         };
 

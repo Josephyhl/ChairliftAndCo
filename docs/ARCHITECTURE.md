@@ -1597,7 +1597,8 @@ nothing drawn may change what it says. The simulation behind it can change witho
 - **Money**: category `Snowmaking`, one entry a trail, in the morning for the night and at closing for the day; what is less than a dollar stays on the bill. Guns are
   assets (`LedgerSourceKind.Snowmaking`, source id = trail) and wear out like buildings. A better gun costs the difference in price to the one that stands there;
   the reservoir grows one size at a time at the listed price.
-- **Estimates** (`MountainOperations.SnowmakingAhead`) run the same rule (`Snowmaking.Run`) on copies of the depths with the forecast's likeliest temperatures.
+- **Estimates** (`MountainOperations.SnowmakingAhead`) run the same rule (`Snowmaking.Run`) on copies of the depths with the forecast's likeliest temperatures. `Opens`, set by the
+  business, tells on which days guests are expected; before the season's opening and on days the resort stays shut the guns are counted by day as well.
 - **What a resort inherits**: guns of level 1 on First Tracks and Birch Run (`DemoTrail.SnowGuns` → `BuiltTrail.InheritedSnowGuns`), the small reservoir, full.
 
 ### Grooming (Step 10.7: `Core/Snow/Grooming`, `SnowcatRoute`, `GroomingSettings`)
@@ -1631,14 +1632,13 @@ overdue, just as no day opens. A day the weather keeps the resort shut leaves 24
 - The ledger's day turns with the evening's accounts, the date of the mountain at midnight. The status panel keeps showing the day being planned
   ("the evening before", with the clock) and only the temperature and wind of the moment come from `WeatherNow`.
 - The tick clock stands still by night: no lift turns and nobody skis. There is no night skiing.
-- The art gets `Date`, `HourOfDay` and `Daylight` (sunrise and sunset by date) from `IMountainConditions`. The light itself is the art branch's
-  (its Step 10.6); until that is merged the night looks like the day.
+- The light follows `Date`, `HourOfDay` and `Daylight` (sunrise and sunset by date) of `IMountainConditions`: `WinterStage` turns the scene's one light into sun and moon.
 
 ### Trails open and close with their snow (Step 10.9: `TrailSnow`, `MountainOperations.Assess`, `GuestTraffic.OpenGraph`)
 
 The thinnest stretch decides, by the minimum of the trail's difficulty in `SnowSettings`. `Assess` looks every full hour: below the minimum a trail
 closes, at the minimum it opens again. While guests are here it needs 2 cm more (`ReopensAboveCm`), so a trail at the limit does not open and close
-all day. The player's own closure (`TrailCare.Closed`, "Keep closed" on the trail card) comes on top and is never lifted by snow.
+all day; `LeastToOpenCm` is the figure that counts now, for the rule and for what the player reads. The player's own closure (`TrailCare.Closed`, "Keep closed" on the trail card) comes on top and is never lifted by snow.
 
 - **Guests.** `OpenGraph` is the resort's graph without the closed trails; every choice of a trail, a lift or a way home reads it. Whoever is on a
   trail when it closes skis to its end. Whoever is on a chair picks among the open trails at the top; if none is left they take the old way down.
@@ -1646,7 +1646,7 @@ all day. The player's own closure (`TrailCare.Closed`, "Keep closed" on the trai
 - **Lifts.** A lift takes guests only while an open trail starts at its top and leads back to the base over open trails and running lifts
   (`TakesGuests`). At the others nobody queues or boards.
 - **The day.** Without any open trail the resort does not open: the day passes closed (`DayClosure.NoTrail`), the fixed costs are owed, and the guns
-  run by day as well as by night. If the last one closes at noon, admission stops and everybody gets home; guests are let in again if snow opens a
+  run by day as well as by night. "The next day opens by itself" waits for the player then. If the last one closes at noon, admission stops and everybody gets home; guests are let in again if snow opens a
   trail before the last admission. Weather and wind closures (Steps 9.7, 9.8) are unchanged and are told first.
 - `HasSnowToOpen` is a state, not a calculation: it depends on whether the trail was open before, so a saved game has to keep it.
 
@@ -1659,7 +1659,9 @@ all day. The player's own closure (`TrailCare.Closed`, "Keep closed" on the trai
   circle is a protected zone like the base pad: no trail, building or lift station fits on it, and a lift line above it is only warned about. A
   seeded mountain has no such place; its water exists, but there is nothing to see of it.
 - Asked for by the art and left out: a gun that is out of use (nothing breaks in M10) and the direction of the wind (it has no effect in the game).
-- Until the art branch is merged the map views stand in for its visuals.
+- **The winter's stage**: `Prefabs/Winter/WinterStage.prefab` stands once in every scene (`BootstrapSceneSetup.EnsureWinter`, marker `bootstrap.winter`), linked to the business,
+  the tools, the clouds, the light and the camera. It reads `ResortBusiness.Mountain` and nothing else of the simulation. Turning the object off gives the look of M9 back.
+- **Colors of the seven surfaces** are defined once, in `Runtime/Winter/SnowStyle.cs`; map views, legend, signs and cards take color and icon from there.
 
 ### The snow window, map views and alerts (Step 10.11: `Windows/SnowWindow.cs`, `World/MapViews.cs`, `Hud/ResortWatch.cs`)
 
@@ -1695,7 +1697,7 @@ it, nothing more. One number tells where a winter stands: `OpenedOn`, the day th
 - **What opening needs** (`OpeningChecks`): a lift that runs, an open trail from its top back to the base, tickets and parking, and a day the weather lets the resort open.
   *Open for Season* starts that day at once.
 - **A day before it** is settled like a day the resort stays shut (`DayClosure.Preseason`), at 9:00, and leaves 24 hours to watch or to skip (*Wait a day*). The guns run
-  by day and by night. Watching goes on from one day to the next until the resort can open; it never opens by itself.
+  by day and by night. Watching goes on from one day to the next until the resort can open or the cash is gone; it never opens by itself.
 - **It costs** a quarter of the overhead (`EconomySettings.PreseasonOverheadShare`, provisional), the full daily costs of closed buildings, lifts and trails, wear,
   interest, and the snow that is made. For the resort of a new game that is $2,418 a day before the snow.
 - **What stands still**: demand, reputation, how well the resort is known, and the seven days of the goal, which count from the opening. Averages of a winter are over the

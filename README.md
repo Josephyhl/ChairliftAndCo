@@ -8,11 +8,12 @@ The player runs a small inherited ski hill from above; every skier is a simulate
 The design baseline is [Chairlift_and_Co.md](Chairlift_and_Co.md). Progress is tracked in
 [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/PROGRESS.md](docs/PROGRESS.md).
 
-> Status: the business simulation (M8), its interface (M11) and the winter with its calendar, market and weather (M9) are complete.
-> The management loop is playable with the mouse from a small inherited resort: build lifts, trails and buildings, set prices, plan
-> for holidays and storms, open the day, choose how fast it runs, read the accounts, borrow and expand, winter after winter. Snow on
-> the ground and grooming (M10) and saved games (M12) are still to come. The first playable alpha, 0.1.0-alpha, is packed for macOS
-> and Windows and not published yet; the Windows package has not been tried on a PC.
+> Status: the business simulation (M8), its interface (M11), the winter with its calendar, market and weather (M9) and the snow on the
+> ground (M10) are complete. The management loop is playable with the mouse from a small inherited resort: make and groom snow by night,
+> open the season when the mountain is ready, build lifts, trails and buildings, set prices, plan for holidays, storms and warm spells,
+> choose how fast a day runs, read the accounts, borrow and expand, winter after winter. Saved games (M12) are still to come. The first
+> playable alpha, 0.1.0-alpha, is packed for macOS and Windows and not published yet; it is older than the snow, and the Windows package
+> has not been tried on a PC.
 
 ## Screenshots
 
@@ -24,7 +25,7 @@ The design baseline is [Chairlift_and_Co.md](Chairlift_and_Co.md). Progress is t
 | ![The report at the end of day 2: earnings, guests, mood, reputation and what went well or badly](docs/images/end-of-day.jpg) | ![The accounts of day 1: what came in, what it cost and what each part made of it](docs/images/accounts.jpg) |
 | **Read the evening's report.** What the day earned and why, what went wrong, and how far the first goal is. | **Check the accounts.** What came in, what it cost, and what each part of the resort made of it. |
 | ![The forecast for the next seven days, with snow, wind, the guests to expect and what the wind does to each lift](docs/images/forecast.jpg) | ![The calendar of a month: weekends, holidays and how many guests each day is expected to bring](docs/images/calendar.jpg) |
-| **Look a week ahead.** Snow, rain, cold and wind, the chance of a powder day or a closure, and which lifts will stand still. The further away, the less certain. | **Plan for the holidays.** Every weekday and holiday has its own demand; the season runs from Thanksgiving to March 31. |
+| **Look a week ahead.** Snow, rain, cold and wind, the chance of a powder day or a closure, and which lifts will stand still. The further away, the less certain. | **Plan for the holidays.** Every weekday and holiday has its own demand; the season can open from November 1 on and ends on March 31. |
 
 ## Requirements
 
@@ -50,10 +51,12 @@ The design baseline is [Chairlift_and_Co.md](Chairlift_and_Co.md). Progress is t
 4. Select `SimulationRoot` and press Play. The **Diagnostics** section of the Simulation Clock Driver
    inspector shows simulation time and tick count increasing (10 ticks per second at speed 1).
 5. To play a new game, open `Assets/_Project/Scenes/StarterResort.unity` and press Play: an inherited hill with one
-   double chair, three runs, a lodge, a parking lot and $50,000. A short welcome shows how it is played. Time stands
-   still while you plan; **Open the resort** at the bottom right starts the day. A day runs from 9:00 to 16:00:
-   the four speeds beside the clock take it from real time to about four minutes. The winter lasts from Thanksgiving to
-   March 31; on its last evening a look back shows how it went, and the next winter starts with everything you own.
+   double chair, three runs, a lodge, a parking lot and $50,000. A short welcome shows how it is played. It is November 1 and there may be no snow yet: the snow guns
+   work by themselves when it is cold, **Wait a day** lets a day and its night pass, and **Open for Season** at the bottom right
+   starts the winter as soon as a trail has enough snow. From then on time stands still while you plan, and **Open the resort** starts
+   the day. It runs from 9:00 to 16:00: the four speeds beside the clock take it from real time to about four minutes. The night
+   after it can be watched, skipped or left to the next opening. The winter ends on March 31; a look back shows how it went, and the
+   next one starts with everything you own.
 6. For a ready-built ski area, open `Assets/_Project/Scenes/DemoResort.unity` and press Play: five lifts
    and 24 trails (21 runs and 3 connectors between lifts) build themselves on a demo map (see [docs/DEMO_RESORT.md](docs/DEMO_RESORT.md)).
 7. To play outside the editor, close the project there, run `tools/verify.sh build` and open
@@ -70,12 +73,14 @@ Everything can be done with the mouse; the keys are shortcuts, listed in the gam
 | **Guests** | How they feel and why, a list of everyone, who comes | G |
 | **Resort** | All lifts, trails and buildings, with their figures | O |
 | **Money** | Results of the last days, prices, the accounts down to each entry, the bank | M |
-| **Map** | Waits, crowding, connections, difficulty and steepness in color | V |
+| **Snow** | What lies on each trail and what it needs, snow guns, snowcats, the reservoir, and what the next night will cost | J |
+| **Map** | Waits, crowding, connections, difficulty, steepness, snow and its depth, snow guns and grooming in color | V |
 | **Winter** | The season so far, the calendar with its holidays, the market, what draws guests here, the weather and its forecast | K |
 | **Menu** | Size of the interface, full screen, sandbox, start over; in the editor also the developer readouts | Esc |
 | Pause and four speeds (bottom right) | Real time, 10×, 30×, 100× | Space, 1–4 |
 | **Weather row** (bottom right) | Temperature, snow or rain and wind now; click it for more, or the button beside it for the seven-day forecast | |
-| **Open the resort** | Starts the day; on a day the weather closes the resort, ends it | N |
+| **Open the resort** | Starts the day; on a day the weather or the lack of snow closes the resort, ends it | N |
+| **Night** | After the evening's accounts: let it pass at the speed you like, or skip to the morning | Space, 1–4, P |
 
 Click a guest, lift, trail or building for its card. Click an alert at the left to go to what it is about.
 

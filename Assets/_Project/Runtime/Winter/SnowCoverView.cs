@@ -134,8 +134,8 @@ namespace ChairliftCo.Runtime.Winter
             return _map == null ? -1 : _map.TrailAt(point, out share);
         }
 
-        // Work of this night shows before the condition changes; a groomer cannot mend thin cover.
-        static float Fresh(in SnowSegmentView snow) => snow.Condition == SnowCondition.Groomed ? 1f
+        // Work of this night shows before the condition changes, and once it is done the condition alone tells; a groomer cannot mend thin cover.
+        static float Fresh(in SnowSegmentView snow) => snow.Condition == SnowCondition.Groomed ? 1f : snow.GroomedTonight >= 1.0 ? 0f
             : Mathf.SmoothStep(0f, snow.Condition == SnowCondition.ThinCover ? 0.2f : 1f, 2f * (float)snow.GroomedTonight - 1f);
 
         /// <summary>Raised after the trails or their snow were looked at again.</summary>
