@@ -186,19 +186,24 @@ and `M9Experiments`
 
 ## M10 · Snow operations
 
-Milestone status: **Planned** · estimate 8–15 h
+Milestone status: **In progress** · scope revised by the owner on 2026-12-28 (thirteen steps; gameplay on `feature/m10-gameplay`, visuals on `feature/m10-art`, D109)
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
-| 10.1 | Add a snow grid | Planned |  |
-| 10.2 | Adjust temperature by elevation | Planned |  |
-| 10.3 | Accumulate natural snow | Planned |  |
-| 10.4 | Model exposure and melt | Planned |  |
-| 10.5 | Apply traffic compaction | Planned |  |
-| 10.6 | Place snow guns | Planned |  |
-| 10.7 | Enforce production constraints | Planned |  |
-| 10.8 | Groom or leave each trail, and schedule groomers | Planned |  |
-| 10.9 | Apply opening rules | Planned |  |
+| — | The contract between simulation and art | Verified (batch) | `git log --grep 'M10 contract'` |
+| 10.1 | Snow simulation | Planned |  |
+| 10.2 | Natural snowfall and melting | Planned |  |
+| 10.3 | Seven snow conditions | Planned |  |
+| 10.4 | Skier wear | Planned |  |
+| 10.5 | Snowmaking | Planned |  |
+| 10.6 | Reservoir management | Planned |  |
+| 10.7 | Grooming | Planned |  |
+| 10.8 | Continuous day and night | Planned |  |
+| 10.9 | Trail opening and closure | Planned |  |
+| 10.10 | Mountain integration | Planned |  |
+| 10.11 | Snow management interface | Planned |  |
+| 10.12 | Economy and guest integration | Planned |  |
+| 10.13 | Preseason and seasonal opening | Planned |  |
 
 ## M11 · Management interface
 

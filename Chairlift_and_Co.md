@@ -401,15 +401,21 @@ Revised by the owner on 2026-12-28. Every step brings its own part of the interf
 
 ### M10 · Snow operations · 8–15 h
 
-- [ ] **10.1** Add a snow grid — sample boundaries and map trails to cells.
-- [ ] **10.2** Adjust temperature by elevation — compare base and summit.
-- [ ] **10.3** Accumulate natural snow — reconcile inputs and resulting coverage.
-- [ ] **10.4** Model exposure and melt — compare matched north and south slopes.
-- [ ] **10.5** Apply traffic compaction — compare busy and empty trails.
-- [ ] **10.6** Place snow guns — preview coverage and available supply.
-- [ ] **10.7** Enforce production constraints — reconcile metered water, power and cash.
-- [ ] **10.8** Groom or leave each trail, and schedule groomers — the owner sets each trail groomed or ungroomed (corduroy only on groomed). Guests react by skill. Groomed trails are charged nightly by area. Enforce machine hours and fuel cost.
-- [ ] **10.9** Apply opening rules — explain a closure and protect return routes.
+Revised by the owner on 2026-12-28. Every step brings its own part of the interface; the visuals are built apart, on a contract both sides share.
+
+- [ ] **10.1** Snow simulation — a snow of its own for every 50 m of trail and a light model for the rest of the mountain; the same seed gives the same snow.
+- [ ] **10.2** Natural snowfall and melting — snow, settling, thaw, rain and frost by height and aspect; no water appears or gets lost.
+- [ ] **10.3** Seven conditions — powder, groomed, hardpack, icy, slush, thin cover, moguls, with clear precedence.
+- [ ] **10.4** Skier wear — real traffic wears surfaces, more on busy and narrow trails, the same at every speed.
+- [ ] **10.5** Snowmaking — coverage, three levels, temperature limits, depth targets, priorities, a daily budget and real costs.
+- [ ] **10.6** Reservoir — three sizes; water is never negative and none is lost.
+- [ ] **10.7** Grooming — a fleet, policies and priorities, scheduled overnight within its capacity; it makes no snow.
+- [ ] **10.8** Day and night — 24 hours without a gap; skipping the night gives the same snow and the same money.
+- [ ] **10.9** Opening and closure — by the thinnest stretch and the difficulty; nobody is left without a way back.
+- [ ] **10.10** Mountain integration — natural and made snow for the whole mountain through the contract.
+- [ ] **10.11** Snow management interface — overlays, installation, fleet, water, costs, warnings, all by mouse.
+- [ ] **10.12** Economy and guests — every purchase and cost in the ledger, once; snow quality in satisfaction, routes and demand.
+- [ ] **10.13** Preseason and opening — November 1 to March 31; the player opens the season when the mountain is ready.
 
 **Gate.** Compare two identical warm spells with and without overnight snowmaking. Report extra operating hours, cost and resulting margin.
 

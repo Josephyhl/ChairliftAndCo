@@ -25,6 +25,8 @@
 #   UNITY_PATH          Unity executable to use (default: the Hub install matching
 #                       ProjectSettings/ProjectVersion.txt)
 #   CHAIRLIFT_START_HUB 1 (default) starts Unity Hub when it is not running; 0 fails instead
+#   CHAIRLIFT_TESTS     Only these tests: a regular expression on their full names, or several names with ";"
+#                       between them; "!" in front takes them out instead (default: all tests)
 #
 # Script exit codes:
 #   0   every command succeeded
@@ -197,7 +199,9 @@ cmd_tests() {
     name=$(echo "$platform" | tr '[:upper:]' '[:lower:]')
     begin_run "$name"
     # With the GPU, so rendering tests (Step 2.1 snow shading) draw real images.
-    GRAPHICS=1 invoke_unity -runTests -testPlatform "$platform" -testResults "$RUN_DIR/results.xml"
+    local only=()
+    [[ -n "${CHAIRLIFT_TESTS:-}" ]] && only=(-testFilter "$CHAIRLIFT_TESTS")
+    GRAPHICS=1 invoke_unity -runTests -testPlatform "$platform" -testResults "$RUN_DIR/results.xml" ${only[@]+"${only[@]}"}
     summarize "$name"
 }
 

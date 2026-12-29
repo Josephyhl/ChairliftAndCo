@@ -5,6 +5,7 @@ using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Seasons;
+using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Core.Weather;
 using ChairliftCo.Runtime.Demo;
@@ -79,6 +80,7 @@ namespace ChairliftCo.Runtime.Simulation
         bool _sandboxUsed;
         SeasonCalendar _calendar;
         WeatherSequence _weather;
+        IMountainConditions _mountain;
         WeatherForecast _forecast;
         Func<int, DayWeather> _fixedWeather;
         DemandModifiers? _fixedModifiers;
@@ -115,6 +117,9 @@ namespace ChairliftCo.Runtime.Simulation
 
         /// <summary>Which date each operating day is, and when the winters begin and end (Step 9.1).</summary>
         public SeasonCalendar Calendar => _calendar ??= new SeasonCalendar(Economy.Region.Season);
+
+        /// <summary>What the mountain is like now, for whatever draws it (M10, D109). A made-up one until the snow is simulated.</summary>
+        public IMountainConditions Mountain => _mountain ??= new SampleMountainConditions(traffic.TrailTool.Network, p => traffic.Terrain.Query.HeightAt(p));
 
         /// <summary>The winter the day being planned or run is in, from 1.</summary>
         public int Season => Calendar.SeasonOf(Day);
