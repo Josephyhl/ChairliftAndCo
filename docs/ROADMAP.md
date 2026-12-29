@@ -205,6 +205,8 @@ Milestone status: **In progress** · scope revised by the owner on 2026-12-28 (t
 | 10.12 | Economy and guest integration | Verified (batch) | `git log --grep '10.12'` |
 | 10.13 | Preseason and seasonal opening | Verified (batch) | `git log --grep '10.13'` |
 
+Art and visual effects of M10 (own numbering, `docs/M10_ART.md`): **Verified (batch)** on `feature/m10-art`, `git log --grep 'M10 art'`; merged into `feature/m10-gameplay`, not yet looked at by the owner.
+
 ## M11 · Management interface
 
 Milestone status: **In progress** · estimate 8–14 h · taken before M9 and M10 at the owner's request (2026-12-28, A13, D96) · gate met in batch (see PROGRESS.md); six interface faults put right on 2026-12-28 (D107, `git log --grep 'M11 fixes'`); the game's own pointer and a map drag that holds the ground, asked for by the owner on 2026-12-28 (A14, D110, `git log --grep 'M11 pointer'`), are Verified (batch); open for the owner's own play

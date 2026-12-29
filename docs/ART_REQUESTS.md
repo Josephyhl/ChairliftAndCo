@@ -265,3 +265,16 @@ commit).
   explanations stand a little farther away, so that the glove does not cover them.
 - The sources are drawn for this game (`tools/pointer/*.svg`); nothing is taken from elsewhere.
 - Still open: how it looks on Windows and when it is enlarged in the system's settings, neither of which has been tried.
+
+## A15 · Winter on the mountain: snow, night and weather — Built, waiting for the owner's look
+
+The owner's brief of 2026-12-28 for the art beside M10, ten parts (10.1–10.10). In short: keep the low-poly alpine look, clean shapes, soft
+blue shadows, natural colors, readable from the management camera; only original work; nothing copied from other games.
+
+- Delivered (`docs/M10_ART.md`, with pictures): a mountain that whitens from the summit down and greens again in spring; white runs of made
+  snow through green meadows; seven surfaces to tell apart; three snow guns, three groomers, three reservoirs; dawn to moonlit night with
+  the resort's lights; snow, storm and rain; colors and icons for the snow maps.
+- In the game since the merge into `feature/m10-gameplay` (2026-12-28): one stage in every scene, the reservoir as large and as full as the simulation says, one set of colors
+  and icons for map, legend, signs and cards (the shades of `SnowStyle`).
+- Still open: the owner's own look at it; guns out of use and the wind's direction, which the simulation does not have; guests riding on the mounds of a mogul field instead
+  of the ground under them.

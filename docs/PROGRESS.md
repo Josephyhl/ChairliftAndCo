@@ -387,6 +387,16 @@ tools), 60 guests, one simulated hour.
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
 
+### M10 · Art and visual effects (10.1–10.10 of the art brief) — Verified in batch, not yet looked at by the owner
+
+Built on `feature/m10-art`, beside the gameplay of M10, and joined with it since (see the entry above); everything about it is in `docs/M10_ART.md`. It reads the contract of D109 and changes no simulation, price, saved game or production scene.
+
+- **Built**: snow that comes and goes, seven surfaces with real mogul mounds, three snow guns, three groomers, three reservoirs, day and night, the resort's lights, snow and rain, map colors and icons; `WinterStage.prefab` drives it all.
+- **Tests**: EditMode 940 of 940 (913 before, 5 of the contract, 22 new), run in two halves; PlayMode 29 of 29. Opt-in tests were not run, apart from the pictures. Each of the nine commits compiles by itself without errors or warnings.
+- **Pictures**: preview scene with fixed conditions, every scenario at 1920 × 1080 and 1280 × 720 (`tools/winter_art.sh gallery`); forty of them in `docs/images/m10`.
+- **Cost**: not measured yet.
+- **Not checked yet**: the macOS build; Windows; the look in the game in play.
+
 ### M11 · The pointer and the drag of the map (A14, D110) — Verified (batch)
 
 Asked for by the owner on 2026-12-28: another pointer, in the style of the interface, and a map that is a little more sensitive to a drag.
