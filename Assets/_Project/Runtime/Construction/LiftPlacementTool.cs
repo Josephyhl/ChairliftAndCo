@@ -659,6 +659,7 @@ namespace ChairliftCo.Runtime.Construction
             if (blocker != null) return LastControlMessage = "can't remove " + lift.Name + ": " + blocker;
             int index = IndexOf(lift);
             _lifts.Remove(id);
+            Network?.LiftRemoved(id);
             if (index >= 0 && index < _builtViews.Count)
             {
                 _builtViews[index].Destroy();

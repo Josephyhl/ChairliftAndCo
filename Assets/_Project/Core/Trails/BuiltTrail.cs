@@ -92,6 +92,7 @@ namespace ChairliftCo.Core.Trails
             Quote = quote;
             Start = start ?? TrailEnd.Open(Centerline[0]);
             End = end ?? TrailEnd.Open(Centerline[Centerline.Count - 1]);
+            IsConnector = Start.Kind == TrailEndKind.Lift && !Start.IsUpperStation;
         }
 
         public int Id { get; }
@@ -117,15 +118,26 @@ namespace ChairliftCo.Core.Trails
         /// <summary>What it cost to build and costs per day to keep.</summary>
         public TrailQuote Quote { get; }
 
-        /// <summary>What the top and bottom connect to.</summary>
-        public TrailEnd Start { get; }
-        public TrailEnd End { get; }
+        /// <summary>What the top and bottom connect to; in the open once the lift there is taken down (<see cref="TrailNetwork.LiftRemoved"/>).</summary>
+        public TrailEnd Start { get; private set; }
+        public TrailEnd End { get; private set; }
+
+        /// <summary>Leaves the ends at the stations of a lift in the open; false when the trail has none there.</summary>
+        internal bool LeaveLift(int liftId)
+        {
+            bool At(TrailEnd end) => end.Kind == TrailEndKind.Lift && end.LiftId == liftId;
+            bool start = At(Start), end = At(End);
+            if (start) Start = TrailEnd.Open(Start.Point);
+            if (end) End = TrailEnd.Open(End.Point);
+            return start || end;
+        }
 
         /// <summary>
         /// A connector (Step 6.5a): it starts at a lift's bottom station and glides over to another lift (or joins a
-        /// trail) instead of coming down from a top station. Guests ski it to reach another lift, not as a run.
+        /// trail) instead of coming down from a top station. Guests ski it to reach another lift, not as a run. It stays one when
+        /// that lift is taken down.
         /// </summary>
-        public bool IsConnector => Start.Kind == TrailEndKind.Lift && !Start.IsUpperStation;
+        public bool IsConnector { get; }
 
         /// <summary>Whether the trail is open to skiers: always false until lifts serve trails (M4–M6).</summary>
         public bool IsOpen => false;

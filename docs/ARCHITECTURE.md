@@ -354,7 +354,7 @@ reference; every model, palette and interface stays original (design doc §1). R
     (`TryFindJunction`: nearest centerline point of a trail whose surface covers the point),
     `Dependents`, and removal refused while another trail joins. `BuiltTrail` gains a mutable `Name`
     (its clearing keeps "Trail N"), `Quote`, and `Start`/`End` (`TrailEnd`: open, on a trail at a
-    distance along it, or at a station site); `IsOpen` stays false until lifts serve trails.
+    distance along it, or at a station site; open again once `TrailNetwork.LiftRemoved` tells that the lift there was taken down, D107); `IsOpen` stays false until lifts serve trails.
   - `Core/Trails/TrailSiteCheck`: station sites are the protected rectangle zones (base pad, top
     station); a centerline may start in one or end in one but not pass through or lie inside;
     protected corridors (lift line) and clearings may be crossed.
@@ -1198,7 +1198,9 @@ reference; every model, palette and interface stays original (design doc §1). R
   use, the line, guests sent elsewhere and guests who left hungry.
 - **The day**: `OpenDay(funds)` prepares each restaurant's meals and charges their ingredients ($7 each) and the
   building's day of staff and energy (`FacilitySpec.DailyDollars`: lodge $400, restaurant $250) with `Funds.Charge`,
-  which may take the balance below zero (running costs are owed; construction still uses `TrySpend`). A meal is paid
+  which may take the balance below zero (running costs are owed; construction still uses `TrySpend`). More than the usual
+  meals only within the cash (D107): `FacilityPlacementTool.AdjustMeals` refuses the rest, and `FoodBlocker` holds the opening
+  back when the cash went elsewhere since. A meal is paid
   when the kitchen hands it over (`Funds.Receive`, $20; since 7.8, see "Facility operations and queues"). `CloseDay` wastes what is left, so prepared = sold + wasted, and
   sends the lines home. A restaurant built while the day is open opens at once.
 - **Choosing** (`Visit(guest, choices, now)`): the choices are the restaurants within reach and their walks; the guest
@@ -1701,13 +1703,16 @@ reference; every model, palette and interface stays original (design doc §1). R
   hectare of a trail's own snow: busy from 12, crowded from 30), `GameSpeeds` (1, 10, 30, 100×; a new game starts at 10×),
   `GuestNames` (made-up names by the game's seed; names change nothing else). An estimate and a measured wait are always named as such ("about 6 min", "measured today").
   "Cost a day" is what a day costs as things are set now: a closed lift only its upkeep, a trail nobody can reach no grooming.
-- **Opening a day**: `StatusPanel.OpenBlocker` says on both buttons why it cannot open yet: bankrupt, bills overdue (`SolvencyState.MustSettle`), no lift, no
-  trail back to one. The day that opens puts the menu, the report and the welcome away.
+- **Opening a day**: `StatusPanel.OpenBlocker` says on both buttons why it cannot open yet: bankrupt, bills overdue (`SolvencyState.MustSettle`), more meals
+  ordered than the cash can pay for, no lift, no trail back to one. The day that opens puts the menu, the report and the welcome away.
 - **Alerts** (`AlertBoard`, `ResortWatch`): each matter has a key and shows once, the worst first; it is held 3 s so that a figure around its limit
-  does not flicker; one put away comes back only after it was over. A click opens what it is about. Lines count from 8 minutes
-  (urgent from 20). While the owner plans, yesterday's problems stay on the board until something was done about them.
+  does not flicker; one put away comes back when it gets worse than it was then, or after it was over (D107). A click opens what it is about. Lines count from 8 minutes
+  (urgent from 20). While the owner plans, yesterday's problems stay on the board until enough was done about them: as many free sets, spaces
+  or meals more as guests went without, or more windows, counters or seats than when the last guest gave up on a line. Long waits at a
+  lift stay until the next day tells, or the player puts them away.
 - **Map views** (`MapViews`): waiting times, crowding, connections (what guests ski and ride, where nobody gets to, where no way leads on),
-  difficulty and steepness, each with its legend. Snow follows with M10.
+  difficulty and steepness, each with its legend. "Show steepness" while drawing a trail is the same view: the one that was on comes back
+  when it is switched off or the panel closes. Snow follows with M10.
 - **Letters** open the panels as well (G, O, M, V, N, Space, 1–4, Esc; tools T, L, B). The developer panels leave theirs to the
   interface while it is there (`LettersTaken`). The − and = keys no longer change a restaurant's meals: they zoom.
 
@@ -1911,6 +1916,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 | D100 | 2026-12-28 | A holiday takes the place of the weekday instead of multiplying it, and both act on the whole crowd, passholders included | A Christmas Saturday at 1.8 × 2.0 would be a day no resort is built for. One factor a day can be read off the calendar |
 | D101 | 2026-12-28 | A resort's appeal is a sum of saturating measures of what guests can really use, compared with the inherited resort; the region learns of it a fifth of the way each day; closed lifts, prices, date and weather act at once | Points for each lift and run (D86) paid for stubs, runs on top of each other and lifts to nowhere. Ground counted once, a network counted by new ground and services counted against need leave nothing to gain from building the same thing again. Reputation stays outside, so that it counts once |
 | D106 | 2026-12-28 | The resort's daily overhead is $6,000 instead of $2,500; nothing else of the economy changed for M9 | Measured at the gate: the region brings the inherited resort nearly twice the guests of M8 and the winter has 126 days instead of the 60 assumed, so it earned $1.1 million untouched. With $6,000 an ordinary day earns what it did in M8, and a day's costs are close to those of the design's example day (§4). One fixed amount leaves prices, demand and what buildings and lifts are worth to the player alone, makes quiet and stormy days cost something, and is one number to turn back (`EconomySettings.OverheadDollars`) |
+| D107 | 2026-12-28 | M11 fixes, asked for by the owner. An alert put away comes back when its matter gets worse. A shortage of yesterday is told until enough was added for those who went without, not until anything was. A restaurant takes no order for meals the cash cannot pay for, and the day waits while the meals ordered cost more than there is; the usual number of meals stays a running cost, owed even without cash. The ends of a trail at a lift are in the open once the lift is taken down | "Out of cash" was hidden with "Cash is getting low" because both have one key, and any alert that gets worse had the same fault, so the rule belongs to the board and not to the cash. How much is enough can be counted for gear, spaces and meals; for lines it is known only that there are more counters, windows or seats than when guests gave up. The food was the only thing the owner could order beyond the cash without being told its price. Refusing the usual meals as well would have closed a resort that D93 lets go on for a day. Changing the trail itself puts right its card, the list, the map and the graph at once, instead of a check in each of them |
 | D105 | 2026-12-28 | The forecast is what will be, plus errors that belong to each date and shrink as it comes nearer; it is told as ranges and chances of 40 ways the day could go | The same evening has to tell the same however often it is opened, and must not touch the simulation. Errors fixed for each date do both, and let a forecast settle on the truth instead of jumping about. Ranges and chances come out of one set of days, so demand, closures, lifts and powder never contradict each other |
 | D104 | 2026-12-28 | Wind limits belong to the kind of lift, without exposure or one limit for all; a hold sends the line on and closes the door only when no lift is left. These are the game's numbers, not safety standards | The owner's table. It makes the choice between a cheap double and a six-seater matter on a windy day, and one wind give different answers side by side |
 | D103 | 2026-12-28 | The weather's parts multiply, and each comes from a table of steps in the settings; extreme snow or rain closes the resort for the day, which is settled in one go | The owner's tables. Multiplying lets a powder day in strong wind be both. A closed day has nothing to watch, so it does not run; its bills, passes and interest go through the same evening as any other day, so nothing is counted twice or forgotten |

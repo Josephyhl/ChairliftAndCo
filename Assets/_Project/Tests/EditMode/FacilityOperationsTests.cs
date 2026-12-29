@@ -341,7 +341,45 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(60, dry.Count(e => e.Kind == PointEventKind.Served));
             Assert.AreEqual(2, dry.Count(e => e.Kind == PointEventKind.NothingLeft), "no set anywhere: the last two go without, unpaid");
             Assert.AreEqual(2, lone.GaveUp);
+            Assert.AreEqual(0, lone.CountersWhenGivenUp, "nobody gave up for the wait");
             Assert.IsNull(lone.Join(99, 7300.0, 40), "no desk with a set: nobody joins");
+        }
+
+        [Test]
+        public void GivingUp_KeepsHowManyCountersAndWindowsThereWere()
+        {
+            var ops = new FacilityOperationsSettings();
+            var plan = new FacilityPlan();
+            plan.PlaceStarter(F(FacilityKind.Lodge, 1000, 1000), "Base Lodge");
+            var rentals = new Rentals(ops);
+            var windows = new TicketWindows(ops);
+            void Rush(int from, double now)
+            {
+                rentals.Sync(plan);
+                windows.Sync(plan);
+                for (int id = from; id < from + 400; id++)
+                {
+                    rentals.Join(id, now, 40);
+                    windows.Join(id, now, 75);
+                }
+
+                rentals.Advance(now + 7200.0, null);
+                windows.Advance(now + 7200.0, null);
+            }
+
+            Rush(1, 0.0);
+            Assert.Greater(rentals.GaveUp, 0);
+            Assert.Greater(windows.GaveUp, 0);
+            Assert.AreEqual((ops.LodgeRentalCounters, ops.LodgeTicketWindows), (rentals.CountersWhenGivenUp, windows.ServersWhenGivenUp));
+
+            plan.Place(F(FacilityKind.RentalShop, 1100, 1000));
+            plan.Place(F(FacilityKind.TicketOffice, 1200, 1000));
+            Rush(1000, 7200.0);
+            Assert.AreEqual((ops.LodgeRentalCounters + ops.ShopRentalCounters, ops.LodgeTicketWindows + ops.DefaultTicketMachines), (rentals.CountersWhenGivenUp, windows.ServersWhenGivenUp), "the last time it happened counts");
+            for (int id = 1; id < 1400; id++) rentals.Return(id);
+            rentals.StartDay();
+            windows.StartDay();
+            Assert.AreEqual((0, 0), (rentals.CountersWhenGivenUp, windows.ServersWhenGivenUp));
         }
 
         [Test]

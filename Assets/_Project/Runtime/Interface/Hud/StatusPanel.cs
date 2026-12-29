@@ -142,6 +142,7 @@ namespace ChairliftCo.Runtime.Interface
                 if (MustPay(ui) && ui.Funds.BalanceCents + Money.Cents(business.WithinReach) >= 0) return business.CashWarning();
             }
 
+            if (WindWords.Shut(ui) == null && ui.Buildings.FoodBlocker is string food) return Words.Sentence(food) + ".";
             var offer = ui.Traffic.Offer();
             return offer.Lifts == 0 ? "Build a lift first: nobody comes to a mountain without one."
                 : offer.Runs == 0 ? "Draw a trail from the top of a lift back to its bottom first."
@@ -316,6 +317,8 @@ namespace ChairliftCo.Runtime.Interface
             var prices = _ui.Business.Prices;
             var day = _ui.Traffic.Day;
             string text = "The lifts run from " + day.TimeOfDay(0.0) + " to " + day.TimeOfDay(day.CloseSeconds) + ". Day ticket " + Funds.Format(prices.TicketDollars) + ". Prices stay as they are until evening.";
+            long food = _ui.Buildings.FoodDollars;
+            if (food > 0) text += "\nThe kitchens buy their food for the day at once: " + Funds.Format(food) + ".";
             if (f.PricedOut >= 1.0) text += "\n" + Kit.Count((long)Math.Round(f.PricedOut), "guest stays", "guests stay") + " away because of the prices.";
             if (f.PutOff >= 1.0) text += "\n" + Kit.Count((long)Math.Round(f.PutOff), "guest stays", "guests stay") + " away because of the reputation.";
             if (f.ByWeather <= -1.0) text += "\n" + Kit.Count((long)Math.Round(-f.ByWeather), "guest stays", "guests stay") + " away because of the weather.";

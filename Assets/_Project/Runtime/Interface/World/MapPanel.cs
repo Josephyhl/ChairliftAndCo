@@ -70,13 +70,13 @@ namespace ChairliftCo.Runtime.Interface
             else
             {
                 RemoveFromClassList("pop--in");
-                if (_ui.Views.Current != MapView.None) _ui.Views.Show(MapView.None);
+                _ui.Views.Show(MapView.None);
             }
         }
 
         void Choose(MapView view)
         {
-            if (_ui.Views.Current != view) _ui.Views.Show(view);
+            _ui.Views.Show(view);
             Refresh();
         }
 

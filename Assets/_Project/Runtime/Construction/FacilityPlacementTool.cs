@@ -170,13 +170,54 @@ namespace ChairliftCo.Runtime.Construction
             }
         }
 
+        /// <summary>What the ingredients of the meals ordered cost at the next opening, at every restaurant that opens then.</summary>
+        public long FoodDollars
+        {
+            get
+            {
+                long meals = 0;
+                foreach (var r in Restaurants.All)
+                    if (r.Site.OpensNext) meals += r.MealsPerDay;
+                return meals * Funds.Settings.IngredientDollars;
+            }
+        }
+
+        /// <summary>Why <paramref name="restaurant"/> cannot prepare <paramref name="more"/> more meals a day, or null: the cash has to cover the next opening's food with them.</summary>
+        public string MealsBlocker(Restaurant restaurant, int more = MealsStep)
+        {
+            long dollars = FoodDollars + (restaurant.Site.OpensNext ? more : restaurant.MealsPerDay + more) * Funds.Settings.IngredientDollars;
+            return Funds.CanAfford(dollars) ? null : "the food of the next day would cost " + Funds.Format(dollars) + ", and you have " + Funds.Format(Funds.Balance);
+        }
+
+        /// <summary>
+        /// Why the day cannot open with the meals ordered, or null: the cash was spent since on something else. The usual number of
+        /// meals is a running cost like the others and is owed even without cash.
+        /// </summary>
+        public string FoodBlocker
+        {
+            get
+            {
+                if (Funds.CanAfford(FoodDollars)) return null;
+                foreach (var r in Restaurants.All)
+                    if (r.Site.OpensNext && r.MealsPerDay > r.UsualMeals)
+                        return "the meals ordered cost " + Funds.Format(FoodDollars) + ", and you have " + Funds.Format(Funds.Balance) + ": prepare fewer at " + r.Name;
+                return null;
+            }
+        }
+
         /// <summary>
         /// The owner sets how many meals <paramref name="restaurant"/> prepares per day (from the next opening; Step 7.4): by
-        /// <paramref name="delta"/>, never below zero. Returns the new figure.
+        /// <paramref name="delta"/>, never below zero and never more than the cash can pay for. Returns the new figure.
         /// </summary>
         public int AdjustMeals(Restaurant restaurant, int delta)
         {
             if (restaurant == null) return 0;
+            if (delta > 0 && MealsBlocker(restaurant, delta) is string blocker)
+            {
+                LastMessage = restaurant.Name + " can't prepare more: " + blocker;
+                return restaurant.MealsPerDay;
+            }
+
             restaurant.MealsPerDay = System.Math.Max(0, restaurant.MealsPerDay + delta);
             LastMessage = string.Format(CultureInfo.InvariantCulture, "{0} prepares {1} meals a day from the next opening", restaurant.Name, restaurant.MealsPerDay);
             return restaurant.MealsPerDay;
@@ -212,6 +253,9 @@ namespace ChairliftCo.Runtime.Construction
                 return null;
             }
         }
+
+        /// <summary>What a building can take at its present size.</summary>
+        public FacilityCapacity CapacityOf(FacilitySite site) => FacilityLevels.Of(site, TicketWindows.Operations, Restaurants.Settings);
 
         /// <summary>The next size of a building and what it changes (Step 8.7); null at the largest.</summary>
         public FacilityUpgradeQuote UpgradeOf(FacilitySite site) => site == null ? null : FacilityUpgrades.Preview(site, Funds.Settings, TicketWindows.Operations, Restaurants.Settings);

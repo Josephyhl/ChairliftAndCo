@@ -57,10 +57,19 @@ namespace ChairliftCo.Runtime.Interface
                 Refresh();
                 schedule.Execute(() => AddToClassList("pop--in"));
             }
-            else RemoveFromClassList("pop--in");
+            else
+            {
+                RemoveFromClassList("pop--in");
+                Closed();
+            }
         }
 
         public abstract void Refresh();
+
+        /// <summary>Puts back what the panel changed for as long as it was open.</summary>
+        protected virtual void Closed()
+        {
+        }
 
         /// <summary>Builds what is drawn.</summary>
         protected abstract void Confirm();
@@ -170,6 +179,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly Stepper _width;
         readonly TextField _name;
         readonly Switch _slopes;
+        MapView? _before;
 
         public TrailBuildPanel(UiContext ui) : base(ui, Palette.Blue, "trail", "Draw a trail", () => ui.Trails.Deactivate())
         {
@@ -191,13 +201,26 @@ namespace ChairliftCo.Runtime.Interface
             _name = new TextField { maxLength = 24, tripleClickSelectsLine = true }.Class("field").Wide(228f);
             _name.RegisterValueChangedCallback(e => ui.Trails.DraftName = e.newValue);
             Typing.Watch(_name);
-            _slopes = new Switch(on => ui.Terrain.SetSlopeOverlayVisible(on));
+            _slopes = new Switch(ShowSlopes);
             var form = Kit.Column(
                 Kit.Row(Kit.Text("Name", "soft").Wide(66f), _name),
                 Kit.Row(Kit.Text("Width", "soft").Wide(66f), _width).Margin(top: 10f),
                 Kit.Row(_slopes, Kit.Text("Show steepness").Margin(left: 10f)).Margin(top: 14f)).Margin(left: 12f, right: 20f);
             ui.Tips.On(_slopes, "Steepness on the mountain", "Colors the slopes by how hard they ski.");
             Cards.Add(form);
+        }
+
+        /// <summary>The steepness takes the place of the map view that was on, until it is switched off here or the panel closes.</summary>
+        void ShowSlopes(bool on)
+        {
+            _before ??= Ui.Views.Current;
+            Ui.Views.Show(on ? MapView.Steepness : _before == MapView.Steepness ? MapView.None : _before.Value);
+        }
+
+        protected override void Closed()
+        {
+            if (_before.HasValue) Ui.Views.Show(_before.Value);
+            _before = null;
         }
 
         public override void Refresh()
@@ -264,7 +287,7 @@ namespace ChairliftCo.Runtime.Interface
             FacilityKind.Lodge => "A bit of everything under one roof: tickets, rental gear, a kitchen and a warm seat.",
             FacilityKind.TicketOffice => "Ticket machines that never sleep. Shortens the morning line.",
             FacilityKind.RentalShop => "Skis, boards and boots for everyone who came without.",
-            FacilityKind.Restaurant => "Hot soup and a view. Hungry guests go home; fed ones ski on.",
+            FacilityKind.Restaurant => "Hot soup and a view. Hungry guests ski on in a bad mood; fed ones in a good one.",
             _ => "Two hundred spaces. No space, no guest: full lots send cars home.",
         };
 

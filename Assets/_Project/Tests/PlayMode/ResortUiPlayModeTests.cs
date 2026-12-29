@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
@@ -296,6 +297,152 @@ namespace ChairliftCo.Tests.PlayMode
             yield return new WaitForSecondsRealtime(3.4f); // the time an alert is held
             yield return Refreshed();
             Assert.AreEqual(0, About().Length, "the matter is over");
+            yield return Leave();
+        }
+
+        /// <summary>The plate of the alert with a title, or null when none has it.</summary>
+        Plate AlertSaying(string title) => Up<Plate>(Root.Query<Label>(className: "alert__title").Build().Where(l => Showing(l) && l.text == title).ToList().SingleOrDefault());
+
+        /// <summary>Spends all cash but so many dollars.</summary>
+        void LeaveCash(long dollars) => Business.Funds.Charge(LedgerCategory.Overhead, Business.Funds.Balance - dollars, LedgerSource.Resort, "Spent on something else");
+
+        [UnityTest]
+        public IEnumerator AnAlertPutAwayWhileCashIsLow_ComesBackWhenItIsGone()
+        {
+            yield return Load();
+            Business.FixedWeather = day => day == 1 ? new ChairliftCo.Core.Weather.DayWeather(-9, -4, 70, 0, 35, 55, 1.0) : ChairliftCo.Core.Weather.DayWeather.Calm; // the first day's bills are in the books at once
+            yield return Refreshed();
+            Click(ButtonSaying("Stay closed today"));
+            yield return Refreshed();
+            Click(ButtonSaying("Plan first"));
+            LeaveCash(1_000);
+            yield return Refreshed();
+            Click(AlertSaying("Cash is getting low").Q<Button>(className: "alert__away"));
+            for (int i = 0; i < 2; i++) yield return Refreshed();
+            Assert.IsNull(AlertSaying("Cash is getting low"), "it was put away");
+
+            LeaveCash(-500);
+            for (int i = 0; i < 2; i++) yield return Refreshed();
+            var gone = AlertSaying("Out of cash");
+            Assert.IsNotNull(gone, string.Join(" | ", Texts("alert__title")));
+            Click(gone);
+            yield return Refreshed();
+            Assert.AreEqual(MainPanel.Money, _ui.Current, "and leads to the bank");
+            Click(gone.Q<Button>(className: "alert__away"));
+            for (int i = 0; i < 2; i++) yield return Refreshed();
+            Assert.IsNull(AlertSaying("Out of cash"), "this one can be put away as well");
+            yield return Leave();
+        }
+
+        [UnityTest]
+        public IEnumerator Meals_SayWhatTheyCost_AndStopWhereTheCashDoes()
+        {
+            yield return Load();
+            var context = _ui.Context;
+            var kitchen = context.Buildings.Restaurants.All.Single();
+            context.Selection.Select(kitchen.Site);
+            yield return Refreshed();
+            Stepper Order() => Root.Query<Stepper>().Build().Where(Showing).First();
+            CollectionAssert.Contains(Texts("small"), "$700 each morning", "a hundred meals at seven dollars");
+
+            LeaveCash(800);
+            yield return Refreshed();
+            Click(Order().More);
+            yield return Refreshed();
+            CollectionAssert.Contains(Texts("small"), "$770 each morning");
+            Assert.AreEqual("The food of the next day would cost $840, and you have $800.", Order().More.Blocked);
+            Click(Order().More);
+            Assert.AreEqual(110, kitchen.MealsPerDay, "what cannot be paid for is not ordered");
+
+            // Spent on something else since: the day waits until fewer are ordered.
+            LeaveCash(750);
+            yield return Refreshed();
+            const string Dear = "The meals ordered cost $770, and you have $750: prepare fewer at Base Lodge.";
+            var open = (PuffButton)ButtonSaying("Open the resort");
+            Assert.AreEqual(Dear, open.Blocked);
+            CollectionAssert.Contains(Texts("note__text"), Dear);
+            Click(open);
+            yield return null;
+            Assert.AreEqual(DayPhase.Planning, Business.Phase);
+            Click(Order().Less);
+            yield return Refreshed();
+            Assert.AreEqual((100, (string)null), (kitchen.MealsPerDay, open.Blocked));
+            CollectionAssert.DoesNotContain(Texts("note__text"), Dear);
+
+            // Closed it buys nothing.
+            context.Buildings.SetOpen(kitchen.Site, false);
+            yield return Refreshed();
+            Assert.AreEqual(kitchen.Site.OpensNext ? 700 : 0, context.Buildings.FoodDollars);
+            yield return Leave();
+        }
+
+        [UnityTest]
+        public IEnumerator Trails_ForgetALift_AsSoonAsItIsTakenDown()
+        {
+            yield return Load();
+            var context = _ui.Context;
+            var lift = context.Lifts.Lifts.Lifts[0];
+            var trail = context.Trails.Network.Trails.First(t => t.End.LiftId == lift.Id);
+            context.Selection.Select(trail);
+            yield return Refreshed();
+            CollectionAssert.Contains(Texts("note__text"), "Ends at " + lift.Name + " bottom station.");
+
+            context.Lifts.RemoveLift(lift.Id); // while its card is open
+            yield return Refreshed();
+            CollectionAssert.Contains(Texts("note__text"), "Ends in the open: guests are left standing there.");
+            foreach (var each in context.Trails.Network.Trails)
+            {
+                context.Selection.Select(each);
+                yield return Refreshed();
+                Assert.IsFalse(Texts("note__text").Any(t => t.Contains(lift.Name)), each.Name + ": " + string.Join(" | ", Texts("note__text")));
+            }
+
+            _ui.OpenAt(MainPanel.Resort, ResortWindow.Trails);
+            yield return Refreshed();
+            CollectionAssert.Contains(Texts("small"), "Ends in the open");
+            Assert.IsFalse(Texts("small").Any(t => t.Contains(lift.Name + " ")), "nor does the list name it");
+            yield return Leave();
+        }
+
+        [UnityTest]
+        public IEnumerator TheMapView_ThatWasOn_ComesBackWhenTheTrailPanelCloses()
+        {
+            yield return Load();
+            var context = _ui.Context;
+            Switch Steepness() => Find<Switch>("switch");
+            foreach (var way in new System.Action[] { () => _ui.Open(MainPanel.Trails), () => _ui.Open(MainPanel.Money), () => context.Trails.Deactivate() })
+            {
+                _ui.Open(MainPanel.Trails);
+                yield return Refreshed();
+                Click(Steepness());
+                yield return Refreshed();
+                Assert.AreEqual((MapView.Steepness, true), (context.Views.Current, context.Terrain.SlopeOverlayVisible));
+                Assert.IsTrue(Steepness().ClassListContains("switch--on"));
+                way();
+                yield return Refreshed();
+                Assert.AreEqual((MapView.None, false), (context.Views.Current, context.Terrain.SlopeOverlayVisible), "the mountain has its own colors again");
+                if (_ui.Current != MainPanel.None) _ui.Open(_ui.Current);
+            }
+
+            // Over another view it is only a guest.
+            _ui.Open(MainPanel.Trails);
+            context.Views.Show(MapView.Difficulty);
+            Click(Steepness());
+            Assert.AreEqual(MapView.Steepness, context.Views.Current);
+            Click(Steepness());
+            Assert.AreEqual((MapView.Difficulty, false), (context.Views.Current, context.Terrain.SlopeOverlayVisible), "switched off");
+            Click(Steepness());
+            _ui.Open(MainPanel.Trails);
+            yield return Refreshed();
+            Assert.AreEqual((MapView.Difficulty, false), (context.Views.Current, context.Terrain.SlopeOverlayVisible), "or gone with the panel");
+
+            // The map's own panel starts from what is on, and takes it away with it.
+            _ui.Open(MainPanel.MapViews);
+            yield return Refreshed();
+            Assert.AreEqual(MapView.Difficulty, context.Views.Current);
+            _ui.Open(MainPanel.MapViews);
+            yield return Refreshed();
+            Assert.AreEqual(MapView.None, context.Views.Current);
             yield return Leave();
         }
 
@@ -797,6 +944,45 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Refreshed();
             CollectionAssert.Contains(Texts("bold"), "Every lift was on wind hold");
             Assert.IsTrue(Texts("line__name").Any(t => t.StartsWith("Strong wind, ×")), string.Join(" | ", Texts("line__name")));
+            yield return Leave();
+        }
+
+        [UnityTest, Timeout(300_000)]
+        public IEnumerator Bottleneck_OfRentalGear_IsOverWithAShop_ThatDayAndTheNextMorning()
+        {
+            yield return Load(b => b.FixedModifiers = DemandModifiers.Neutral);
+            var context = _ui.Context;
+            var tool = context.Buildings;
+            Click(ButtonSaying("Open the resort"));
+            _ui.Traffic.Clock.Pause();
+            for (int i = 0; i < 60 && _ui.Traffic.Visitors().Lost.All(l => l.Key != "no rental sets left" || l.Value < 5); i++)
+            {
+                _ui.Traffic.AdvanceTicks(2_000);
+                yield return null;
+            }
+
+            yield return Refreshed();
+            var dry = AlertSaying("Base Lodge is out of gear");
+            Assert.IsNotNull(dry, string.Join(" | ", Texts("alert__title")));
+            Click(dry);
+            yield return Refreshed();
+            const string NoGear = "No gear left. A rental shop or a larger building would help.";
+            CollectionAssert.Contains(Texts("note__text"), NoGear);
+
+            tool.Draft.SetKind(FacilityKind.RentalShop);
+            FacilitySite shop = null;
+            for (double north = 330; north <= 480 && shop == null; north += 10)
+            for (double east = 1270; east <= 1460 && shop == null; east += 10)
+                if (!tool.Check(tool.Draft.At(new MapPoint(east, north))).HasErrors) shop = tool.TryPlace(new MapPoint(east, north));
+            Assert.IsNotNull(shop, tool.LastMessage);
+            yield return new WaitForSecondsRealtime(3.4f); // the time an alert is held
+            yield return Refreshed();
+            Assert.IsNull(AlertSaying("Base Lodge is out of gear"), "whoever comes now gets a set at the shop");
+            CollectionAssert.DoesNotContain(Texts("note__text"), NoGear);
+
+            yield return RunTheDay();
+            Assert.GreaterOrEqual(Business.LastDay.Visitors.Lost.Single(l => l.Key == "no rental sets left").Value, 5);
+            Assert.IsFalse(Texts("alert__title").Any(t => t.Contains("rental gear")), "nothing is left to do about it: " + string.Join(" | ", Texts("alert__title")));
             yield return Leave();
         }
 

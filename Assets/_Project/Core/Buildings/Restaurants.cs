@@ -290,6 +290,9 @@ namespace ChairliftCo.Core.Buildings
         /// <summary>The longest wait in line today.</summary>
         public double LongestWaitSeconds { get; private set; }
 
+        /// <summary>The meals it prepares until the owner says otherwise.</summary>
+        public int UsualMeals => _defaultMeals;
+
         public long MealRevenue { get; private set; }
 
         /// <summary>What today's ingredients cost to buy, at opening: cash, not yet an expense.</summary>
@@ -589,6 +592,17 @@ namespace ChairliftCo.Core.Buildings
         public int Left => Sum(r => r.Left);
         public int SentElsewhere => Sum(r => r.SentElsewhere);
         public int LeftHungry => Sum(r => r.LeftHungry);
+
+        /// <summary>
+        /// Whether so many more meals than at the last opening are ordered for the next one, at the restaurants that open then, that
+        /// everybody who left hungry could have had one.
+        /// </summary>
+        public bool OrderedEnough => Sum(r => r.Site.OpensNext ? Math.Max(0, r.MealsPerDay - r.Prepared) : 0) >= Math.Max(1, LeftHungry);
+
+        /// <summary>Seats there were when the last guest gave up waiting for a meal: with more by now, that line has been dealt with.</summary>
+        public int SeatsWhenGivenUp { get; private set; }
+
+        int OpenSeats => Sum(r => r.IsOpen ? r.Seats : 0);
         public int Waiting => Sum(r => r.Waiting);
         public int InUse => Sum(r => r.Room.InUse);
 
@@ -646,6 +660,7 @@ namespace ChairliftCo.Core.Buildings
             _pending.Clear();
             _now = 0.0;
             DayOpen = false;
+            SeatsWhenGivenUp = 0;
         }
 
         /// <summary>Takes a guest out of wherever it eats or waits to (Step 8.3: sent home at night).</summary>
@@ -671,6 +686,7 @@ namespace ChairliftCo.Core.Buildings
             _now = now;
             var events = new List<MealEvent>(_pending);
             _pending.Clear();
+            if (Waiting > 0) SeatsWhenGivenUp = OpenSeats;
             foreach (var r in _all) r.Close(now, _funds, events);
             DayOpen = false;
             return events;
@@ -741,6 +757,7 @@ namespace ChairliftCo.Core.Buildings
             var events = new List<MealEvent>(_pending);
             _pending.Clear();
             foreach (var r in _all) r.Advance(now, Settings, _funds, events);
+            if (events.Exists(e => e.Kind == MealEventKind.WaitedTooLong)) SeatsWhenGivenUp = OpenSeats;
             return events;
         }
 

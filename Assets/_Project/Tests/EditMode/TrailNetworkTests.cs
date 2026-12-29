@@ -188,6 +188,28 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(0, net.Count);
         }
 
+        [Test]
+        public void ALiftTakenDown_LeavesTheTrailEndsAtItsStationsInTheOpen()
+        {
+            var net = new TrailNetwork();
+            var run = Trail(net, "Run", 20, TrailEnd.AtLift(1, true, "Lift 1 top station", P(0, 100)), TrailEnd.AtLift(1, false, "Lift 1 bottom station", P(0, 0)), P(0, 100), P(0, 0));
+            var link = Trail(net, "Link", 20, TrailEnd.AtLift(1, false, "Lift 1 bottom station", P(0, 0)), TrailEnd.AtLift(2, false, "Lift 2 bottom station", P(100, 0)), P(0, 0), P(100, 0));
+            var fork = Trail(net, "Fork", 20, TrailEnd.OnTrail(run.Id, 50, P(0, 50)), TrailEnd.AtLift(2, false, "Lift 2 bottom station", P(100, 0)), P(0, 50), P(100, 0));
+            int changes = 0;
+            net.Changed += _ => changes++;
+            net.LiftRemoved(3);
+            Assert.AreEqual(0, changes, "no trail ends there");
+
+            net.LiftRemoved(1);
+            Assert.AreEqual(1, changes);
+            foreach (var end in new[] { run.Start, run.End, link.Start }) Assert.AreEqual((TrailEndKind.Open, 0, (string)null), (end.Kind, end.LiftId, end.StationName));
+            Assert.AreEqual((0.0, 100.0), (run.Start.Point.East, run.Start.Point.North), "where it is stays");
+            Assert.AreEqual((2, "Lift 2 bottom station"), (link.End.LiftId, link.End.StationName), "the other lift still stands");
+            Assert.AreEqual(run.Id, fork.Start.TrailId);
+            Assert.IsTrue(link.IsConnector, "a connector is no run without its lift either");
+            Assert.IsFalse(run.IsConnector || fork.IsConnector);
+        }
+
         static ExclusionMask Stations() => new ExclusionMask(new[]
         {
             ExclusionZone.Rect("Base pad", ExclusionKind.Protected, new MapRect(450, 200, 550, 260), 12),

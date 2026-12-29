@@ -135,7 +135,7 @@ namespace ChairliftCo.Runtime.Interface
             void Map(string advice, string why, MapView view) => Say(advice, why, "Show on the map", () =>
             {
                 Ui.Open(MainPanel.MapViews);
-                if (Ui.Views.Current != view) Ui.Views.Show(view);
+                Ui.Views.Show(view);
             });
 
             switch (driver)

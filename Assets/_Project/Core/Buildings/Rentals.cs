@@ -133,6 +133,9 @@ namespace ChairliftCo.Core.Buildings
         /// <summary>Guests who left a rental line without a set today (waited too long, or no set anywhere).</summary>
         public int GaveUp { get; private set; }
 
+        /// <summary>Counters there were when the last guest gave up waiting: with more by now, that line has been dealt with.</summary>
+        public int CountersWhenGivenUp { get; private set; }
+
         /// <summary>The desk the guest is in line at or being fitted by, or null.</summary>
         public RentalDesk InLineAt(int guestId)
         {
@@ -321,6 +324,7 @@ namespace ChairliftCo.Core.Buildings
                         {
                             _prices.Remove(e.GuestId);
                             GaveUp++;
+                            CountersWhenGivenUp = Sum(o => o.IsOpen ? o.Counters : 0);
                             events.Add(new PointEvent(PointEventKind.Abandoned, e.GuestId, d.Site, e.Seconds, e.WaitedSeconds));
                         }
                         else if (e.Kind == ServiceEventKind.Unavailable)
@@ -402,7 +406,7 @@ namespace ChairliftCo.Core.Buildings
             _patience.Clear();
             _rentedFrom.Clear();
             _rentedToday.Clear();
-            RentedToday = Returned = GaveUp = 0;
+            RentedToday = Returned = GaveUp = CountersWhenGivenUp = 0;
             Revenue = 0;
         }
 

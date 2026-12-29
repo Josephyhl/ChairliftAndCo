@@ -202,7 +202,7 @@ Milestone status: **Planned** · estimate 8–15 h
 
 ## M11 · Management interface
 
-Milestone status: **In progress** · estimate 8–14 h · taken before M9 and M10 at the owner's request (2026-12-28, A13, D96) · gate met in batch (see PROGRESS.md); open for the snow view of 11.7, which waits for M10, and for the owner's own play
+Milestone status: **In progress** · estimate 8–14 h · taken before M9 and M10 at the owner's request (2026-12-28, A13, D96) · gate met in batch (see PROGRESS.md); six interface faults put right on 2026-12-28 (D107, `git log --grep 'M11 fixes'`); open for the snow view of 11.7, which waits for M10, and for the owner's own play
 
 | Step | Title | Status | Commit |
 |---|---|---|---|

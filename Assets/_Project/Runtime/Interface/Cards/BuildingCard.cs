@@ -12,7 +12,7 @@ namespace ChairliftCo.Runtime.Interface
     public sealed class BuildingCard : InspectorCard
     {
         readonly VisualElement _picture = Kit.Box("side__picture");
-        readonly Label _state, _switchText, _meals, _size, _adds, _cost;
+        readonly Label _state, _switchText, _mealCost, _size, _adds, _cost;
         readonly Service _tickets, _rental, _kitchen, _seats, _spaces;
         readonly VisualElement _mealBox, _sizeBox;
         readonly Stepper _mealStep;
@@ -33,14 +33,14 @@ namespace ChairliftCo.Runtime.Interface
             _kitchen = new Service("meal", "Meals");
             _seats = new Service("seat", "Seats");
             _spaces = new Service("parking", "Parking spaces");
-            _meals = Kit.Text("", "bold");
+            _mealCost = Kit.Text("", "soft small");
             _mealStep = new Stepper(d =>
             {
                 ui.Buildings.AdjustMeals(ui.Buildings.Restaurants.Of(_site.Id), d * FacilityPlacementTool.MealsStep);
                 Refresh();
             }, 70f, 34f);
-            _mealBox = new Plate(PlateLook.Ice, 13f).Class("row switchrow").With(_meals, Kit.Spring(), _mealStep);
-            ui.Tips.On(_mealBox, "Meals to prepare", "From the next morning on. Too few and guests stay hungry; what is left over at night is thrown away.");
+            _mealBox = new Plate(PlateLook.Ice, 13f).Class("row switchrow").With(Kit.Column(Kit.Text("Meals a day", "bold"), _mealCost), Kit.Spring(), _mealStep);
+            ui.Tips.On(_mealBox, () => ("Meals to prepare", "From the next morning on, " + Funds.Format(ui.Funds.Settings.IngredientDollars) + " of food each, paid when the day opens. Too few and guests stay hungry; what is left over at night is thrown away."));
             _size = Kit.Text("", "bold");
             _adds = Kit.Text("", "wrap soft small");
             _enlarge = Kit.Push(Palette.Green, "enlarge", "Enlarge", Enlarge, 46f);
@@ -149,7 +149,7 @@ namespace ChairliftCo.Runtime.Interface
                 double free = desk.Available / (double)Math.Max(1, desk.Sets);
                 _rental.Set(Kit.Number(desk.Available) + " of " + Kit.Number(desk.Sets) + " left", Kit.Count(desk.Counters, "counter") + Past(desk.RentedToday, "rented")
                     + (running && desk.Queue.Waiting > 0 ? " · " + Kit.Number(desk.Queue.Waiting) + " in line" : ""), free, free <= 0.0 ? Palette.Red.Main : free < 0.2 ? Palette.Amber.Main : Palette.Green.Main);
-                if (running && desk.Available == 0) _notes.Say(NoteKind.Warning, "No gear left. A rental shop or a larger building would help.");
+                if (running && tool.Rentals.Available == 0) _notes.Say(NoteKind.Warning, "No gear left. A rental shop or a larger building would help.");
             }
 
             var food = tool.Restaurants.Of(_site.Id);
@@ -164,11 +164,13 @@ namespace ChairliftCo.Runtime.Interface
                 int taken = food.Room.InUse;
                 double full = taken / (double)Math.Max(1, food.Seats);
                 _seats.Set(Kit.Number(taken) + " of " + Kit.Number(food.Seats) + " taken", running && food.Waiting > 0 ? Kit.Number(food.Waiting) + " wait for a meal" : "Nobody waits", full, full > 0.92 ? Palette.Red.Main : full > 0.7 ? Palette.Amber.Main : Palette.Green.Main);
-                _meals.text = "Meals a day";
+                _mealCost.text = _site.OpensNext ? Funds.Format(food.MealsPerDay * Ui.Funds.Settings.IngredientDollars) + " each morning" : "None while it is closed";
                 _mealStep.Set(Kit.Number(food.MealsPerDay));
                 _mealStep.Less.Blocked = food.MealsPerDay <= 0 ? "None is none." : null;
-                if (running && food.Prepared > 0 && food.Left == 0) _notes.Say(NoteKind.Warning, "Sold out. Prepare more meals for tomorrow.");
-                if (Ui.Planning && food.LeftHungry > 0) _notes.Say(NoteKind.Warning, Kit.Count(food.LeftHungry, "guest") + (food.Sold >= food.Prepared ? " got no meal yesterday: sold out. Prepare more." : " gave up on the line for a meal yesterday. A larger kitchen would help."));
+                _mealStep.More.Blocked = tool.MealsBlocker(food) is string dear ? Words.Sentence(dear) + "." : null;
+                if (Ui.Planning && tool.FoodBlocker is string blocker && food.MealsPerDay > food.UsualMeals) _notes.Say(NoteKind.Error, blocker + ".");
+                if (running && food.Prepared > 0 && food.Left == 0) _notes.Say(NoteKind.Warning, tool.Restaurants.OrderedEnough ? "Sold out. There will be more tomorrow." : "Sold out. Prepare more meals for tomorrow.");
+                if (Ui.Planning && food.LeftHungry > 0) _notes.Say(NoteKind.Warning, Kit.Count(food.LeftHungry, "guest") + (food.Sold >= food.Prepared ? " got no meal yesterday: sold out." + (tool.Restaurants.OrderedEnough ? "" : " Prepare more.") : " gave up on the line for a meal yesterday. A larger kitchen would help."));
             }
 
             var lot = tool.Parking.Of(_site.Id);

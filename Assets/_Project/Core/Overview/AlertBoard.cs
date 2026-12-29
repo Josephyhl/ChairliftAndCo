@@ -54,7 +54,8 @@ namespace ChairliftCo.Core.Overview
 
     /// <summary>
     /// What is worth telling the player now (Step 11.8, D96): each matter once, the worst first and otherwise in the order they came
-    /// up, steady while a figure wavers around its limit. One put away stays away until the matter is over and comes up again.
+    /// up, steady while a figure wavers around its limit. One put away stays away until the matter gets worse than the player has seen
+    /// it, or is over and comes up again.
     /// </summary>
     public sealed class AlertBoard
     {
@@ -63,7 +64,11 @@ namespace ChairliftCo.Core.Overview
             public Alert Alert;
             public double LastSeen;
             public long Order;
-            public bool Away;
+
+            /// <summary>Put away at this level, last seen as bad as that at <see cref="AwaySeen"/>; null while it is shown.</summary>
+            public AlertLevel? Away;
+
+            public double AwaySeen;
         }
 
         readonly List<Item> _items = new List<Item>();
@@ -85,18 +90,22 @@ namespace ChairliftCo.Core.Overview
                 if (item == null) _items.Add(item = new Item { Order = _order++ });
                 item.Alert = alert;
                 item.LastSeen = now;
+                if (alert.Level > item.Away) item.Away = null; // worse than what was put away
+                else if (alert.Level == item.Away) item.AwaySeen = now;
+                else if (item.Away.HasValue && now - item.AwaySeen > HoldSeconds) item.Away = alert.Level; // it has eased: getting worse again is news
             }
 
             _items.RemoveAll(i => now - i.LastSeen > HoldSeconds);
             return Refill();
         }
 
-        /// <summary>Puts a matter away until it is over.</summary>
+        /// <summary>Puts a matter away until it gets worse or is over.</summary>
         public bool Dismiss(string key)
         {
             var item = _items.Find(i => i.Alert.Key == key);
-            if (item == null || item.Away) return false;
-            item.Away = true;
+            if (item == null || item.Away.HasValue) return false;
+            item.Away = item.Alert.Level;
+            item.AwaySeen = item.LastSeen;
             return Refill();
         }
 
@@ -113,7 +122,7 @@ namespace ChairliftCo.Core.Overview
             bool changed = false;
             foreach (var item in _items)
             {
-                if (item.Away) continue;
+                if (item.Away.HasValue) continue;
                 if (n == _shown.Count)
                 {
                     _shown.Add(item.Alert);

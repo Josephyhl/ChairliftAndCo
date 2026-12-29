@@ -2,7 +2,7 @@
 
 ## Current state
 
-- **Last verified step:** 9.9 and the M9 gate (batch); 11.7 still lacks its snow view, which needs M10
+- **Last verified step:** the M11 interface fixes (batch), after 9.9 and the M9 gate; 11.7 still lacks its snow view, which needs M10
 - **Milestone:** M9 · Calendar, regional market and weather — Verified 2026-12-28 (batch), scope revised by the owner on 2026-12-28 (D97), gate met (M11 In progress: open for the snow view and the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **Now:** nothing under way; M10 and M12 wait for the owner's word. Open for the owner: playing M9, and whether the daily overhead of D106 feels right
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
@@ -384,6 +384,25 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### M11 · Interface fixes (D107) — Verified (batch)
+
+Six faults the owner asked to have put right, and those of the same kind found beside them. No price, cost or demand changed; the daily overhead stays $6,000.
+
+- **Alerts put away**: one that gets worse comes back, so "Cash is getting low" no longer takes "Out of cash" with it. This holds for every alert (long
+  lines, stopped lifts), not only for the cash.
+- **Meals**: the building's card says what the meals ordered cost each morning, and the opening button's tip what all kitchens buy. + stops where the cash
+  does and says why. If the cash is spent on something else afterwards, the day waits until fewer are ordered. The usual number stays owed even without cash, as before.
+- **Shortages**: the alerts about rental gear, tickets, parking and hungry guests go once enough was added for those who went without, and come back when it
+  is sold or closed again. A dry rental desk is no alert while another desk has sets.
+- **A lift taken down**: its trails end in the open at once, on their cards, in the list, on the map and in the graph.
+- **Steepness while drawing**: the map view from before comes back when the switch goes off or the panel closes, however it closes.
+- **Hints**: a restaurant's line is helped by "another restaurant or a larger one", not by "more cooks"; hungry guests "ski on in a bad mood", they do not go home.
+- **Left as they are**: the alert about yesterday's long line at a lift stays after a second lift is built, since only the next day shows whether that is enough. A lift
+  built again in the same place does not take its old trails back; they have to be drawn to it.
+- **Tests**: new `ResortWatchTests`, more in `AlertBoardTests`, `TrailNetworkTests`, `RestaurantTests` and `FacilityOperationsTests`; five interface tests that click through
+  the faults as a player would. One old test expected an alert to stay away "even when it gets worse"; that was the first fault, so it changed.
+- **Checked**: EditMode 912 of 912, PlayMode 27 of 27, scene setup, macOS build and a 30 s start of the built game without an exception; pictures of the cards, alerts, trail list and map at 1920 × 1080, of the building card and the trail list at 1280 × 720 too.
 
 ### M9 gate — Verified (batch)
 

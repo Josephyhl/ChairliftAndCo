@@ -437,7 +437,7 @@ namespace ChairliftCo.Runtime.Interface
             if (day == null) return;
             EndWelcome(); // a storm on the very first day leaves no morning to end it
             _ui.Selection.Clear();
-            if (b.AutoContinue && b.SeasonEnded == null && (b.Funds.Unlimited || b.Solvency.State == SolvencyState.Sound))
+            if (b.OpensByItself)
             {
                 long profit = day.Report.OperatingProfitCents;
                 _ui.Say(_ui.DateName(day.Day) + ": " + Kit.Change(profit) + ", " + (day.Closed ? "closed by the weather, " : "") + Kit.Count(day.Visitors.Admitted, "guest") + (double.IsNaN(day.Visitors.AverageSatisfaction) ? "" : ", mood " + Kit.Number(day.Visitors.AverageSatisfaction)) + ".", profit < 0 ? ToastKind.Bad : ToastKind.Good);

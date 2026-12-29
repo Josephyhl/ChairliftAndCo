@@ -145,6 +145,9 @@ namespace ChairliftCo.Core.Buildings
         /// <summary>Guests who left a ticket line without being served today.</summary>
         public int GaveUp { get; private set; }
 
+        /// <summary>Windows and machines there were when the last of them gave up: with more by now, that line has been dealt with.</summary>
+        public int ServersWhenGivenUp { get; private set; }
+
         /// <summary>The ticket point the guest is in line at or being served by, or null.</summary>
         public TicketPoint InLineAt(int guestId)
         {
@@ -276,6 +279,9 @@ namespace ChairliftCo.Core.Buildings
                     {
                         p.Prices.Remove(e.GuestId);
                         GaveUp++;
+                        ServersWhenGivenUp = 0;
+                        foreach (var open in _points)
+                            if (open.IsOpen) ServersWhenGivenUp += open.Machines;
                         events.Add(new PointEvent(PointEventKind.Abandoned, e.GuestId, p.Site, e.Seconds, e.WaitedSeconds));
                     }
                 }
@@ -337,7 +343,7 @@ namespace ChairliftCo.Core.Buildings
             _byGuest.Clear();
             _admittedAt.Clear();
             _displaced.Clear();
-            PaidVisits = PassesScanned = GaveUp = 0;
+            PaidVisits = PassesScanned = GaveUp = ServersWhenGivenUp = 0;
             TicketRevenue = 0;
         }
 

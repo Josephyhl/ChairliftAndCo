@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Overview;
@@ -154,19 +155,39 @@ namespace ChairliftCo.Runtime.Interface
             return (ticket, fitting, gear);
         }
 
-        /// <summary>Before the day opens: what went wrong the day before and can be put right now. It goes once something was done about it.</summary>
+        /// <summary>What the buildings that are open today have together, or while planning those that open next.</summary>
+        static FacilityCapacity Capacity(UiContext ui)
+        {
+            var all = new FacilityCapacity();
+            foreach (var site in ui.Buildings.Plan.Sites)
+                if (ui.Planning ? site.OpensNext : site.IsOpen) all += ui.Buildings.CapacityOf(site);
+            return all;
+        }
+
+        /// <summary>What the buildings that open next have of something that nobody used the day before, going by <paramref name="used"/> of each building.</summary>
+        static int Spare(UiContext ui, Func<FacilityCapacity, int> has, Func<int, int?> used)
+        {
+            int spare = 0;
+            foreach (var site in ui.Buildings.Plan.Sites)
+                if (site.OpensNext) spare += Math.Max(0, has(ui.Buildings.CapacityOf(site)) - (used(site.Id) ?? 0));
+            return spare;
+        }
+
+        /// <summary>Before the day opens: what went wrong the day before and can be put right now. It goes once enough was done about it.</summary>
         static void Yesterday(UiContext ui, List<Alert> found)
         {
             var day = ui.Business.LastDay;
             if (day == null) return;
             var tool = ui.Buildings;
-            foreach (var r in tool.Restaurants.All)
+            var (restaurants, windows, rentals, parking) = (tool.Restaurants, tool.TicketWindows, tool.Rentals, tool.Parking);
+            var capacity = Capacity(ui);
+            foreach (var r in restaurants.All)
             {
                 if (r.LeftHungry < ManyLost) continue;
                 bool soldOut = r.Sold >= r.Prepared;
-                if (soldOut && r.MealsPerDay >= r.Prepared + r.LeftHungry) continue;
+                if (soldOut ? restaurants.OrderedEnough : capacity.Seats > restaurants.SeatsWhenGivenUp) continue;
                 found.Add(new Alert("hungry-" + r.Site.Id, AlertLevel.Warning, "meal", Kit.Number(r.LeftHungry) + " guests stayed hungry",
-                    soldOut ? r.Name + " was sold out yesterday. Prepare more meals." : "The line at " + r.Name + " was too long yesterday. More cooks would help.", AlertTarget.Facility, r.Site.Id));
+                    soldOut ? r.Name + " was sold out yesterday. Prepare more meals." : "The line at " + r.Name + " was too long yesterday. Another restaurant or a larger one would help.", AlertTarget.Facility, r.Site.Id));
             }
 
             foreach (var lift in ui.Lifts.Lifts.Lifts)
@@ -177,43 +198,46 @@ namespace ChairliftCo.Runtime.Interface
             }
 
             var (ticket, fitting, gear) = Lost(day.Visitors.Lost);
-            if (ticket >= ManyLost)
+            if (ticket >= ManyLost && capacity.TicketServers <= windows.ServersWhenGivenUp)
                 found.Add(new Alert("lost-ticket", AlertLevel.Warning, "ticket", Kit.Number(ticket) + " guests got no ticket", "The lines were too long yesterday. Another ticket office would help.", AlertTarget.BuildBuilding));
+            if (capacity.RentalCounters > rentals.CountersWhenGivenUp) fitting = 0;
+            if (Spare(ui, c => c.RentalSets, id => rentals.Of(id)?.RentedToday) >= gear) gear = 0;
             if (fitting + gear >= ManyLost)
                 found.Add(new Alert("lost-gear", AlertLevel.Warning, "rental", Kit.Number(fitting + gear) + " guests got no rental gear", gear >= fitting ? "Everything was rented yesterday. A rental shop would help." : "The lines were too long yesterday. A rental shop would help.", AlertTarget.BuildBuilding));
-            if (tool.Parking.TurnedAwayFull >= ManyLost)
-                found.Add(new Alert("lost-parking", AlertLevel.Warning, "parking", Kit.Number(tool.Parking.TurnedAwayFull) + " guests found no parking", "They turned around yesterday. Another lot or a larger one would help.", AlertTarget.BuildBuilding));
+            if (parking.TurnedAwayFull >= ManyLost && Spare(ui, c => c.ParkingSpaces, id => parking.Of(id)?.ParkedToday) < parking.TurnedAwayFull)
+                found.Add(new Alert("lost-parking", AlertLevel.Warning, "parking", Kit.Number(parking.TurnedAwayFull) + " guests found no parking", "They turned around yesterday. Another lot or a larger one would help.", AlertTarget.BuildBuilding));
         }
 
         static void Services(UiContext ui, List<Alert> found)
         {
             var tool = ui.Buildings;
+            var (restaurants, windows, rentals, parking) = (tool.Restaurants, tool.TicketWindows, tool.Rentals, tool.Parking);
+            var capacity = Capacity(ui);
             var (noTicket, noFitting, noGear) = Lost(ui.Traffic.Visitors().Lost);
-            if (noTicket >= ManyLost)
+            if (noTicket >= ManyLost && capacity.TicketServers <= windows.ServersWhenGivenUp)
                 found.Add(new Alert("no-ticket", AlertLevel.Warning, "ticket", Kit.Number(noTicket) + " guests left without a ticket", "The lines were too long for them. Another ticket office would help.", AlertTarget.BuildBuilding));
-            if (noFitting >= ManyLost)
+            if (noFitting >= ManyLost && capacity.RentalCounters <= rentals.CountersWhenGivenUp)
                 found.Add(new Alert("no-fitting", AlertLevel.Warning, "rental", Kit.Number(noFitting) + " guests gave up on rental gear", "The lines were too long for them. Another rental shop would help.", AlertTarget.BuildBuilding));
-            foreach (var point in tool.TicketWindows.Points)
+            foreach (var point in windows.Points)
                 if (point.Queue.Waiting >= 12)
                     found.Add(new Alert("tickets-" + point.Site.Id, AlertLevel.Warning, "ticket", "Line for tickets at " + point.Name, Kit.Number(point.Queue.Waiting) + " guests wait. A ticket office or a larger one would help.", AlertTarget.Facility, point.Site.Id));
-            foreach (var desk in tool.Rentals.Desks)
+            foreach (var desk in rentals.Desks)
             {
                 if (desk.Queue.Waiting >= 12)
                     found.Add(new Alert("rentals-" + desk.Site.Id, AlertLevel.Warning, "rental", "Line for rental gear at " + desk.Name, Kit.Number(desk.Queue.Waiting) + " guests wait to be fitted.", AlertTarget.Facility, desk.Site.Id));
-                if (desk.IsOpen && desk.Available == 0 && desk.Sets > 0)
+                if (desk.IsOpen && desk.Sets > 0 && rentals.Available == 0) // with sets left at another desk nobody goes without
                     found.Add(new Alert("sets-" + desk.Site.Id, AlertLevel.Warning, "rental", desk.Name + " is out of gear", "All " + Kit.Number(desk.Sets) + " sets are rented" + (noGear > 0 ? "; " + Kit.Count(noGear, "guest") + " had to leave." : "."), AlertTarget.Facility, desk.Site.Id));
             }
 
-            foreach (var r in tool.Restaurants.All)
+            foreach (var r in restaurants.All)
             {
                 if (!r.IsOpen) continue;
-                if (r.Prepared > 0 && r.Left == 0)
+                if (r.Prepared > 0 && r.Left == 0 && !restaurants.OrderedEnough)
                     found.Add(new Alert("meals-" + r.Site.Id, AlertLevel.Warning, "meal", r.Name + " is sold out", "All " + Kit.Number(r.Prepared) + " meals are gone. Prepare more tomorrow.", AlertTarget.Facility, r.Site.Id));
                 else if (r.Waiting >= 15)
                     found.Add(new Alert("seats-" + r.Site.Id, AlertLevel.Warning, "seat", "Line for lunch at " + r.Name, Kit.Number(r.Waiting) + " guests wait for a meal.", AlertTarget.Facility, r.Site.Id));
             }
 
-            var parking = tool.Parking;
             if (parking.TurnedAwayFull > 0 && !parking.HasSpace)
                 found.Add(new Alert("parking", AlertLevel.Warning, "parking", "Parking is full", Kit.Count(parking.TurnedAwayFull, "guest", "guests") + " turned around today.", AlertTarget.Facility, parking.Lots.Count > 0 ? parking.Lots[0].Site.Id : 0));
         }

@@ -21,7 +21,7 @@ namespace ChairliftCo.Core.Trails
         /// <summary>The id the next trail receives.</summary>
         public int NextId { get; private set; } = 1;
 
-        /// <summary>Raised after a trail is added, removed or renamed.</summary>
+        /// <summary>Raised after a trail is added, removed or renamed, or has lost the lift at one of its ends.</summary>
         public event Action<TrailNetwork> Changed;
 
         /// <summary>Reserves the next id.</summary>
@@ -94,6 +94,14 @@ namespace ChairliftCo.Core.Trails
             _trails.Remove(Find(id));
             Changed?.Invoke(this);
             return true;
+        }
+
+        /// <summary>A lift was taken down: the trail ends at its stations are in the open from now on.</summary>
+        public void LiftRemoved(int liftId)
+        {
+            bool any = false;
+            foreach (var t in _trails) any |= t.LeaveLift(liftId);
+            if (any) Changed?.Invoke(this);
         }
 
         /// <summary>Why <paramref name="name"/> cannot name a trail (other than <paramref name="exceptId"/>), or null.</summary>

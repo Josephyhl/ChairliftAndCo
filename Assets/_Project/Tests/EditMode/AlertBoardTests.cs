@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace ChairliftCo.Tests.EditMode
 {
-    /// <summary>Step 11.8: every matter is on the board once, the worst first, steady while a figure wavers, and gone once it is over or put away.</summary>
+    /// <summary>Step 11.8: every matter is on the board once, the worst first, steady while a figure wavers, and gone once it is over or put away and gets no worse.</summary>
     public class AlertBoardTests
     {
         static Alert Make(string key, AlertLevel level = AlertLevel.Warning, string detail = "") => new Alert(key, level, "info", key, detail);
@@ -54,8 +54,8 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsFalse(board.Dismiss("wait-1"), "only once");
             Assert.IsFalse(board.Dismiss("nothing"));
             CollectionAssert.AreEqual(new[] { "sets-2" }, Keys(board));
-            for (int t = 1; t < 60; t++) board.Update(new[] { Make("wait-1", t % 2 == 0 ? AlertLevel.Critical : AlertLevel.Warning), Make("sets-2") }, t);
-            CollectionAssert.AreEqual(new[] { "sets-2" }, Keys(board), "even when it gets worse");
+            for (int t = 1; t < 60; t++) board.Update(new[] { Make("wait-1", detail: t + " guests"), Make("sets-2") }, t);
+            CollectionAssert.AreEqual(new[] { "sets-2" }, Keys(board), "as long as it goes on as it was");
 
             board.Update(new[] { Make("sets-2") }, 64.0);
             Assert.IsTrue(board.Update(new[] { Make("wait-1"), Make("sets-2") }, 65.0), "it came up again");
@@ -63,6 +63,27 @@ namespace ChairliftCo.Tests.EditMode
 
             board.Clear();
             CollectionAssert.IsEmpty(board.Shown);
+        }
+
+        [Test]
+        public void PutAway_ComesBackWhenItGetsWorse_ButNotForWavering()
+        {
+            var board = new AlertBoard { HoldSeconds = 3.0 };
+            Alert[] low = { Make("cash") }, gone = { Make("cash", AlertLevel.Critical, "below zero") };
+            board.Update(low, 0.0);
+            board.Dismiss("cash");
+            Assert.IsFalse(board.Update(low, 1.0));
+            Assert.IsTrue(board.Update(gone, 2.0), "out of cash is more than what was put away");
+            Assert.AreEqual((AlertLevel.Critical, "below zero"), (board.Shown.Single().Level, board.Shown[0].Detail));
+
+            // Put away at its worst it stays away, however often the figure crosses the limit.
+            Assert.IsTrue(board.Dismiss("cash"));
+            for (int t = 3; t < 60; t++) Assert.IsFalse(board.Update(t % 3 == 0 ? gone : low, t), "at " + t);
+
+            // Once it has eased for good, running out again is news.
+            for (int t = 60; t < 65; t++) Assert.IsFalse(board.Update(low, t));
+            Assert.IsTrue(board.Update(gone, 65.0));
+            Assert.AreEqual(1, board.Shown.Count);
         }
     }
 }

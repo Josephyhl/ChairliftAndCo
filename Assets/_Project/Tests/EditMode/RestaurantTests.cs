@@ -156,7 +156,9 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsTrue(_lodge.Room.IsFull);
             Assert.AreEqual(MealOutcome.Queued, _restaurants.Visit(500, lodgeOnly, 210.0).Outcome);
             Assert.AreEqual(MealOutcome.Queued, _restaurants.Visit(501, lodgeOnly, 900.0).Outcome);
+            Assert.AreEqual(0, _restaurants.SeatsWhenGivenUp);
             var waited = _restaurants.Advance(210.0 + _restaurants.Settings.MaxWaitSeconds);
+            Assert.AreEqual(_lodge.Seats + _small.Seats, _restaurants.SeatsWhenGivenUp, "the line was too long for the seats there were");
             var tooLong = waited.Single(e => e.Kind != MealEventKind.Served);
             Assert.AreEqual(MealEventKind.WaitedTooLong, tooLong.Kind);
             Assert.AreEqual(500, tooLong.GuestId);

@@ -89,6 +89,9 @@ namespace ChairliftCo.Runtime.Simulation
         public bool OpenAtStart { get => openAtStart; set => openAtStart = value; }
         public bool AutoContinue { get => autoContinue; set => autoContinue = value; }
 
+        /// <summary>Whether the next day opens by itself once one has closed: not when the player has to decide something first.</summary>
+        public bool OpensByItself => autoContinue && SeasonEnded == null && (Funds.Unlimited || _solvency.State == SolvencyState.Sound) && traffic.FacilityTool.FoodBlocker == null;
+
         /// <summary>The resort's cash and ledger: those the building tools spend from.</summary>
         public Funds Funds => traffic != null && traffic.FacilityTool != null ? traffic.FacilityTool.Funds : null;
 
@@ -450,7 +453,7 @@ namespace ChairliftCo.Runtime.Simulation
             if (Calendar.IsLastOfSeason(Day)) SeasonEnded = SummaryOf(Calendar.SeasonOf(Day));
             Funds.Ledger.StartDay(Day + 1);
             PhaseChanged?.Invoke(this);
-            if (autoContinue && SeasonEnded == null && (Funds.Unlimited || _solvency.State == SolvencyState.Sound)) OpenDay(); // short of cash: the player decides
+            if (OpensByItself) OpenDay();
         }
 
         /// <summary>The accounts of a period (Step 8.9), read from the ledger; null when no day of it is finished yet.</summary>

@@ -55,7 +55,6 @@ namespace ChairliftCo.Runtime.Interface
 
         public void Show(MapView view)
         {
-            if (Current == view) view = MapView.None;
             if (Current == MapView.Steepness || view == MapView.Steepness) _ui.Terrain.SetSlopeOverlayVisible(view == MapView.Steepness);
             Current = view;
             Refresh();
@@ -87,7 +86,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             _colored.Clear();
             _signs.Clear();
-            // The trail panel has its own switch for the steepness.
+            // The readouts for development switch the steepness on the terrain itself.
             if (Current == MapView.Steepness && !_ui.Terrain.SlopeOverlayVisible) Current = MapView.None;
             else if (Current == MapView.None && _ui.Terrain.SlopeOverlayVisible) Current = MapView.Steepness;
             switch (Current)
