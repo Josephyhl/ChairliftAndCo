@@ -5,6 +5,7 @@ using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Overview;
+using ChairliftCo.Core.Saves;
 using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Simulation;
 using ChairliftCo.Core.Trails;
@@ -13,6 +14,7 @@ using ChairliftCo.Runtime.Guests;
 using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Viewing;
+using ChairliftCo.Runtime.Winter;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -59,6 +61,8 @@ namespace ChairliftCo.Runtime.Interface
         SeasonReportWindow _winter;
         WelcomeWindow _welcome;
         UiOptions _options;
+        GameMenus _menus;
+        WinterStage _winterStage;
         UIDocument _document;
         PanelSettings _asset, _panelSettings;
         DraftCard _draft;
@@ -82,6 +86,12 @@ namespace ChairliftCo.Runtime.Interface
         public TerrainInspectionPanel InspectionPanel { get => inspectionPanel; set => inspectionPanel = value; }
         public BusinessPanel BusinessPanel { get => businessPanel; set => businessPanel = value; }
 
+        /// <summary>Saves and loading; the component beside the business unless a test brings its own. Null in a scene without.</summary>
+        public ICampaign Campaign { get; set; }
+
+        /// <summary>The menu, what it leads to and the curtain; null until the interface is up.</summary>
+        public GameMenus Menus => _menus;
+
         /// <summary>What the parts work with; null until the interface is up.</summary>
         public UiContext Context => _ui;
 
@@ -100,8 +110,11 @@ namespace ChairliftCo.Runtime.Interface
             if (_ui == null && !Build()) return;
             var pixels = _ui.View.pixelRect;
             _options.Step(pixels.width, pixels.height);
+            _menus.Step(Time.unscaledDeltaTime);
+            _root.EnableInClassList("ui--still", _options.ReducedMotion);
+            if (_winterStage != null) _winterStage.ShowsWeather = _options.Graphics.Weather;
             Welcome();
-            UiFocus.IsAsking = _question.IsOpen;
+            UiFocus.IsAsking = _question.IsOpen || _menus.IsOpen || _menus.Curtain.IsClosed; // no letter or drag goes through them
             bool reading = _report.IsOpen || _winter.IsOpen || _welcome.IsOpen; // before a key puts it away
             Keys();
             if (reading && ToolActive) UiFocus.IsAsking = true; // no key goes through the report to what is drawn behind it
@@ -119,7 +132,7 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>One frame of the pointer: what it is on in the world, and how it looks there.</summary>
         public void Point(in PointerFrame frame)
         {
-            _picker.Step(frame, ToolActive || _question.IsOpen);
+            _picker.Step(frame, ToolActive || _question.IsOpen || _menus.IsOpen || _menus.Curtain.IsClosed);
             _marks.Hovered = _picker.Hovered;
             _hover.Show(_picker.Hovered, frame.Position);
             _pointer.Step(frame);
@@ -141,7 +154,11 @@ namespace ChairliftCo.Runtime.Interface
             _document = document;
             _asset = document.panelSettings;
             document.panelSettings = _panelSettings = Instantiate(_asset);
-            _options = new UiOptions(_panelSettings, inspectionPanel != null || businessPanel != null ? ShowReadouts : (System.Action<bool>)null);
+            ui.Campaign = Campaign ??= business.GetComponent<ICampaign>();
+            ui.Options = _options = new UiOptions(_panelSettings, inspectionPanel != null || businessPanel != null ? ShowReadouts : (System.Action<bool>)null);
+            _options.Camera = new CameraOptions(cameraController);
+            _options.Graphics.Apply();
+            _winterStage = FindAnyObjectByType<WinterStage>();
             _root = document.rootVisualElement;
             _root.Clear();
             _root.AddToClassList("ui");
@@ -175,7 +192,7 @@ namespace ChairliftCo.Runtime.Interface
             _bar[MainPanel.Snow].Show(ui.Business.SimulateSnow);
             _status = new StatusPanel(ui, () => OpenAt(MainPanel.Money, MoneyWindow.Overview), () => Open(MainPanel.Guests), () => OpenAt(MainPanel.Money, MoneyWindow.Prices), () => OpenAt(MainPanel.Season, SeasonWindow.Calendar), ShowWinter);
             _status.RegisterCallback<GeometryChangedEvent>(e => KeepClear(e.newRect.height));
-            _status.TimeChosen += () => _pausedByMenu = false; // what the player sets stays as it is when the menu goes
+            _status.TimeChosen += () => HeldByMenu(false); // what the player sets stays as it is when the menu goes
             _goal = new GoalCard(ui);
             _sign = new ResortSign(ui);
             _alerts = new AlertFeed(ui, ShowAlert);
@@ -193,17 +210,17 @@ namespace ChairliftCo.Runtime.Interface
                 [MainPanel.Snow] = new SnowWindow(ui, () => Shut(MainPanel.Snow)),
                 [MainPanel.Money] = _money,
                 [MainPanel.Season] = new SeasonWindow(ui, () => Shut(MainPanel.Season)),
-                [MainPanel.Menu] = new MenuWindow(ui, _options, ShowWelcome, () => Shut(MainPanel.Menu)),
             };
+            _menus = new GameMenus(ui, _root, Open, Shut, ShowWelcome, () => _question.IsOpen ? _question : null);
             _report = new DayReportWindow(ui, () => _report.Close(), NextDay, ShowAccounts);
             _winter = new SeasonReportWindow(ui, () => _winter.Close(), () => ShowAccounts(0), NextWinter);
             _welcome = new WelcomeWindow(ui, EndWelcome);
             hud.With(_cursor, _hover, _sign, _alerts, _goal, _draft).With(_cards).With(_bar, _camera = new CameraButtons(ui), _status).With(_builders).With(_map);
             foreach (var window in _windows.Values) hud.Add(window);
+            _menus.AddTo(hud);
+            foreach (var menu in _menus.Windows) _windows.Add(menu.Key, menu.Value);
             hud.With(_report, _winter, _welcome, _toasts, _question);
-            _root.With(_marks, hud, tips);
-            // The keys that move the camera would also walk into the text fields of the panels, and the letters after them be typed there.
-            _root.panel.visualTree.RegisterCallback<NavigationMoveEvent>(e => _root.focusController?.IgnoreEvent(e), TrickleDown.TrickleDown);
+            _root.With(_marks, hud, tips, _menus.Curtain);
 
             ui.Selection.Changed += Picked;
             ui.Lifts.LiftBuilt += Built;
@@ -250,12 +267,15 @@ namespace ChairliftCo.Runtime.Interface
             if (_after != null) Destroy(_after);
             ShowReadouts(true);
             TakeLetters(false);
+            _menus.Dispose();
+            _menus = null;
             _ui.Pictures.Dispose();
             _pointer.Dispose();
             _pointer = null;
             _root?.Clear();
             if (_document != null) _document.panelSettings = _asset;
             if (_panelSettings != null) Destroy(_panelSettings);
+            if (Application.isEditor) GraphicsOptions.Restore();
             _ui = null;
             _panel = _shown = MainPanel.None;
         }
@@ -298,19 +318,23 @@ namespace ChairliftCo.Runtime.Interface
             if (_question.IsOpen)
             {
                 if (keyboard.escapeKey.wasPressedThisFrame) _question.Close();
+                else if (_menus.EnterPressed(keyboard)) _question.Enter();
                 return;
+            }
+
+            if (_menus.Curtain.IsClosed) return;
+            if (_menus.IsOpen)
+            {
+                if (keyboard.escapeKey.wasPressedThisFrame) Back();
+                return; // time stands still, and the letters are for what is written there
             }
 
             if (UiFocus.IsTyping) return;
             if (keyboard.escapeKey.wasPressedThisFrame) Back();
-            if (_panel != MainPanel.Menu) // there time stands still
-            {
-                if (keyboard.spaceKey.wasPressedThisFrame) _status.TogglePause();
-                for (int i = 0; i < GameSpeeds.All.Count; i++)
-                    if (keyboard[Key.Digit1 + i].wasPressedThisFrame && (!_ui.Planning || _ui.Business.IsNight)) _status.SetSpeed(i);
-                if (keyboard.pKey.wasPressedThisFrame) _status.SkipNight();
-            }
-
+            if (keyboard.spaceKey.wasPressedThisFrame) _status.TogglePause();
+            for (int i = 0; i < GameSpeeds.All.Count; i++)
+                if (keyboard[Key.Digit1 + i].wasPressedThisFrame && (!_ui.Planning || _ui.Business.IsNight)) _status.SetSpeed(i);
+            if (keyboard.pKey.wasPressedThisFrame) _status.SkipNight();
             if (keyboard.nKey.wasPressedThisFrame && _ui.Planning) NextDay();
             if (keyboard.gKey.wasPressedThisFrame) Open(MainPanel.Guests);
             if (keyboard.oKey.wasPressedThisFrame) Open(MainPanel.Resort);
@@ -332,6 +356,7 @@ namespace ChairliftCo.Runtime.Interface
                 bool drawn = _ui.Lifts.IsActive && _ui.Lifts.Proposal != null && !_ui.Lifts.Proposal.IsEmpty || _ui.Trails.IsActive && _ui.Trails.Draft != null && !_ui.Trails.Draft.IsEmpty;
                 if (!drawn) Shut(_panel);
             }
+            else if (_panel > MainPanel.Menu) Open(MainPanel.Menu); // one step back
             else if (_windows.ContainsKey(_panel)) Shut(_panel);
             else if (!_ui.Selection.IsEmpty) _ui.Selection.Clear();
             else if (_panel != MainPanel.None) Shut(_panel);
@@ -427,10 +452,11 @@ namespace ChairliftCo.Runtime.Interface
             foreach (var pair in _windows)
                 if (pair.Key == _panel) pair.Value.Open();
                 else pair.Value.Close();
-            HoldTime(_panel == MainPanel.Menu);
+            _menus.Show(_panel);
+            HoldTime(_menus.IsOpen);
             _draft.Opened();
             _draft.Open(any);
-            _bar.Mark(_panel);
+            _bar.Mark(_menus.IsOpen ? MainPanel.Menu : _panel);
             MakeRoom();
             Refresh();
         }
@@ -440,14 +466,20 @@ namespace ChairliftCo.Runtime.Interface
         {
             if (hold && !_pausedByMenu && _ui.Business.TimePasses)
             {
-                _pausedByMenu = true;
+                HeldByMenu(true);
                 _ui.Business.TimePasses = false;
             }
             else if (!hold && _pausedByMenu)
             {
-                _pausedByMenu = false;
+                HeldByMenu(false);
                 _ui.Business.TimePasses = true;
             }
+        }
+
+        void HeldByMenu(bool held)
+        {
+            _pausedByMenu = held;
+            if (Campaign != null) Campaign.TimeHeld = held;
         }
 
         /// <summary>A day closed: its report comes up, or a short word when the next one opens by itself. A day opened: what was read before it goes.</summary>
@@ -458,7 +490,7 @@ namespace ChairliftCo.Runtime.Interface
                 _report.Close();
                 _winter.Close();
                 EndWelcome();
-                Shut(MainPanel.Menu); // there time stands still
+                if (_menus.IsOpen) Shut(_panel); // there time stands still
                 return;
             }
 
@@ -494,7 +526,7 @@ namespace ChairliftCo.Runtime.Interface
 
         void Welcome()
         {
-            if (_untilWelcome <= 0f) return;
+            if (_untilWelcome <= 0f || _menus.Curtain.IsClosed) return;
             _untilWelcome -= Time.unscaledDeltaTime;
             if (_untilWelcome > 0f || !_ui.Planning || business.Days.Count > 0 || _panel != MainPanel.None || PlayerPrefs.GetInt(WelcomedKey, 0) != 0) return;
             ShowWelcome();

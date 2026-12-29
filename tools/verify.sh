@@ -8,7 +8,7 @@
 #   editmode   Run EditMode tests
 #   playmode   Run PlayMode tests
 #   test       editmode + playmode
-#   setup      Run the scene setup (may update Assets/_Project/Scenes/Bootstrap.unity and DemoResort.unity)
+#   setup      Run the scene setup (may update Bootstrap, DemoResort, StarterResort and Title.unity in Assets/_Project/Scenes)
 #   build      Build the macOS game as players get it into Builds/macOS/
 #   build-windows  The same for Windows x64 into Builds/Windows/ChairliftAndCo/ (needs Unity's
 #              "Windows Build Support (Mono)" module)

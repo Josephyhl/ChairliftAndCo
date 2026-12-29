@@ -98,6 +98,9 @@ namespace ChairliftCo.Runtime.Winter
 
         public float Raining => _raining;
 
+        /// <summary>Falling snow and rain are drawn; the player can do without them (12B.8).</summary>
+        public bool ShowsWeather { get; set; } = true;
+
         public Camera ViewCamera { get => viewCamera != null ? viewCamera : Camera.main; set => viewCamera = value; }
 
         /// <summary>Links the stage to a resort; a scene can do the same in the inspector.</summary>
@@ -257,7 +260,7 @@ namespace ChairliftCo.Runtime.Winter
 
             _guns.Draw(equipment, camera, gameObject.layer);
             _mist.Draw(mist, camera, _wind, _clock);
-            _falling.Draw(precipitation, camera, _snowing, _raining, _wind);
+            if (ShowsWeather) _falling.Draw(precipitation, camera, _snowing, _raining, _wind);
             DrawClouds(camera);
         }
 

@@ -170,6 +170,7 @@ namespace ChairliftCo.Editor.Setup
             CreateOrUpdateDefaultScene();
             CreateOrUpdateDemoScene();
             CreateOrUpdateStarterScene();
+            Title.TitleSceneSetup.CreateOrUpdate(); // made out of the demo resort (M12)
         }
 
         /// <summary>

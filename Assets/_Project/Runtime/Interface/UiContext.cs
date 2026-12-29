@@ -5,6 +5,7 @@ using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Saves;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Guests;
@@ -16,7 +17,10 @@ using UnityEngine.UIElements;
 
 namespace ChairliftCo.Runtime.Interface
 {
-    /// <summary>What every part of the interface works with: the resort it shows and acts on, and the shared parts of the interface.</summary>
+    /// <summary>
+    /// What every part of the interface works with: the resort it shows and acts on, and the shared parts of the interface. In the title there is
+    /// no resort; the windows used in both places ask for <see cref="Business"/> before they use it.
+    /// </summary>
     public sealed class UiContext
     {
         public ResortBusiness Business;
@@ -29,6 +33,12 @@ namespace ChairliftCo.Runtime.Interface
         public TerrainView Terrain;
         public OrbitCameraController Controller;
         public Camera View;
+
+        /// <summary>Saves, loading and new companies (M12, D112); null in a scene without.</summary>
+        public ICampaign Campaign;
+
+        /// <summary>What the player has set for the game on this computer.</summary>
+        public UiOptions Options;
 
         public Tips Tips;
         public Selection Selection;

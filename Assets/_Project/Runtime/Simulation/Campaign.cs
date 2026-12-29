@@ -63,7 +63,7 @@ namespace ChairliftCo.Runtime.Simulation
         ResortBusiness _business;
         DemoResortBuilder _builder;
         CompanyState _company; // names and settings only
-        bool _ownCompany, _restored, _ready, _handedOver, _quitting;
+        bool _ownCompany, _restored, _ready, _goesOn, _handedOver, _quitting;
         int _frames;
         double _played, _sinceSave;
         CompanyState _saved; // the clock, view and playing time of the last save
@@ -158,7 +158,7 @@ namespace ChairliftCo.Runtime.Simulation
             if (_restored)
             {
                 _business.Clock.SetSpeed(_start.Saved.Clock.Speed); // the interface begins a first day at a speed of its own
-                if (!_start.Saved.Clock.Paused) _business.Clock.Resume();
+                if (_goesOn) _business.TimePasses = true;
             }
 
             var save = _start?.Save;
@@ -170,9 +170,9 @@ namespace ChairliftCo.Runtime.Simulation
         {
             _business.Funds.Ledger.Restore(saved.Finance.Ledger);
             _business.Restore(saved.Resorts.First(r => r.Id == saved.ActiveResort));
-            var clock = saved.Clock;
-            clock.Paused = true; // until everything stands
-            _business.Clock.Clock.Restore(clock);
+            _business.Clock.Clock.Restore(saved.Clock);
+            _goesOn = _business.TimePasses;
+            _business.TimePasses = false; // until everything stands
             var eye = Eye();
             if (eye != null && saved.View.DistanceMeters > 0.0 && eye.EnsureRig())
             {
@@ -289,6 +289,7 @@ namespace ChairliftCo.Runtime.Simulation
         public event Action SavesChanged;
         public SaveSummary Latest => _library.Latest;
         public Func<byte[]> TakePicture { get; set; }
+        public bool TimeHeld { get; set; }
         public event Action<SaveTask> SaveStarted;
 
         public bool Autosave
@@ -411,6 +412,8 @@ namespace ChairliftCo.Runtime.Simulation
             var resort = _business.Capture();
             (resort.Name, resort.RegionId) = (state.Resorts[0].Name, state.Resorts[0].RegionId);
             state.Resorts[0] = resort;
+            if (TimeHeld && resort.Business.Open) state.Clock.Paused = false;
+            else if (TimeHeld) resort.Business.Watching = true;
             var eye = Eye();
             if (eye == null || eye.Rig == null) return state;
             var pose = eye.Rig.Pose;

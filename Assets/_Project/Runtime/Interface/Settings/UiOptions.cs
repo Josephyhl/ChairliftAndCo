@@ -19,7 +19,7 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>Panels are not drawn smaller than this share of their size on a 1920 × 1080 screen while there is room for them.</summary>
         public const float LeastScale = 0.6f;
 
-        const string SizeKey = "ui.size";
+        const string SizeKey = "ui.size", CalmKey = "ui.reducedMotion", LivingKey = "title.moving";
 
         readonly PanelSettings _panel;
         readonly Action<bool> _showReadouts;
@@ -33,6 +33,11 @@ namespace ChairliftCo.Runtime.Interface
             _showReadouts = showReadouts;
             _size = Clamp(PlayerPrefs.GetInt(SizeKey, 100));
         }
+
+        /// <summary>How the picture is made, and how the camera is steered.</summary>
+        public GraphicsOptions Graphics { get; } = new GraphicsOptions();
+
+        public CameraOptions Camera { get; set; } = new CameraOptions(null);
 
         /// <summary>Percent of the normal size.</summary>
         public int Size
@@ -57,6 +62,34 @@ namespace ChairliftCo.Runtime.Interface
                 if (value) Screen.SetResolution(most.width, most.height, FullScreenMode.FullScreenWindow);
                 else Screen.SetResolution(most.width * 4 / 5, most.height * 4 / 5, FullScreenMode.Windowed);
             }
+        }
+
+        /// <summary>Nothing moves that need not: panels come at once and the mountain behind the title stands still.</summary>
+        public bool ReducedMotion
+        {
+            get => PlayerPrefs.GetInt(CalmKey, 0) != 0;
+            set => PlayerPrefs.SetInt(CalmKey, value ? 1 : 0);
+        }
+
+        /// <summary>The mountain behind the title is alive; it stands still with <see cref="ReducedMotion"/> whatever this says.</summary>
+        public bool MovingBackground
+        {
+            get => PlayerPrefs.GetInt(LivingKey, 1) != 0;
+            set => PlayerPrefs.SetInt(LivingKey, value ? 1 : 0);
+        }
+
+        /// <summary>Everything as it is when the game is new, but for the size of the window.</summary>
+        public void Reset()
+        {
+            Size = 100;
+            ReducedMotion = false;
+            MovingBackground = true;
+            Graphics.Quality = 2;
+            Graphics.Shadows = 3;
+            Graphics.Weather = Graphics.Sync = true;
+            Graphics.Limit = 1;
+            Camera.Speed = Camera.Zoom = 100;
+            Camera.ZoomTurned = Camera.TiltTurned = false;
         }
 
         public bool HasReadouts => _showReadouts != null;

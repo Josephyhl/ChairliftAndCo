@@ -34,6 +34,7 @@ namespace ChairliftCo.Runtime.Interface
             _face.generateVisualContent += DrawFace;
             _shine.generateVisualContent += c => Paint.Fill(c.painter2D, new Rect(0f, 0f, _shine.layout.width, _shine.layout.height), _radius, new Color(1f, 1f, 1f, 0.2f)); // one color: gradients are drawn without their transparency
             _face.Add(_shine);
+            hierarchy.Add(new VisualElement { pickingMode = PickingMode.Ignore }.Class("puff__ring")); // of the keyboard, see KeyWalk
             clicked += Press;
         }
 

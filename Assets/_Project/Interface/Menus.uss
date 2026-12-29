@@ -1,0 +1,454 @@
+/*
+ * The menus around the game (M12): the title, companies, saves, settings and the curtain. Everything they share with the game is in Resort.uss;
+ * docs/M12_UI.md says what belongs to the style.
+ */
+
+/* ---- the keyboard's ring: only once a key was used ---- */
+.puff__ring {
+    position: absolute;
+    left: -5px;
+    top: -5px;
+    right: -5px;
+    bottom: -5px;
+    border-width: 4px;
+    border-color: rgb(255, 176, 46);
+    border-radius: 18px;
+    opacity: 0;
+}
+
+.ui--keys .puff:focus > .puff__ring {
+    opacity: 1;
+}
+
+.ui--keys .tab:focus,
+.ui--keys .pill:focus,
+.ui--keys .switch:focus,
+.ui--keys .listrow:focus {
+    border-width: 4px;
+    border-color: rgb(255, 176, 46);
+}
+
+/* ---- nothing moves that need not ---- */
+.ui--still .pop,
+.ui--still .puff__face,
+.ui--still .puff__shine,
+.ui--still .card {
+    transition-duration: 0ms;
+}
+
+.ui--still .pop {
+    translate: 0 0;
+}
+
+/* ---- the title ---- */
+.title__sign {
+    position: absolute;
+    left: 56px;
+    top: 0;
+    width: 420px;
+    height: 160px;
+}
+
+.title__name {
+    font-size: 48px;
+    text-shadow: 0 3px 3px rgba(50, 25, 8, 0.75);
+}
+
+.title__menu {
+    position: absolute;
+    left: 86px;
+    top: 236px;
+    width: 340px;
+}
+
+.title__button {
+    margin-bottom: 14px;
+}
+
+.title__button > .puff__face {
+    justify-content: flex-start;
+    padding-left: 22px;
+}
+
+.title__choice {
+    font-size: 23px;
+}
+
+.title__latest {
+    max-width: 236px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.title__version {
+    position: absolute;
+    left: 24px;
+    bottom: 20px;
+    height: 32px;
+    padding: 0 14px;
+    justify-content: center;
+}
+
+/* ---- the curtain ---- */
+.curtain {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgb(39, 70, 115);
+}
+
+.curtain__picture {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-image: url("Pictures/LiftLine.jpg"); /* tools/m12_menus.sh pictures */
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.curtain__place {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 64px;
+    align-items: center;
+}
+
+.curtain__plate {
+    width: 760px;
+    padding: 24px 30px 22px 30px;
+}
+
+.curtain__title {
+    color: rgb(255, 255, 255);
+    font-size: 28px;
+    -unity-font-style: bold;
+}
+
+.curtain__percent {
+    color: rgb(255, 196, 92);
+    font-size: 24px;
+    -unity-font-style: bold;
+}
+
+.curtain__line {
+    height: 84px;
+    margin: 6px 0 8px 0;
+}
+
+.curtain__tip {
+    font-size: 19px;
+}
+
+/* ---- windows of the menus ---- */
+.menu__footrow {
+    margin-top: 16px;
+}
+
+.menu__foot {
+    min-width: 170px;
+}
+
+.menu__summary {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 22px;
+    font-size: 17px;
+    -unity-text-align: middle-center;
+}
+
+.menu__name {
+    height: 48px;
+}
+
+.menu__name > .unity-base-text-field__input {
+    padding: 8px 14px;
+    font-size: 21px;
+}
+
+.field .unity-base-text-field__input--placeholder,
+.field .unity-text-element--placeholder,
+.field .unity-base-text-field__placeholder {
+    color: rgb(140, 162, 189);
+}
+
+/* ---- where the first resort lies ---- */
+.region {
+    padding: 12px 12px 14px 12px;
+}
+
+.region__picture {
+    height: 246px;
+    border-radius: 10px;
+    overflow: hidden;
+    background-color: rgb(205, 222, 239);
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.region__picture--new-england {
+    background-image: url("Pictures/NewEngland.jpg"); /* tools/m12_menus.sh pictures */
+}
+
+.region__name {
+    margin: 10px 8px 0 8px;
+    font-size: 22px;
+}
+
+.region__about {
+    margin: 2px 8px 0 8px;
+    font-size: 17px;
+}
+
+.region > .page__heading {
+    margin-left: 8px;
+}
+
+.region__starts {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin: 0 8px;
+}
+
+.region__start {
+    width: 50%;
+    margin-bottom: 4px;
+    padding-right: 12px;
+}
+
+/* ---- how hard ---- */
+.levels {
+    align-items: stretch;
+    margin-top: 12px;
+}
+
+.levels__card {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 6px;
+    padding-bottom: 14px;
+}
+
+.levels__card > .card__picture {
+    height: 118px;
+}
+
+.levels__card > .card__name {
+    font-size: 23px;
+}
+
+.levels__about {
+    height: 66px;
+    margin-bottom: 8px;
+    font-size: 16px;
+}
+
+.levels__facts {
+    margin: 2px 8px 0 6px;
+}
+
+.levels__best {
+    position: absolute;
+    left: 50%;
+    top: -13px;
+    width: 126px;
+    height: 27px;
+    translate: -50% 0;
+    border-radius: 13px;
+    align-items: center;
+    justify-content: center;
+    background-color: rgb(28, 127, 230);
+}
+
+.levels__more {
+    min-height: 74px;
+    margin: 18px 6px 0 6px;
+    padding: 13px 22px;
+    justify-content: center;
+}
+
+.levels__sandbox {
+    margin-top: 12px;
+    justify-content: space-between;
+}
+
+/* ---- questions that need more room or a word ---- */
+.question--wide {
+    width: 660px;
+}
+
+.question__words {
+    align-self: stretch;
+    margin-top: 16px;
+}
+
+.question__wrong {
+    min-height: 22px;
+    margin-top: 5px;
+}
+
+/* ---- saved games ---- */
+.tag {
+    align-self: flex-end;
+    height: 25px;
+    padding: 0 10px;
+    border-radius: 12px;
+    justify-content: center;
+}
+
+.save__list {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.save__company {
+    margin: 6px 0 7px 4px;
+}
+
+.save__row {
+    min-height: 80px;
+    padding: 8px 16px 8px 8px;
+}
+
+.save__picture {
+    overflow: hidden;
+    background-color: rgb(150, 186, 222);
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.save__thumb {
+    flex-shrink: 0;
+    width: 114px;
+    height: 64px;
+    margin-right: 16px;
+    border-radius: 9px;
+}
+
+.save__what {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.save__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.save__when {
+    flex-shrink: 0;
+    align-items: flex-end;
+    margin-left: 14px;
+}
+
+.save__card {
+    flex-shrink: 0;
+    width: 474px;
+    margin-left: 6px;
+    padding: 12px 12px 14px 12px;
+}
+
+.save__big {
+    height: 253px;
+    flex-shrink: 1;
+    border-radius: 10px;
+}
+
+.save__kind {
+    position: absolute;
+    left: 9px;
+    top: 9px;
+}
+
+.save__text {
+    flex-shrink: 0;
+    margin: 9px 6px 12px 6px;
+}
+
+.save__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 23px;
+}
+
+.save__facts {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-top: 7px;
+}
+
+.save__facts--right {
+    margin-left: 28px;
+}
+
+.save__facts .line {
+    min-height: 25px;
+}
+
+.save__facts .line__name,
+.save__facts .line__value {
+    font-size: 16px;
+}
+
+.save__trouble {
+    margin: 9px 0 2px 0;
+}
+
+.save__saved {
+    margin-top: 7px;
+}
+
+.save__file {
+    margin-right: 14px;
+}
+
+.save__folder {
+    margin-bottom: 14px;
+    padding: 13px 16px 13px 22px;
+}
+
+/* ---- the menu in the game ---- */
+.veil--menu {
+    background-color: rgba(14, 28, 54, 0.32);
+}
+
+.menu__card {
+    margin-bottom: 12px;
+    padding: 16px 20px 16px 20px;
+}
+
+.menu__resort {
+    font-size: 26px;
+}
+
+.save__wrong {
+    min-height: 22px;
+    margin: 5px 0 9px 4px;
+}
+
+.savesign {
+    position: absolute;
+    left: 366px;
+    top: 28px;
+    height: 36px;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 15px 0 11px;
+}
+
+.savesign > .icon {
+    margin-right: 8px;
+}
+
+.sign__name--long {
+    font-size: 23px;
+}
+
+.sign__name--longest {
+    padding: 0 16px;
+    font-size: 17px;
+    white-space: normal;
+}

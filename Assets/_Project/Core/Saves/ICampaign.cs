@@ -97,6 +97,9 @@ namespace ChairliftCo.Core.Saves
         /// </summary>
         Func<byte[]> TakePicture { get; set; }
 
+        /// <summary>Set while time stands still only because a menu is open: a save then says that it goes on, as the player had it.</summary>
+        bool TimeHeld { get; set; }
+
         /// <summary>Automatic saves: every morning, at the end of a day, after every <see cref="AutosaveMinutes"/> of play and on leaving. Kept for the player, not for the company.</summary>
         bool Autosave { get; set; }
 

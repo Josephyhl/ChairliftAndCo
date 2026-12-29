@@ -80,6 +80,17 @@ namespace ChairliftCo.Runtime.Viewing
         /// </summary>
         public bool PrimaryDragCaptured { get; set; }
 
+        /// <summary>The player's own pace for moving, turning and tilting, and for the wheel and the zoom keys; 1 is the usual one.</summary>
+        public float Speed { get; set; } = 1f;
+
+        public float ZoomSpeed { get; set; } = 1f;
+
+        /// <summary>The wheel zooms the other way.</summary>
+        public bool ZoomTurned { get; set; }
+
+        /// <summary>Dragging up looks up instead of down.</summary>
+        public bool TiltTurned { get; set; }
+
         /// <summary>Whether the player moved the camera in the last frame; glides and following end then (D96).</summary>
         public bool Steered { get; private set; }
 
@@ -172,19 +183,19 @@ namespace ChairliftCo.Runtime.Viewing
             if (keyboard != null)
             {
                 float fast = keyboard.shiftKey.isPressed ? 2.5f : 1f;
-                double step = keyPanSpeed * distance * dt * fast;
+                double step = keyPanSpeed * Speed * distance * dt * fast;
                 if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) input.PanRightMeters += step;
                 if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) input.PanRightMeters -= step;
                 if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) input.PanForwardMeters += step;
                 if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) input.PanForwardMeters -= step;
-                if (keyboard.eKey.isPressed) input.YawDegrees += keyTurnDegreesPerSecond * dt; // turn right
-                if (keyboard.qKey.isPressed) input.YawDegrees -= keyTurnDegreesPerSecond * dt; // turn left
-                if (keyboard.rKey.isPressed) input.PitchDegrees += keyTiltDegreesPerSecond * dt;
-                if (keyboard.fKey.isPressed) input.PitchDegrees -= keyTiltDegreesPerSecond * dt;
+                if (keyboard.eKey.isPressed) input.YawDegrees += keyTurnDegreesPerSecond * Speed * dt; // turn right
+                if (keyboard.qKey.isPressed) input.YawDegrees -= keyTurnDegreesPerSecond * Speed * dt; // turn left
+                if (keyboard.rKey.isPressed) input.PitchDegrees += keyTiltDegreesPerSecond * Speed * dt;
+                if (keyboard.fKey.isPressed) input.PitchDegrees -= keyTiltDegreesPerSecond * Speed * dt;
 
                 double zoom = 0.0;
-                if (keyboard.zKey.isPressed || keyboard.equalsKey.isPressed || keyboard.numpadPlusKey.isPressed) zoom -= keyZoomRate * dt;
-                if (keyboard.xKey.isPressed || keyboard.minusKey.isPressed || keyboard.numpadMinusKey.isPressed) zoom += keyZoomRate * dt;
+                if (keyboard.zKey.isPressed || keyboard.equalsKey.isPressed || keyboard.numpadPlusKey.isPressed) zoom -= keyZoomRate * ZoomSpeed * dt;
+                if (keyboard.xKey.isPressed || keyboard.minusKey.isPressed || keyboard.numpadMinusKey.isPressed) zoom += keyZoomRate * ZoomSpeed * dt;
                 if (zoom != 0.0) input.ZoomFactor = System.Math.Exp(zoom);
 
                 if (keyboard.homeKey.wasPressedThisFrame || keyboard.hKey.wasPressedThisFrame) input.Reset = true;
@@ -210,7 +221,7 @@ namespace ChairliftCo.Runtime.Viewing
 
             float scroll = Swipe(mouse.scroll.ReadValue().y, Application.platform);
             if (scroll == 0f || ChairliftCo.Runtime.Inspection.UiFocus.IsOver(at)) return input; // over a list it scrolls the list
-            double factor = System.Math.Exp(-scrollZoomSensitivity * scroll);
+            double factor = System.Math.Exp((ZoomTurned ? 1f : -1f) * scrollZoomSensitivity * ZoomSpeed * scroll);
             input.ZoomFactor = input.ZoomFactor == 0.0 ? factor : input.ZoomFactor * factor;
             if (terrain.Picker != null && terrain.Picker.TryRaycast(_rig.Position, Sight(at), _camera.farClipPlane, out var hit)) input.ZoomTarget = hit;
             return input;
@@ -256,8 +267,8 @@ namespace ChairliftCo.Runtime.Viewing
             if (way == Vector2.zero) return;
             if (turns)
             {
-                input.YawDegrees += way.x / screen * dragTurnDegreesPerScreen;
-                input.PitchDegrees += way.y / screen * dragTiltDegreesPerScreen;
+                input.YawDegrees += way.x / screen * dragTurnDegreesPerScreen * Speed;
+                input.PitchDegrees += way.y / screen * dragTiltDegreesPerScreen * Speed * (TiltTurned ? -1f : 1f);
             }
             else if (drags)
             {

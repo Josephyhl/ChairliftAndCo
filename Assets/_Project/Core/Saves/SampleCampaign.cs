@@ -135,6 +135,7 @@ namespace ChairliftCo.Core.Saves
 
         public byte[] PictureOf(string id) => id != null && _pictures.TryGetValue(id, out var picture) ? picture : null;
         public Func<byte[]> TakePicture { get; set; }
+        public bool TimeHeld { get; set; }
         public bool Autosave { get; set; } = true;
         public int AutosaveMinutes { get; set; } = AutosaveLimits.Default;
         public event Action<SaveTask> SaveStarted;

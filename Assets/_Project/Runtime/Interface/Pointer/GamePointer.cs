@@ -46,6 +46,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly WorldPicker _picker;
         IPointerScreen _screen;
 
+        /// <param name="picker">Null in the title, where there is nothing to click but the menu.</param>
         public GamePointer(UiContext ui, VisualElement root, WorldPicker picker)
         {
             _ui = ui;
@@ -75,6 +76,7 @@ namespace ChairliftCo.Runtime.Interface
 
         PointerLook LookAt(in PointerFrame frame)
         {
+            if (_picker == null) return !frame.HasPointer ? PointerLook.Arrow : Window.IsHeld(_root.panel) ? PointerLook.Grab : Over(_root.panel?.Pick(_ui.OnInterface(frame.Position, _root)));
             // What is held keeps the pointer's look, whatever it passes over.
             if (_ui.Controller.Turning) return PointerLook.Turn;
             if (_ui.Controller.Dragging || _ui.Lifts.IsDragging || _ui.Trails.IsDragging || Window.IsHeld(_root.panel)) return PointerLook.Grab;

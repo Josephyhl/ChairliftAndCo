@@ -1,5 +1,6 @@
 using System;
 using ChairliftCo.Editor.Setup;
+using ChairliftCo.Editor.Title;
 using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Inspection;
 using UnityEditor;
@@ -12,7 +13,7 @@ using Object = UnityEngine.Object;
 namespace ChairliftCo.Editor.Release
 {
     /// <summary>
-    /// Builds the game as players get it (D108): the starter resort is its only scene, and the tools for development are left out.
+    /// Builds the game as players get it (D108): the title and the starter resort are its scenes, and the tools for development are left out.
     /// Called in batch mode by <c>tools/verify.sh build</c> and <c>build-windows</c>.
     /// </summary>
     public static class ReleaseBuild
@@ -31,7 +32,7 @@ namespace ChairliftCo.Editor.Release
             if (at == 0 || at == args.Length) throw new BuildFailedException(OutputArgument + " <path> is missing.");
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { BootstrapSceneSetup.StarterScenePath },
+                scenes = new[] { TitleSceneSetup.ScenePath, BootstrapSceneSetup.StarterScenePath },
                 locationPathName = args[at],
                 target = target,
                 targetGroup = BuildTargetGroup.Standalone,
