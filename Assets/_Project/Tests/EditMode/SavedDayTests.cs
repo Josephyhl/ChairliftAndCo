@@ -50,7 +50,11 @@ namespace ChairliftCo.Tests.EditMode
         // ---- The games ----
 
         /// <summary>All there is to know of a game at one tick.</summary>
-        static (LedgerState Ledger, ResortState Resort) Now(EconomyLab lab) => (lab.Funds.Ledger.Capture().ToState(), lab.Business.Capture());
+        static (LedgerState Ledger, ResortState Resort) Now(EconomyLab lab)
+        {
+            var resort = lab.Business.Capture(); // first, as the game does it
+            return (lab.Funds.Ledger.Capture().ToState(), resort);
+        }
 
         /// <summary>Through the bytes of a whole company and the check that every loaded or imported file has to pass.</summary>
         static (LedgerState Ledger, ResortState Resort) Written((LedgerState Ledger, ResortState Resort) state)
@@ -454,6 +458,60 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsNotNull(after.Resort.Lifts.Lifts.Find(west));
             Assert.AreEqual(lab.Resort.View.GetComponent<Runtime.Vegetation.ForestView>().Checksum, after.Resort.View.GetComponent<Runtime.Vegetation.ForestView>().Checksum, "no tree more, no tree less");
             GoOnAlike(lab, after, anotherDay: false);
+        }
+
+        /// <summary>Sold and saved in the same moment, before its guests have heard of it.</summary>
+        [Test]
+        public void ARestaurantSoldWithPeopleAtItsTables_ComesBack()
+        {
+            var lab = Grown();
+            Assert.IsTrue(lab.Business.OpenSeason());
+            var site = lab.Site(FacilityKind.Restaurant);
+            int Eating() => lab.Resort.Guests.Roster.Guests.Count(g => lab.Business.Traffic.EatingAt(g.Id)?.Site == site);
+            for (double hour = 2.5; hour < 6 && Eating() < 3; hour += 0.05) Run(lab, hour);
+            Assert.GreaterOrEqual(Eating(), 3, "people eat there");
+            Assert.IsTrue(lab.Resort.Facilities.Sell(site));
+            GoOnAlike(lab, Loaded(lab), anotherDay: false);
+        }
+
+        /// <summary>The first thing done in a game that was just loaded, with time still standing, does what it would have done in the old one.</summary>
+        [Test]
+        public void ATrailTakenDownRightAfterLoading_IsMissedByWhoeverSkisIt()
+        {
+            var lab = Grown();
+            Assert.IsTrue(lab.Business.OpenSeason());
+            Run(lab, 2.5);
+            var loaded = Loaded(lab);
+            int before = lab.Business.Traffic.Recoveries;
+            foreach (var game in new[] { lab, loaded })
+                foreach (int id in game.Resort.Trails.BuiltTrails.Skip(1).Select(t => t.Id).Reverse().ToArray()) Assert.IsNull(game.Resort.Trails.RemoveTrail(id));
+            Run(lab, 2.6);
+            Run(loaded, 2.6);
+            Assert.Greater(lab.Business.Traffic.Recoveries, before, "somebody was on one of them");
+            Same(lab, loaded, "after the next ticks");
+            GoOnAlike(lab, loaded, anotherDay: false);
+        }
+
+        /// <summary>The ways of the snowcats follow what is there, in both games alike.</summary>
+        [Test]
+        public void WhatIsBuiltAndTakenDownAtNight_LeadsTheSnowcatsTheSameWay()
+        {
+            var lab = Grown();
+            foreach (var trail in lab.Business.Operations.Snow.Trails) trail.Care.Grooming = GroomingPolicy.Daily;
+            Assert.IsTrue(lab.Business.OpenSeason());
+            Finish(lab);
+            var mountain = lab.Business.Operations;
+            for (double hour = Math.Ceiling(mountain.Hours); lab.Business.IsNight && mountain.Groomers.All(c => c.Activity == GroomerActivity.Parked); hour++) lab.Business.PassNight(hour);
+            Assert.IsTrue(mountain.Groomers.Any(c => c.Activity != GroomerActivity.Parked), "the snowcats are out");
+            Assert.IsNull(lab.Resort.Trails.RemoveTrail(lab.Resort.Trails.BuiltTrails.Last().Id));
+            var loaded = Loaded(lab);
+            Assert.AreEqual(mountain.Groomers, loaded.Business.Operations.Groomers, "the snowcats are where they were");
+            while (lab.Business.IsNight)
+            {
+                double until = mountain.Hours + 1.0;
+                Assert.AreEqual(lab.Business.PassNight(until), loaded.Business.PassNight(until));
+                Same(lab, loaded, "at night");
+            }
         }
 
         [Test]

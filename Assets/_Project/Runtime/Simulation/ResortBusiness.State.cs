@@ -29,7 +29,7 @@ namespace ChairliftCo.Runtime.Simulation
                 Traffic = day,
                 Business = new BusinessState
                 {
-                    Open = Phase == DayPhase.Open, SeasonOver = SeasonEnded != null, Watching = _watching, SandboxUsed = _sandboxUsed, OpenedOn = _openedOn, GoalMetOnDay = GoalMetOnDay,
+                    Open = Phase == DayPhase.Open, SeasonOver = SeasonEnded != null, Watching = _watching, OpensNext = autoContinue, SandboxUsed = _sandboxUsed, OpenedOn = _openedOn, GoalMetOnDay = GoalMetOnDay,
                     Forecast = TodaysForecast?.Capture(),
                     Economy = EconomyState.Of(Prices, Posted, Reputation, Awareness, _solvency, Passes, _assets, _days, Appeals),
                 },
@@ -73,7 +73,7 @@ namespace ChairliftCo.Runtime.Simulation
             _days.AddRange(e.Days.Select(d => d.ToDay(Funds.Ledger)));
             _appeals = e.Measures.Select(m => ResortAppeal.Of(m.ToMeasures(), region.Appeal, region.Market)).ToList();
             TodaysForecast = b.Forecast != null ? DemandForecast.Of(b.Forecast) : null;
-            (_openedOn, GoalMetOnDay, _sandboxUsed, _watching) = (b.OpenedOn, b.GoalMetOnDay, b.SandboxUsed, b.Watching);
+            (_openedOn, GoalMetOnDay, _sandboxUsed, _watching, autoContinue) = (b.OpenedOn, b.GoalMetOnDay, b.SandboxUsed, b.Watching, b.OpensNext);
             Phase = b.Open ? DayPhase.Open : DayPhase.Planning;
             if (b.SeasonOver) SeasonEnded = SummaryOf(Calendar.SeasonOf(Day - 1));
 

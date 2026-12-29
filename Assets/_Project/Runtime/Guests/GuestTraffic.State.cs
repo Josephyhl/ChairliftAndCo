@@ -42,6 +42,8 @@ namespace ChairliftCo.Runtime.Guests
                 return lift.Id;
             }
 
+            // A building that was sold a moment ago is named only where somebody has yet to hear of it, and that is with the buildings.
+            int Here(FacilitySite site) => site != null && facilityTool.Plan.Find(site.Id) != null ? site.Id : 0;
             static (int, T)[] Sorted<T>(Dictionary<int, T> of) => of.OrderBy(p => p.Key).Select(p => (p.Key, p.Value)).ToArray();
 
             var state = new TrafficState
@@ -56,12 +58,12 @@ namespace ChairliftCo.Runtime.Guests
                 Movers = Movement.Capture(RouteOf),
                 Rides = Sorted(_rides), Loops = Sorted(_loops), JoinedAt = Sorted(_joinedAt), Leaving = Sorted(_leaving),
                 Departures = _departures.Select(d => d.Capture()).ToArray(),
-                Services = _completed.Select(c => new TrafficState.ServiceState { Kind = c.Kind, GuestId = c.GuestId, Site = c.Site?.Id ?? 0, Seconds = c.Seconds, WaitedSeconds = c.WaitedSeconds, Dollars = c.Dollars }).ToArray(),
+                Services = _completed.Select(c => new TrafficState.ServiceState { Kind = c.Kind, GuestId = c.GuestId, Site = Here(c.Site), Seconds = c.Seconds, WaitedSeconds = c.WaitedSeconds, Dollars = c.Dollars }).ToArray(),
                 Visits = _visits.OrderBy(v => v.Key).Select(v => new TrafficState.VisitState { GuestId = v.Key, Steps = v.Value.Steps.Select(s => (s.Stage, s.Seconds, s.Detail)).ToArray() }).ToArray(),
                 Meals = _meals.OrderBy(m => m.Key).Select(m => new TrafficState.MealState
                 {
-                    GuestId = m.Key, TopLift = LiftOf(m.Value.Top), Restaurant = m.Value.Restaurant?.Site.Id ?? 0, At = m.Value.At != null ? PlaceState.Of(m.Value.At) : (PlaceState?)null,
-                    StandingAt = m.Value.StandingAt is MapPoint p ? (p.East, p.North) : ((double, double)?)null, AfterDescent = m.Value.AfterDescent, Tried = m.Value.Tried.Select(r => r.Site.Id).OrderBy(id => id).ToArray(),
+                    GuestId = m.Key, TopLift = LiftOf(m.Value.Top), Restaurant = Here(m.Value.Restaurant?.Site), At = m.Value.At != null ? PlaceState.Of(m.Value.At) : (PlaceState?)null,
+                    StandingAt = m.Value.StandingAt is MapPoint p ? (p.East, p.North) : ((double, double)?)null, AfterDescent = m.Value.AfterDescent, Tried = m.Value.Tried.Select(r => Here(r.Site)).Where(id => id != 0).OrderBy(id => id).ToArray(),
                 }).ToArray(),
             };
 
@@ -150,6 +152,7 @@ namespace ChairliftCo.Runtime.Guests
             _leastPatience = _mostPatience = double.NaN;
             LastLiftChoice = null;
             LastChoice = null;
+            SyncRoutes(); // so that a trail taken down before the next tick is missed
             if (LiftsCarryGuests && !DayEnded && !DayOver) SyncLifts(roster, LiftSeconds);
         }
     }

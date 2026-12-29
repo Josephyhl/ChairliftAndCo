@@ -123,20 +123,38 @@ namespace ChairliftCo.Core.Saves
         static string BackupOf(string path) => path + BackupExtension;
         static string TempOf(string path) => path + TempExtension;
 
-        /// <summary>A write was interrupted if a temporary file is there, or a backup without its save. A good new file takes its place; otherwise the old one comes back.</summary>
+        /// <summary>
+        /// A write was interrupted if a temporary file is there, or a backup without its save. A good new file takes its place; otherwise the old one comes back.
+        /// A file that another program holds on to waits for the next time.
+        /// </summary>
         void Tidy()
         {
             foreach (string temp in Directory.GetFiles(_folder, "*" + Extension + TempExtension))
             {
                 string path = temp.Substring(0, temp.Length - TempExtension.Length);
-                if (!File.Exists(path) && IsGood(temp)) File.Move(temp, path);
-                else File.Delete(temp);
+                Try(() =>
+                {
+                    if (!File.Exists(path) && IsGood(temp)) File.Move(temp, path);
+                    else File.Delete(temp);
+                });
             }
 
             foreach (string backup in Directory.GetFiles(_folder, "*" + Extension + BackupExtension))
             {
                 string path = backup.Substring(0, backup.Length - BackupExtension.Length);
-                if (!File.Exists(path)) File.Move(backup, path);
+                if (!File.Exists(path)) Try(() => File.Move(backup, path));
+            }
+        }
+
+        /// <summary>Something that can as well be done the next time.</summary>
+        static void Try(Action act)
+        {
+            try
+            {
+                act();
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
             }
         }
 
@@ -171,16 +189,11 @@ namespace ChairliftCo.Core.Saves
             }
             catch
             {
-                try
+                Try(() =>
                 {
                     if (!File.Exists(path) && File.Exists(backup)) File.Move(backup, path);
                     File.Delete(temp);
-                }
-                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-                {
-                    // The next List() puts it right.
-                }
-
+                });
                 throw;
             }
         }
@@ -192,13 +205,14 @@ namespace ChairliftCo.Core.Saves
             if (id != null && !File.Exists(path)) throw Missing();
             Place(path, stream => SaveFile.Write(stream, summary, picture, game, SaveSchema.Current));
             var saved = Look(target, path);
-            if (saved.Kind == SaveKind.Automatic) Prune(saved.CompanyId);
+            if (saved.Kind == SaveKind.Automatic) Prune(saved);
             return saved;
         });
 
-        void Prune(string companyId)
+        /// <summary>The one just made always stays, also when the computer's clock was set back and the others look later.</summary>
+        void Prune(SaveSummary latest)
         {
-            foreach (var old in List().Where(s => s.Kind == SaveKind.Automatic && s.CompanyId == companyId && s.Condition == SaveCondition.Good).Skip(AutomaticKept)) Remove(old.Id);
+            foreach (var old in List().Where(s => s.Kind == SaveKind.Automatic && s.CompanyId == latest.CompanyId && s.Condition == SaveCondition.Good && s.Id != latest.Id).Skip(AutomaticKept - 1)) Try(() => Remove(old.Id));
         }
 
         /// <summary>The game of a save and what is known of it. Checked to its last byte; it changes nothing on the disk.</summary>
@@ -230,7 +244,7 @@ namespace ChairliftCo.Core.Saves
         {
             using var stream = Open(PathOf(id));
             var picture = SaveFile.ReadFront(stream, picture: true).Picture;
-            return picture.Length > 0 ? picture : null;
+            return SaveFile.CanBeShown(picture) ? picture : null;
         });
 
         public SaveSummary Rename(string id, string name) => Guard(() =>

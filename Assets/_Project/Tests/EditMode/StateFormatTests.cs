@@ -118,6 +118,16 @@ namespace ChairliftCo.Tests.EditMode
             public int Color;
         }
 
+        /// <summary>A name cut in the middle of an emoji costs that sign, not the whole save.</summary>
+        [Test]
+        public void HalfALetter_KeepsNothingFromBeingWritten()
+        {
+            byte[] bytes = StateFormat.Write(new Earlier { Name = "Fox Run \uD83E", Gone = "\uDD8A" });
+            var read = StateFormat.Read<Earlier>(bytes);
+            Assert.AreEqual(("Fox Run \uFFFD", "\uFFFD"), (read.Name, read.Gone));
+            CollectionAssert.AreEqual(bytes, StateFormat.Write(read));
+        }
+
         [Test]
         public void WhatDoesNotFitIsRefused()
         {

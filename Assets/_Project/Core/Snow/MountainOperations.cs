@@ -127,6 +127,7 @@ namespace ChairliftCo.Core.Snow
             Snow.Step(air);
             Night.SnowfallCm += air.SnowCm;
             Snowmaking.Work(hour, weather.MinC, weather.MaxC, IsSkied, CashCents, Night);
+            Grooming.KeepToTheWays(hour, _graph, _trails, _garage);
             Grooming.Work(hour + 1, Night);
             if ((hour + 1) % 24 == Grooming.Settings.StartsAtHour)
             {
@@ -286,7 +287,14 @@ namespace ChairliftCo.Core.Snow
             }
         }
 
-        public IReadOnlyList<GroomerView> Groomers => Grooming.Look(Hours, _garage);
+        public IReadOnlyList<GroomerView> Groomers
+        {
+            get
+            {
+                Grooming.KeepToTheWays(Hours, _graph, _trails, _garage);
+                return Grooming.Look(Hours, _garage);
+            }
+        }
 
         public IReadOnlyList<ReservoirView> Reservoirs
         {

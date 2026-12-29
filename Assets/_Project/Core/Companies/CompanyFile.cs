@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Saves;
+using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Trails;
 
 namespace ChairliftCo.Core.Companies
@@ -18,8 +20,9 @@ namespace ChairliftCo.Core.Companies
         /// <summary>From version n + 1 to n + 2: what a change of meaning asks of a state that was read. Empty until there is a second version.</summary>
         static readonly Action<CompanyState>[] Upgrades = { };
 
-        const int MostTrails = 2_000, MostLifts = 500, MostPoints = 20_000, MostGuests = 50_000;
-        const double FarthestMeters = 100_000.0;
+        const int MostTrails = 2_000, MostLifts = 500, MostPoints = 20_000, MostGuests = 50_000, MostSites = 2_000, MostSnowcats = 50, MostAdded = 100_000, MostAtWork = 1_000;
+        const double FarthestMeters = 100_000.0, DaySeconds = 86_400.0;
+        const long MostTicks = 10_000_000_000, DayNanos = 86_400L * Simulation.SimulationClock.NanosecondsPerSecond;
 
         public static byte[] Write(CompanyState company) => StateFormat.Write(company);
 
@@ -85,7 +88,7 @@ namespace ChairliftCo.Core.Companies
             if (c.World.Regions.Length == 0 || c.World.Regions.Any(r => WorldRegion.Find(r.Id) == null)) return "it is in a region this version does not have.";
             if (c.Resorts.Length != 1) return "it has " + c.Resorts.Length + " resorts, and this version can only show one.";
             if (c.Resorts.All(r => r.Id != c.ActiveResort)) return "nobody knows which resort it is at.";
-            if (c.Clock.Ticks < 0 || c.Clock.PendingNanos < 0 || !(c.Clock.Speed > 0.0 && c.Clock.Speed <= Simulation.SimulationClock.MaxSpeed)) return "its clock is wrong.";
+            if (c.Clock.Ticks < 0 || c.Clock.Ticks > MostTicks || c.Clock.PendingNanos < 0 || c.Clock.PendingNanos > DayNanos || !(c.Clock.Speed > 0.0 && c.Clock.Speed <= Simulation.SimulationClock.MaxSpeed)) return "its clock is wrong.";
             var books = c.Finance.Ledger;
             new Ledger().Restore(books); // all that a ledger can be asked: columns, days in order, keys, sums
             return books.Day < 1 || books.Day > 1_000_000 ? "its calendar is wrong." : null;
@@ -117,8 +120,15 @@ namespace ChairliftCo.Core.Companies
 
             if (lifts.Select(l => l.Id).Distinct().Count() != lifts.Length) return "two lifts have the same number.";
             if (r.Clearings.Any(z => z.Points.Length < (z.Shape == Spatial.ClearingShape.Path ? 1 : 2) || z.Points.Length > MostPoints || !z.Points.All(OnMap))) return "a clearing is off the map.";
+            if (r.Buildings.Sites.Length > MostSites || r.Buildings.Former.Length > MostSites) return "it has more buildings than there is room for.";
+            if (r.Buildings.Sites.Concat(r.Buildings.Former).Any(s => new[] { s.Seats, s.RentalSets, s.ParkingSpaces }.Any(n => n < 0 || n > MostAdded) || new[] { s.KitchenStations, s.TicketServers, s.RentalCounters }.Any(n => n < 0 || n > MostAtWork))) return "a building is larger than one can be.";
             if (r.Buildings.Sites.Any(s => s.Id < 1 || s.Id >= r.Buildings.NextId || !OnMap((s.East, s.North))) || r.Buildings.Sites.Select(s => s.Id).Distinct().Count() != r.Buildings.Sites.Length) return "a building cannot stand where it is.";
-            if (r.Mountain != null && r.Mountain.Trails.Any(t => !trailIds.Contains(t.TrailId))) return "there is snow on a trail that is not there.";
+            if (r.Mountain is MountainState mountain)
+            {
+                if (mountain.Trails.Any(t => !trailIds.Contains(t.TrailId))) return "there is snow on a trail that is not there.";
+                if (!(Math.Abs(mountain.Hours / 24.0 - c.Finance.Ledger.Day) < 10.0) || Math.Abs(mountain.WorkedHours - mountain.Hours) > 2.0) return "its mountain is in another time."; // it would work through all the hours between
+                if (mountain.Fleet.Length > MostSnowcats) return "it has more snowcats than there is room for.";
+            }
 
             var b = r.Business;
             if (b.OpenedOn < 0 || b.OpenedOn > c.Finance.Ledger.Day || b.Economy.Days.Length > c.Finance.Ledger.Day || b.Economy.Days.Any(d => d.Day < 1 || d.Day > c.Finance.Ledger.Day)) return "its days are not in order.";
@@ -127,17 +137,20 @@ namespace ChairliftCo.Core.Companies
 
             var day = r.Traffic;
             var people = day.Guests.People;
-            if (r.Mountain != null && !(r.Mountain.Hours >= 0.0 && r.Mountain.Hours < 24.0 * 1_000_000)) return "its mountain has no time.";
-            if (people.Length > MostGuests) return "it has more guests than there is room for.";
+            if (new Array[] { people, day.Movers, day.Descents, day.Trips, day.Meals, day.FormerLifts }.Any(a => a.Length > MostGuests) || day.Routes.Length > 20 * MostGuests) return "it has more guests than there is room for.";
             var guests = new HashSet<int>(people.Select(p => p.Id));
-            bool Lift(int id) => id == 0 || lifts.Any(l => l.Id == id) || day.FormerLifts.Any(f => f.Item1 == id);
+            var liftIds = new HashSet<int>(lifts.Select(l => l.Id).Concat(day.FormerLifts.Select(f => f.Item1))) { 0 };
+            var siteIds = new HashSet<int>(r.Buildings.Sites.Select(s => s.Id)) { 0 };
+            bool Lift(int id) => liftIds.Contains(id);
             bool Route(int at) => at >= 0 && at < day.Routes.Length;
             if (guests.Count != people.Length || day.Ticks < 0) return "two guests have the same number.";
             if (day.Routes.Any(way => way.Points.Length < 2 || way.Points.Length > MostPoints || !way.Points.All(OnMap))) return "a guest is on its way off the map.";
             if (day.Movers.Any(m => !guests.Contains(m.Id) || !Route(m.Route))) return "somebody is under way who is not there.";
             if (day.Descents.Any(d => !Route(d.Route) || !Lift(d.FromLift) || !Lift(d.ToLift) || d.Legs.Any(leg => !trailIds.Contains(leg.Item1)))) return "a run leads over something that is not there.";
             if (day.Trips.Any(t => !Route(t.Route) || !Lift(t.ToLift) || t.At < 0 || t.At >= t.Legs.Length || t.Legs.Any(leg => !Route(leg.Route)))) return "a way leads to something that is not there.";
-            if (day.Meals.Any(m => !guests.Contains(m.GuestId) || !Lift(m.TopLift) || m.Restaurant != 0 && r.Buildings.Sites.All(s => s.Id != m.Restaurant))) return "somebody eats where nothing is.";
+            if (day.Meals.Any(m => !guests.Contains(m.GuestId) || !Lift(m.TopLift) || !siteIds.Contains(m.Restaurant))) return "somebody eats where nothing is.";
+            double now = day.LiftTimeOffset + day.Ticks * Simulation.SimulationClock.DefaultTickDurationSeconds;
+            if (b.Open && (!day.LiftTimeSet || !(now >= 0.0 && now <= DaySeconds) || lifts.Any(l => !(l.Operation.Seconds >= 0.0)))) return "its lifts run in another time."; // they would make up for it chair by chair
             if (lifts.Any(l => l.Operation.Seats.Any(s => s > 0 && !guests.Contains(s)) || l.Operation.Queue.Any(q => !guests.Contains(q.Item1)))) return "somebody rides a lift who is not there.";
             return null;
         }
@@ -156,6 +169,8 @@ namespace ChairliftCo.Core.Companies
             "EconomyState.Reputation", "EconomyState.Demand", "ClockState.CarryNanos", "CompanyState.PlayedSeconds",
         };
 
+        static readonly ConcurrentDictionary<Type, (FieldInfo Field, string Name)[]> Fields = new ConcurrentDictionary<Type, (FieldInfo, string)[]>();
+
         /// <summary>Which of these figures is none, or null.</summary>
         static string Unreal(object value, string name)
         {
@@ -171,8 +186,8 @@ namespace ChairliftCo.Core.Companies
 
             var type = value.GetType();
             if (type.IsPrimitive || type.IsEnum || type.IsGenericType) return null;
-            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Instance))
-                if (Unreal(field.GetValue(value), type.Name + "." + field.Name) is string wrong) return wrong;
+            foreach (var (field, full) in Fields.GetOrAdd(type, t => t.GetFields(BindingFlags.Public | BindingFlags.Instance).Select(f => (f, t.Name + "." + f.Name)).ToArray()))
+                if (Unreal(field.GetValue(value), full) is string wrong) return wrong;
             return null;
         }
 

@@ -146,6 +146,26 @@ namespace ChairliftCo.Core.Saves
             return front;
         }
 
+        const int WidestPicture = 2_048;
+
+        /// <summary>Whether a picture is a PNG or JPEG of a size for a save: a small file can unpack to one that fills the memory.</summary>
+        public static bool CanBeShown(byte[] picture)
+        {
+            var (width, height) = SizeOf(picture);
+            return width > 0 && height > 0 && width <= WidestPicture && height <= WidestPicture;
+        }
+
+        /// <summary>What a PNG or JPEG says of its size; nothing when it is neither.</summary>
+        static (int Width, int Height) SizeOf(byte[] p)
+        {
+            int Short(int at) => p[at] << 8 | p[at + 1];
+            if (p.Length > 24 && p[0] == 0x89 && p[1] == 'P' && p[2] == 'N' && p[3] == 'G') return (Short(16) << 16 | Short(18), Short(20) << 16 | Short(22));
+            if (p.Length < 4 || p[0] != 0xFF || p[1] != 0xD8) return default;
+            for (int at = 2; at + 9 < p.Length && p[at] == 0xFF; at += 2 + Short(at + 2))
+                if (p[at + 1] >= 0xC0 && p[at + 1] <= 0xCF && p[at + 1] != 0xC4 && p[at + 1] != 0xC8 && p[at + 1] != 0xCC) return (Short(at + 7), Short(at + 5));
+            return default;
+        }
+
         static byte[] ReadPacked(Stream from, Front front)
         {
             if (front.Picture == null) throw new InvalidOperationException("The checksum needs the picture too.");

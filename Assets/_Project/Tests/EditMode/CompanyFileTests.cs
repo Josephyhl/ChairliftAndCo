@@ -91,6 +91,16 @@ namespace ChairliftCo.Tests.EditMode
             ["a way off the map"] = c => c.Resorts[0].Traffic.Routes[0].Points[0] = (0, 1e12),
             ["a mountain without time"] = c => c.Resorts[0].Mountain.Hours = double.NaN,
             ["a day without end"] = c => c.Resorts[0].Traffic.ServiceSeconds = double.PositiveInfinity,
+            ["a mountain in another year"] = c => (c.Resorts[0].Mountain.Hours, c.Resorts[0].Mountain.WorkedHours) = (24.0 * 900_000, 24 * 900_000),
+            ["a mountain with a year of work to do"] = c => c.Resorts[0].Mountain.WorkedHours -= 9_000,
+            ["more snowcats than any garage holds"] = c => c.Resorts[0].Mountain.Fleet = Enumerable.Repeat(c.Resorts[0].Mountain.Fleet[0], 60).ToArray(),
+            ["a lift that has years to make up for"] = c => c.Resorts[0].Lifts.Lines[0].Operation.Seconds = -1e12,
+            ["a day of a thousand hours"] = c => c.Resorts[0].Traffic.LiftTimeOffset = 3.6e6,
+            ["a clock at the end of its figures"] = c => c.Clock.Ticks = long.MaxValue / 2,
+            ["a clock with a year to make up for"] = c => c.Clock.PendingNanos = long.MaxValue,
+            ["a desk with two thousand million counters"] = c => c.Resorts[0].Buildings.Sites[0].RentalCounters = 2_000_000_000,
+            ["a lodge with fewer seats than none"] = c => c.Resorts[0].Buildings.Sites[0].Seats = -90,
+            ["more lifts gone than there were guests"] = c => c.Resorts[0].Traffic.FormerLifts = Enumerable.Range(1_000, 60_000).Select(i => (i, "Gone")).ToArray(),
             ["somebody who moves at no speed that is one"] = c => Change(c.Resorts[0].Traffic.Movers, m => { m.Speed = double.NaN; return m; }),
         };
 

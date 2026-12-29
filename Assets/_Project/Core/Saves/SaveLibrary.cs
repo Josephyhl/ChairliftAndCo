@@ -28,7 +28,11 @@ namespace ChairliftCo.Core.Saves
             {
                 Reading = false;
                 Show(saves);
-            }, (_, message) => Reading = false);
+            }, (_, message) =>
+            {
+                Reading = false;
+                Changed?.Invoke();
+            });
         }
 
         public string SharedFolder { get; }
@@ -97,9 +101,15 @@ namespace ChairliftCo.Core.Saves
         {
             Begin(() => (Save: work(), All: _store.List()), done =>
             {
-                then?.Invoke(done.Save);
-                Show(done.All);
-                task.Succeed(done.Save);
+                try
+                {
+                    then?.Invoke(done.Save);
+                    Show(done.All);
+                }
+                finally
+                {
+                    task.Succeed(done.Save); // whatever a listener does: it is on the disk, and somebody waits for this
+                }
             }, (problem, message) => task.Fail(problem, message));
             return task;
         }
@@ -122,11 +132,12 @@ namespace ChairliftCo.Core.Saves
 
         public SaveTask Rename(string id, string name) => Change(new SaveTask(SaveTaskKind.Rename), () => _store.Rename(id, name));
 
-        public SaveTask Delete(string id) => Change(new SaveTask(SaveTaskKind.Delete), () =>
+        /// <param name="then">Called before the others hear of it.</param>
+        public SaveTask Delete(string id, Action then = null) => Change(new SaveTask(SaveTaskKind.Delete), () =>
         {
             _store.Delete(id);
             return null;
-        });
+        }, _ => then?.Invoke());
 
         public SaveTask Recover(string id) => Change(new SaveTask(SaveTaskKind.Recover), () => _store.Recover(id));
         public SaveTask Import(string path) => Change(new SaveTask(SaveTaskKind.Import), () => _store.Import(path));

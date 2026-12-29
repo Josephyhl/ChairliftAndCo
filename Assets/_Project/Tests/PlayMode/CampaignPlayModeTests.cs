@@ -54,7 +54,7 @@ namespace ChairliftCo.Tests.PlayMode
         /// <summary>Until the resort of the next scene stands.</summary>
         static IEnumerator Standing(Campaign before)
         {
-            for (int frame = 0; frame < 600; frame++)
+            for (float end = Time.realtimeSinceStartup + 60f; Time.realtimeSinceStartup < end;)
             {
                 var now = Campaign;
                 if (now != null && now != before)
@@ -66,12 +66,12 @@ namespace ChairliftCo.Tests.PlayMode
                 yield return null;
             }
 
-            Assert.Fail("The resort does not stand after 600 frames.");
+            Assert.Fail("The resort does not stand after a minute.");
         }
 
         static IEnumerator Done(SaveTask task)
         {
-            for (int frame = 0; frame < 2_000 && !task.IsDone; frame++) yield return null;
+            yield return Wait.Until(() => task.IsDone);
             Assert.IsTrue(task.IsDone, task.Kind + " has not ended");
         }
 
@@ -113,19 +113,23 @@ namespace ChairliftCo.Tests.PlayMode
         {
             yield return Started();
             var campaign = Campaign;
-            campaign.TakePicture = () => new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 };
+            var picture = new Texture2D(16, 9);
+            byte[] png = picture.EncodeToPNG();
+            Object.Destroy(picture);
+            campaign.TakePicture = () => png;
             Business.FixedWeather = _ => new DayWeather(-9, -4, snowCm: 14);
             for (int day = 0; day < 20 && !Business.CanOpenSeason; day++) Business.WaitADay();
             Assert.IsTrue(Business.OpenSeason(), string.Join(", ", Business.OpeningChecks().Where(c => c.Missing != null).Select(c => c.Missing)) + (Business.IsNight ? " night" : "") + " day " + Business.Day);
             Business.Clock.SetSpeed(100.0);
-            for (int frame = 0; frame < 3_000 && Business.Traffic.ServiceSeconds < 2 * 3600; frame++) yield return null;
+            yield return Wait.Until(() => Business.Traffic.ServiceSeconds >= 2 * 3600, 120f);
             Object.FindAnyObjectByType<OrbitCameraController>().Look(new Core.Viewing.CameraPose(new Core.Spatial.Vector3d(120, 0, -300), 33, 41, 777));
             var trails = Business.Traffic.TrailTool.Network;
             Assert.IsNull(trails.Rename(trails.Trails[0].Id, "Renamed"));
+            Business.AutoContinue = true;
             var save = campaign.Save("At eleven");
             yield return Good(save);
             Assert.AreEqual(("At eleven", SaveKind.Manual, true), (save.Save.Name, save.Save.Kind, save.Save.HasPicture));
-            Assert.AreEqual(7, campaign.PictureOf(save.Save.Id).Length);
+            CollectionAssert.AreEqual(png, campaign.PictureOf(save.Save.Id));
             Assert.Greater(Business.Guests.Roster.Count, 0);
             Assert.IsTrue(campaign.HasUnsavedProgress, "the game has gone on");
             long later = Business.Clock.TickCount;
@@ -139,13 +143,27 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.IsTrue(load.Succeeded, load.Message);
             Assert.AreEqual((save.Save.CompanyId, save.Save.CashCents, save.Save.Day, save.Save.GameTime), (now.CompanyId, now.CashCents, now.Day, now.GameTime));
             Assert.AreEqual((DayPhase.Open, 100.0, false), (Business.Phase, Business.Clock.Speed, Business.Clock.IsPaused));
+            Assert.IsTrue(Business.AutoContinue);
             Assert.AreEqual("Renamed", Business.Traffic.TrailTool.Network.Trails[0].Name);
             var pose = Object.FindAnyObjectByType<OrbitCameraController>().Rig.Pose;
             Assert.AreEqual((33.0, 41.0, 777.0), (pose.YawDegrees, pose.PitchDegrees, pose.Distance));
             Assert.AreEqual(120.0, pose.Focus.X, 1e-6);
-            for (int frame = 0; frame < 300 && Business.Clock.TickCount < later; frame++) yield return null;
+            yield return Wait.Until(() => Business.Clock.TickCount >= later);
             Assert.GreaterOrEqual(Business.Clock.TickCount, later, "it goes on");
             Assert.IsNull(Business.Funds.Ledger.Check());
+
+            // Saved while only a menu holds the time, and while the player does.
+            foreach (bool held in new[] { true, false })
+            {
+                campaign = Campaign;
+                Business.TimePasses = false;
+                campaign.TimeHeld = held;
+                save = campaign.Save("Standing still");
+                yield return Good(save);
+                yield return Good(campaign.Load(save.Save.Id));
+                yield return Standing(campaign);
+                Assert.AreEqual((held, 100.0), (Business.TimePasses, Business.Clock.Speed));
+            }
         }
 
         [UnityTest]
@@ -172,6 +190,9 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.IsFalse(Campaign.HasUnsavedProgress);
             yield return Good(Campaign.Load(save.Save.Id));
             yield return Standing(null);
+            Assert.IsFalse(Campaign.HasUnsavedProgress);
+            yield return Good(Campaign.Delete(save.Save.Id));
+            Assert.IsTrue(Campaign.HasUnsavedProgress, "the game is in no file any more");
             Assert.AreEqual(SaveProblem.Missing, Campaign.Overwrite("nothing").Problem);
             Assert.AreEqual(SaveProblem.BadName, Campaign.Save("  ").Problem);
         }
@@ -237,7 +258,7 @@ namespace ChairliftCo.Tests.PlayMode
 
             IEnumerator Written(Campaign c, int count)
             {
-                for (int frame = 0; frame < 600 && (started < count || c.HasUnsavedProgress); frame++) yield return null;
+                yield return Wait.Until(() => started >= count && !c.HasUnsavedProgress);
                 Assert.AreEqual(count, started);
                 Assert.IsFalse(c.HasUnsavedProgress);
             }
@@ -296,7 +317,7 @@ namespace ChairliftCo.Tests.PlayMode
             SaveTask asked = null;
             campaign.QuitAsked += t => asked = t;
             Assert.IsFalse(campaign.MayQuit());
-            for (int frame = 0; frame < 600 && asked == null; frame++) yield return null;
+            yield return Wait.Until(() => asked != null);
             Assert.AreEqual(SaveProblem.Disk, asked?.Problem, "the player is asked");
             File.Delete(saves);
             yield return Good(campaign.Save("Somewhere"));
@@ -333,7 +354,7 @@ namespace ChairliftCo.Tests.PlayMode
             load = campaign.Load(changed.Id);
             yield return Done(load);
             Assert.AreEqual(SaveProblem.Failed, load.Problem);
-            for (int frame = 0; frame < 60 && (Campaign == null || !Campaign.AtTitle); frame++) yield return null;
+            yield return Wait.Until(() => Campaign != null && Campaign.AtTitle);
             yield return null;
             Assert.IsTrue(Campaign.AtTitle);
             Assert.AreSame(load, Campaign.Loading, "the title can say what happened");

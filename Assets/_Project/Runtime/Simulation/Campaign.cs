@@ -67,7 +67,7 @@ namespace ChairliftCo.Runtime.Simulation
         int _frames;
         double _played, _sinceSave;
         CompanyState _saved; // the clock, view and playing time of the last save
-        string _savedPrint;
+        string _savedAs, _savedPrint; // its id and its short name
         (int Entries, int Day, long Ticks, double Hours) _savedMoment;
         SaveTask _leaving;
 
@@ -182,7 +182,7 @@ namespace ChairliftCo.Runtime.Simulation
             }
 
             _played = saved.PlayedSeconds;
-            Remember(saved, _start.Print, Moment());
+            Remember(saved, _start.Save.Id, _start.Print, Moment());
         }
 
         static OrbitCameraController Eye() => FindAnyObjectByType<OrbitCameraController>();
@@ -373,9 +373,9 @@ namespace ChairliftCo.Runtime.Simulation
 
         void Write(Request r)
         {
+            var state = Capture(); // first: whoever was in a building just sold is seen to, and that may be in the books
             var summary = Current;
             (summary.Name, summary.Kind) = (r.Name, r.Kind);
-            var state = Capture();
             var books = _business.Funds.Ledger.Capture();
             var moment = Moment();
             string print = null;
@@ -383,10 +383,11 @@ namespace ChairliftCo.Runtime.Simulation
             _library.Save(r.Task, summary, Picture(), () =>
             {
                 state.Finance.Ledger = books.ToState();
+                if (CompanyFile.ProblemWith(state) is string problem) throw new SaveException(SaveProblem.Failed, "The game could not be saved as it is just now: " + problem); // better told than found out when it is loaded
                 byte[] game = CompanyFile.Write(state);
                 print = CompanyFile.Print(game);
                 return game;
-            }, r.Id, done => Remember(state, print, moment));
+            }, r.Id, done => Remember(state, done.Id, print, moment));
         }
 
         byte[] Picture()
@@ -467,11 +468,11 @@ namespace ChairliftCo.Runtime.Simulation
             return CompanyFile.Print(CompanyFile.Write(now)) != _savedPrint;
         }
 
-        void Remember(CompanyState saved, string print, (int, int, long, double) moment)
+        void Remember(CompanyState saved, string id, string print, (int, int, long, double) moment)
         {
             _saved = saved.Outline();
             (_saved.View, _saved.PlayedSeconds, _saved.Clock) = (saved.View, saved.PlayedSeconds, saved.Clock);
-            (_savedPrint, _savedMoment) = (print, moment);
+            (_savedAs, _savedPrint, _savedMoment) = (id, print, moment);
         }
 
         (int, int, long, double) Moment() => (_business.Funds.Ledger.Entries.Count, _business.Day, _business.Clock.TickCount, _business.Operations?.Hours ?? 0.0);
@@ -481,7 +482,11 @@ namespace ChairliftCo.Runtime.Simulation
         public SaveTask Rename(string id, string name) =>
             NewCompany.ProblemWithName(name, "save") is string problem ? new SaveTask(SaveTaskKind.Rename).Fail(SaveProblem.BadName, problem) : _library.Rename(id, name.Trim());
 
-        public SaveTask Delete(string id) => _library.Delete(id);
+        public SaveTask Delete(string id) => _library.Delete(id, () =>
+        {
+            if (id == _savedAs) _saved = null; // the running game is in no file any more
+        });
+
         public SaveTask Recover(string id) => _library.Recover(id);
         public string SharedFolder => _library.SharedFolder;
         public IReadOnlyList<string> FilesToImport() => _library.FilesToImport();

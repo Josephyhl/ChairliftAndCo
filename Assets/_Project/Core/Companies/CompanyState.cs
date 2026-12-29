@@ -141,6 +141,9 @@ namespace ChairliftCo.Core.Companies
         /// <summary>The player watches the night go by.</summary>
         public bool Watching;
 
+        /// <summary>The next day opens by itself.</summary>
+        public bool OpensNext;
+
         public bool SandboxUsed;
         public int OpenedOn, GoalMetOnDay;
         public EconomyState.ForecastState Forecast;

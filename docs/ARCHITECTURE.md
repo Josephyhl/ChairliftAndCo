@@ -1739,8 +1739,8 @@ them in full ("R" or "G17") keeps that.
 
 ### Saves and the menus: the contract (M12.8, D112: `Core/Saves/ICampaign.cs`, `Core/Companies`)
 
-M12 is built in two branches at once: worlds, saves and restoring on `feature/m12-core`, the main menu and everything seen on `feature/m12-ui`. `ICampaign` is all that
-stands between them; it is changed only on `feature/m12-core`.
+M12 was built in two branches at once: worlds, saves and restoring on `feature/m12-core`, the main menu and everything seen on `feature/m12-ui`. `ICampaign` is all that
+stands between them. How the menus are made is in [M12_UI.md](M12_UI.md).
 
 - **Where it is**: `Campaign`, a component beside `ResortBusiness` in the starter scene and beside the title screen in the title scene, so the interface asks `GetComponent<ICampaign>()`. Null
   means a scene without saves (the demo resort and the seeded map): a menu as before. `SampleCampaign` is one in memory with every kind and condition of save, to build and test menus with.
@@ -1751,6 +1751,7 @@ stands between them; it is changed only on `feature/m12-core`.
 - **Tasks** (`SaveTask`) always end, with `Succeeded` or with a `Problem` for the program and a `Message` for the player, on the main thread. Whoever listens late is told at once.
   `Progress` is NaN when nobody knows it; it is never made up. `SaveStarted` tells of every save, automatic ones too (`Automatic`), which need a word only when they fail.
 - **Pictures**: `TakePicture` is asked at every save on the main thread, so automatic saves have one too. PNG or JPEG, 16:9, 512 KB at most.
+- **Time**: the menu holds it while it is open and says so with `TimeHeld`, so a save made from there goes on as the player had it, running or paused.
 - **Unsaved progress**: `HasUnsavedProgress` stays true after a save that failed. Before `StartNew`, `Load`, `ReturnToTitle` and `Quit` the menu asks; "save first" is `SaveAutomatically` or `Save`, then
   the call once it has succeeded. When the window is closed the game saves by itself and quits; only if it could not, `QuitAsked` comes and the game stays open.
 - **Names**: `NewCompany.ProblemWithName`, also for saves. Saves are told apart by `Id`, companies by `CompanyId`; two may be called the same.
@@ -1793,7 +1794,9 @@ CompanyState
 - **Versions**: `SaveSchema.Current` goes up only when a field changes its meaning; `CompanyFile.Upgrades` then takes an older state there. The file it came from is not touched. Newer files are shown and refused. `Tests/EditMode/Saves/noon-v1.chairlift`
   is a game of version 1 that every later version has to read.
 - **Writing**: into a `.tmp`, read back and checked, then put in the place of the old one, which stays as `.backup`. Whatever is interrupted leaves the old save or the new one; the next start puts right what is left over.
-- **Foreign files**: before a game is played or taken in, `CompanyFile` looks through it: names, enums, years, ids that point at nothing, points off the map, figures that are none, numbers of guests, trails and lifts. File names are ids of the
+  A leftover that another program holds on to waits for the next time and hinders nothing.
+- **Foreign files**: before a game is played or taken in, `CompanyFile` looks through it: names, enums, years, ids that point at nothing, points off the map, figures that are none, numbers of everything there can be many of, and clocks that differ so much that the game would have
+  years to make up for. Pictures wider than 2,048 pixels are not shown. File names are ids of the
   game's own, never something from the file. An import whose company is known already becomes a company of its own.
 - **Where**: `Application.persistentDataPath`, `Saves` for the game and `Shared` for exports and imports.
 
@@ -1801,8 +1804,9 @@ CompanyState
 
 - **The moment**: after all updates of a frame, when every tick is finished. The states are copied on the main thread; bytes, compression, checksums and files are the worker's, which does one thing after another. No save overlaps another, and
   the worker touches nothing of Unity.
-- **By itself**: in the evening, in the morning, after every ten minutes of play, on leaving, and at the end of a season (kept for good; of the others the latest five of each company). When evening and morning come in one frame it is one save.
-- **Something to lose**: time, day and money tell it at once. While they stand still the whole game is compared with the bytes of the last save, so an order, a name or a price counts without anybody having to announce it.
+- **By itself**: in the evening, in the morning, after every ten minutes of play, on leaving, and at the end of a season (kept for good; of the others the latest five of each company, the one just made always among them, whatever the computer's clock said before). When evening and morning come in one frame it is one save.
+- **No save that cannot be loaded**: before the worker writes, the state goes through the same `CompanyFile.ProblemWith` as a foreign file. A fault in the game itself is then a save that failed, told at once, with the old file untouched.
+- **Something to lose**: time, day and money tell it at once. While they stand still the whole game is compared with the bytes of the last save, so an order, a name or a price counts without anybody having to announce it. When the save the game rests on is deleted, everything counts.
 - **Leaving**: the window stays open until the save is on the disk. If it fails, or automatic saves are off, the player is asked.
 - **Loading** reads and checks on the worker while the old game stands. The new scene puts the state in before its first update and holds the clock until everything stands.
 - A resort scene started from the editor has a company of its own, is played as before and never saves by itself.
@@ -1972,8 +1976,8 @@ CompanyState
 - **Goal** (`GoalStatus`, `GoalSettings`; design §2): the last seven operating days together with an operating profit, $50,000 of cash *after* taking off
   what is owed to the bank, and a mean satisfaction of 75 over all guests. Judged each evening from day 7 on until it is met once; the panel
   shows each part and what is missing. The game goes on after it, and after a miss: the seven days move along.
-- **Starting over and sandbox**: "Start over" loads the scene again (asked twice); `StarterResort.unity` is the first scene of the build for it. "Go on in the sandbox" lifts the limits on spending and on cash below
-  zero for this game, and its goal no longer counts. A menu for new games follows in Step 12.7.
+- **Starting over and sandbox**: "Start over" loads the scene again (asked twice); since M12 it is the same company with the same winters from its first day, beside its saves. "Go on in the sandbox" lifts the limits on spending and on cash below
+  zero for this game, and its goal no longer counts. A new company can begin there since M12.9.
 
 ### The game's interface (M11, D96: `Runtime/Interface`, `Core/Overview`, `Assets/_Project/Interface`)
 - **What it is**: UI Toolkit on one `UIDocument` (scene object `Interface`, set up by the scene setup). `ResortUi` builds the parts
@@ -2086,7 +2090,7 @@ CompanyState
   `Assets/_Project/Scenes/DemoResort.unity` the same way, then sets the terrain preset to Demo resort and
   adds and links a `DemoResortBuilder`; **Create or Update Starter Resort Scene** (`CreateOrUpdateStarterScene`) makes
   `Assets/_Project/Scenes/StarterResort.unity` with that builder set to the starting resort (Step 8.2).
-  `CreateOrUpdateProjectScenes` (used by `tools/verify.sh setup`) runs all three.
+  `CreateOrUpdateProjectScenes` (used by `tools/verify.sh setup`) runs all three, then `TitleSceneSetup` (M12), which makes `Title.unity`, the first scene of the game, out of the demo resort.
 - Ensures `Main Camera` (perspective, AudioListener, URP camera data, `OrbitCameraController` pointed at
   the terrain — reconnected if the reference is lost), `Directional Light`
   (soft shadows, URP light data), `SimulationRoot` (clock driver, resort funds) and `Terrain` (terrain view with the

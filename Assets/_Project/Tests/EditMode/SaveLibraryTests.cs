@@ -92,6 +92,20 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(SaveProblem.Missing, missing.Problem);
         }
 
+        /// <summary>Somebody waits for every task, a closed curtain for one: a fault in who only listens does not keep it open.</summary>
+        [Test]
+        public void ATaskEnds_WhateverAListenerDoes()
+        {
+            void Fault() => throw new InvalidOperationException("in a window");
+            _library.Finish();
+            _library.Changed += Fault;
+            var task = Save("Safe", () => new byte[10]);
+            Assert.Throws<InvalidOperationException>(() => _library.Finish());
+            _library.Changed -= Fault;
+            Assert.IsTrue(task.Succeeded);
+            Assert.IsFalse(_library.Busy);
+        }
+
         [Test]
         public void AFile_GoesOutAndComesBackIn()
         {

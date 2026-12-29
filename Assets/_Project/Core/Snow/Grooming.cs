@@ -93,6 +93,7 @@ namespace ChairliftCo.Core.Snow
         public IReadOnlyList<int> LeftOver => _leftOver;
 
         readonly List<int> _leftOver = new List<int>();
+        ResortGraph _routedOn;
 
         // The fleet
 
@@ -273,12 +274,22 @@ namespace ChairliftCo.Core.Snow
         /// <summary>Works out the ways of the snowcats from their jobs: after the plan, and after a stored game is loaded in the night.</summary>
         internal void Route(double startsAt, ResortGraph graph, TrailNetwork trails, MapPoint garage)
         {
+            _routedOn = graph;
             var ways = new SnowcatWays(graph, trails);
             for (int i = 0; i < _fleet.Count; i++)
             {
                 var cat = _fleet[i];
                 cat.Route = cat.Jobs.Count == 0 ? null : SnowcatRoute.Of(cat, Settings, _snow, ways, Parking(garage, i), startsAt);
             }
+        }
+
+        /// <summary>Something was built or taken down while the snowcats are out: they go on by the ways there are now, as they would in a game that is loaded.</summary>
+        internal void KeepToTheWays(double hours, Func<ResortGraph> graph, TrailNetwork trails, MapPoint garage)
+        {
+            var way = _fleet.Find(cat => cat.Route != null)?.Route;
+            if (way == null || !_fleet.Exists(cat => cat.Route != null && cat.Route.EndsAt > hours)) return;
+            var now = graph();
+            if (!ReferenceEquals(now, _routedOn)) Route(way.StartsAt, now, trails, garage);
         }
 
         /// <summary>Where the n-th snowcat stands: in a row to the south of the garage's corner.</summary>

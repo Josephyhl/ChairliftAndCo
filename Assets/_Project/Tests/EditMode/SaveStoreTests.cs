@@ -40,6 +40,13 @@ namespace ChairliftCo.Tests.EditMode
         SaveSummary Save(string name, int game, SaveKind kind = SaveKind.Manual, string company = null, string id = null, byte[] picture = null) =>
             _store.Save(new SaveSummary { Name = name, Kind = kind, CompanyId = company ?? Birch, CompanyName = "Birch Hill", CashCents = 12_345, SavedAtUtc = _now = _now.AddMinutes(1) }, picture, Game(game), id);
 
+        /// <summary>The beginning of a PNG, with its size.</summary>
+        static byte[] Picture(int width = 640, int height = 360, byte tail = 0) => new byte[]
+        {
+            0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10, 0, 0, 0, 13, (byte)'I', (byte)'H', (byte)'D', (byte)'R',
+            (byte)(width >> 24), (byte)(width >> 16), (byte)(width >> 8), (byte)width, (byte)(height >> 24), (byte)(height >> 16), (byte)(height >> 8), (byte)height, 8, tail,
+        };
+
         string FileOf(string id) => Path.Combine(_store.Folder, id + SaveStore.Extension);
 
         static void Damage(string path, long at = -20)
@@ -57,14 +64,14 @@ namespace ChairliftCo.Tests.EditMode
         public void WhatIsSavedIsListedAndLoaded()
         {
             Assert.IsEmpty(_store.List());
-            var first = Save("One", 1, picture: new byte[] { 1, 2, 3 });
+            var first = Save("One", 1, picture: Picture());
             var second = Save("Two", 2, company: North);
             var list = _store.List();
             CollectionAssert.AreEqual(new[] { "Two", "One" }, list.Select(s => s.Name));
             Assert.IsTrue(list.All(s => s.Condition == SaveCondition.Good && s.SizeBytes > 0 && s.CashCents == 12_345 && s.SchemaVersion == SaveSchema.Current));
             CollectionAssert.AreEqual(Game(1), _store.Load(first.Id).Game);
             CollectionAssert.AreEqual(Game(2), _store.Load(second.Id).Game);
-            CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, _store.PictureOf(first.Id));
+            CollectionAssert.AreEqual(Picture(), _store.PictureOf(first.Id));
             Assert.IsNull(_store.PictureOf(second.Id));
             CollectionAssert.AreEqual(list.Select(s => s.Id), new SaveStore(_store.Folder).List().Select(s => s.Id), "another program run finds the same");
         }
@@ -170,14 +177,76 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(5, _store.List().Count(s => s.CompanyId == North));
         }
 
+        /// <summary>The computer's clock was a day ahead and was put right: the saves of then look later than any new one.</summary>
+        [Test]
+        public void AnAutomaticSaveMadeNow_StaysWhateverTheClockSaid()
+        {
+            _now = _now.AddDays(1);
+            for (int i = 0; i < 5; i++) Save("Tomorrow " + i, i, SaveKind.Automatic);
+            _now = _now.AddDays(-1);
+            for (int i = 0; i < 3; i++)
+            {
+                var made = Save("Today " + i, 10 + i, SaveKind.Automatic);
+                CollectionAssert.AreEqual(Game(10 + i), _store.Load(made.Id).Game);
+                Assert.AreEqual(SaveStore.AutomaticKept, _store.List().Count);
+            }
+        }
+
+        /// <summary>A leftover that another program holds on to, or that is locked, does not keep the others from being found and new ones from being made.</summary>
+        [Test]
+        public void AFileThatCannotBeTouched_HindersNobody()
+        {
+            if (!File.Exists("/usr/bin/chflags")) Assert.Ignore("Files are locked with a tool of macOS here.");
+            void Lock(string flag, string file)
+            {
+                using var tool = System.Diagnostics.Process.Start("/usr/bin/chflags", flag + " \"" + file + "\"");
+                tool.WaitForExit();
+                Assert.AreEqual(0, tool.ExitCode);
+            }
+
+            Save("One", 1);
+            string stuck = FileOf(new string('c', 32)) + SaveStore.TempExtension;
+            File.WriteAllBytes(stuck, new byte[] { 1 });
+            Lock("uchg", stuck);
+            try
+            {
+                Assert.AreEqual(1, _store.List().Count);
+                for (int i = 0; i < 7; i++) Save("By itself", i, SaveKind.Automatic);
+                Assert.AreEqual(1 + SaveStore.AutomaticKept, _store.List().Count);
+            }
+            finally
+            {
+                Lock("nouchg", stuck);
+            }
+
+            Assert.AreEqual(1 + SaveStore.AutomaticKept, _store.List().Count);
+            Assert.IsFalse(File.Exists(stuck), "gone as soon as it can be");
+        }
+
+        [TestCase(640, 360, true)]
+        [TestCase(2_048, 1_152, true)]
+        [TestCase(16_384, 16_384, false)]
+        [TestCase(-5, 360, false)]
+        [TestCase(640, 0, false)]
+        public void APictureThatWouldFillTheMemory_IsNotShown(int width, int height, bool shown) => Assert.AreEqual(shown, _store.PictureOf(Save("One", 1, picture: Picture(width, height)).Id) != null);
+
+        [Test]
+        public void AJpegTellsItsSizeToo()
+        {
+            byte[] Jpeg(byte high) => new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 1, 0xFF, 0xC0, 0, 17, 8, high, 104, high, 128, 3, 1, 1, 1 };
+            Assert.IsTrue(SaveFile.CanBeShown(Jpeg(2)));
+            Assert.IsFalse(SaveFile.CanBeShown(Jpeg(200)));
+            foreach (byte[] no in new[] { new byte[0], new byte[] { 1, 2, 3 }, new byte[] { 0xFF, 0xD8 }, new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0 } }) Assert.IsFalse(SaveFile.CanBeShown(no));
+        }
+
         [Test]
         public void RenamingKeepsTheGameThePictureAndTheId()
         {
-            string id = Save("Mine", 1, picture: new byte[] { 4, 5 }).Id;
+            string id = Save("Mine", 1, picture: Picture(tail: 5)).Id;
             var renamed = _store.Rename(id, " Yours ");
             Assert.AreEqual((id, "Yours", SaveCondition.Good), (renamed.Id, renamed.Name, renamed.Condition));
             CollectionAssert.AreEqual(Game(1), _store.Load(id).Game);
-            CollectionAssert.AreEqual(new byte[] { 4, 5 }, _store.PictureOf(id));
+            CollectionAssert.AreEqual(Picture(tail: 5), _store.PictureOf(id));
         }
 
         [Test]

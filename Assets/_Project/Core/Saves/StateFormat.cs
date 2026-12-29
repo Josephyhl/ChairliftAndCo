@@ -111,7 +111,7 @@ namespace ChairliftCo.Core.Saves
         public static byte[] Write<T>(T state) where T : class
         {
             var stream = new MemoryStream();
-            using (var writer = new BinaryWriter(stream, new UTF8Encoding(false, true)))
+            using (var writer = new BinaryWriter(stream, new UTF8Encoding(false))) // half a letter becomes a sign for one: no name may keep a game from being saved
             {
                 var root = ShapeOf(typeof(T));
                 Describe(writer, root, new Dictionary<Layout, int>());
