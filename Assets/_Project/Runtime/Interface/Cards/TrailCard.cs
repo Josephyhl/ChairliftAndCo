@@ -13,7 +13,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly DifficultyMark _mark = new DifficultyMark(50f);
         readonly HeightChart _chart = new HeightChart();
         readonly Label _rating, _why, _crowd;
-        readonly Fact _length, _drop, _width, _steepest, _skiers, _cost;
+        readonly Fact _length, _drop, _width, _steepest, _skiers, _cost, _snow, _surface;
         readonly Meter _full = new Meter(14f);
         readonly Notes _notes = new Notes();
         readonly TextField _name;
@@ -41,6 +41,7 @@ namespace ChairliftCo.Runtime.Interface
             var grid = Kit.Box("facts",
                 _length = new Fact("length", "Length"), _drop = new Fact("drop", "Drop"),
                 _width = new Fact("width", "Width"), _steepest = new Fact("steep", "Steepest"),
+                _surface = new Fact("snow", "Surface"), _snow = new Fact("drop", "Snow"),
                 _skiers = new Fact("ski", "On it now"), _cost = new Fact("money", "Costs a day")).Margin(top: 4f);
             Body.With(_rename, Kit.Column(_rating, _why).Margin(bottom: 12f), _chart, grid, Kit.Row(Kit.Text("How crowded it is", "soft"), Kit.Spring(), _crowd).Margin(bottom: 5f), _full, Heading("WHERE IT LEADS"), _notes);
             ui.Tips.On(_full, "Crowding", Kit.Of("Guests by the hectare of its own snow. From {0:0} on they have to look out for each other, from {1:0} on they are in each other's way.", TrailCrowds.BusyPerHectare, TrailCrowds.CrowdedPerHectare));
@@ -104,6 +105,15 @@ namespace ChairliftCo.Runtime.Interface
             _drop.Set(Kit.Meters(t.Profile.VerticalDropMeters));
             _width.Set(Kit.Number(t.WidthMeters) + " m");
             _steepest.Set(Kit.Of("{0:0}°", t.Profile.SteepestSustainedDegrees));
+            var snow = Ui.Operations?.Snow.Of(t.Id);
+            _surface.Show(snow != null);
+            _snow.Show(snow != null);
+            if (snow != null)
+            {
+                _surface.Set(Words.Condition(snow.MainCondition(Ui.Operations.Snow.Settings)));
+                _snow.Set(Kit.Of("{0:0}–{1:0} cm", snow.ThinnestCm, snow.DeepestCm));
+            }
+
             var open = Ui.Traffic.OpenTrails();
             _cost.Set(Funds.Format(DayCost(t, open.Contains(t.Id))));
             MapViews.Skiers(Ui).TryGetValue(t.Id, out int skiers);

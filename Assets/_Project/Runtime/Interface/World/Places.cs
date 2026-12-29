@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Routing;
+using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Trails;
 using UnityEngine;
@@ -27,6 +29,7 @@ namespace ChairliftCo.Runtime.Interface
 
         readonly UiContext _ui;
         readonly Dictionary<BuiltTrail, Shape> _trails = new Dictionary<BuiltTrail, Shape>();
+        readonly Dictionary<BuiltTrail, Shape[]> _stretches = new Dictionary<BuiltTrail, Shape[]>();
         readonly Dictionary<BuiltLift, Shape> _lifts = new Dictionary<BuiltLift, Shape>();
 
         public Places(UiContext ui) => _ui = ui;
@@ -79,12 +82,28 @@ namespace ChairliftCo.Runtime.Interface
         public Shape Of(BuiltTrail trail)
         {
             if (_trails.TryGetValue(trail, out var shape)) return shape;
-            return _trails[trail] = Ribbon(trail.Centerline, trail.WidthMeters);
+            return _trails[trail] = Ribbon(Thin(trail.Centerline), trail.WidthMeters);
         }
 
-        Shape Ribbon(IReadOnlyList<MapPoint> line, double width)
+        /// <summary>The same ribbon cut into the stretches its snow is counted in, top first.</summary>
+        public Shape[] StretchesOf(BuiltTrail trail, IReadOnlyList<SnowSegmentView> segments)
         {
-            var points = Thin(line);
+            if (_stretches.TryGetValue(trail, out var shapes) && shapes.Length == segments.Count) return shapes;
+            shapes = new Shape[segments.Count];
+            for (int i = 0; i < shapes.Length; i++)
+            {
+                double from = segments[i].FromMeters, to = segments[i].ToMeters;
+                int pieces = Math.Max(1, (int)Math.Ceiling((to - from) / StepMeters));
+                var line = new MapPoint[pieces + 1];
+                for (int k = 0; k <= pieces; k++) line[k] = ResortGraph.PointAlong(trail.Centerline, from + (to - from) * k / pieces);
+                shapes[i] = Ribbon(line, trail.WidthMeters);
+            }
+
+            return _stretches[trail] = shapes;
+        }
+
+        Shape Ribbon(IReadOnlyList<MapPoint> points, double width)
+        {
             var shape = new Shape { Left = new Vector3[points.Count], Right = new Vector3[points.Count] };
             double half = 0.5 * width;
             for (int i = 0; i < points.Count; i++)
@@ -184,7 +203,12 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>Forgets what no longer stands.</summary>
         public void Forget(object gone)
         {
-            if (gone is BuiltTrail trail) _trails.Remove(trail);
+            if (gone is BuiltTrail trail)
+            {
+                _trails.Remove(trail);
+                _stretches.Remove(trail);
+            }
+
             if (gone is BuiltLift lift) _lifts.Remove(lift);
         }
     }

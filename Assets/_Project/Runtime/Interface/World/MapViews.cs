@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Overview;
+using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Trails;
 using UnityEngine;
@@ -17,6 +18,10 @@ namespace ChairliftCo.Runtime.Interface
         Connections,
         Crowding,
         Waits,
+
+        /// <summary>What the snow is like, stretch by stretch, and how deep it lies (Step 10.3).</summary>
+        Snow,
+        SnowDepth,
     }
 
     /// <summary>What the map views show (Steps 11.5–11.7, D96): the color of every trail and lift and the signs over them. It only reads.</summary>
@@ -95,6 +100,8 @@ namespace ChairliftCo.Runtime.Interface
                 case MapView.Connections: Connections(); break;
                 case MapView.Crowding: Crowding(); break;
                 case MapView.Waits: Waits(); break;
+                case MapView.Snow: Snow(s => ColorOf(s.Condition), t => (Words.Condition(t.MainCondition(_ui.Operations.Snow.Settings)), ColorOf(t.MainCondition(_ui.Operations.Snow.Settings)))); break;
+                case MapView.SnowDepth: Snow(s => ColorOfDepth(s.DepthCm, _ui.Operations.Snow.Of(s.TrailId).Need), t => (Kit.Of("{0:0} cm at its thinnest", t.ThinnestCm), ColorOfDepth(t.ThinnestCm, t.Need))); break;
             }
 
             // The longest and worst first: they keep their place when signs meet.
@@ -115,6 +122,34 @@ namespace ChairliftCo.Runtime.Interface
                 var shape = _ui.Places.Of(trail);
                 _colored.Add((shape, DifficultyMark.ColorOf(trail.Difficulty.Level).Fade(0.72f), false));
                 _signs.Add(new Sign { At = shape.Middle, Level = trail.Difficulty.Level, Text = trail.Name });
+            }
+        }
+
+        public static Color ColorOf(SnowCondition condition) => condition switch
+        {
+            SnowCondition.Powder => Palette.Hex(0xA77BFF),
+            SnowCondition.Groomed => Palette.Hex(0x3FC380),
+            SnowCondition.Hardpack => Palette.Hex(0x9AA7B8),
+            SnowCondition.Icy => Palette.Hex(0x3AA0FF),
+            SnowCondition.Slush => Palette.Hex(0xF5D547),
+            SnowCondition.ThinCover => Palette.Hex(0xEF4F4F),
+            _ => Palette.Hex(0xFF9838),
+        };
+
+        /// <summary>By what the trail's difficulty asks for: too little to open, thin, fair, good.</summary>
+        public static Color ColorOfDepth(double centimeters, SnowNeed need) =>
+            centimeters < need.MinimumCm ? Trouble : centimeters < need.FairCm ? ColorOf(SnowCondition.Moguls) : centimeters < need.GoodCm ? ColorOf(SnowCondition.Slush) : Fine;
+
+        /// <summary>Every stretch of every trail in its own color, and what the trail comes to on a sign.</summary>
+        void Snow(Func<SnowSegmentView, Color> colorOf, Func<TrailSnow, (string Text, Color Color)> tell)
+        {
+            if (_ui.Operations == null) return;
+            foreach (var trail in LongestFirst())
+            {
+                var stretches = _ui.Places.StretchesOf(trail, _ui.Operations.SegmentsOf(trail.Id));
+                foreach (var segment in _ui.Operations.SegmentsOf(trail.Id)) _colored.Add((stretches[segment.Index], colorOf(segment).Fade(0.78f), false));
+                var (text, color) = tell(_ui.Operations.Snow.Of(trail.Id));
+                _signs.Add(new Sign { At = _ui.Places.Of(trail).Middle, Icon = "snow", Color = color, Text = trail.Name, Small = text });
             }
         }
 

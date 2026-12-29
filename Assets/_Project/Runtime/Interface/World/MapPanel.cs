@@ -1,5 +1,6 @@
 using System;
 using ChairliftCo.Core.Overview;
+using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Terrain;
 using UnityEngine;
@@ -17,6 +18,8 @@ namespace ChairliftCo.Runtime.Interface
             (MapView.Connections, "line", "Connections", "Where guests cannot get to, or not away from."),
             (MapView.Difficulty, "trail", "Difficulty", "Every trail in the color of its rating."),
             (MapView.Steepness, "steep", "Steepness", "How steep the whole mountain is."),
+            (MapView.Snow, "snow", "Snow", "What every stretch of trail is like to ski on."),
+            (MapView.SnowDepth, "drop", "Snow depth", "How deep the snow lies, against what each trail needs. The thinnest stretch decides whether it can open."),
         };
 
         readonly UiContext _ui;
@@ -35,6 +38,8 @@ namespace ChairliftCo.Runtime.Interface
             _boards = new Switch(on => ui.Traffic.WaitBoardsEnabled = on);
             var head = Kit.Box("build__head", new Icon("map", 38f), Kit.Text("Map views", "build__title"), Kit.Spring(), new PuffButton(Palette.Red, close, 12f, 4f).Size(38f, 40f).Margin(left: 24f).Holding(new Icon("cross", 23f)));
             var row = Kit.Row().Margin(top: 16f, left: 16f, right: 8f);
+            var snow = Kit.Row().Margin(top: 9f, left: 16f, right: 8f);
+            snow.Show(ui.Business.SimulateSnow);
             for (int i = 0; i < Choices.Length; i++)
             {
                 var (view, icon, name, about) = Choices[i];
@@ -42,13 +47,13 @@ namespace ChairliftCo.Runtime.Interface
                 button.Face.style.flexDirection = FlexDirection.Column;
                 button.Holding(new Icon(icon, 34f, Palette.Purple.Dark), Kit.Text(name, "bold"));
                 _buttons[i] = ui.Tips.On(button, name, about);
-                row.Add(button);
+                (view >= MapView.Snow ? snow : row).Add(button);
             }
 
             _about = Kit.Text("", "soft");
             _legend = Kit.Row().Class("legend");
             _boardsRow = Kit.Row(Kit.Text("Boards at the lifts", "small").Margin(right: 10f), _boards);
-            plate.With(head, row, new Plate(PlateLook.Ice, 14f).Class("row legendbox").With(Kit.Column(_about, _legend).Grow(), _boardsRow));
+            plate.With(head, row, snow, new Plate(PlateLook.Ice, 14f).Class("row legendbox").With(Kit.Column(_about, _legend).Grow(), _boardsRow));
             Add(plate);
             this.Show(false);
         }
@@ -134,6 +139,15 @@ namespace ChairliftCo.Runtime.Interface
                     Mark(DifficultyLevel.Blue, "medium");
                     Mark(DifficultyLevel.Black, "hard");
                     Mark(DifficultyLevel.DoubleBlack, "experts");
+                    break;
+                case MapView.Snow:
+                    foreach (SnowCondition condition in Enum.GetValues(typeof(SnowCondition))) Key(MapViews.ColorOf(condition), Words.Condition(condition).ToLowerInvariant());
+                    break;
+                case MapView.SnowDepth:
+                    Key(MapViews.Trouble, "too little to open");
+                    Key(MapViews.ColorOf(SnowCondition.Moguls), "thin");
+                    Key(MapViews.ColorOf(SnowCondition.Slush), "fair");
+                    Key(MapViews.Fine, "good");
                     break;
                 case MapView.Steepness:
                     var bands = TerrainView.BandColors;

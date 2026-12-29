@@ -48,6 +48,9 @@ namespace ChairliftCo.Core.Guests
 
         /// <summary>Came by car and found every parking lot full (Step 7.7): not admitted.</summary>
         Parking,
+
+        /// <summary>A run on snow better or worse than a groomed trail's (Step 10.4).</summary>
+        Snow,
     }
 
     /// <summary>One change to a guest's satisfaction: its driver, the points (negative for a deduction), when, and why.</summary>
@@ -162,7 +165,7 @@ namespace ChairliftCo.Core.Guests
         readonly int[] _counts = new int[DriverCount];
         double _sum, _hungrySeconds, _tiredSeconds;
 
-        public const int DriverCount = (int)SatisfactionDriver.Parking + 1;
+        public const int DriverCount = (int)SatisfactionDriver.Snow + 1;
 
         internal GuestSatisfaction(double start) => Start = start;
 

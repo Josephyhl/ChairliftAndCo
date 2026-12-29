@@ -3,6 +3,7 @@ using System.Globalization;
 using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Construction;
@@ -53,6 +54,10 @@ namespace ChairliftCo.Runtime.Interface
         public Action<string, ToastKind> Say;
 
         public Funds Funds => Business.Funds;
+
+        /// <summary>The snow and all that is done to it (M10); null in a game without.</summary>
+        public MountainOperations Operations => Business.Operations;
+
         public bool Planning => Business.Phase == DayPhase.Planning;
 
         /// <summary>Seconds since the lifts opened.</summary>

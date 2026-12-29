@@ -1,6 +1,7 @@
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Weather;
 
@@ -28,6 +29,7 @@ namespace ChairliftCo.Runtime.Interface
             SatisfactionDriver.Service => "not being served",
             SatisfactionDriver.Parking => "full parking lots",
             SatisfactionDriver.NewRuns => "too few new runs",
+            SatisfactionDriver.Snow => "the snow",
             _ => "too little skiing",
         };
 
@@ -46,6 +48,7 @@ namespace ChairliftCo.Runtime.Interface
             SatisfactionDriver.Closures => "Closed lifts",
             SatisfactionDriver.Recovery => "Stuck up there",
             SatisfactionDriver.Service => "Not served",
+            SatisfactionDriver.Snow => "Snow",
             _ => "Full parking lots",
         };
 
@@ -64,6 +67,7 @@ namespace ChairliftCo.Runtime.Interface
             SatisfactionDriver.Closures => "lift",
             SatisfactionDriver.Recovery => "snowboard",
             SatisfactionDriver.Service => "building",
+            SatisfactionDriver.Snow => "snow",
             _ => "parking",
         };
 
@@ -83,7 +87,30 @@ namespace ChairliftCo.Runtime.Interface
             SatisfactionDriver.Closures => "A lift closed while they were in its line or on their way to it.",
             SatisfactionDriver.Recovery => "Staff had to bring them back to the base.",
             SatisfactionDriver.Service => "Sold out, no gear left, or a line that took too long.",
+            SatisfactionDriver.Snow => "Runs on snow better or worse than a groomed trail's. What each likes depends on how well they ski.",
             _ => "No space was left for their car.",
+        };
+
+        public static string Condition(SnowCondition condition) => condition switch
+        {
+            SnowCondition.Powder => "Powder",
+            SnowCondition.Groomed => "Groomed",
+            SnowCondition.Hardpack => "Hardpack",
+            SnowCondition.Icy => "Icy",
+            SnowCondition.Slush => "Slush",
+            SnowCondition.ThinCover => "Thin cover",
+            _ => "Moguls",
+        };
+
+        public static string About(SnowCondition condition) => condition switch
+        {
+            SnowCondition.Powder => "Fresh, loose snow. Good skiers love it, beginners struggle.",
+            SnowCondition.Groomed => "Rolled flat by a snowcat. Everybody likes it, beginners most.",
+            SnowCondition.Hardpack => "Packed hard by many skiers.",
+            SnowCondition.Icy => "It thawed or rained and froze again. Nobody likes it; a snowcat breaks it up.",
+            SnowCondition.Slush => "Wet and heavy in the warmth. It wears away quickly.",
+            SnowCondition.ThinCover => "Too little snow for a trail of this difficulty.",
+            _ => "Bumps the skiers have carved on steep ground. Experts seek them, beginners fear them.",
         };
 
         public static string Profiles(GuestProfileKind kind) => kind switch

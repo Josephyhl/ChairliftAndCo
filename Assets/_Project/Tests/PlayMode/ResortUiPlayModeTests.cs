@@ -24,7 +24,7 @@ namespace ChairliftCo.Tests.PlayMode
     /// The interface in the scene a new game starts in (M11, D96): its figures are those of the simulation, every main button opens
     /// and closes its panel, tools leave nothing behind when they are put away, and an alert leads to what it is about.
     /// </summary>
-    public class ResortUiPlayModeTests
+    public partial class ResortUiPlayModeTests
     {
         const string ScenePath = "Assets/_Project/Scenes/StarterResort.unity";
 
