@@ -19,7 +19,7 @@ namespace ChairliftCo.Core.Snow
     /// hours since the midnight before operating day 1, 24 to an operating day. Work is done at every full hour and only there, so it comes to the
     /// same whether the hours pass at real time, at 100× or in one leap (<see cref="RunTo"/>). An hour's work: the weather, then the snow guns, then the snowcats.
     /// </summary>
-    public sealed class MountainOperations : IMountainConditions
+    public sealed partial class MountainOperations : IMountainConditions
     {
         readonly Funds _funds;
         readonly TrailNetwork _trails;

@@ -106,7 +106,7 @@ namespace ChairliftCo.Core.Snow
         public IReadOnlyList<SnowSegment> Segments => _segments;
 
         /// <summary>What the player has decided about it: guns, targets, grooming, closure.</summary>
-        public TrailCare Care { get; } = new TrailCare();
+        public TrailCare Care { get; internal set; } = new TrailCare();
 
         /// <summary>What its difficulty asks for.</summary>
         public SnowNeed Need { get; }

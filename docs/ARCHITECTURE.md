@@ -1693,6 +1693,24 @@ it, nothing more. One number tells where a winter stands: `OpenedOn`, the day th
 - **Scenes**: only a new game (`StarterResort`) has a preseason and real snow. The demo resort and the plain seeded map are for building and looking; they are always
   snowed in and open by themselves (`BootstrapSceneSetup.EnsureDays`). With `Preseason` off a resort is open from its season's first day, as the tests of M8 and M9 have it.
 
+### What a saved game keeps of M10 (for M12: `Core/Snow/MountainState.cs`)
+
+`ResortBusiness.Operations.Capture()` returns a `MountainState`, `Restore(state)` puts it back. It is the whole of the mountain in plain public fields (numbers, arrays,
+structs, all `[Serializable]`), so any serializer can write it; `JsonUtility` is tested. Writing files, versions and the rest of the resort are M12's.
+
+- **Kept**: the time and the hours worked; every pack of snow with its surface, on open ground and on each stretch of each trail; runs not yet counted; when and whether
+  each stretch was groomed; what the player wants for each trail (`TrailCare`: guns, target, priorities, policy, closure); whether it has snow to open, which depends on what
+  was before; reservoir size and water, daily limit, what was spent and is unpaid; the fleet and the jobs of its night; what is owed for grooming; the night's figures.
+- **Not kept**, because it follows from the rest: the snowcats' ways and places, conditions, what is open, gun places, estimates, daylight, and the weather (seed and date).
+- **Order of loading**: map and settings, trails with their old ids, lifts and buildings, the ledger, then `Restore` instead of `StartSeason`. A trail whose length has
+  changed is refused; one the state does not know gets the natural snow of its ground.
+- **Ids**: trails `BuiltTrail.Id`; snowcats `Snowcat.Id`; a gun is trail id × 1000 + stretch; the ledger names equipment by the same ids (`LedgerSourceKind.Snowmaking`, `Snowcat`,
+  `Reservoir`). None is ever given twice while its owner exists.
+- **Outside of it**: `ResortBusiness.OpenedOn`, the day of the last opening (Step 10.13), is the only other new state of M10. It belongs to the business, like the days, the
+  passes and the reputation. Preseason days are ordinary entries of `Days` with `DayClosure.Preseason`.
+- **Exactly**: from the first morning, with guests on the snow, with the snowcats out or after midnight, ten more days come to the same snow and the same bills
+  (`SnowStateTests`).
+
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
 - **Season**: that of the calendar (Step 9.1). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.

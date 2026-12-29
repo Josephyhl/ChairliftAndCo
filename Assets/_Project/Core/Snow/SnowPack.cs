@@ -37,6 +37,7 @@ namespace ChairliftCo.Core.Snow
     /// The snow in one place: how deep it lies and what its surface is like (Step 10.1). Everything that happens to it is here, for trails and
     /// open ground alike: an hour of weather, runs, a snowcat, snow from a gun. A plain value that can be stored as it is.
     /// </summary>
+    [Serializable]
     public struct SnowPack
     {
         /// <summary>Snow that fell, with the loose part of it; and snow that was made. Centimeters.</summary>

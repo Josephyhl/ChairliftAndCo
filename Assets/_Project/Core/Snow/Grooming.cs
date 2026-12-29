@@ -11,6 +11,7 @@ using ChairliftCo.Core.Trails;
 namespace ChairliftCo.Core.Snow
 {
     /// <summary>Stretches of a trail one snowcat grooms in a night, both ends included.</summary>
+    [Serializable]
     public struct GroomingJob
     {
         public int TrailId, From, To;
@@ -118,8 +119,6 @@ namespace ChairliftCo.Core.Snow
         public string NameOf(int id, GroomerKind kind) => "Snowcat " + id.ToString(CultureInfo.InvariantCulture) + " (" + Settings.Of(kind).Name.ToLowerInvariant() + ")";
 
         static LedgerSource SourceOf(int id, GroomerKind kind) => new LedgerSource(LedgerSourceKind.Snowcat, id, "Snowcat " + id.ToString(CultureInfo.InvariantCulture));
-
-        internal void Clear() => _fleet.Clear();
 
         // The evening's plan
 
@@ -334,7 +333,17 @@ namespace ChairliftCo.Core.Snow
         /// <summary>Owed for nights not paid yet, cents.</summary>
         public double OwedCents => _owedCents;
 
-        internal (double Cents, int Nights) Owed { get => (_owedCents, _owedNights); set => (_owedCents, _owedNights) = value; }
+        internal (double Cents, int Nights) Owed => (_owedCents, _owedNights);
+
+        /// <summary>The fleet, its jobs and what is owed; the ways are worked out afterwards (<see cref="Route"/>).</summary>
+        internal void Restore(MountainState state)
+        {
+            _fleet.Clear();
+            foreach (var cat in state.Fleet) Add(cat.Kind, cat.Id).Jobs.AddRange(cat.Jobs);
+            _leftOver.Clear();
+            _leftOver.AddRange(state.LeftOver);
+            (LeftOverSquareMeters, _owedCents, _owedNights) = (state.LeftOverSquareMeters, state.GroomingOwedCents, state.GroomingOwedNights);
+        }
 
         internal void StartSeason()
         {

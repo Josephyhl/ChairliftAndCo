@@ -25,6 +25,9 @@ namespace ChairliftCo.Core.Snow
         readonly double _lowest;
         readonly SnowPack[,] _ground;
 
+        /// <summary>Open ground by band of height and exposure.</summary>
+        internal SnowPack[,] Table => _ground;
+
         /// <param name="baseMeters">The height the weather is told for.</param>
         public MountainSnow(SnowSettings settings, TerrainQuery terrain, double baseMeters)
         {
@@ -56,12 +59,12 @@ namespace ChairliftCo.Core.Snow
         public int Version { get; private set; }
 
         /// <summary>What has melted and what skis have carried off the trails since the start of the winter, cubic meters of water.</summary>
-        public double MeltedCubicMeters { get; private set; }
+        public double MeltedCubicMeters { get; internal set; }
 
-        public double WornCubicMeters { get; private set; }
+        public double WornCubicMeters { get; internal set; }
 
         /// <summary>What has fallen on the trails.</summary>
-        public double FallenCubicMeters { get; private set; }
+        public double FallenCubicMeters { get; internal set; }
 
         /// <summary>
         /// Takes in what was built and lets go of what is gone. A new trail inherits the natural snow on its ground, nothing more: it can be built

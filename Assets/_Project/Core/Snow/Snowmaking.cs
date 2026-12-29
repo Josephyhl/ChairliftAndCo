@@ -21,6 +21,7 @@ namespace ChairliftCo.Core.Snow
     }
 
     /// <summary>Snow made on a trail and what it costs, until it is paid and as figures of a night.</summary>
+    [Serializable]
     public struct SnowBill
     {
         /// <summary>And the same weighed with the unit cost of the guns that made it.</summary>
@@ -342,6 +343,14 @@ namespace ChairliftCo.Core.Snow
                 bill.Units -= dollars * 100.0 / s.CentsPerCubicMeter;
                 _bills[id] = bill;
             }
+        }
+
+        internal void Restore(MountainState state)
+        {
+            (ReservoirLevel, WaterCubicMeters, DailyLimitDollars, SpentCents) = (state.ReservoirLevel, state.WaterCubicMeters, state.DailyLimitDollars, state.SpentCents);
+            (MadeCubicMeters, UsedWaterCubicMeters, Limit) = (state.MadeCubicMeters, state.UsedWaterCubicMeters, state.Limit);
+            _bills.Clear();
+            foreach (var unpaid in state.Unpaid) _bills[unpaid.TrailId] = unpaid.Bill;
         }
 
         /// <summary>The first morning of a winter: streams have filled the reservoir through the autumn.</summary>

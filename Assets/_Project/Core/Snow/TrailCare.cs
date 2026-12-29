@@ -33,6 +33,7 @@ namespace ChairliftCo.Core.Snow
     }
 
     /// <summary>What the player has decided for the snow of one trail. Plain fields, stored as they are.</summary>
+    [Serializable]
     public sealed class TrailCare
     {
         /// <summary>The level of the snow gun at each stretch from the top, 0 for none.</summary>
@@ -49,6 +50,13 @@ namespace ChairliftCo.Core.Snow
 
         /// <summary>The last night a snowcat was here, counted from the first of the game; negative for never.</summary>
         public int GroomedNight = -1000;
+
+        internal TrailCare Copy()
+        {
+            var copy = (TrailCare)MemberwiseClone();
+            copy.Guns = (int[])Guns.Clone();
+            return copy;
+        }
 
         public bool HasGuns
         {
