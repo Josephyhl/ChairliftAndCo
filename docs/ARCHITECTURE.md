@@ -1636,6 +1636,29 @@ all day. The player's own closure (`TrailCare.Closed`, "Keep closed" on the trai
   trail before the last admission. Weather and wind closures (Steps 9.7, 9.8) are unchanged and are told first.
 - `HasSnowToOpen` is a state, not a calculation: it depends on whether the trail was open before, so a saved game has to keep it.
 
+### The mountain and its reservoir (Step 10.10: `IMountainConditions`, `StarterSites`, `DemoMountain.ReservoirAt`)
+
+- `NaturalCover` and `NaturalDepthCm` answer for any point of the mountain, `SegmentsOf` for each stretch of a trail with its natural and its made
+  snow apart. The terrain itself never changes: snow is a figure, not a height.
+- `Reservoirs` gives the reservoir's id, size (1–3), middle, uphill direction and level. It lies on the ground as it is. The demo map keeps gentle
+  ground for it east of the base, a circle of 65 m radius, enough for the largest size, so that enlarging never fails for lack of room. The
+  circle is a protected zone like the base pad: no trail, building or lift station fits on it, and a lift line above it is only warned about. A
+  seeded mountain has no such place; its water exists, but there is nothing to see of it.
+- Asked for by the art and left out: a gun that is out of use (nothing breaks in M10) and the direction of the wind (it has no effect in the game).
+- Until the art branch is merged the map views stand in for its visuals.
+
+### The snow window, map views and alerts (Step 10.11: `Windows/SnowWindow.cs`, `World/MapViews.cs`, `Hud/ResortWatch.cs`)
+
+- **Snow window** (J), four pages about one chosen trail (`SnowFocus`): the overview (trails open, depth, the next 24 hours' cost, what was done since
+  last evening and, by trail, surface, thinnest and average depth, what it needs to open), snowmaking, snowcats, reservoir. Costs ahead come from
+  the same code as the night itself (`SnowmakingAhead`, `GroomingAhead`), fed with the forecast; costs behind from `NightLog`.
+- **Previews before buying**: rings in the strip where new guns would add levels, output now and then, price of the snow still missing; what the fleet
+  would groom against what is due.
+- **Map views**: surface, depth, snow guns (level by color, how many run or why none does) and grooming (done, due next night, no time). "Next night" is
+  the next time the snowcats go out, also while they are out.
+- **Alerts** lead to the page that helps: trails closed for lack of snow, thin cover, guns short of water, limit or cash, snowcats short of time.
+  Warm weather is no alert: nothing can be done about it, and the forecast page says what the guns can do on each day.
+
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
 - **Season**: that of the calendar (Step 9.1). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.

@@ -22,6 +22,10 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>What the snow is like, stretch by stretch, and how deep it lies (Step 10.3).</summary>
         Snow,
         SnowDepth,
+
+        /// <summary>Where snow guns stand and run, and what the snowcats have done and will do (Step 10.11).</summary>
+        Snowmaking,
+        Grooming,
     }
 
     /// <summary>What the map views show (Steps 11.5–11.7, D96): the color of every trail and lift and the signs over them. It only reads.</summary>
@@ -104,6 +108,8 @@ namespace ChairliftCo.Runtime.Interface
                 case MapView.Waits: Waits(); break;
                 case MapView.Snow: Snow(s => ColorOf(s.Condition), t => (Words.Condition(t.MainCondition(_ui.Operations.Snow.Settings)), ColorOf(t.MainCondition(_ui.Operations.Snow.Settings)))); break;
                 case MapView.SnowDepth: Snow(s => ColorOfDepth(s.DepthCm, _ui.Operations.Snow.Of(s.TrailId).Need), t => (Kit.Of("{0:0} cm at its thinnest", t.ThinnestCm), ColorOfDepth(t.ThinnestCm, t.Need))); break;
+                case MapView.Snowmaking: Snowmaking(); break;
+                case MapView.Grooming: Grooming(); break;
             }
 
             // The longest and worst first: they keep their place when signs meet.
@@ -142,8 +148,51 @@ namespace ChairliftCo.Runtime.Interface
         public static Color ColorOfDepth(double centimeters, SnowNeed need) =>
             centimeters < need.MinimumCm ? Trouble : centimeters < need.FairCm ? ColorOf(SnowCondition.Moguls) : centimeters < need.GoodCm ? ColorOf(SnowCondition.Slush) : Fine;
 
+        /// <summary>The level of a stretch's snow gun: the better, the darker; 0 for none.</summary>
+        public static Color ColorOfGun(int level) => level == 0 ? Nothing : Palette.Hex(level == 1 ? 0x8ED1FF : level == 2 ? 0x3AA0FF : 0x2459C9);
+
+        void Snowmaking()
+        {
+            var mountain = _ui.Operations;
+            if (mountain == null) return;
+            var running = new Dictionary<int, int>();
+            foreach (var gun in mountain.Snowmakers)
+                if (gun.IsRunning) running[gun.TrailId] = running.TryGetValue(gun.TrailId, out int n) ? n + 1 : 1;
+            string idle = SnowGunsPage.Why(mountain.Snowmaking.Limit);
+            Snow(s => ColorOfGun(mountain.Snow.Of(s.TrailId).Care.Guns[s.Index]), t =>
+            {
+                if (!t.Care.HasGuns) return ("No snow guns", Nothing);
+                if (running.TryGetValue(t.Trail.Id, out int n)) return (Kit.Count(n, "gun runs", "guns run"), Fine);
+                if (t.Care.Target == SnowTarget.Off) return ("Snow guns switched off", Nothing);
+                bool deep = t.ThinnestCm >= mountain.Snowmaking.Settings.TargetCm(t.Care);
+                return (deep ? "Deep enough" : idle != null ? "Standing still: " + idle : "Standing still", deep || idle == null ? ColorOfGun(1) : Careful);
+            }, "snowgun");
+        }
+
+        /// <summary>A stretch groomed this night or the last is green, a trail that is due amber, one no snowcat has time for red.</summary>
+        void Grooming()
+        {
+            var mountain = _ui.Operations;
+            if (mountain == null) return;
+            var ahead = mountain.GroomingAhead();
+            Color Due(TrailSnow t) => SnowcatsPage.Has(ahead.LeftOver, t) ? Trouble : SnowcatsPage.Has(ahead.Trails, t) ? Careful : Nothing;
+            bool Fresh(TrailSnow t, int i) => t.LastGroomed(i) >= 0.0 && mountain.Hours - t.LastGroomed(i) < 24.0;
+            Snow(s =>
+            {
+                var trail = mountain.Snow.Of(s.TrailId);
+                return s.GroomedTonight >= 1.0 || Fresh(trail, s.Index) ? Fine : Due(trail);
+            }, t =>
+            {
+                int fresh = 0;
+                for (int i = 0; i < t.Segments.Count; i++) if (Fresh(t, i)) fresh++;
+                if (fresh == t.Segments.Count) return ("Groomed", Fine);
+                return fresh > 0 ? (Kit.Percent(fresh / (double)t.Segments.Count) + " groomed", Fine)
+                    : Due(t) == Trouble ? ("No time for it next night", Trouble) : Due(t) == Careful ? ("Due next night", Careful) : (t.Care.Grooming == GroomingPolicy.Never ? "Never groomed" : "Not due", Nothing);
+            }, "snowcat");
+        }
+
         /// <summary>Every stretch of every trail in its own color, and what the trail comes to on a sign.</summary>
-        void Snow(Func<SnowSegmentView, Color> colorOf, Func<TrailSnow, (string Text, Color Color)> tell)
+        void Snow(Func<SnowSegmentView, Color> colorOf, Func<TrailSnow, (string Text, Color Color)> tell, string icon = "snow")
         {
             if (_ui.Operations == null) return;
             foreach (var trail in LongestFirst())
@@ -151,7 +200,7 @@ namespace ChairliftCo.Runtime.Interface
                 var stretches = _ui.Places.StretchesOf(trail, _ui.Operations.SegmentsOf(trail.Id));
                 foreach (var segment in _ui.Operations.SegmentsOf(trail.Id)) _colored.Add((stretches[segment.Index], colorOf(segment).Fade(0.78f), false));
                 var (text, color) = tell(_ui.Operations.Snow.Of(trail.Id));
-                _signs.Add(new Sign { At = _ui.Places.Of(trail).Middle, Icon = "snow", Color = color, Text = trail.Name, Small = text });
+                _signs.Add(new Sign { At = _ui.Places.Of(trail).Middle, Icon = icon, Color = color, Text = trail.Name, Small = text });
             }
         }
 

@@ -20,6 +20,8 @@ namespace ChairliftCo.Runtime.Interface
             (MapView.Steepness, "steep", "Steepness", "How steep the whole mountain is."),
             (MapView.Snow, "snow", "Snow", "What every stretch of trail is like to ski on."),
             (MapView.SnowDepth, "drop", "Snow depth", "How deep the snow lies, against what each trail needs. The thinnest stretch decides whether it can open."),
+            (MapView.Snowmaking, "snowgun", "Snow guns", "Where snow guns stand, how good they are and which ones run."),
+            (MapView.Grooming, "snowcat", "Grooming", "What the snowcats have groomed since the last evening, and what is due the next night."),
         };
 
         readonly UiContext _ui;
@@ -148,6 +150,16 @@ namespace ChairliftCo.Runtime.Interface
                     Key(MapViews.ColorOf(SnowCondition.Moguls), "thin");
                     Key(MapViews.ColorOf(SnowCondition.Slush), "fair");
                     Key(MapViews.Fine, "good");
+                    break;
+                case MapView.Snowmaking:
+                    Key(MapViews.ColorOfGun(0), "none");
+                    for (int level = 1; level <= 3; level++) Key(MapViews.ColorOfGun(level), "level " + level);
+                    break;
+                case MapView.Grooming:
+                    Key(MapViews.Fine, "groomed");
+                    Key(MapViews.Careful, "due next night");
+                    Key(MapViews.Trouble, "no time for it");
+                    Key(MapViews.Nothing, "not due");
                     break;
                 case MapView.Steepness:
                     var bands = TerrainView.BandColors;

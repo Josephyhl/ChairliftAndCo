@@ -19,6 +19,11 @@ namespace ChairliftCo.Runtime.Interface
             else notes.Say(NoteKind.Good, "Good cover, " + now + ".");
         }
 
+        /// <summary>The hint at the button that keeps a trail closed or lets it open.</summary>
+        public static (string Title, string Text) Closing(TrailSnow trail) => trail != null && trail.Care.Closed
+            ? ("Let it open", "It opens by itself as soon as it has enough snow.")
+            : ("Keep it closed", "Until you say otherwise, whatever the snow. Whoever is on it skis down; its snow guns can work by day.");
+
         /// <summary>"12 cm of snow fell, the snow guns made 850 m³ and 2 trails were groomed."</summary>
         public static string Night(ResortBusiness business)
         {

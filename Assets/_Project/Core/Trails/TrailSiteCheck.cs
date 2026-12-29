@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ChairliftCo.Core.Spatial;
+using ChairliftCo.Core.Terrain;
 
 namespace ChairliftCo.Core.Trails
 {
@@ -26,7 +27,7 @@ namespace ChairliftCo.Core.Trails
     /// <summary>
     /// Protected structures (Step 3.9): a trail may start inside a station site (skiing away from it) or end
     /// inside one (arriving at it) but never pass through one. Station sites are the protected rectangle
-    /// zones (base pad, top stations); protected corridors such as a lift line may be crossed.
+    /// zones (base pad, top stations); protected corridors such as a lift line may be crossed, the reservoir may not.
     /// </summary>
     public static class TrailSiteCheck
     {
@@ -37,6 +38,9 @@ namespace ChairliftCo.Core.Trails
             int n = centerline.Count;
             foreach (var zone in mask.Zones)
             {
+                if (zone.Name == StarterSites.ReservoirZone)
+                    foreach (var point in centerline)
+                        if (zone.Contains(point)) return new TrailSiteReport("runs into the " + zone.Name, null, null);
                 if (zone.Kind != ExclusionKind.Protected || zone.IsCorridor || zone.IsPath) continue;
                 int firstOut = -1, lastOut = -1;
                 bool any = false;

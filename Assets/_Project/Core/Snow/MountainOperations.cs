@@ -31,6 +31,7 @@ namespace ChairliftCo.Core.Snow
         int _worked;
         SnowSegmentView[] _view = Array.Empty<SnowSegmentView>();
         readonly List<SnowmakerView> _guns = new List<SnowmakerView>();
+        readonly ReservoirView[] _reservoirs;
         readonly HashSet<int> _open = new HashSet<int>();
         int _openVersion;
         (int, bool, int) _gunsSeen = (-1, false, 0);
@@ -40,7 +41,8 @@ namespace ChairliftCo.Core.Snow
         /// <param name="garage">The corner of the yard the snowcats park in.</param>
         /// <param name="baseMeters">The height of the base, for which the weather is told.</param>
         /// <param name="opensAtHour">The time of day at which an operating day begins.</param>
-        public MountainOperations(Funds funds, TrailNetwork trails, Func<ResortGraph> graph, MapPoint garage, TerrainQuery terrain, double baseMeters, SeasonCalendar calendar, WeatherOfDay weather, double opensAtHour = 9.0)
+        /// <param name="reservoirAt">Where the reservoir lies; without a place there is water, but nothing to see of it.</param>
+        public MountainOperations(Funds funds, TrailNetwork trails, Func<ResortGraph> graph, MapPoint garage, TerrainQuery terrain, double baseMeters, SeasonCalendar calendar, WeatherOfDay weather, double opensAtHour = 9.0, MapPoint? reservoirAt = null)
         {
             _funds = funds ?? throw new ArgumentNullException(nameof(funds));
             _trails = trails ?? throw new ArgumentNullException(nameof(trails));
@@ -54,6 +56,10 @@ namespace ChairliftCo.Core.Snow
             Snowmaking = new Snowmaking(funds.Settings.Snowmaking, Snow);
             Grooming = new Grooming(funds.Settings.Grooming, Snow);
             _trails.Changed += Follow;
+            _reservoirs = new ReservoirView[reservoirAt.HasValue ? 1 : 0];
+            if (!(reservoirAt is MapPoint at)) return;
+            var ground = terrain.SlopeAt(at, StarterSites.ReservoirRadiusMeters);
+            _reservoirs[0] = new ReservoirView(1, 1, at, ground.HasAspect ? (ground.AspectDegrees + 180.0) % 360.0 : 0.0, 1.0);
         }
 
         public MountainSnow Snow { get; }
@@ -122,7 +128,13 @@ namespace ChairliftCo.Core.Snow
             Night.SnowfallCm += air.SnowCm;
             Snowmaking.Work(hour, weather.MinC, weather.MaxC, IsSkied, CashCents, Night);
             Grooming.Work(hour + 1, Night);
-            if ((hour + 1) % 24 == Grooming.Settings.StartsAtHour) Grooming.Plan(day, hour + 1, _graph(), _trails, _garage);
+            if ((hour + 1) % 24 == Grooming.Settings.StartsAtHour)
+            {
+                double owed = Grooming.OwedCents;
+                Grooming.Plan(day, hour + 1, _graph(), _trails, _garage);
+                Night.GroomingCents += Grooming.OwedCents - owed;
+            }
+
             Assess();
             Snow.Touch();
         }
@@ -269,5 +281,15 @@ namespace ChairliftCo.Core.Snow
         }
 
         public IReadOnlyList<GroomerView> Groomers => Grooming.Look(Hours, _garage);
+
+        public IReadOnlyList<ReservoirView> Reservoirs
+        {
+            get
+            {
+                for (int i = 0; i < _reservoirs.Length; i++)
+                    _reservoirs[i] = new ReservoirView(_reservoirs[i].Id, Snowmaking.ReservoirLevel + 1, _reservoirs[i].Position, _reservoirs[i].FacingDegrees, Snowmaking.WaterCubicMeters / Snowmaking.Size.CubicMeters);
+                return _reservoirs;
+            }
+        }
     }
 }

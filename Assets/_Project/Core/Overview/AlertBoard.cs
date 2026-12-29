@@ -28,7 +28,7 @@ namespace ChairliftCo.Core.Overview
         /// <summary>The list of all lifts.</summary>
         Lifts,
 
-        /// <summary>The snow panel, at the trail with the given id if there is one.</summary>
+        /// <summary>The snow panel, at the page with the given number.</summary>
         Snow,
     }
 

@@ -10,6 +10,9 @@ namespace ChairliftCo.Core.Snow
 
         public double WaterCubicMeters;
 
+        /// <summary>What the snowcats that went out cost.</summary>
+        public double GroomingCents;
+
         /// <summary>Hours in which the guns were held back, by <see cref="SnowmakingLimit"/>.</summary>
         public int[] LimitedHours = new int[5];
 

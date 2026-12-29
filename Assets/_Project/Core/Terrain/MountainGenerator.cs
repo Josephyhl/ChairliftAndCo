@@ -87,6 +87,9 @@ namespace ChairliftCo.Core.Terrain
 
         /// <summary>The reserved base area, or null when <see cref="MountainSettings.ReserveBase"/> is false.</summary>
         public BaseSite BaseSite { get; }
+
+        /// <summary>Gentle ground kept for the reservoir (M10): the demo map has one, a seeded mountain none.</summary>
+        public MapPoint? ReservoirAt => IsDemo ? DemoMountain.ReservoirAt : (MapPoint?)null;
     }
 
     /// <summary>

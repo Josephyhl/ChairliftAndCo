@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Overview;
+using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Routing;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Core.Weather;
@@ -29,6 +31,7 @@ namespace ChairliftCo.Runtime.Interface
             Money(ui, found);
             Mountain(ui, found);
             Weather(ui, found);
+            Snow(ui, found);
             if (ui.Planning) Yesterday(ui, found);
             else
             {
@@ -151,6 +154,45 @@ namespace ChairliftCo.Runtime.Interface
                 found.Add(new Alert("slow-" + slow[0].Id, AlertLevel.Info, "wind", slow[0].Name + " runs slower", "The wind lets it carry " + Kit.Number(slow[0].Operation.RidersPerHourNow) + " guests an hour instead of " + Kit.Number(slow[0].Capacity.IdealRidersPerHour) + ".", AlertTarget.Lift, slow[0].Id));
             else if (slow.Count > 1)
                 found.Add(new Alert("slow", AlertLevel.Info, "wind", Kit.Number(slow.Count) + " lifts run slower", "Reduced speed because of the wind.", AlertTarget.Lifts));
+        }
+
+        /// <summary>What the player can do for the snow (Step 10.11): trails too thin to open or thin enough to annoy, guns held back, snowcats short of time.</summary>
+        static void Snow(UiContext ui, List<Alert> found)
+        {
+            var mountain = ui.Operations;
+            if (mountain == null || ui.Business.SeasonEnded != null) return;
+            var closed = new List<TrailSnow>();
+            var thin = new List<TrailSnow>();
+            bool open = false;
+            foreach (var trail in mountain.Snow.Trails)
+            {
+                open |= trail.IsOpen;
+                if (trail.Care.Closed) continue;
+                if (!trail.HasSnowToOpen) closed.Add(trail);
+                else if (trail.ThinnestCm < trail.Need.FairCm) thin.Add(trail);
+            }
+
+            string Lost(TrailSnow trail) => mountain.Night.Lost.Contains(trail.Trail.Id) ? "It has lost its snow since last evening: " : "";
+            string Has(TrailSnow trail) => Kit.Number(trail.ThinnestCm) + " cm at its thinnest, ";
+            if (open && closed.Count == 1)
+                found.Add(new Alert("snow-closed", AlertLevel.Warning, "snow", closed[0].Trail.Name + " is closed", Words.Sentence(Lost(closed[0]) + Has(closed[0]) + "and it needs " + Kit.Number(closed[0].Need.MinimumCm) + "."), AlertTarget.Snow, SnowWindow.Overview));
+            else if (open && closed.Count > 1)
+                found.Add(new Alert("snow-closed", AlertLevel.Warning, "snow", Kit.Number(closed.Count) + " trails are closed", "They have too little snow to open.", AlertTarget.Snow, SnowWindow.Overview));
+            if (thin.Count == 1)
+                found.Add(new Alert("snow-thin", AlertLevel.Info, "snow", "Thin cover on " + thin[0].Trail.Name, Has(thin[0]) + "guests mind until it has " + Kit.Number(thin[0].Need.FairCm) + ".", AlertTarget.Snow, SnowWindow.Overview));
+            else if (thin.Count > 1)
+                found.Add(new Alert("snow-thin", AlertLevel.Info, "snow", "Thin cover on " + Kit.Number(thin.Count) + " trails", "Guests mind. More snow would help.", AlertTarget.Snow, SnowWindow.Overview));
+            if (!ui.Planning) return;
+            var guns = SnowGunsPage.Ahead(ui);
+            if (guns.Limit == SnowmakingLimit.Water)
+                found.Add(new Alert("snow-water", AlertLevel.Warning, "water", "Too little water for the snow guns", "They will stand still part of the next 24 hours. A larger reservoir would help, or fewer trails at a time.", AlertTarget.Snow, SnowWindow.Water));
+            else if (guns.Limit == SnowmakingLimit.Budget)
+                found.Add(new Alert("snow-limit", AlertLevel.Info, "money", "The daily limit holds the snow guns back", "They could make more in the next 24 hours than " + Funds.Format(mountain.Snowmaking.DailyLimitDollars) + " pays for.", AlertTarget.Snow, SnowWindow.Guns));
+            else if (guns.Limit == SnowmakingLimit.Cash)
+                found.Add(new Alert("snow-cash", AlertLevel.Warning, "money", "No cash for the snow guns", "They never run on credit.", AlertTarget.Snow, SnowWindow.Guns));
+            var grooming = mountain.GroomingAhead();
+            if (grooming.LeftOver.Count > 0)
+                found.Add(new Alert("snow-cats", AlertLevel.Info, "snowcat", "Too much for the snowcats", "They have no time next night for all of " + Kit.Count(grooming.LeftOver.Count, "trail") + ". Another snowcat would help.", AlertTarget.Snow, SnowWindow.Cats));
         }
 
         static (int Ticket, int Fitting, int Gear) Lost(IEnumerable<KeyValuePair<string, int>> reasons)

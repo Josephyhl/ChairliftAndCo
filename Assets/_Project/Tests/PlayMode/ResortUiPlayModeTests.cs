@@ -924,6 +924,7 @@ namespace ChairliftCo.Tests.PlayMode
         {
             yield return Load();
             Business.FixedWeather = day => day == 1 ? new ChairliftCo.Core.Weather.DayWeather(-9, -4, 70, 0, 35, 55, 1.0) : ChairliftCo.Core.Weather.DayWeather.Calm;
+            Cover(100.0); // other weather is another winter
             yield return Refreshed();
             Assert.AreEqual(("Stay closed today", "70 cm of snow: too much to open"), (Text("status__open"), Text("status__opentext")));
             Click(Root.Q(className: "weather"));

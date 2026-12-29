@@ -35,6 +35,7 @@ namespace ChairliftCo.Runtime.Interface
                 _name.SetValueWithoutNotify(_trail.Name);
                 _name.schedule.Execute(() => { _name.Focus(); _name.SelectAll(); });
             }), "Give it another name"));
+            if (ui.Business.SimulateSnow) Tools.Insert(0, ui.Tips.On(Small("snow", () => ui.OpenSnow(_trail)), "Its snow", "Make snow on it, groom it, see what it needs to open."));
             _rating = Kit.Text("", "bold draft__rating");
             _why = Kit.Text("", "wrap soft small");
             _crowd = Kit.Text("", "bold");
@@ -52,7 +53,7 @@ namespace ChairliftCo.Runtime.Interface
                 care.Closed = !care.Closed;
                 Refresh();
             }, 42f);
-            Footer.With(ui.Tips.On(_close, () => Ui.Operations?.Snow.Of(_trail.Id)?.Care.Closed == true ? ("Let it open", "It opens by itself as soon as it has enough snow.") : ("Keep it closed", "Until you say otherwise, whatever the snow. Whoever is on it skis down; its snow guns can work by day.")), Kit.Spring(), ui.Tips.On(_remove, "Give the trail up", "Nothing is paid back."));
+            Footer.With(ui.Tips.On(_close, () => SnowWords.Closing(Ui.Operations?.Snow.Of(_trail.Id))), Kit.Spring(), ui.Tips.On(_remove, "Give the trail up", "Nothing is paid back."));
         }
 
         protected override object Subject => _trail;

@@ -23,7 +23,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly EmptyNote _over;
         readonly Label _when, _date, _kind, _guests, _guestsAbout, _noLifts;
         readonly Badge _badge;
-        readonly Line _low, _high, _snow, _rain, _wind, _gust, _calendar, _weather, _powder, _closed;
+        readonly Line _low, _high, _snow, _rain, _wind, _gust, _guns, _calendar, _weather, _powder, _closed;
         readonly Line[] _lifts = new Line[MostLifts];
         int _chosen, _today;
 
@@ -43,7 +43,8 @@ namespace ChairliftCo.Runtime.Interface
             _when = Heading("").Class("forecast__when");
             _date = Kit.Text("", "big");
             _kind = Kit.Text("", "soft forecast__state");
-            var weather = Kit.Column(_when, Kit.Row(_badge, Kit.Column(_date, _kind).Grow().Margin(left: 12f)).Margin(bottom: 9f), _low = new Line("Lowest"), _high = new Line("Highest"), _snow = new Line("Snow"), _rain = new Line("Rain"), _wind = new Line("Wind on average"), _gust = new Line("Strongest gust")).Grow();
+            var weather = Kit.Column(_when, Kit.Row(_badge, Kit.Column(_date, _kind).Grow().Margin(left: 12f)).Margin(bottom: 9f), _low = new Line("Lowest"), _high = new Line("Highest"), _snow = new Line("Snow"), _rain = new Line("Rain"), _wind = new Line("Wind on average"), _gust = new Line("Strongest gust"), _guns = new Line("Snow guns can")).Grow();
+            _guns.Show(ui.Business.SimulateSnow);
 
             _guests = Kit.Text("", "forecast__guests");
             _guestsAbout = Kit.Text("", "soft small wrap forecast__about");
@@ -158,6 +159,12 @@ namespace ChairliftCo.Runtime.Interface
             _date.text = Ui.DateName(day);
             _kind.text = Words.Weather(w.Kind);
             _badge.Show(Words.IconOf(w.Kind), said == null ? Palette.Teal : Palette.Blue);
+            if (Ui.Operations != null)
+            {
+                double works = Ui.Operations.Snowmaking.OutputAt(w.MinC, w.MaxC, 0.0);
+                _guns.Set(works >= 1.0 ? "make all they can" : works > 0.0 ? "make " + Kit.Percent(works) : "make nothing", works > 0.0 ? (Color?)null : Palette.Bad);
+            }
+
             double guests = Guests(day, out var range);
             if (said == null)
             {

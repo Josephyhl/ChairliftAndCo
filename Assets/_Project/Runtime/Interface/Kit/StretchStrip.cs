@@ -11,14 +11,14 @@ namespace ChairliftCo.Runtime.Interface
     /// </summary>
     public sealed class StretchStrip : VisualElement
     {
-        /// <summary>One field: filled up to <see cref="Share"/> with a color; <see cref="Dots"/> say what stands there.</summary>
+        /// <summary>One field: filled up to <see cref="Share"/> with a color; <see cref="Dots"/> say what stands there, rings on top of them what is <see cref="Planned"/>.</summary>
         public struct Field
         {
             public Color Color;
             public float Share;
-            public int Dots;
+            public int Dots, Planned;
 
-            public bool Same(in Field other) => Color == other.Color && Mathf.Abs(Share - other.Share) < 0.01f && Dots == other.Dots;
+            public bool Same(in Field other) => Color == other.Color && Mathf.Abs(Share - other.Share) < 0.01f && Dots == other.Dots && Planned == other.Planned;
         }
 
         readonly List<Field> _fields = new List<Field>();
@@ -103,7 +103,12 @@ namespace ChairliftCo.Runtime.Interface
                 float full = Mathf.Clamp01(_fields[i].Share) * h;
                 if (full > 0.5f) Paint.Fill(p, new Rect(r.x, h - full, r.width, full), 2.5f, _fields[i].Color);
                 float dot = Mathf.Min(2.4f, r.width * 0.22f);
-                for (int d = 0; d < _fields[i].Dots; d++) Paint.Disc(p, new Vector2(r.center.x, h - 4.5f - d * (dot * 2f + 1.6f)), dot, Palette.Ink);
+                for (int d = 0; d < _fields[i].Dots + _fields[i].Planned; d++)
+                {
+                    var at = new Vector2(r.center.x, h - 4.5f - d * (dot * 2f + 1.6f));
+                    Paint.Disc(p, at, dot, d < _fields[i].Dots ? Palette.Ink : Palette.Blue.Dark);
+                    if (d >= _fields[i].Dots) Paint.Disc(p, at, dot * 0.55f, Color.white);
+                }
             }
 
             if (_from >= 0) Paint.Ring(p, new Rect(_from * step, 0.5f, (_to - _from + 1) * step, h - 1f), 4f, 2.5f, Palette.Blue.Dark);

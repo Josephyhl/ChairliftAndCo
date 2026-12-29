@@ -135,7 +135,7 @@ namespace ChairliftCo.Runtime.Simulation
             {
                 if (_operations != null || !simulateSnow || traffic == null || traffic.TrailTool == null || traffic.Terrain == null || traffic.Terrain.Query == null) return _operations;
                 var query = traffic.Terrain.Query;
-                _operations = new MountainOperations(Funds, traffic.TrailTool.Network, () => traffic.Graph, Garage(), query, query.HeightAt(traffic.Graph.Base.Point), Calendar, WeatherOfDate, traffic.Day.OpensAtHour);
+                _operations = new MountainOperations(Funds, traffic.TrailTool.Network, () => traffic.Graph, Garage(), query, query.HeightAt(traffic.Graph.Base.Point), Calendar, WeatherOfDate, traffic.Day.OpensAtHour, traffic.Terrain.Mountain?.ReservoirAt);
                 _operations.StartSeason(Day);
                 traffic.Mountain = _operations;
                 return _operations;

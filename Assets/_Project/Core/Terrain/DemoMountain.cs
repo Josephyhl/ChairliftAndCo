@@ -43,6 +43,9 @@ namespace ChairliftCo.Core.Terrain
         /// <summary>The starter lower station (and so the starter double) stands here, east of the lodge.</summary>
         public const double StarterStationEastMeters = 1240.0;
 
+        /// <summary>The gentle ground east of the base where the reservoir lies (Step 10.10), clear of the ways of the demo resort.</summary>
+        public static readonly MapPoint ReservoirAt = new MapPoint(1390.0, 310.0);
+
         /// <summary>The default 2 km map with 4 m samples, its elevation range around the real elevations.</summary>
         public static MapFrame Frame { get; } = new MapFrame(2000.0, 4.0, 250.0, 750.0);
 

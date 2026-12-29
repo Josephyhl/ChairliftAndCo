@@ -100,6 +100,8 @@ namespace ChairliftCo.Core.Snow
             }
         }
 
+        public IReadOnlyList<ReservoirView> Reservoirs => Array.Empty<ReservoirView>();
+
         BuiltTrail First => _trails.Count > 0 ? _trails.Trails[0] : null;
 
         static double LengthOf(BuiltTrail trail) => ResortGraph.Length(trail.Centerline);

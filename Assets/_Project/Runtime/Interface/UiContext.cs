@@ -47,6 +47,9 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>Opens one of the windows at a page (a number the window gives its pages).</summary>
         public Action<MainPanel, int> OpenAt;
 
+        /// <summary>Opens the snow panel with a trail chosen.</summary>
+        public Action<Core.Trails.BuiltTrail> OpenSnow;
+
         /// <summary>Glides the camera to a guest, lift, trail or building and shows its card.</summary>
         public Action<object> Visit;
 

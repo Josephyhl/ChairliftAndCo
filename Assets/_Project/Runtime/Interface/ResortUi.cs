@@ -5,6 +5,7 @@ using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Overview;
+using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Simulation;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Construction;
@@ -146,6 +147,11 @@ namespace ChairliftCo.Runtime.Interface
             ui.Open = Open;
             ui.OpenAt = OpenAt;
             ui.Visit = Visit;
+            ui.OpenSnow = trail =>
+            {
+                if (ui.Operations?.Snow.Of(trail.Id) is TrailSnow snow) ((SnowWindow)_windows[MainPanel.Snow]).Work.On(snow);
+                OpenAt(MainPanel.Snow, SnowWindow.Overview);
+            };
             _toasts = new Toasts();
             ui.Say = _toasts.Say;
             _question = new QuestionBox();
@@ -554,7 +560,7 @@ namespace ChairliftCo.Runtime.Interface
                 case AlertTarget.Facility: Visit(_ui.Buildings.Plan.Find(alert.TargetId)); break;
                 case AlertTarget.Lifts: OpenAt(MainPanel.Resort, ResortWindow.Lifts); break;
                 case AlertTarget.BuildBuilding: if (_panel != MainPanel.Buildings) Open(MainPanel.Buildings); break;
-                case AlertTarget.Snow: OpenAt(MainPanel.Snow, SnowWindow.Guns); break;
+                case AlertTarget.Snow: OpenAt(MainPanel.Snow, alert.TargetId); break;
                 case AlertTarget.Guest: OpenAt(MainPanel.Guests, 0); break;
                 case AlertTarget.Money: OpenAt(MainPanel.Money, MoneyWindow.Bank); break;
                 case AlertTarget.Prices: OpenAt(MainPanel.Money, MoneyWindow.Prices); break;

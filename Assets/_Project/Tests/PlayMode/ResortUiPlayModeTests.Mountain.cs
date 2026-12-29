@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Linq;
 using ChairliftCo.Core.Economy;
@@ -50,6 +51,55 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Leave();
         }
 
+        /// <summary>Step 10.11: every trail's opening and what the night costs on one page, the alert and the card that lead there, and two more map views.</summary>
+        [UnityTest]
+        public IEnumerator TheSnowOverview_TellsWhatOpensAndWhatTheNightCosts_AndTheMapShowsGunsAndGrooming()
+        {
+            yield return Load(b => b.FixedWeather = _ => new DayWeather(-9, -4), covered: false);
+            var context = _ui.Context;
+            var mountain = context.Operations;
+            var trails = mountain.Snow.Trails.ToList();
+            var (first, hollow) = (trails[0], trails.Single(t => t.Trail.Name == "Pine Hollow"));
+            Cover(17.0);
+            first.Care.Grooming = GroomingPolicy.Daily;
+            for (int i = 0; i < hollow.Segments.Count; i++) hollow.Put(i, new SnowPack { NaturalCm = 6.0 });
+            mountain.Assess();
+            yield return Refreshed();
+            Click(AlertSaying("Pine Hollow is closed"));
+            yield return Refreshed();
+            Assert.AreEqual((MainPanel.Snow, "2 of 3"), (_ui.Current, Texts("tile__value")[0]));
+            CollectionAssert.Contains(Texts("soft"), "Needs 9 cm more");
+            var ahead = SnowGunsPage.Ahead(context);
+            Assert.Greater(ahead.Cents, 0.0);
+            Assert.AreEqual("About " + Kit.Dollars((long)Math.Round(ahead.Cents + 100.0 * mountain.GroomingAhead().Dollars)), Texts("tile__value")[2]);
+
+            context.OpenSnow(hollow.Trail);
+            yield return Refreshed();
+            Assert.AreEqual("Pine Hollow", Texts("snow__name").Single());
+            CollectionAssert.Contains(Texts("line__value"), "None stand here");
+            Press("Keep closed");
+            Assert.IsTrue(hollow.Care.Closed);
+            Press("Snow guns");
+            Assert.IsNotNull(ButtonSaying("All of it"), "the page for snow guns, at the same trail");
+            Assert.AreEqual("Pine Hollow", Texts("snow__name").Single());
+            _ui.Open(MainPanel.Snow);
+
+            context.Views.Show(MapView.Snowmaking);
+            Assert.AreEqual("No snow guns", context.Views.Signs.Single(s => s.Text == "Pine Hollow").Small);
+            context.Views.Show(MapView.Grooming);
+            Assert.AreEqual("Due next night", context.Views.Signs.Single(s => s.Text == first.Trail.Name).Small);
+            mountain.RunTo(mountain.Hours + 21.0);
+            context.Views.Show(MapView.Snowmaking);
+            StringAssert.EndsWith(" guns run", context.Views.Signs.Single(s => s.Text == first.Trail.Name).Small);
+            context.Views.Show(MapView.Grooming);
+            Assert.AreEqual("Groomed", context.Views.Signs.Single(s => s.Text == first.Trail.Name).Small);
+            _ui.OpenAt(MainPanel.Snow, SnowWindow.Overview);
+            yield return Refreshed();
+            Assert.AreEqual(Kit.Dollars((long)Math.Round(mountain.Night.Cents(mountain.Snowmaking.Settings) + mountain.Night.GroomingCents)), Texts("tile__value")[3]);
+            Assert.Greater(mountain.Night.GroomingCents, 0.0);
+            yield return Leave();
+        }
+
         [UnityTest]
         public IEnumerator SnowGunsAndSnowcats_AreBoughtAndToldWhatToDo_InTheSnowWindow()
         {
@@ -63,6 +113,7 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.AreEqual(2, mountain.Snow.Trails.Count(t => t.Care.Guns.All(level => level == 1)), "the inherited ones");
             Assert.IsFalse(hollow.Care.HasGuns);
 
+            Press("Snowmaking");
             Press("Pine Hollow");
             Press("Lower half");
             yield return null;

@@ -63,6 +63,9 @@ namespace ChairliftCo.Core.Snow
 
         /// <summary>The whole fleet, at work or parked, in the order of their ids.</summary>
         IReadOnlyList<GroomerView> Groomers { get; }
+
+        /// <summary>The reservoirs snow is made from; none on a mountain without a place for one.</summary>
+        IReadOnlyList<ReservoirView> Reservoirs { get; }
     }
 
     /// <summary>One stretch of a trail as it is now.</summary>
@@ -183,5 +186,32 @@ namespace ChairliftCo.Core.Snow
 
         /// <summary>How much of its night's work is done, 0–1.</summary>
         public double Progress { get; }
+    }
+
+    /// <summary>A reservoir on the ground as it is: nothing is dug for it.</summary>
+    public readonly struct ReservoirView
+    {
+        public ReservoirView(int id, int size, MapPoint position, double facingDegrees, double level)
+        {
+            Id = id;
+            Size = size;
+            Position = position;
+            FacingDegrees = facingDegrees;
+            Level = level;
+        }
+
+        public int Id { get; }
+
+        /// <summary>1 small, 2 medium, 3 large.</summary>
+        public int Size { get; }
+
+        /// <summary>Its middle; the same for every size.</summary>
+        public MapPoint Position { get; }
+
+        /// <summary>Uphill, where the pump house stands: 0 = north, clockwise.</summary>
+        public double FacingDegrees { get; }
+
+        /// <summary>How full it is, 0–1.</summary>
+        public double Level { get; }
     }
 }

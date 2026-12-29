@@ -49,6 +49,10 @@ namespace ChairliftCo.Core.Terrain
         public const string BaseGroundZone = "Level ground by the lodge";
         public const string LiftLineZone = "Starter lift line";
         public const string TopStationZone = "Starter top station";
+        public const string ReservoirZone = "reservoir";
+
+        /// <summary>What the largest reservoir takes up from its middle: nobody builds here, so that it can always grow.</summary>
+        public const double ReservoirRadiusMeters = 65.0;
 
         StarterSites(BaseSite baseSite, MapPoint lowerStation, MapPoint topStationCenter, MapRect topStation, MapRect topSite,
             double topElevation, StarterSiteSettings settings)
@@ -75,6 +79,9 @@ namespace ChairliftCo.Core.Terrain
         /// <summary>Natural terrain height at the top station center.</summary>
         public double TopElevationMeters { get; }
 
+        /// <summary>The middle of the reservoir; null on a mountain that has no place for one.</summary>
+        public MapPoint? ReservoirAt { get; private set; }
+
         public double LiftRiseMeters => TopElevationMeters - Base.PadElevationMeters;
 
         public StarterSiteSettings Settings { get; }
@@ -95,20 +102,25 @@ namespace ChairliftCo.Core.Terrain
             var station = MapRect.FromCenter(top, settings.TopStationWidthMeters, settings.TopStationDepthMeters);
             var site = station.Inflate(settings.TopClearanceMeters);
             var query = new TerrainQuery(mountain.Field);
-            return new StarterSites(mountain.BaseSite, bottom, top, station, site, query.HeightAt(top), settings);
+            return new StarterSites(mountain.BaseSite, bottom, top, station, site, query.HeightAt(top), settings)
+            {
+                ReservoirAt = mountain.ReservoirAt,
+            };
         }
 
-        /// <summary>The protected zones (base pad, lift line, top station site) and the cleared level ground below the pad.</summary>
+        /// <summary>The protected zones (base pad, lift line, top station site, reservoir) and the cleared level ground below the pad.</summary>
         public ExclusionMask ToMask()
         {
             var s = Settings;
-            return new ExclusionMask(new[]
+            var mask = new ExclusionMask(new[]
             {
                 ExclusionZone.Rect(BasePadZone, ExclusionKind.Protected, Base.Pad, s.PadFeatherMeters),
                 ExclusionZone.Rect(BaseGroundZone, ExclusionKind.Clearing, Base.LowerGround, s.PadFeatherMeters),
                 ExclusionZone.Corridor(LiftLineZone, ExclusionKind.Protected, LiftBottom, LiftTop, s.LiftLineWidthMeters, s.LiftLineFeatherMeters),
                 ExclusionZone.Rect(TopStationZone, ExclusionKind.Protected, TopSite, s.TopFeatherMeters),
             });
+            if (ReservoirAt is MapPoint at) mask.Add(ExclusionZone.Corridor(ReservoirZone, ExclusionKind.Protected, at, at, 2.0 * ReservoirRadiusMeters, s.PadFeatherMeters));
+            return mask;
         }
     }
 }
