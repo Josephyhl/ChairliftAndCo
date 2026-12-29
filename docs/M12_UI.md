@@ -6,7 +6,7 @@ settings, loading. Built on `feature/m12-ui` beside the worlds and saves of `fea
 
 Joined with the real saves on `feature/m12-core` on 2026-12-29; how those work is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Contents: [style reference](#style-reference) · [rules for the menus](#rules-for-the-menus) · [the pieces](#the-pieces) · [joining](#joining-with-the-real-saves) · [progress](#progress)
+Contents: [style reference](#style-reference) · [rules for the menus](#rules-for-the-menus) · [the pieces](#the-pieces) · [joining](#joining-with-the-real-saves) · [review](#review-with-the-real-saves-12b11) · [progress](#progress)
 
 ## Style reference
 
@@ -133,6 +133,7 @@ matters. Invariant culture always, whatever the computer is set to.
   `SaveSummary` only. Who opened it does the loading, because only they know what would be lost.
 - **`SaveShelf`** holds the filter, the order, the choice and the task under way; it asks before deleting, blocks every button while something runs and says how it ended with the
   task's own words. Nothing is called done before `SaveTask.Succeeded`.
+- **What is chosen** when the window opens for the first time is the latest save that can be loaded. What cannot be read at all stands at the end, and a file just brought in is chosen and scrolled to.
 - **What cannot be loaded** has a tag in the list, a sentence that says what can be done, and a blocked button with the reason. A save with a backup offers *Recover the backup* instead.
 - **`SavePictures`** reads a picture when its row is first seen, one a frame, keeps 24 and gives them all back when the window closes. A save without one shows the mountain's sign.
 - **From a file** lists what lies in `ICampaign.SharedFolder` and opens the folder; the game has no file dialog of the system.
@@ -184,6 +185,71 @@ Done with the merge into `feature/m12-core`. What the menus rely on:
 5. **`TimeHeld`** tells the campaign that time stands still only because a menu is open, so a game saved from the menu goes on when it is loaded.
 6. `SampleCampaign`, with its made-up saves, is for tests only.
 
+## Review with the real saves (12B.11)
+
+Looked at on 2026-12-29 in the packaged macOS player: the release build of the joined branch under another product name, so that nobody's saves and settings were touched, at 1920 × 1080 with a real pointer and real
+keys. What was done in it, and came out right:
+
+1. First start, new company, first day, save, save in the place of the first, settings, a day passes (saved by itself), leave with something to lose, *Continue*, load another save from the game, quit.
+2. Start again and *Continue*: day, hour, tick, cash, entries, guests, lifts and trails are those that were left, and the game itself finds no difference between what stands there and the file (view, speed and playing time are not part of that comparison).
+3. Close the window while the day runs: the game saves first and then ends.
+4. A folder with a damaged save, one with a backup, one from a later version; a file that is no save, and a game at noon with 318 guests brought in from elsewhere, played on, saved, left and continued.
+
+No exception in any of the players' logs.
+
+### Pictures
+
+| | |
+|---|---|
+| ![First start](images/m12/first-start.jpg)<br>The first start: nothing to go on with, so *New Game* is green | ![With a save](images/m12/title-continue.jpg)<br>With a save |
+| ![On the lift](images/m12/mountain-chairs.jpg)<br>The living mountain: over the chairs | ![On a run](images/m12/mountain-run.jpg)<br>Down on a run |
+| ![Evening](images/m12/mountain-evening.jpg)<br>In the evening | ![Loading](images/m12/loading.jpg)<br>The curtain |
+| ![New game](images/m12/new-game.jpg)<br>New game | ![Difficulty](images/m12/difficulty.jpg)<br>Difficulty |
+| ![Saves](images/m12/saves.jpg)<br>The saves, in the game | ![Saving](images/m12/save.jpg)<br>Saving in the game |
+| ![Menu](images/m12/menu.jpg)<br>The menu in the game | ![Settings](images/m12/settings.jpg)<br>Settings |
+| ![Leaving](images/m12/leaving.jpg)<br>Leaving with something to lose | ![Deleting](images/m12/delete.jpg)<br>Deleting |
+| ![Damaged](images/m12/damaged.jpg)<br>A damaged save | ![With a backup](images/m12/backup.jpg)<br>A damaged save whose backup is good |
+| ![Later version](images/m12/newer.jpg)<br>A save from a later version | |
+
+All are from the packaged player with real saves but the three of the mountain, which are from `tools/m12_menus.sh gallery`.
+
+### One game with M11
+
+The menus are made of M11's plates, buttons, rows, tags, tabs, questions and toasts; their own are only the curtain with its lift, the save's card and the title's sign. Foot buttons are 54 high everywhere, an answer that does something stands
+at the right, what cannot be undone is red and never under Enter. Found in the reviews and put right:
+
+- The words of the resolution lay over their buttons; the title's settings had an empty half; the curtain said one thing when it closed and another when it opened.
+- Enter pressed the button again that had asked a question, and keys went through the closed curtain.
+- With the real saves: a pale button gave its reason twice; a save that could not be read stood first and was chosen, so that nothing could be loaded without another click; a file just brought in lay below the edge of the list; the button
+  of a new company took a quarter of a second to notice the name.
+
+### Measured
+
+On an Apple silicon Mac with 16 GB, in a window of 1920 × 1080, VSync on, best quality:
+
+| | |
+|---|---|
+| Start of the program to the open title | 6.2 s; the longest frame is 2.6 s, while the mountain is built behind the curtain |
+| New company, after the curtain has closed | 0.9 s until everything stands |
+| *Continue*, or another save from the game | 1.9 to 2.1 s; 2.3 to 2.6 s with 318 guests |
+| Back to the title | 2.8 to 2.9 s; 1 s more when it asks and saves first |
+| Frames | title 59 a second, 99 % under 26 ms; game 61 to 67, 99 % under 26 ms; at noon with 318 guests 83 |
+| Work of a frame | main thread 5.5 to 12.4 ms, drawing thread 1.7 to 2.6 ms. The time of the graphics chip that Unity reports (24 to 49 ms) cannot be true at these rates |
+| Memory | 209 to 213 MB of Unity's, 97 MB managed at the title and 116 to 157 MB in the game |
+| A save | 44 to 90 KB, 280 KB with 318 guests; on the disk after 36 to 150 ms. The longest frame meanwhile is 58 to 82 ms, most of it for the picture |
+| 105 openings of menu, saves and settings | the longest 39 to 52 ms (*Save Game* takes its picture); afterwards 1.5 MB managed memory and 12 elements more |
+| Reading the picture of a save | 2 ms, one a frame, only for rows that are seen |
+| Leaving the title | nothing of it is left; no growth after the third visit (`tools/m12_menus.sh measure`) |
+
+### Known limits
+
+- **Gradients leave small textures behind.** Unity's `Painter2D` makes a texture of 64 × 1 whenever a shape with a gradient is drawn anew and never gives it back: about 75 for the 105 openings above, 256 bytes each. M11's windows do the same (the
+  money window 11 each time it opens). It hardly grows while a day runs, and it ends with the program. Drawing gradients another way was not worth the change.
+- **The picture of a save is what is on the screen.** After a night that was skipped the new snow comes in over two seconds, so the morning's automatic save shows the evening's snow; a tool's preview can be in it too. The game in the save is right.
+- *From a file* shows what lies in the game's own folder; there is no file dialog of the system.
+- No sound settings, because there is no sound.
+- Not tried: Windows, full screen on a second display, and settings of the graphics on a slower computer.
+
 ## Progress
 
 | Step | What | State |
@@ -199,4 +265,4 @@ Done with the merge into `feature/m12-core`. What the menus rely on:
 | 12B.8 | Settings | done |
 | 12B.9 | Loading and transitions | done, joined with the real saves |
 | 12B.10 | Keyboard, sizes, screens | done |
-| 12B.11 | Review, measurements, real saves | |
+| 12B.11 | Review, measurements, real saves | done; Windows not tried |
