@@ -432,17 +432,23 @@ Revised by the owner on 2026-12-28. Every step brings its own part of the interf
 
 **Gate.** Diagnose a bottleneck, act and verify the result without using developer tools.
 
-### M12 · Saves and progression · 5–10 h
+### M12 · Saves, companies and the main menu · 5–10 h
 
-- [ ] **12.1** Version the save schema — reject unknown future versions cleanly.
-- [ ] **12.2** Restore construction — compare stable IDs and connections.
-- [ ] **12.3** Restore finances and calendar — no duplicate settlement after loading.
-- [ ] **12.4** Restore guests, weather and snow — compare continued play with an uninterrupted run.
-- [ ] **12.5** Add rotating autosaves — recover from an interrupted write.
-- [ ] **12.6** Unlock upgrades — explain costs and eligibility.
-- [ ] **12.7** Add new game, continue and sandbox — keep scenarios isolated.
+Revised by the owner on 2026-12-29. One save is one resort company. Unlocking upgrades (12.6 before) waits for a later milestone about progression.
 
-**Gate.** Reload a lunch rush with guests on chairs and orders in progress. Verify end-of-day totals.
+- [ ] **12.1** World architecture — company, world, region and resort with ids of their own; one region is playable.
+- [ ] **12.2** Save format — versioned, the same on every platform, exact to the last bit, checked for damage, able to migrate.
+- [ ] **12.3** Terrain and construction — the map from its seed, what the player built from the save; nothing paid or felled twice.
+- [ ] **12.4** Economy, calendar, weather and snow — no day, bill or snowfall counted twice.
+- [ ] **12.5** Save anywhere — at every moment, guests on chairs and orders in the kitchen included.
+- [ ] **12.6** Manual and automatic saves — any number of named ones; five rolling automatic ones and every season's end.
+- [ ] **12.7** Safety, export and import — an interrupted write loses nothing; a foreign file is trusted in nothing.
+- [ ] **12.8** Contract with the menus — everything a save list shows without loading a game.
+- [ ] **12.9** Difficulty and new company — Easy, Normal, Hard and Sandbox in one table.
+- [ ] **12.10** Company finance — one cash, a result for each resort.
+- [ ] **12.11** Performance — measured with up to 3,000 guests, no visible stop for an automatic save.
+
+**Gate.** Reload a lunch rush with guests on chairs and orders in progress, and other hard moments; the game that goes on is the one that was never interrupted, to the cent and to the last digit.
 
 ### M13 · Scale and stability · 8–16 h
 

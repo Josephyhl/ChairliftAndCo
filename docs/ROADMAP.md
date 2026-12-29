@@ -222,19 +222,24 @@ Milestone status: **In progress** · estimate 8–14 h · taken before M9 and M1
 | 11.7 | Integrate terrain, connectivity and snow overlays | Verified (batch); snow views with M10 (10.3, 10.11) | `git log --grep 'M11:'` |
 | 11.8 | Prioritize alerts | Verified (batch) | `git log --grep 'M11:'` |
 
-## M12 · Saves and progression
+## M12 · Saves, companies and the main menu
 
-Milestone status: **Planned** · estimate 5–10 h
+Milestone status: **In progress** · estimate 5–10 h · scope revised by the owner on 2026-12-29 (D112, D113). Built in two branches at once: worlds, saves and restoring on `feature/m12-core`,
+the main menu and everything seen on `feature/m12-ui`, with `ICampaign` between them. Unlocking upgrades (12.6 of the old plan) is put off to a later milestone about progression.
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
-| 12.1 | Version the save schema | Planned |  |
-| 12.2 | Restore construction | Planned |  |
-| 12.3 | Restore finances and calendar | Planned |  |
-| 12.4 | Restore guests, weather and snow | Planned |  |
-| 12.5 | Add rotating autosaves | Planned |  |
-| 12.6 | Unlock upgrades | Planned |  |
-| 12.7 | Add new game, continue and sandbox | Planned |  |
+| 12.1 | Persistent world architecture | Planned |  |
+| 12.2 | Save format | Planned |  |
+| 12.3 | Terrain and construction | Planned |  |
+| 12.4 | Economy, calendar, weather and snow | Planned |  |
+| 12.5 | Save anywhere and exact restoration | Planned |  |
+| 12.6 | Manual and automatic saves | Planned |  |
+| 12.7 | Safety, export and import | Planned |  |
+| 12.8 | Contract with the menus | In progress | `git log --grep 'M12 contract'` |
+| 12.9 | Difficulty and new company | Planned |  |
+| 12.10 | Company finance | Planned |  |
+| 12.11 | Performance | Planned |  |
 
 ## M13 · Scale and stability
 
