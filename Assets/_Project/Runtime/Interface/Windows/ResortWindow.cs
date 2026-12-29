@@ -222,14 +222,14 @@ namespace ChairliftCo.Runtime.Interface
                 meters += trail.Profile.SurfaceLengthMeters;
                 bool open = _skied.Contains(trail.Id);
                 if (open) skied++;
-                cost += TrailCard.DayCost(trail, open);
+                cost += TrailCard.DayCost(Ui, trail, open);
             }
 
             foreach (int n in _skiers.Values) skiers += n;
             Tiles[0].Set(Kit.Number(skied) + " of " + Kit.Number(All.Count), null, skied < All.Count ? Palette.Warn : (Color?)null);
-            Tiles[1].Set(Kit.Meters(meters), "of groomed snow");
+            Tiles[1].Set(Kit.Meters(meters), Ui.Operations == null ? "of groomed snow" : "of trails");
             Tiles[2].Set(Ui.Planning ? "—" : Kit.Number(skiers), Ui.Planning ? "the mountain sleeps" : skiers == 1 ? "guest" : "guests");
-            Tiles[3].Set(Funds.Format(cost), "upkeep and grooming");
+            Tiles[3].Set(Funds.Format(cost), Ui.Operations == null ? "upkeep and grooming" : "upkeep, without the snow");
         }
 
         sealed class TrailRow : Row
@@ -274,7 +274,7 @@ namespace ChairliftCo.Runtime.Interface
                 _endIcon.Show(problem == null ? "check" : "warning").Tint(problem == null ? Palette.Good : Palette.Amber.Dark);
                 _end.text = problem != null ? Words.Sentence(problem) : t.End.Kind == TrailEndKind.Trail ? ui.Trails.Network.Find(t.End.TrailId)?.Name ?? "Another trail" : t.End.StationName;
                 _end.style.color = problem == null ? Palette.Ink : Palette.Warn;
-                _cost.text = Funds.Format(TrailCard.DayCost(t, _page._skied.Contains(t.Id)));
+                _cost.text = Funds.Format(TrailCard.DayCost(ui, t, _page._skied.Contains(t.Id)));
             }
         }
     }

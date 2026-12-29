@@ -6,6 +6,7 @@ using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Seasons;
 using ChairliftCo.Core.Snow;
+using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Core.Weather;
 using ChairliftCo.Runtime.Demo;
@@ -134,10 +135,17 @@ namespace ChairliftCo.Runtime.Simulation
             {
                 if (_operations != null || !simulateSnow || traffic == null || traffic.TrailTool == null || traffic.Terrain == null || traffic.Terrain.Query == null) return _operations;
                 var query = traffic.Terrain.Query;
-                _operations = new MountainOperations(Funds, traffic.TrailTool.Network, query, query.HeightAt(traffic.Graph.Base.Point), Calendar, WeatherOfDate, traffic.Day.OpensAtHour);
+                _operations = new MountainOperations(Funds, traffic.TrailTool.Network, () => traffic.Graph, Garage(), query, query.HeightAt(traffic.Graph.Base.Point), Calendar, WeatherOfDate, traffic.Day.OpensAtHour);
                 _operations.StartSeason(Day);
                 return _operations;
             }
+        }
+
+        /// <summary>The snowcats park at the northwest corner of the base pad, beside the trails and out of the guests' way.</summary>
+        MapPoint Garage()
+        {
+            var site = traffic.Terrain.Mountain?.BaseSite;
+            return site != null ? new MapPoint(site.Pad.MinEast + 6.0, site.Pad.MaxNorth - 6.0) : traffic.Graph.Base.Point;
         }
 
         /// <summary>What the mountain is like now, for whatever draws it (M10, D109).</summary>
@@ -450,8 +458,8 @@ namespace ChairliftCo.Runtime.Simulation
                 return true;
             }
 
-            OperatingExpenses.ChargeGrooming(Trails, traffic.OpenTrails(), Funds, 0.0);
-            if (mountain != null) mountain.GuestsHere = true;
+            if (mountain == null) OperatingExpenses.ChargeGrooming(Trails, traffic.OpenTrails(), Funds, 0.0); // else the snowcats have been paid for
+            else mountain.GuestsHere = true;
             Phase = DayPhase.Open;
             if (clock != null)
             {

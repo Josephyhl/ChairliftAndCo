@@ -63,6 +63,9 @@ namespace ChairliftCo.Core.Snow
         /// <summary>How hard the gun of each stretch ran in the last hour, 0–1.</summary>
         internal readonly double[] Making;
 
+        /// <summary>Stretches a snowcat has finished this night.</summary>
+        internal readonly bool[] Groomed;
+
         internal TrailSnow(BuiltTrail trail, TerrainQuery terrain, SnowSettings settings)
         {
             Trail = trail;
@@ -75,6 +78,7 @@ namespace ChairliftCo.Core.Snow
             Runs = new int[n];
             GroomedAt = new double[n];
             Making = new double[n];
+            Groomed = new bool[n];
             Care.Guns = new int[n];
             for (int i = 0; i < n; i++) Care.Guns[i] = trail.InheritedSnowGuns;
             double[] along = new double[n];
@@ -122,6 +126,9 @@ namespace ChairliftCo.Core.Snow
         public int RunsWaiting(int index) => Runs[index];
 
         public SnowCondition ConditionOf(int index, SnowSettings settings) => Packs[index].Condition(Need.FairCm, settings);
+
+        /// <summary>Whether every stretch has the least snow its difficulty asks for.</summary>
+        public bool HasSnowToOpen => ThinnestCm >= Need.MinimumCm;
 
         /// <summary>The thinnest stretch: what decides whether the trail may open.</summary>
         public double ThinnestCm

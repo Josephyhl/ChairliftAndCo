@@ -83,8 +83,8 @@ namespace ChairliftCo.Runtime.Interface
             });
         }
 
-        /// <summary>What a day costs: a trail nobody can reach is not groomed.</summary>
-        public static long DayCost(BuiltTrail trail, bool open) => trail.Quote.DailyMaintenance + (open ? trail.Quote.NightlyGrooming : 0);
+        /// <summary>What a day costs: without snow a trail that is open is groomed for its area; with it the snowcats are paid by the night, whatever the trail.</summary>
+        public static long DayCost(UiContext ui, BuiltTrail trail, bool open) => trail.Quote.DailyMaintenance + (open && ui.Operations == null ? trail.Quote.NightlyGrooming : 0);
 
         public override void Refresh()
         {
@@ -115,7 +115,7 @@ namespace ChairliftCo.Runtime.Interface
             }
 
             var open = Ui.Traffic.OpenTrails();
-            _cost.Set(Funds.Format(DayCost(t, open.Contains(t.Id))));
+            _cost.Set(Funds.Format(DayCost(Ui, t, open.Contains(t.Id))));
             MapViews.Skiers(Ui).TryGetValue(t.Id, out int skiers);
             double hectares = TrailCrowds.Hectares(t);
             var level = TrailCrowds.Level(skiers, hectares);

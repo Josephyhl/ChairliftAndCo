@@ -96,6 +96,7 @@ namespace ChairliftCo.Tests.EditMode
         {
             var storm = new DayWeather(-9, -4, snowCm: 80);
             var business = Start(day => day == 1 ? storm : Snowy(Frost)(day));
+            business.Operations.Snow.Trails.First().Care.Grooming = GroomingPolicy.Never; // a snowcat would pack it
             double before = business.Operations.Snow.Trails.First().AverageCm;
             Assert.IsTrue(business.RunDay().Impact.Closed);
             business.OpenDay();
@@ -191,6 +192,30 @@ namespace ChairliftCo.Tests.EditMode
             Assert.IsNull(funds.Ledger.Check());
 
             List<LedgerEntry> SnowBills(int day) => funds.Entries.Where(e => e.Day == day && e.Category == LedgerCategory.Snowmaking).ToList();
+        }
+
+        // 10.7 Grooming
+
+        [Test]
+        public void TheInheritedSnowcat_GroomsByNight_ForItsNightlyPriceAlone()
+        {
+            var business = Start(Snowy(Frost));
+            var (mountain, funds) = (business.Operations, _resort.Funds);
+            foreach (var trail in mountain.Snow.Trails)
+            {
+                trail.Care.Target = SnowTarget.Off;
+                for (int i = 0; i < trail.Segments.Count; i++) trail.Put(i, new SnowPack { NaturalCm = 60, Bumps = 1 });
+            }
+
+            Assert.AreEqual(300, mountain.GroomingAhead().Dollars);
+            Assert.IsEmpty(mountain.GroomingAhead().LeftOver, "one night does for the three trails");
+            business.RunDay();
+            Assert.AreEqual(0, funds.Entries.Count(e => e.Category == LedgerCategory.Grooming), "nobody has groomed yet, and nothing goes by the area any more");
+            business.OpenDay();
+            Assert.AreEqual(300_00, funds.Entries.Single(e => e.Category == LedgerCategory.Grooming).Cents);
+            Assert.AreEqual(2, funds.Entries.Single(e => e.Category == LedgerCategory.Grooming).Day);
+            foreach (var trail in mountain.Snow.Trails) Assert.AreEqual(SnowCondition.Groomed, trail.MainCondition(mountain.Snow.Settings));
+            Assert.AreEqual(3, mountain.Night.Groomed.Count);
         }
 
         static TrailSnow Named(MountainOperations mountain, string name) => mountain.Snow.Trails.Single(t => t.Trail.Name == name);

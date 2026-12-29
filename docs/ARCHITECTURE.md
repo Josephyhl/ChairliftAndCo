@@ -1586,6 +1586,21 @@ nothing drawn may change what it says. The simulation behind it can change witho
 - **Estimates** (`MountainOperations.SnowmakingAhead`) run the same rule (`Snowmaking.Run`) on copies of the depths with the forecast's likeliest temperatures.
 - **What a resort inherits**: guns of level 1 on First Tracks and Birch Run (`DemoTrail.SnowGuns` → `BuiltTrail.InheritedSnowGuns`), the small reservoir, full.
 
+### Grooming (Step 10.7: `Core/Snow/Grooming`, `SnowcatRoute`, `GroomingSettings`)
+
+- **The fleet** starts with one used snowcat; every further one is an asset (`LedgerSourceKind.Snowcat`, id = the snowcat's). At most eight. They park at the
+  northwest corner of the base pad.
+- **The evening's plan** (at 19:00): trails that are due by their policy, first by the player's priority, then by need (nights overdue, or for "when it helps" how much
+  better those the trail is made for would like it groomed: `SnowSettings.Liking`, so moguls stay on a double black), then by id. A trail without enough snow to open is
+  left alone by "when it helps". The cheapest snowcats that manage the ground together go out; what they cannot do is named (`LeftOver`) and is more urgent the next night.
+- **Work and way**: a snowcat drives from the garage along trails and walks (`SnowcatWays`, the resort graph without its lifts, both ways), then up and down the trail in
+  lanes of at most 5.5 m, and home. Its pace on the snow is its area a night over ten hours; the drives come on top, so it is back long before opening. Position,
+  heading, lane and progress follow from the jobs and the hour alone; only the jobs need storing.
+- **Effect**: when the last lane has passed over a stretch, at the next full hour, `SnowPack.Groom`: moguls and ice go, loose snow is packed, no snow is added. Stretches
+  with less than 8 cm are left out.
+- **Money**: each snowcat that goes out costs its nightly price, one entry a morning in `Grooming`. The old charge by area (`OperatingExpenses.ChargeGrooming`) only
+  remains for a resort without simulated snow.
+
 ### Season passes (Step 8.4: `Core/Economy/SeasonPasses.cs`)
 - **Cash once, revenue a day at a time** (design §4, D87). A pass is paid when it is bought in the morning (`PassSales`, one ledger entry each, key "pass:N"): cash, and a debt to its holder. At every close each pass earns an equal part for each day of the season that was left when it was sold (`PassRevenue`, one entry a day); the parts are the differences of a running total in whole cents, so the last day carries the rounding and the sum is the price to the cent. `Ledger.DeferredPassCents` is what is still owed.
 - **Season**: that of the calendar (Step 9.1). Passes end with their season; 60 % of the holders buy again at a fair price and a neutral reputation.

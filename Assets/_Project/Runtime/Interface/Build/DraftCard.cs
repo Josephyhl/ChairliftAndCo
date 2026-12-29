@@ -198,7 +198,7 @@ namespace ChairliftCo.Runtime.Interface
             if (!quote.HasValue) return;
             var q = quote.Value;
             Cost(("Survey and signs", q.BaseCost), ("Shaping the snow", q.Grading), ("Felling " + Kit.Count(q.Trees, "tree"), q.Clearing));
-            Total(q.Total, Funds.Format(q.DailyMaintenance + q.NightlyGrooming));
+            Total(q.Total, Funds.Format(q.DailyMaintenance + (_ui.Operations == null ? q.NightlyGrooming : 0)));
         }
 
         void Connection(TrailEnd? end, bool start)

@@ -30,6 +30,7 @@ namespace ChairliftCo.Tests.EditMode
             lab.Mountain.Snowmaking.Put(trail, All(trail), level);
             trail.Care.Target = target;
             trail.Care.Snowmaking = priority;
+            trail.Care.Grooming = GroomingPolicy.Never;
             return trail;
         }
 

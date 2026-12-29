@@ -10,14 +10,14 @@ namespace ChairliftCo.Runtime.Interface
     /// <summary>Everything that is done to the snow (Steps 10.5–10.7): where it is made, how much water there is for it and who smooths it.</summary>
     public sealed class SnowWindow : Window
     {
-        public const int Guns = 0, Water = 1;
+        public const int Guns = 0, Cats = 1, Water = 2;
 
         public SnowWindow(UiContext ui, Action close) : this(ui, close, new SnowFocus())
         {
         }
 
         SnowWindow(UiContext ui, Action close, SnowFocus focus) : base("snow", "Snow", Palette.Ice, 1080f, 756f, close,
-            ("Snowmaking", new SnowGunsPage(ui, focus)), ("Reservoir", new ReservoirPage(ui)))
+            ("Snowmaking", new SnowGunsPage(ui, focus)), ("Snowcats", new SnowcatsPage(ui, focus)), ("Reservoir", new ReservoirPage(ui)))
         {
             Work = focus;
         }
@@ -340,6 +340,147 @@ namespace ChairliftCo.Runtime.Interface
                 _target.text = with == 0 ? "–" : off ? "Off" : Kit.Number(_page.Mountain.Snowmaking.Settings.TargetCm(care)) + " cm";
                 _first.text = off ? "" : care.Snowmaking == CarePriority.High ? "First" : care.Snowmaking == CarePriority.Low ? "Last" : "Normal";
                 _cost.text = off ? "–" : Kit.Dollars(_page._bills.TryGetValue(Snow.Trail.Id, out var bill) ? (long)Math.Round(bill.Cents(_page.Mountain.Snowmaking.Settings)) : 0L);
+            }
+        }
+    }
+
+    /// <summary>How often each trail is groomed and who comes first, tonight's work, and the garage (Step 10.7).</summary>
+    public sealed class SnowcatsPage : TrailCarePage
+    {
+        static readonly string[] Often = { "Nightly", "Every 2nd", "Every 3rd", "When it helps", "Never" };
+
+        readonly Tile _fleet = new Tile("snowcat", Palette.Ice, "Snowcats"), _due = new Tile("trail", Palette.Blue, "Due tonight"), _cost = new Tile("money", Palette.Gold, "This night costs"), _now = new Tile("moon", Palette.Slate, "Right now");
+        readonly DifficultyMark _mark = new DifficultyMark(38f);
+        readonly Label _name = Kit.Text("", "snow__name"), _why = Kit.Text("", "soft small wrap");
+        readonly Pills _often, _rarely, _priority;
+        readonly StretchStrip _strip = new StretchStrip(30f);
+        readonly List<(Label Facts, Label Count, PuffButton Buy)> _kinds = new List<(Label, Label, PuffButton)>();
+        GroomingOutlook _ahead;
+
+        public SnowcatsPage(UiContext ui, SnowFocus focus) : base(ui, focus)
+        {
+            Top.With(_fleet.Grow(), Kit.Gap(12f), _due.Grow(), Kit.Gap(12f), _cost.Grow(0.86f), Kit.Gap(12f), _now.Grow(1.1f));
+            Heads(("", 50f), ("Trail", 0f), ("Surface, top to bottom", 178f), ("Groomed", 112f), ("In line", 74f), ("Tonight", 66f));
+            _often = new Pills(i => Care(c => c.Grooming = (GroomingPolicy)i), "Nightly", "Every 2nd", "Every 3rd");
+            _rarely = new Pills(i => Care(c => c.Grooming = (GroomingPolicy)(i + 3)), "When it helps", "Never");
+            _priority = new Pills(i => Care(c => c.Groomers = (CarePriority)i), "First", "Normal", "Last");
+            Card.With(Kit.Row(_mark, Kit.Column(_name, _why).Grow().Margin(left: 12f)), _strip.Margin(top: 12f),
+                Heading("GROOM IT").Margin(top: 12f, bottom: 5f), Kit.Row(_often), Kit.Row(_rarely).Margin(top: 6f),
+                Heading("WHEN THE NIGHT IS TOO SHORT").Margin(top: 12f, bottom: 5f), Kit.Row(_priority),
+                Kit.Box("table__divider").Margin(top: 14f, bottom: 10f), Heading("THE GARAGE"));
+            for (int k = 0; k < 3; k++)
+            {
+                var kind = (GroomerKind)k;
+                var name = Kit.Text("", "bold");
+                var facts = Kit.Text("", "soft small");
+                var buy = Kit.Push(Palette.Green, null, "", () => Buy(kind), 38f);
+                name.text = NameOf(kind);
+                var count = Kit.Text("", "bold").Margin(right: 10f);
+                _kinds.Add((facts, count, buy));
+                Card.With(Kit.Row(Kit.Column(name, facts).Grow(), count, buy.Wide(120f)).Margin(bottom: 7f));
+            }
+        }
+
+        static string NameOf(GroomerKind kind) => kind == GroomerKind.Used ? "Used snowcat" : kind == GroomerKind.Standard ? "Standard snowcat" : "Advanced snowcat";
+
+        void Care(Action<TrailCare> change)
+        {
+            change(Work.Of(Mountain).Care);
+            Refresh();
+        }
+
+        void Buy(GroomerKind kind)
+        {
+            if (Mountain.Grooming.Buy(kind, Ui.Funds)) Ui.Say("Another snowcat is in the garage. It goes out tonight if it is needed.", ToastKind.Good);
+            Refresh();
+        }
+
+        protected override Row Make() => new CatsRow(this);
+
+        protected override void Sum()
+        {
+            var grooming = Mountain.Grooming;
+            _ahead = Mountain.GroomingAhead();
+            int trails = _ahead.Trails.Count;
+            _fleet.Set(Kit.Number(grooming.Fleet.Count), Kit.Number(grooming.SquareMetersPerNight) + " m² a night");
+            _due.Set(Kit.Count(trails, "trail"), trails == 0 ? "all are good as they are" : _ahead.LeftOver.Count > 0 ? "no time for all of " + Kit.Count(_ahead.LeftOver.Count, "trail") : Kit.Number(_ahead.SquareMeters) + " m² of snow", _ahead.LeftOver.Count > 0 ? Palette.Warn : (Color?)null);
+            _cost.Set(Funds.Format(_ahead.Dollars), Kit.Number(_ahead.Crew.Count) + " of " + Kit.Number(grooming.Fleet.Count) + " go out");
+            int busy = 0;
+            double progress = 0.0;
+            string on = null;
+            foreach (var cat in Mountain.Groomers)
+            {
+                if (cat.Activity == GroomerActivity.Parked) continue;
+                busy++;
+                progress += cat.Progress;
+                on ??= Mountain.Snow.Of(cat.TrailId)?.Trail.Name;
+            }
+
+            _now.Set(busy == 0 ? "In the garage" : Kit.Number(busy) + " at work", busy == 0 ? "they go out at " + Mountain.Grooming.Settings.StartsAtHour + ":00" : (on ?? "on the way home") + ", " + Kit.Percent(progress / busy) + " done");
+        }
+
+        protected override void Show(TrailSnow trail)
+        {
+            var s = Mountain.Snow.Settings;
+            var care = trail.Care;
+            _mark.Set(trail.Trail.Difficulty.Level);
+            _name.text = trail.Trail.Name;
+            _why.text = Words.About(trail.MainCondition(s));
+            _strip.Set(trail.Segments.Count, i => FieldOf(trail, i));
+            _often.Set((int)care.Grooming < 3 ? (int)care.Grooming : -1);
+            _rarely.Set((int)care.Grooming - 3);
+            _priority.Set((int)care.Groomers);
+            var grooming = Mountain.Grooming;
+            for (int k = 0; k < _kinds.Count; k++)
+            {
+                var spec = grooming.Settings.Kinds[k];
+                int have = 0;
+                foreach (var cat in grooming.Fleet) if ((int)cat.Kind == k) have++;
+                _kinds[k].Facts.text = Kit.Number(spec.SquareMetersPerNight) + " m², " + Funds.Format(spec.NightDollars) + " a night";
+                _kinds[k].Count.text = have > 0 ? "×" + have : "";
+                _kinds[k].Buy.Say(Funds.Format(spec.Dollars));
+                _kinds[k].Buy.Blocked = grooming.Fleet.Count >= grooming.Settings.MostSnowcats ? "The garage is full." : !Ui.Funds.CanAfford(spec.Dollars) ? "You have " + Funds.Format(Ui.Funds.Balance) + "." : null;
+            }
+        }
+
+        StretchStrip.Field FieldOf(TrailSnow trail, int i) => new StretchStrip.Field { Color = MapViews.ColorOf(trail.ConditionOf(i, Mountain.Snow.Settings)), Share = 1f };
+
+        sealed class CatsRow : Row
+        {
+            readonly SnowcatsPage _page;
+            readonly StretchStrip _strip = new StretchStrip(16f);
+            readonly Label _surface = Kit.Text("", "soft small").Margin(top: 3f), _often, _first, _tonight;
+
+            public CatsRow(SnowcatsPage page)
+            {
+                _page = page;
+                _often = Kit.Text("", "small").Wide(112f);
+                _first = Kit.Text("", "small").Wide(74f);
+                _tonight = Kit.Text("", "small bold").Wide(66f);
+                Line = new ListRow(null, Kit.Box(null, Mark).Wide(50f), Kit.Column(Name, Small).Grow(), Kit.Column(_strip, _surface).Wide(162f).Margin(right: 16f), _often, _first, _tonight);
+            }
+
+            public override void Refresh()
+            {
+                var mountain = _page.Mountain;
+                double last = TrailSnow.Never;
+                foreach (var segment in Snow.Segments) last = Math.Max(last, Snow.LastGroomed(segment.Index));
+                double hours = mountain.Hours - last;
+                Small.text = last < 0.0 ? "Not groomed yet" : hours < 20.0 ? "Groomed last night" : "Groomed " + Kit.Count((long)Math.Max(1.0, Math.Round(hours / 24.0)), "day") + " ago";
+                _strip.Set(Snow.Segments.Count, i => _page.FieldOf(Snow, i));
+                _surface.text = Words.Condition(Snow.MainCondition(mountain.Snow.Settings));
+                _often.text = Often[(int)Snow.Care.Grooming];
+                bool never = Snow.Care.Grooming == GroomingPolicy.Never;
+                _first.text = never ? "" : Snow.Care.Groomers == CarePriority.High ? "First" : Snow.Care.Groomers == CarePriority.Low ? "Last" : "Normal";
+                bool due = Contains(_page._ahead.Trails), late = Contains(_page._ahead.LeftOver);
+                _tonight.text = late ? "No time" : due ? "Yes" : "No";
+                _tonight.style.color = late ? Palette.Warn : due ? Palette.Good : Palette.SoftInk;
+            }
+
+            bool Contains(IReadOnlyList<TrailSnow> list)
+            {
+                foreach (var trail in list) if (ReferenceEquals(trail, Snow)) return true;
+                return false;
             }
         }
     }

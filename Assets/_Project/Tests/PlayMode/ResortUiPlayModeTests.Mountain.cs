@@ -51,7 +51,7 @@ namespace ChairliftCo.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator SnowGuns_AreSetUpAndToldWhatToDo_InTheSnowWindow()
+        public IEnumerator SnowGunsAndSnowcats_AreBoughtAndToldWhatToDo_InTheSnowWindow()
         {
             yield return Load(Snowy);
             var mountain = _ui.Context.Operations;
@@ -78,11 +78,21 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Refreshed();
             Assert.IsNotNull(Up<PuffButton>(ButtonSaying("They stand already")).Blocked);
 
+            Press("Snowcats");
+            yield return Refreshed();
+            Press("Never");
+            Assert.AreEqual(GroomingPolicy.Never, hollow.Care.Grooming, "the trail chosen before");
+            Press("Every 2nd");
+            Assert.AreEqual(GroomingPolicy.EverySecondDay, hollow.Care.Grooming);
+            Business.Funds.Unlimited = true;
+            yield return Refreshed();
+            Press("$100,000");
+            Assert.AreEqual(new[] { GroomerKind.Used, GroomerKind.Standard }, mountain.Grooming.Fleet.Select(cat => cat.Kind));
+            CollectionAssert.Contains(Texts("tile__value"), Kit.Count(mountain.GroomingAhead().Trails.Count, "trail"));
+
             Press("Reservoir");
             yield return Refreshed();
             CollectionAssert.Contains(Texts("accounts__profit"), Kit.Number(guns.WaterCubicMeters) + " m³");
-            Business.Funds.Unlimited = true;
-            yield return Refreshed();
             Press("$60,000");
             Assert.AreEqual(1, guns.ReservoirLevel);
             yield return Leave();

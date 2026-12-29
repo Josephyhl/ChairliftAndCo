@@ -33,7 +33,7 @@ namespace ChairliftCo.Tests.EditMode
             Economy = economy ?? new EconomySettings();
             Funds = new Funds(cash, settings: Economy);
             Calendar = new SeasonCalendar(Economy.Region.Season);
-            Mountain = new MountainOperations(Funds, Trails, Terrain, 300.0, Calendar, (day, before) => Weather(day - before));
+            Mountain = new MountainOperations(Funds, Trails, () => ResortGraph.Build(Trails, null, new MapRect(440, 40, 560, 100)), new MapPoint(420, 60), Terrain, 300.0, Calendar, (day, before) => Weather(day - before));
         }
 
         public static readonly DayWeather Frost = new DayWeather(-12, -6);
