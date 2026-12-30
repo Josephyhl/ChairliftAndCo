@@ -9,6 +9,7 @@ using ChairliftCo.Core.Saves;
 using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Simulation;
 using ChairliftCo.Core.Trails;
+using ChairliftCo.Runtime.Audio;
 using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Guests;
 using ChairliftCo.Runtime.Inspection;
@@ -38,12 +39,22 @@ namespace ChairliftCo.Runtime.Interface
 
         const string WelcomedKey = "ui.welcomed";
 
+        /// <summary>On a screen lower than this (in the interface's own pixels) the guide and a building panel do not fit under the resort's sign.</summary>
+        const float LowScreen = 1000f;
+
+        /// <summary>The strip at the left the guide stands in, with a gap; windows leave it free while it is open. As wide as the style sheet makes it.</summary>
+        const float GuideRoom = 26f + 350f + 12f;
+
+        /// <summary>In between it is dark on the mountain, and the music with it. The evening before that is for the plans.</summary>
+        const double DarkFromHour = 18.0, LightFromHour = 6.0;
+
         [SerializeField] ResortBusiness business;
         [SerializeField] GuestTraffic traffic;
         [SerializeField] OrbitCameraController cameraController;
         [Tooltip("The readouts for development; the interface hides them unless the menu asks for them.")]
         [SerializeField] TerrainInspectionPanel inspectionPanel;
         [SerializeField] BusinessPanel businessPanel;
+        [SerializeField] GameSound sound;
 
         UiContext _ui;
         VisualElement _root;
@@ -60,6 +71,9 @@ namespace ChairliftCo.Runtime.Interface
         DayReportWindow _report;
         SeasonReportWindow _winter;
         WelcomeWindow _welcome;
+        GuideCard _guide;
+        Beacon _beacon;
+        VisualElement _side;
         UiOptions _options;
         GameMenus _menus;
         WinterStage _winterStage;
@@ -73,6 +87,7 @@ namespace ChairliftCo.Runtime.Interface
         QuestionBox _question;
         WorldMarks _marks;
         WorldPicker _picker;
+        ToolSounds _toolSounds;
         GamePointer _pointer;
         AfterCamera _after;
         MainPanel _panel, _shown;
@@ -85,6 +100,12 @@ namespace ChairliftCo.Runtime.Interface
         public OrbitCameraController CameraController { get => cameraController; set => cameraController = value; }
         public TerrainInspectionPanel InspectionPanel { get => inspectionPanel; set => inspectionPanel = value; }
         public BusinessPanel BusinessPanel { get => businessPanel; set => businessPanel = value; }
+
+        /// <summary>The first steps at the player's side; null until the interface is up.</summary>
+        public GuideCard Guide => _guide;
+
+        /// <summary>Plays the music and the sounds; without one the game is silent.</summary>
+        public GameSound Sound { get => sound; set => sound = value; }
 
         /// <summary>Saves and loading; the component beside the business unless a test brings its own. Null in a scene without.</summary>
         public ICampaign Campaign { get; set; }
@@ -113,6 +134,7 @@ namespace ChairliftCo.Runtime.Interface
             _menus.Step(Time.unscaledDeltaTime);
             _root.EnableInClassList("ui--still", _options.ReducedMotion);
             if (_winterStage != null) _winterStage.ShowsWeather = _options.Graphics.Weather;
+            if (sound != null) sound.Mood = _menus.Curtain.IsClosed ? (Mood?)null : MoodNow();
             Welcome();
             UiFocus.IsAsking = _question.IsOpen || _menus.IsOpen || _menus.Curtain.IsClosed; // no letter or drag goes through them
             bool reading = _report.IsOpen || _winter.IsOpen || _welcome.IsOpen; // before a key puts it away
@@ -157,12 +179,14 @@ namespace ChairliftCo.Runtime.Interface
             ui.Campaign = Campaign ??= business.GetComponent<ICampaign>();
             ui.Options = _options = new UiOptions(_panelSettings, inspectionPanel != null || businessPanel != null ? ShowReadouts : (System.Action<bool>)null);
             _options.Camera = new CameraOptions(cameraController);
+            _options.Sound = new SoundOptions(sound);
             _options.Graphics.Apply();
             _winterStage = FindAnyObjectByType<WinterStage>();
             _root = document.rootVisualElement;
             _root.Clear();
             _root.AddToClassList("ui");
             _root.pickingMode = PickingMode.Ignore;
+            if (sound != null) _root.panel.visualTree.RegisterCallback<CueEvent>(e => sound.Ask(e.Cue, e.Step));
             UiFonts.ApplyTo(_root);
             VisualElement hud = Kit.Box("layer"), tips = Kit.Box("layer");
             ui.Selection = new Selection();
@@ -193,9 +217,14 @@ namespace ChairliftCo.Runtime.Interface
             _status = new StatusPanel(ui, () => OpenAt(MainPanel.Money, MoneyWindow.Overview), () => Open(MainPanel.Guests), () => OpenAt(MainPanel.Money, MoneyWindow.Prices), () => OpenAt(MainPanel.Season, SeasonWindow.Calendar), ShowWinter);
             _status.RegisterCallback<GeometryChangedEvent>(e => KeepClear(e.newRect.height));
             _status.TimeChosen += () => HeldByMenu(false); // what the player sets stays as it is when the menu goes
+            _status.TimeChosen += () => _guide.ChosePace();
             _goal = new GoalCard(ui);
             _sign = new ResortSign(ui);
             _alerts = new AlertFeed(ui, ShowAlert);
+            _beacon = new Beacon(() => _options.ReducedMotion);
+            _guide = new GuideCard(ui, new GuidePlaces(this), _beacon);
+            _guide.Ended += GuideEnded;
+            _side = Kit.Box("left-side", _guide, _alerts);
             _builders = new BuildPanel[] { new LiftBuildPanel(ui), new TrailBuildPanel(ui), new FacilityBuildPanel(ui) };
             _draft = new DraftCard(ui);
             _cursor = new CursorTag(ui);
@@ -213,10 +242,12 @@ namespace ChairliftCo.Runtime.Interface
             };
             _menus = new GameMenus(ui, _root, Open, Shut, ShowWelcome, () => _question.IsOpen ? _question : null);
             _report = new DayReportWindow(ui, () => _report.Close(), NextDay, ShowAccounts);
+            _report.Read += () => _guide.SawReport();
             _winter = new SeasonReportWindow(ui, () => _winter.Close(), () => ShowAccounts(0), NextWinter);
-            _welcome = new WelcomeWindow(ui, EndWelcome);
-            hud.With(_cursor, _hover, _sign, _alerts, _goal, _draft).With(_cards).With(_bar, _camera = new CameraButtons(ui), _status).With(_builders).With(_map);
+            _welcome = new WelcomeWindow(ui, EndWelcome, BeginGuide);
+            hud.With(_cursor, _hover, _sign, _side, _goal, _draft).With(_cards).With(_bar, _camera = new CameraButtons(ui), _status).With(_builders).With(_map);
             foreach (var window in _windows.Values) hud.Add(window);
+            hud.Add(_beacon); // over the windows: it may be about one of their pages
             _menus.AddTo(hud);
             foreach (var menu in _menus.Windows) _windows.Add(menu.Key, menu.Value);
             hud.With(_report, _winter, _welcome, _toasts, _question);
@@ -230,12 +261,15 @@ namespace ChairliftCo.Runtime.Interface
             business.PhaseChanged += DayTurned;
             business.MorningCame += TellTheNight;
             ui.Buildings.AskToSell = site => BuildingCard.AskToSell(ui, site);
+            _toolSounds = new ToolSounds(ui, _root);
             _after = gameObject.AddComponent<AfterCamera>();
             _after.Step = _marks.Step;
             UiFocus.Covers = _covers = Covers;
             ShowReadouts(false);
             TakeLetters(true);
             if (business.Days.Count == 0) ui.Clock.SetSpeed(GameSpeeds.All[GameSpeeds.Start]);
+            _guide.Resume();
+            MakeRoom();
             Refresh();
             return true;
         }
@@ -257,6 +291,7 @@ namespace ChairliftCo.Runtime.Interface
                 _ui.Trails.TrailRemoved -= Gone;
             }
 
+            _toolSounds.Dispose();
             if (_ui.Buildings != null) _ui.Buildings.AskToSell = null;
             if (business != null)
             {
@@ -301,6 +336,7 @@ namespace ChairliftCo.Runtime.Interface
             _goal.Refresh();
             _sign.Refresh();
             _alerts.Refresh();
+            _guide.Refresh();
             foreach (var panel in _builders) if (panel.IsOpen) panel.Refresh();
             if (_map.IsOpen) _map.Refresh();
             foreach (var window in _windows.Values) if (window.IsOpen) window.Refresh();
@@ -334,7 +370,8 @@ namespace ChairliftCo.Runtime.Interface
             if (keyboard.spaceKey.wasPressedThisFrame) _status.TogglePause();
             for (int i = 0; i < GameSpeeds.All.Count; i++)
                 if (keyboard[Key.Digit1 + i].wasPressedThisFrame && (!_ui.Planning || _ui.Business.IsNight)) _status.SetSpeed(i);
-            if (keyboard.pKey.wasPressedThisFrame) _status.SkipNight();
+            if (keyboard.digit5Key.wasPressedThisFrame) _status.Skip(SkipTo.Evening);
+            if (keyboard.pKey.wasPressedThisFrame) _status.SkipToMorning();
             if (keyboard.nKey.wasPressedThisFrame && _ui.Planning) NextDay();
             if (keyboard.gKey.wasPressedThisFrame) Open(MainPanel.Guests);
             if (keyboard.oKey.wasPressedThisFrame) Open(MainPanel.Resort);
@@ -424,6 +461,7 @@ namespace ChairliftCo.Runtime.Interface
         void NextWinter()
         {
             if (!business.ContinueToNextSeason()) return;
+            _root.Sound(Cue.NewWinter);
             _winter.Close();
             _ui.Say("Winter " + business.Calendar.NameOf(business.Season) + ": " + _ui.DateName(business.Day) + (business.Preparing ? ". Get ready, then open when you like." : ". Plan it, then open the resort."), ToastKind.Good);
             Refresh();
@@ -487,6 +525,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             if (b.Phase == DayPhase.Open)
             {
+                _root.Sound(Cue.DayOpen);
                 _report.Close();
                 _winter.Close();
                 EndWelcome();
@@ -503,6 +542,15 @@ namespace ChairliftCo.Runtime.Interface
                 return;
             }
 
+            if (!b.Waits || b.Bankrupt) // a day the player lets go by has no tune but that of its morning
+                _root.Sound(b.Bankrupt ? Cue.Bankrupt : b.GoalMetOnDay == day.Day ? Cue.Goal : day.Report.OperatingProfitCents < 0 ? Cue.DayBad : Cue.DayGood);
+            if (b.Waits)
+            {
+                _report.Close(); // that of a day before; for one the player lets go by a word will do
+                _ui.Say(_ui.DateName(day.Day) + ": " + Kit.Change(day.Report.OperatingProfitCents) + ", " + WindWords.ClosedBy(day) + ".", ToastKind.Info);
+                return;
+            }
+
             _ui.Selection.Clear();
             if (b.OpensByItself)
             {
@@ -514,12 +562,17 @@ namespace ChairliftCo.Runtime.Interface
             if (_windows.ContainsKey(_panel)) Shut(_panel);
             _report.Tell();
             _report.Open();
+            if (b.Skipping == SkipTo.Morning && StatusPanel.MustPay(_ui)) _ui.Say(b.CashWarning(), ToastKind.Bad); // the night waits for the money
             Refresh();
         }
+
+        /// <summary>What the music goes with.</summary>
+        Mood MoodNow() => business.Phase == DayPhase.Open ? Mood.Day : business.IsNight && (business.Hour >= DarkFromHour || business.Hour < LightFromHour) ? Mood.Night : Mood.Planning;
 
         /// <summary>What the night has brought, in a word; the Snow panel has the rest.</summary>
         void TellTheNight(ResortBusiness b)
         {
+            _root.Sound(Cue.Morning);
             _ui.Say(_ui.DateName(b.Day) + ", " + Kit.TimeOfDay(b.Hour) + ". " + SnowWords.Night(b), ToastKind.Info);
             Refresh();
         }
@@ -553,11 +606,93 @@ namespace ChairliftCo.Runtime.Interface
         void MakeRoom()
         {
             _goal.EnableInClassList("goal-place--aside", _draft.IsOpen || !_ui.Selection.IsEmpty);
-            _alerts.Tight = IsTool(_panel) || _panel == MainPanel.MapViews;
+            _alerts.Tight = _guide.IsOpen || IsTool(_panel) || _panel == MainPanel.MapViews;
+            _side.EnableInClassList("left-side--high", _guide.IsOpen && IsTool(_panel) && _root.layout.height < LowScreen);
+            _sign.Show(!_side.ClassListContains("left-side--high"));
+            float clear = _guide.IsOpen ? GuideRoom : 0f; // it tells what the open window is for
+            foreach (var window in _windows.Values) window.ClearLeft = clear;
+            _report.ClearLeft = clear;
+        }
+
+        /// <summary>Takes a new owner through the first session, one step at a time (Step 14.7). The goal waits folded until then.</summary>
+        public void BeginGuide()
+        {
+            _goal.Fold(true);
+            _guide.Begin();
+            MakeRoom();
+        }
+
+        void GuideEnded(bool through)
+        {
+            _goal.Fold(false);
+            MakeRoom();
+            if (through) _root.Sound(Cue.Goal);
+            _ui.Say(!through ? "The tour is over. You find it again in the menu, under How to Play." : business.GoalCounts && business.GoalMetOnDay == 0 ? "You know the ropes! Your first goal is at the top right: a good week." : "You know the ropes! The mountain is yours.", through ? ToastKind.Good : ToastKind.Info);
+        }
+
+        /// <summary>Tells the guide where things are.</summary>
+        sealed class GuidePlaces : GuideCard.IPlaces
+        {
+            readonly ResortUi _of;
+
+            public GuidePlaces(ResortUi of) => _of = of;
+
+            /// <summary>The panel a step is about and the page of its window, −1 for any.</summary>
+            static (MainPanel Panel, int Page) Of(FirstStep step) => step switch
+            {
+                FirstStep.LookAtLifts => (MainPanel.Lifts, -1),
+                FirstStep.LookAtTrails => (MainPanel.Trails, -1),
+                FirstStep.LookAtBuildings => (MainPanel.Buildings, -1),
+                FirstStep.LookAtMoney => (MainPanel.Money, -1),
+                FirstStep.LookAtTheTrailsSnow => (MainPanel.Snow, SnowWindow.Overview),
+                FirstStep.LookAtSnowGuns => (MainPanel.Snow, SnowWindow.Guns),
+                FirstStep.TurnOnTheSnowGuns => (MainPanel.Snow, SnowWindow.Guns),
+                FirstStep.LookAtSnowcats => (MainPanel.Snow, SnowWindow.Cats),
+                FirstStep.LookAtTheReservoir => (MainPanel.Snow, SnowWindow.Water),
+                _ => (MainPanel.None, -1),
+            };
+
+            public bool IsOpen(FirstStep step)
+            {
+                var (panel, page) = Of(step);
+                return panel != MainPanel.None && _of._panel == panel && (page < 0 || _of._windows[panel].Current == page);
+            }
+
+            public void Open(FirstStep step)
+            {
+                var (panel, page) = Of(step);
+                if (step == FirstStep.TurnOnTheSnowGuns) Snow.Work.OnGuns(_of._ui.Operations);
+                if (page >= 0) _of.OpenAt(panel, page);
+                else if (panel != MainPanel.None && _of._panel != panel) _of.Open(panel);
+            }
+
+            SnowWindow Snow => (SnowWindow)_of._windows[MainPanel.Snow];
+
+            public void Leave() => _of.Shut(_of._panel);
+
+            public VisualElement ButtonOf(FirstStep step)
+            {
+                if (_of._menus.IsOpen || _of._question.IsOpen) return null; // under what is on top of everything
+                if (step == FirstStep.TurnOnTheSnowGuns && IsOpen(step)) return Snow.Depths;
+                var (panel, page) = Of(step);
+                if (panel != MainPanel.None) return page >= 0 && _of._panel == panel ? _of._windows[panel].TabOf(page) : _of._bar[panel];
+                return step switch
+                {
+                    FirstStep.LookAround => _of._camera,
+                    FirstStep.WaitForSnow => _of._status.OpenButton,
+                    FirstStep.OpenTheSeason => _of._status.OpenButton,
+                    FirstStep.SetThePace => _of._status.FasterButton,
+                    FirstStep.ReadTheEvening => _of._status.EveningButton,
+                    FirstStep.MakeItBetter => _of._bar[MainPanel.Buildings],
+                    _ => null,
+                };
+            }
         }
 
         void Picked(Selection selection)
         {
+            if (!selection.IsEmpty) _root.Sound(Cue.Pick);
+            _guide.Saw(selection);
             if (!selection.IsEmpty && ToolActive) Shut(_panel);
             _ui.Moves.Stop();
             foreach (var card in _cards) card.Open(card.Take(selection));
@@ -577,7 +712,7 @@ namespace ChairliftCo.Runtime.Interface
         }
 
         void Built(LiftPlacementTool tool, BuiltLift lift) =>
-            _ui.Say(LiftLoops.Find(lift, _ui.Trails.Network) != null ? lift.Name + " is up and running." : lift.Name + " is up and running. Now give it a trail back down.", ToastKind.Good);
+            _ui.Say(LiftLoops.Find(lift, _ui.Trails.Network, _ui.Traffic.Graph) != null ? lift.Name + " is up and running." : lift.Name + " is up and running. Now give it a trail back down.", ToastKind.Good);
 
         void Built(TrailDrawingTool tool, BuiltTrail trail) => _ui.Say(trail.Name + " is groomed and ready.", ToastKind.Good);
 

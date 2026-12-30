@@ -351,8 +351,9 @@ reference; every model, palette and interface stays original (design doc §1). R
   rolling `WindowMeters` (30 m, whole length if shorter) of horizontal distance along the trail, the
   steepest climb, and uphill stretches (> `UphillToleranceDegrees`, 2°) as sample ranges. Reused buffers;
   `TrailDrawingTool.Metrics` rebuilds with the path; `TrailProfile` is the frozen copy on `BuiltTrail`.
-- Difficulty (Step 3.8, D36): `TrailDifficulty.Rate(profile, width, settings)` → `DifficultyRating`
-  (level, pitch level, `DifficultyFactor` Pitch or NarrowCorridor, band, `DecidingFactor()` text,
+- Difficulty (Step 3.8, D36, D122): `TrailMetrics.Pitches` tells how steep every piece between two centerline samples is (over the 30 m
+  around it) and `TrailProfile` keeps them; `TrailDifficulty.Rate(profile, width, settings)` adds up the length in each band and takes the
+  level with the largest share → `DifficultyRating` (level, pitch level, its share, average and steepest pitch for information, `DifficultyFactor` Pitch or NarrowCorridor, band, `DecidingFactor()` text,
   `Name`, `Symbol` ● ■ ◆ ◆◆). `TrailDrawingTool.Rating` rebuilds with the path; `DifficultyLine()` for
   the panel. `TrailSigns` (Runtime) builds one vertex-colored sign mesh per level (tree shader) and
   places it with `TryPlacement` (beyond the left edge at the start, facing up the trail);
@@ -539,17 +540,29 @@ reference; every model, palette and interface stays original (design doc §1). R
   line cleared and refunds nothing.
 - Loops (M4 gate, `Core/Lifts/LiftStationReach.cs`, `Core/Trails/LiftLoop.cs`): trail ends can sit at a
   built lift's station — `TrailEndKind.Lift` with the lift id, top or bottom, and a name ("Lift 1 top
-  station"). The trail tool asks `LiftStationReach.Find` for a start within 15 m of a lift's upper footprint
-  (riders unload there) or an end within 15 m of a lower footprint (they board there); a junction on a
-  built trail still wins, a protected station zone comes after. It finds the lifts through the
-  `LiftPlacementTool` on the same object (or a `Lifts` override in tests). `LiftLoops.Find(lift, trails)` is a
-  breadth-first search over (trail, distance where it is entered): from trails starting at the lift's top
-  station, along merges (the end's junction) and forks downhill of the entry, to a trail ending at the same
-  lift's bottom station; fewest trails first, then the shorter ski. A loop is working while its lift is
+  station"). `LiftStationReach.EndAt` finds the station a trail end joins, within 40 m of its footprint: a start
+  joins a top station (riders unload there), else a bottom one (a connector); an end joins a bottom station
+  (they board there), else a top one. A junction on a built trail wins, a protected station zone comes after.
+  The trail tool finds the lifts through the `LiftPlacementTool` on the same object (or a `Lifts` override in tests).
+- Which was built first makes no difference (D121): after a lift is built or taken down, and after a game is
+  loaded, `TrailNetwork.JoinLifts(lifts)` joins every end that is free (`TrailEnd.IsFree`: in the open, or at a
+  station site other than the base) to the station in reach. `LiftRemoved` frees the ends of a lift that is
+  gone, and one beside it takes them over. This has to happen in the same step as the change of the lifts:
+  `ResortGraphCache` builds a new graph only when lifts or trails were added or removed.
+- An end is recorded at one lift only. What else is in reach, a second lift beside the first or an end that lies on
+  another trail, the graph adds as walks (`ResortGraph.AddSteps`); `RunOptions.From` starts and ends runs over them.
+- Magnets (D121): `TrailDrawingTool.SnapEnd` puts a first or last point near a station 6 m in front of it, unless the
+  trail would have to climb more than 2 m to get there; a point that is no end any more goes back to where it was
+  clicked. `LiftPlacementTool.SnapTerminal` puts a terminal onto a free trail end within 15 m, or within 40 m from a
+  place it could not stand at, such as the trail itself, and leaves it where it is when it could not stand at the end.
+  The tag at the pointer and the card name what will be joined. Between a station and an end that is more than
+  6.5 m away the new lift fells the trees (not charged) and the snow is packed (`PackWays`).
+- `LiftLoops.Find(lift, trails, graph)` looks for the way from the lift's top node back to its bottom node with the
+  fewest trails, then the shorter ski, on the same graph the guests use, so the alert "no run back down" cannot
+  say otherwise than what guests do. Without a graph it knows this one lift only. A loop is working while its lift is
   open. The panel adds a loop line under each built lift ("Loop      Lift 1 up, ski Homeward back down
   (618 m) · working", or what is missing) and the trail line names its service ("closed until skiers arrive
-  · on Lift 1's loop"). Ends are recorded when a trail is built; removing a lift leaves them pointing at a
-  lift that no longer exists, which simply makes no loop.
+  · on Lift 1's loop").
 
 ### Conifers (`Core/Vegetation`, `Runtime/Vegetation`, `Shaders/FacetedVertexColor.shader`)
 - `ConiferGenerator.Generate(variant)` → `ConiferMesh`: original low-poly conifers built from stacked,
@@ -592,7 +605,7 @@ reference; every model, palette and interface stays original (design doc §1). R
   instancing on) rebuilds on `TerrainView.Built`: one runtime object per tree under a `Forest` child
   (`DontSave`), sharing six variant meshes and one material. Terrain + forest build ≈ 0.35 s.
 - Batching (Step 2.7, `Core/Vegetation/ForestBatching.cs`): trees grouped by 500 m cell (4 × 4 over the
-  map), then by variant, split at 1,023 instances → `TreeBatch` lists (default seed: 17,790 trees in 96
+  map; 250 m and simpler trees far away since M13, see "Measuring, and what keeps many guests and trees fast"), then by variant, split at 1,023 instances → `TreeBatch` lists (default seed: 17,790 trees in 96
   draws). `ForestView` (default `ForestRenderMode.Instanced`) turns each into world matrices and bounds
   and submits them with `Graphics.RenderMeshInstanced` from `RenderPipelineManager.beginCameraRendering`
   for every game, scene-view and manual camera, with shadows; Unity culls each draw by its bounds. No
@@ -874,7 +887,7 @@ reference; every model, palette and interface stays original (design doc §1). R
 
 ### Connector trails (Step 6.5a, owner 2026-12-27: `Core/Trails/BuiltTrail.cs`, `Core/Routing/LiftChoice.cs`, `Runtime/Guests/GuestTraffic.cs`)
 - D66: a trail may start at a lift's bottom station: the trail tool resolves a draft's first point within
-  15 m of a bottom-station footprint (and of no top station) to that station, and `BuiltTrail.IsConnector` is
+  40 m (15 m until D121) of a bottom-station footprint (and of no top station) to that station, and `BuiltTrail.IsConnector` is
   true for such a trail. It is built, rated, priced and named like any trail, runs one way downhill, and must
   end at a different lift's bottom station or on another trail ("a connector leads to another lift — end it
   at a different lift's bottom station" otherwise). In the graph it is a trail edge out of the bottom-station
@@ -1479,15 +1492,16 @@ reference; every model, palette and interface stays original (design doc §1). R
 
 | Part | How | Default |
 |---|---|---|
-| Temperature | Usual low and high of the month, evenly between mid-months, plus a deviation that lasts | Jan −12.5 / −2, Feb −11.5 / −0.5, Mar −6.5 / 4.5, Nov −2.5 / 6, Dec −8.5 / 0.5 °C; spread 4.6 °C, 72 % of it kept to the next day |
+| Temperature | Usual low and high of the month, evenly between mid-months, plus a deviation that lasts | Jan −12.5 / −2, Feb −11.5 / −0.5, Mar −6.5 / 4.5, Nov −4 / 3.5, Dec −9.5 / −1 °C (−2.5 / 6 and −8.5 / 0.5 until D117); spread 4.6 °C, 72 % of it kept to the next day |
+| First great snowfall (D117) | Every winter, on three days running that begin on one of November 21 to 27, at least 0.7 spreads colder than usual; day and amount from the stream `RandomStreams.FirstStorm`, one draw a winter | 36–54 mm of water, a quarter, a half and a quarter of it: about 40–60 cm of fresh snow, the middle day a heavy one |
 | Clouds | Bring low and high closer together | wet days 70–100 %, dry ones anything |
 | Wet days | Likelier after a wet one | 38 % of the days |
 | Amount | Lognormal, as water | median 2.7 mm, spread 1.2 |
 | Snow or rain | By the mean of the day: all snow to −1 °C, all rain from 2.5 °C, both in between; 7–14 cm of snow for 10 mm, more in the cold | |
 | Gusts | Lognormal, partly kept to the next day, up to a quarter stronger in storms | median 25 km/h, spread 0.46, at most 140 |
 
-- **What that gives** (60 seeds, the first winter): lows of −11 °C in January and −5.5 °C in March; 240 cm of snow; 38 clear and 43 cloudy days, 27 with light
-  snow, 5 with 8–15 cm, 3.4 with 15–40 cm, 0.7 with more, 7 with rain, 0.6 with 15 mm or more; gusts from 80 km/h on 0.58 % of the days.
+- **What that gives** (60 seeds, the first winter from Thanksgiving on): lows of −11 °C in January and −5.5 °C in March; 270 cm of snow, 337 cm from November 1 on; 37 clear and 43 cloudy days, 27 with light
+  snow, 5 with 8–15 cm, 4.3 with 15–40 cm, 0.7 with more, 6 with rain, 0.5 with 15 mm or more; gusts from 80 km/h on 0.58 % of the days.
 - **Through the day** the temperature goes from its low at 6:00 to its high at 14:00 and back; the gusts rise to the day's strongest at its hour and fall
   to 55 % of it, over 2 to 5 hours.
 - **Tests and trials** set `ResortBusiness.FixedWeather`.
@@ -1577,7 +1591,7 @@ nothing drawn may change what it says. The simulation behind it can change witho
 - **Weather by height**: 0.65 °C colder and a tenth more snow every 100 m above the base; rain comes down as snow where it freezes. Melt comes from warmth, from the sun by
   its height, the clouds and the slope's aspect, and from rain. Machine-made snow is twice as dense and melts slower, so it lasts longest.
 - **Time** (`MountainOperations`): hours since the midnight before operating day 1, 24 to a day. The work of an hour is done when it is full, and only then, so real time,
-  100× and one leap over the night give the same snow. Nothing runs per frame.
+  420× and one leap over the night give the same snow. Nothing runs per frame.
 - **A winter's start** is worked out from the three weeks of weather before it (`WeatherSequence.Before`), so the first morning is bare, dusted or white by the seed.
 - In the game: `ResortBusiness.Operations` (null without `SimulateSnow`) is made when the map is up and starts its first winter with the weather of the three weeks before. `OpenDay` lets the night before pass first, a day the resort stays shut passes with the next opening, and every tick of `GuestTraffic` hands it the time, so the hours come to the same at any speed. `SimulateSnow` off is the resort of M1–M9: always groomed, nothing melts. The tests of those milestones and their experiments keep it off as the baseline.
 
@@ -1594,7 +1608,8 @@ nothing drawn may change what it says. The simulation behind it can change witho
 ### Snowmaking and the reservoir (Steps 10.5 and 10.6: `Core/Snow/Snowmaking`, `TrailCare`, `SnowmakingSettings`)
 
 - **Decisions of the player** for a trail are plain fields in `TrailSnow.Care` (`TrailCare`): the level of the gun at each stretch, target depth, priority. Everything
-  else runs by itself. One gun stands at each equipped stretch (about 50 m), on alternating sides; the player never places one.
+  else runs by itself. **Guns are off until the player says how deep** (`SnowmakingSettings.AtFirst`, D127), those taken over with the resort as well as those bought later; a saved game keeps what it had. The
+  window, the toast after buying and an alert (*Snow guns are off*, while such a trail has a thin cover or none) say so. One gun stands at each equipped stretch (about 50 m), on alternating sides; the player never places one.
 - **An hour's work** (`Snowmaking.Work`, called by `MountainOperations` after the weather): the reservoir takes in a 24th of its daily refill; then the guns run where
   snow is missing to the target. A stretch's own temperatures of that day decide: highest below 0 °C 100 %, lowest up to 0 °C 70 %, else nothing. Guns of a trail with
   guests wait until 16:00; on a closed trail, or on a day the resort stays shut, they run day and night.
@@ -1630,7 +1645,7 @@ A day has 24 hours. The operating day runs on the tick clock as before (9:00 to 
 `MountainOperations`, which works at full hours only. After the evening's accounts `ResortBusiness.IsNight` holds until the next opening, and the
 player has three ways through it that come to the same snow, water and ledger, to the cent (`ANight_ComesToTheSame_WatchedSkippedOrSleptThrough`):
 
-- watch it: `TimePasses` with the speeds of the day, `NightPace` (10) times as fast, so the night takes a minute at 100×;
+- watch it: `TimePasses` with the speeds of the day, `NightPace` (10) times as fast, so the night takes a quarter of a minute at 420×;
 - skip it: `SkipToMorning()`;
 - open the next day: `OpenDay()` works through what is left of the night first. One click a day is still enough.
 
@@ -1697,6 +1712,22 @@ Nothing new was needed: each effect has one way into the economy, and the tests 
 - **Settings**: `SnowSettings`, `SnowmakingSettings`, `GroomingSettings` and `EconomySettings` hold every figure. The 250 guests of an ordinary day and the 3,000 of the
   region are those of M9.
 
+### Skipping a day and waiting one out (D120: `ResortBusiness.Skip`, `WaitADay`; `SimulationClockDriver.FlatOut`)
+
+- **The fastest speed** is 420×: from opening to closing in a minute. The computer has to keep up for that; if it cannot, time runs slower and the picture goes on
+  moving (D126, "Clock driver" below).
+- **Skipping an open day** goes to the evening's accounts or through the night to the next morning. The clock then runs `FlatOut`: each frame gets as many simulated seconds
+  as filled a tenth of a second last time, so the picture still moves and the buttons answer. On an M1 Pro a day of the first resort takes about 23 s. The same ticks
+  run as when it is watched. The pause or a speed ends it; a bill that is overdue or the end of the winter stops it in the evening.
+- **Waiting a day** (`WaitADay`) lets a day go by with the resort closed, before the season's opening and after it. After it such a day is `DayClosure.ByChoice` and is
+  settled like one the weather closes: the whole overhead, the costs of closed buildings, upkeep and interest; passes earn their day and still sell; it counts for the
+  goal. On a day that is shut anyway the reason stays what it is. Nothing comes up over the next morning but a word with the result.
+- **A second click** within 0.8 s after the night is taken for one that was still meant for the night: it must not cost a day of an open winter.
+- **Drawing must not move the simulation.** Until D120 `LiftPlacementTool` ran every lift on to the moment being drawn, between two ticks, and in the evening on to a clock
+  that was further than the lifts. The rope then stopped a hair's breadth elsewhere, or its chairs began the next day somewhere else, and once in a while a guest got another chair: the
+  same day could come out a little differently by how often it was drawn. Lifts now run in whole ticks and only while time passes; the picture adds `MetersIn` of its own.
+  The states of a game run at once and of one watched in frames are the same in every field.
+
 ### Preseason and opening (Step 10.13, D111: `ResortBusiness.Preparing`, `OpeningChecks`, `OpeningPlan` in `Windows/SeasonWindow.cs`)
 
 Every winter runs from November 1 to March 31. It begins closed, and the player opens it on whatever morning they like; Thanksgiving is when guests of New England expect
@@ -1704,10 +1735,10 @@ it, nothing more. One number tells where a winter stands: `OpenedOn`, the day th
 
 - **What opening needs** (`OpeningChecks`): a lift that runs, an open trail from its top back to the base, tickets and parking, and a day the weather lets the resort open.
   *Open for Season* starts that day at once.
-- **A day before it** is settled like a day the resort stays shut (`DayClosure.Preseason`), at 9:00, and leaves 24 hours to watch or to skip (*Wait a day*). The guns run
+- **A day before it** is settled like a day the resort stays shut (`DayClosure.Preseason`), at 9:00, and leaves 24 hours to watch or to skip (*Wait a day*). Guns that are turned on run
   by day and by night. Watching goes on from one day to the next until the resort can open or the cash is gone; it never opens by itself.
-- **It costs** a quarter of the overhead (`EconomySettings.PreseasonOverheadShare`, provisional), the full daily costs of closed buildings, lifts and trails, wear,
-  interest, and the snow that is made. For the resort of a new game that is $2,418 a day before the snow.
+- **It costs** a twentieth of all fixed costs (`EconomySettings.PreseasonCostShare`, D116): the overhead and what closed buildings, lifts and trails cost, each rounded to whole dollars. Wear, interest and the
+  snow that is made come on top. For the resort of a new game that is about $345 a day before the snow; until D116 it was $2,418, a quarter of the overhead and all the rest in full.
 - **What stands still**: demand, reputation, how well the resort is known, and the seven days of the goal, which count from the opening. Averages of a winter are over the
   days since the opening (`SeasonSummary.OpenDays`).
 - **Season passes** go on sale with the opening. Old holders renew on that day. Sales shrink with the days that are left, against a full season of 130 days (or a shorter
@@ -2012,7 +2043,7 @@ CompanyState
   point and is blurred on Retina screens; elsewhere `UnityPointer` uses the engine's cursor at the screen's scale. Tags and tips keep clear of the glove.
 - **Numbers**: what is counted for the screen lives in Core and is tested there against the simulation: `MoodSummary`, `MoodDrivers`,
   `GuestSegments` (everyone in exactly one place, by kind and by skill; adds up to `GuestAccount`), `TrailCrowds` (guests per
-  hectare of a trail's own snow: busy from 12, crowded from 30), `GameSpeeds` (1, 10, 30, 100×; a new game starts at 10×),
+  hectare of a trail's own snow: busy from 12, crowded from 30), `GameSpeeds` (1, 10, 30, 420×; a new game starts at 10×),
   `GuestNames` (made-up names by the game's seed; names change nothing else). An estimate and a measured wait are always named as such ("about 6 min", "measured today").
   "Cost a day" is what a day costs as things are set now: a closed lift only its upkeep, a trail nobody can reach no grooming.
 - **Opening a day**: `StatusPanel.OpenBlocker` says on both buttons why it cannot open yet: bankrupt, bills overdue (`SolvencyState.MustSettle`), more meals
@@ -2027,6 +2058,53 @@ CompanyState
   when it is switched off or the panel closes. Snow follows with M10.
 - **Letters** open the panels as well (G, O, M, V, N, Space, 1–4, Esc; tools T, L, B). The developer panels leave theirs to the
   interface while it is there (`LettersTaken`). The − and = keys no longer change a restaurant's meals: they zoom.
+
+### Measuring, and what keeps many guests and trees fast (M13, D124: `Runtime/Benchmark`, `tools/benchmark.sh`)
+- **Measuring** (13.1): `tools/benchmark.sh build` makes a player that measures itself (`PerformanceRun`, `BenchmarkBuild`), `run <name> …` starts it and
+  writes `Logs/Benchmark/<name>.txt`: crowds of any size at noon (`-crowd`), bare mountains of any size (`-maps`), days one after the other (`-days`,
+  `-visitors`), the same views with all trees in full and as drawn (`-pictures`) and a slow zoom that looks for a jump where simple figures change to full ones (`-zoom`).
+  Every line tells whether the window was in front and how long a fixed sum took, because a covered window or a laptop on its battery spoils the figures. Everything of it stands behind `CHAIRLIFT_BENCHMARK`, a symbol only that
+  build has, so no other build contains it. `TickLaps` tells where a tick's time goes; its calls are left out by the compiler everywhere else.
+- **Trees by distance** (13.4, `ForestView`, `ConiferGenerator.GenerateDistant`): draws are cells of 250 m (`ForestBatching.CellMetersFor`, at most 16 × 16 on
+  a larger map). A cell whose nearest edge is farther than where a pixel covers 0.75 m (870 m at 1080p with the game's camera, never under 500 or over
+  1,200 m) is drawn with simple trees: four tiers of six sides, 24 to 30 triangles instead of up to 400, snow and needles taking turns around each in the
+  proportion the full tree shows. Shadows beyond 200 m are those of the simple tree. A cell out of sight is not handed to Unity unless its shadow could fall
+  into the picture. `DetailMetersPerPixel = 0` draws all in full, for comparison.
+- **Guests by distance** (13.4, 13.5): beyond 400 m, where a guest is some five pixels high, it is a figure of about 100 triangles
+  (`GuestFigureFactory.CreateDistant`), upright and facing the way it goes. This is drawing only; the simulation knows nothing of the camera.
+- **Figures are lent** (13.2, `GuestFiguresView`): a figure object belongs to a guest while the guest is seen and then goes to the next, with that one's mesh.
+- **A tick** (13.6): each mover keeps the segment of its route it was found on last (`Mover.Near`, handed through `GuestRoute` and `GuestTurns` by
+  reference) instead of all guests on a trail sharing one; `GuestSpacing` puts last tick's order right instead of sorting anew; who is on the way to a lift is
+  counted for all lifts in one pass (`GuestTraffic.CountHeading`). The routes, ways and reach were cached before (by graph version and `LiftStamp`, so that a
+  closure clears them); measuring showed nothing to gain there.
+- **The proof that nothing else changed**: `M13Fingerprint.ABusyMorning` (by name) hashes state, mood, lift choices and place of 500 and 2,000 guests and the cash after
+  3.5 hours. Run it before and after any change for speed: the hashes must be the same to the last bit.
+
+### The first steps (Step 14.7, D125: `Core/Overview/FirstSteps.cs`, `Interface/Hud/GuideCard.cs`)
+- Seventeen steps, in the order a new player needs them: look around, click the lift; **eight places to open and have explained** (building a lift, drawing a trail,
+  placing a building, Money, then the four pages of Snow: the trails' snow, snow guns, snowcats, the reservoir; asked for by the owner), with the snow guns turned on in between (D127); then the first day: wait for
+  snow, open the season, set the pace, meet a guest, read the evening's report, make one thing better.
+- `FirstSteps` (Core) decides from `FirstStepFacts` which one is up: a step is done when the player has really done it, whichever way, and one that is settled already
+  is passed over. A place (`IsPlace`) is never passed over: the panel is asked for first, explained once it is open, and read with *Got it* or by leaving it.
+  Looking costs nothing. Turning the guns on (`TurnOnTheSnowGuns`) happens in a window as well (`IsInWindow`) but is done, not read: the ring is around the depths to choose from,
+  *Show me* takes up a trail that has guns, and one trail turned on is enough. The guide only looks; nothing in the resort depends on it and it never stops the game.
+- `GuideCard` stands under the sign at the left, above the alerts; `Beacon` puts a breathing ring around the button or the window's tab a step is about (still with
+  reduced motion). *Show me* opens the place or takes the camera to the lift or a guest, *Skip this* passes a step, the cross ends the tour. Where the places are
+  only `ResortUi` knows (`GuideCard.IPlaces`).
+- **It stays in sight.** Windows leave the strip at the left free while the guide is open (`Window.ClearLeft`, as far as they fit beside it, unless the player has dragged
+  one); on a screen lower than 1,000 of the interface's own pixels the sign gives way while a building panel is open (`left-side--high`).
+- It is offered in the welcome window (*Show me around* / *I know my way*), which is also *How to Play* in the menu. While it is open the goal is folded and at most two alerts show.
+- The step reached is kept by its name per company in `PlayerPrefs` (`guide.step.<company>`), not in the save: a loaded company goes on with its tour, companies from before have none.
+- Pictures of all steps at three window sizes and with the interface at 130 %: `GuideGalleryTests` by name (`Logs/GuideGallery`, or the folder in `CHAIRLIFT_GALLERY`).
+
+### Music and sounds (Step 14.6, D119: `Runtime/Audio`, `Assets/_Project/Audio`, `tools/audio`; see `docs/SOUND.md`)
+- **What it is**: one `GameSound` in every scene (object `Sound`) with a voice for the music and eight for the sounds. It knows nothing of the resort: `ResortUi` and `TitleScreen` tell it the mood (title,
+  planning, day, night) and pass on the sounds that are asked for. The simulation has no part in it, and its chance (`System.Random`) is its own.
+- **Deciding is apart from playing**: `MusicProgram` says which piece when, `CueChoice` what is heard of all that is asked for in one frame. Both only count time, so the tests play hours of them in a moment.
+- **`CueEvent`**: a part of the interface asks for a sound by sending this event to the root of its panel (`element.Sound(cue)`), and needs no reference to anything for it. The kit's buttons, steppers, switches, tabs,
+  lists, windows and cards do it by themselves. `ToolSounds` listens to the events of the three building tools.
+- **`Cue`** is in the order of weight: what stands last wins its moment. A file belongs to the cue whose name it has.
+- **Files**: music is streamed, sounds are unpacked when the scene loads; `SoundSetup` sets that and fills `SoundBank.asset`, as part of the scene setup. The audio buffer is 512 samples instead of 1,024, so that a click is heard sooner.
 
 ### Guest figures (`Runtime/Guests`, `Core/Guests/GuestLean.cs`)
 - Step 5.2: `GuestFigureFactory.Create(equipment, jacket)` builds a guest from rounded low-poly shapes
@@ -2043,7 +2121,8 @@ CompanyState
   roll about the line of travel, so the figure leans about its contact with the snow. `GuestLean.Degrees`
   is the balance angle atan(v² / g r) of a turn, signed by its direction and capped at 40°.
 - `GuestFiguresView` draws guests per frame (`BeginFrame`, `Show(guest, pose)`, `EndFrame` hides the
-  rest): one object per guest id, reused, and one shared mesh per equipment and jacket (at most 16).
+  rest): one shared mesh per equipment and jacket (at most 16). Since M13 the objects are lent from guest to guest, and far guests
+  have a simpler figure.
   Nothing in the scene uses it yet; movement (5.3+) will supply poses.
 
 ### Demo resort (Step 5.6a: `Core/Terrain/DemoMountain.cs`, `Core/Demo`, `Runtime/Demo`; see `docs/DEMO_RESORT.md`)
@@ -2080,6 +2159,9 @@ CompanyState
   speed is independent of `Time.timeScale`. No per-frame allocation, no per-tick logging.
 - A frame counts for 1/15 s at most (since M10): when the computer cannot keep up, time runs slower than asked for. The
   clock itself still discards nothing it is given, and what happens does not depend on it.
+- At 420× that alone would let 280 ticks into a frame, up to half a second of work with a thousand guests. So the ticks of a frame get about 1/30 s
+  (`SecondsThatCount`, D126): `GuestTraffic` tells how long they took (`TicksTook`). A shorter time is believed soon, a longer one by a tenth a frame, because
+  another busy program only ever makes ticks longer. Time is never held back below 30×, so the speeds up to that one are untouched.
 - Inspector: tick duration (applied on creation), speed (live), start paused, max ticks per frame.
   `SimulationClockDriverEditor` shows read-only diagnostics in Play Mode.
 
@@ -2096,10 +2178,10 @@ CompanyState
   (soft shadows, URP light data), `SimulationRoot` (clock driver, resort funds) and `Terrain` (terrain view with the
   snow and slope overlay materials, inspection panel linked to the camera, forest view with the conifer
   material) and `Interface` (the player's interface: `UIDocument` with `Interface/ResortPanel.asset`, created with the theme
-  `Resort.tss` if missing, and `ResortUi` linked to business, guest traffic, camera and both developer panels) in
+  `Resort.tss` if missing, and `ResortUi` linked to business, guest traffic, camera and both developer panels) and `Sound` (`GameSound` with the sound bank, linked to the interface) in
   `Assets/_Project/Scenes/Bootstrap.unity`.
 - Objects are identified by `BootstrapMarker` id (`bootstrap.main-camera`, `bootstrap.directional-light`,
-  `bootstrap.simulation-root`, `bootstrap.terrain`, `bootstrap.interface`), not by name. Missing objects or components are added; existing
+  `bootstrap.simulation-root`, `bootstrap.terrain`, `bootstrap.interface`, `bootstrap.sound`), not by name. Missing objects or components are added; existing
   settings and unrelated objects are left alone; the file is saved only when something changed.
 - Refuses to run while any open scene has unsaved changes (the menu first offers to save).
 
@@ -2182,7 +2264,7 @@ CompanyState
 | D33 | 2026-12-26 | Trail surface = its own mesh draped over the terrain (2 m grid, 8 cm lift, triangles raised over terrain bulges, depth offset), not a terrain texture or decal | Exact to the 4 m terrain on steep bends with no gaps or flicker near or far (tested by rendering); cheap to rebuild while dragging; keeps terrain chunks untouched until a trail is built; grooming/snow state can later drive the same mesh's material |
 | D34 | 2026-12-26 | Building a trail clears trees incrementally: a hard-edged path clearing removes exactly the trees within the forest clearance of its corridor, without placing the forest again; trees to be cut are highlighted beforehand | Identical to a full rebuild (tested) but ~20 ms instead of a full placement, and trees elsewhere never move; the preview uses the same distance code, so what is highlighted is what is cut; cancel touches nothing because the draft never changes the forest |
 | D35 | 2026-12-26 | Trail pitch = descent angle along the trail over a rolling 30 m of horizontal distance (far end interpolated), not the terrain's fall-line slope; uphill stretch = a window climbing more than 2°, a warning, not a block | Matches what a skier following the trail meets (a traverse is gentler), so the player can ease a run by routing it; the window keeps one noisy sample from deciding difficulty; short pitches are averaged as designed; uphill is legal while drafting because routes are validated before opening |
-| D36 | 2026-12-26 | Difficulty = the design's provisional bands on the steepest sustained 30 m pitch, then one-level adjustments (narrow corridor under 12 m raises blue and harder); the rating carries its deciding factor and is always shown with its symbol | One readable rule the player can act on (ease the steepest pitch or widen); adjustments stay explicit so obstacles can join later; symbols keep the rating readable without color |
+| D36 | 2026-12-26 | (The average pitch instead of the steepest since D118.) Difficulty = the design's provisional bands on the steepest sustained 30 m pitch, then one-level adjustments (narrow corridor under 12 m raises blue and harder); the rating carries its deciding factor and is always shown with its symbol | One readable rule the player can act on (ease the steepest pitch or widen); adjustments stay explicit so obstacles can join later; symbols keep the rating readable without color |
 | D37 | 2026-12-26 | Cash as whole dollars spent all-or-nothing through one `Funds` object; a trail's price is quoted from its surface area and cleared trees, and every check runs before anything changes | A refused or cancelled build cannot leave money, trees and trails out of step (tested for each refusal); prices are proposed defaults to tune in M8; sandbox only lifts the cash check |
 | D38 | 2026-12-26 | Trails connect only where the player puts an end on another trail (it snaps to that centerline and records trail and distance); a trail another one joins cannot be removed; removal keeps the clearing and refunds nothing | Matches the owner's rule that crossings never connect; the graph (M6) can be built from recorded junctions without guessing; nothing dangles after a removal |
 | D39 | 2026-12-26 | Trail signs as named panels like real resort signs (owner): difficulty-colored panel, white badge with the symbol, the player's trail name; letters from an OS font with a small depth-tested text shader instead of TextMesh Pro | Readable, recognisable signs now (still placeholder shapes per D29); OS fonts draw names in any script the player types, Chinese included; no TMP import; lift signs (white panel, black pictogram and text) follow the same builder in M4 |
@@ -2196,7 +2278,7 @@ CompanyState
 | D47 | 2026-12-26 | The dispatch interval is exact and the line speed gives way: a loop gets ceil(loop / spacing) chairs and runs at spacing / interval, at most the rated speed; ideal capacity is seats × 3,600 / interval; actual throughput is counted from boarding events at the load point | The design defines capacity by dispatch, so every line reproduces the table exactly while speed only changes the ride; slowing by under one chair in a lap (~1 %) is invisible and never exceeds the rating; counting boardings rather than computing makes empty seats and closures show up in the numbers later (M6) |
 | D48 | 2026-12-26 | Lifts are priced part by part from the checked line (proposed defaults: terminals $8k/$5k, towers $1k + $60/m, rope $6/m, chairs $100/seat, detachable ×2 terminals and ×1.5 chairs, $40/tree) and built all at once with Enter; one blocking reason is shown, chosen by a fixed rank rather than list order; built lifts block terminals on them or under their line | One reason ranked by what to fix first keeps the message actionable (moving a terminal off protected land is pointless while the line runs downhill); building all-or-nothing like trails keeps cash and trees consistent; with $50,000 the starter double line is just affordable and quads are a goal to save for, all editable |
 | D49 | 2026-12-26 | A built lift runs as an operation advanced by rope passes (not per-chair ticking): closing stops boarding and drains, stop holds rope and riders, removal needs an empty line; riders are a deterministic development fixture (a fixed share of seats) until guests board in M6; removal refunds nothing and keeps the line cleared | Exact passes make draining and throughput independent of frame or tick slicing, matching D46; the fixture exercises stop, resume and removal with people aboard as the step requires, and is replaced by real boarding without changing the operation; no refund keeps building a deliberate decision, like trails |
-| D50 | 2026-12-26 | Trails join lifts by recorded ends: a trail starts at a lift's top station or ends at its bottom station when its end point is within 15 m of that terminal's footprint; a loop is a chain of built trails from a lift's top station back to the same lift's bottom station through recorded merges and forks downhill of the entry, working while the lift is open | Same explicit-connection rule as junctions (D38, owner: only deliberate connections count), so the M6 graph reads loops from data instead of guessing from geometry; 15 m lets the player put the end beside the terminal without hitting its footprint; skiers never climb to a fork above where they came in; a loop is checked, not yet skied — guests and trail opening come in M5–M6 |
+| D50 | 2026-12-26 | (40 m, and joined whichever was built first, since D121.) Trails join lifts by recorded ends: a trail starts at a lift's top station or ends at its bottom station when its end point is within 15 m of that terminal's footprint; a loop is a chain of built trails from a lift's top station back to the same lift's bottom station through recorded merges and forks downhill of the entry, working while the lift is open | Same explicit-connection rule as junctions (D38, owner: only deliberate connections count), so the M6 graph reads loops from data instead of guessing from geometry; 15 m lets the player put the end beside the terminal without hitting its footprint; skiers never climb to a fork above where they came in; a loop is checked, not yet skied — guests and trail opening come in M5–M6 |
 | D51 | 2026-12-26 | Guests are drawn per id (`ForItem(seed, Guests, id)`), looks from a separate cosmetic stream; ids from 1 never reused; one state per guest changed only through the roster, which keeps the per-state counts | A guest stays the same whatever order or batch size the roster grows in, so later arrivals and saves (M10) cannot reshuffle existing guests; changing a jacket palette cannot change skills or results (design: cosmetic randomness never changes receipts); counting by state at the only place states change makes "never in two places" checkable at any tick |
 | D52 | 2026-12-26 | Guests are box-built figures with shared meshes per equipment and jacket (16 at most), posed each frame by one transform: heading, slope pitch and a lean from the turn's balance angle (capped at 40°), pivoting at the feet; no skinning or per-limb animation yet | Skier and snowboarder read apart by their gear and stance (poles and square shoulders vs one board and a sideways body), which is what the step asks to inspect; one transform per guest keeps 500 guests cheap (M5.10) and the lean follows from speed and radius that movement provides; limb animation and distant cheaper visuals wait for art polish (D29) and M13 |
 | D53 | 2026-12-27 | Ski-area art pass inside Step 5.2 (owner A5–A7): smooth snow with layered world-space relief that fades by pixel footprint (facets kept as a mode), forest layout v3 with clumped groves and clean meadows, a lower side sun (32°, from the ESE) upgraded in old scenes, corduroy lit as relief on trails with a berm and an always-visible edge line, rounded guests (~1,270 triangles) | The owner found the faceted mountain did not read as a ski area and asked for rounder guests and groomed vs off-piste contrast now; relief in the shader needs no new geometry, keeps `TerrainQuery` and the simulation unchanged and stays calm far away; one shared mesh per guest kind keeps 1,270 triangles affordable for a hundred-odd guests, with a cheaper distant mesh in M13 |
@@ -2243,6 +2325,18 @@ CompanyState
 | D113 | 2026-12-29 | Unlocking upgrades (12.6 of the first plan) is put off to a later milestone about progression (owner, 2026-12-29) | M12 is about keeping what there is. Which upgrades are earned, and how, belongs with the goals of a longer campaign |
 | D114 | 2026-12-29 | A save keeps decisions and chance, not what follows from them, as plain states beside each class, written in full precision by a small format of the game's own (M12.2) | Carries on from M10's `MountainState`. `JsonUtility` rounds doubles and Unity has no other serializer without a package or without types named in the file. A loaded game has to go on to the last bit, which only shows when the same bytes come back |
 | D115 | 2026-12-29 | Difficulty is a table of factors on the approved economy, applied once when a game begins (M12.9). The owner's provisional figures are kept as they are, Hard included | Every quote and report then shows what is really paid, and Normal cannot change by accident. Hard was measured before anything was made easier: in all 20 winters tried an owner who makes snow on one trail first reaches the opening day; where the money ran out, the guns had been on every trail |
+| D116 | 2026-12-29 | Before a season's opening a twentieth of all fixed costs is owed (`PreseasonCostShare` 0.05), the upkeep of closed buildings, lifts and trails included; it replaces the quarter of the overhead of D111 (owner: the starting money was gone in under three weeks, while the resort can hardly open in the first month) | Measured before: with nothing built, the $50,000 of a new game were gone on day 17 to 19 in all of 20 winters. A lower bill keeps the starting cash, the prices and every day after the opening as they were approved, and is one number to turn back. At 8 % a month on Hard ($30,000) would still have used up everything |
+| D117 | 2026-12-29 | Winter comes earlier in southern New Hampshire: November and December are colder, and a first great snowfall comes every year between November 21 and 29 (owner: heavy snow around the end of November) | Colder months alone leave it to chance: before, a day with 15 cm had come by November 30 in 28 % of the winters, and the median was December 15. A snowfall that is sure to come, on a day nobody knows, lets a player plan for Thanksgiving without snow guns. It belongs to the climate of the map, so another region can have its own or none. The weather is worked out from the seed, so saved games get the new winters too |
+| D118 | 2026-12-29 | (The largest share of the length instead of the average since D122.) A trail is rated by its average pitch from start to end, in the same bands (10, 20, 30°); the narrow-corridor rule of D36 stays, and the steepest 30 m are shown but decide nothing (owner: a trail is as hard as it is on average, a little bit of black does not make it a black run) | One 30 m stretch decided the rating of a 2 km run, so a run with 8 % of its length black was a black run. The bands are kept because they also color the profile chart: a run of one even pitch then has the color of its chart. An average is always below the steepest stretch, so the same trail can only be rated the same or easier. The level still drives everything that reads it (who skis a run, snow needed, grooming, appeal, signs), and saved trails are rated again when a game is loaded |
+| D119 | 2026-12-29 | Music and sounds are made by programs of the project's own (`tools/audio`), nine pieces and 44 sounds in one style on five common notes; the interface asks for a sound with an event, and one thing the player does is one sound (Step 14.6, taken early at the owner's request A16) | Nothing has to be licensed or credited, the same source gives the same sound to the last sample, and any piece can be changed or replaced alone. Notes that belong to every piece keep a click from ever being out of tune with what is playing. An event to the root of the panel spares some twenty classes a reference to the sound. A click on *Build* also closes a card, says a message and takes back what was drawn: by weight only the new lift is heard |
+| D120 | 2026-12-29 | The fastest speed is 420× instead of 100×; an open day can be skipped to its evening or to the next morning; a day can be waited out after the season's opening too (owner, 2026-12-29) | Four minutes a day were too long once a resort runs well, and cold weeks can be followed by warm ones after the opening. Skipping runs the same ticks as fast as the computer can instead of estimating a day, so nothing can be won or lost by it; several threads would make it faster but not worth their risk. A day closed by choice follows the rules of every closed day, so no price of the approved economy changes. Saves of 0.2.0-alpha load as before (its 100× becomes 30×); that version cannot read a game saved at 420× or with such a day |
+| D121 | 2026-12-29 | Lift stations and trail ends within 40 m of each other are joined by themselves, whichever was built first and also in games saved before; near ones are drawn together while building (owner: lift and trail were both built, and the game said the lift had no trail) | Ends were recorded only when a trail was built, so a lift built after its trails was never joined, not even with its stations exactly on their ends; an end could belong to one lift only, so a second lift beside the first had "no run" either; and 15 m without a hint was easily missed. 40 m is less than the 60 m guests walk between two stations, so nothing is joined that guests would not walk. Joining writes the ends down as before (D38, D50) instead of guessing anew each time, and the warning now asks the graph the guests use |
+| D122 | 2026-12-29 | A trail has the level with the largest share of its length: every piece falls in a band by its own pitch (over the 30 m around it), the stretches of one band are added up wherever they lie, and the band with the most meters decides; the harder of two equals; a climb counts as green; the narrow-corridor rule of D36 stays. The profile chart is colored from the same pieces (owner: if black has the largest share of a trail, it is a black run) | The average of D118 let a gentle start hide what a run is: 654 m with more than half of it black, 24° at its steepest, came to 16° and was called blue. The share keeps what D118 was for, since one short steep stretch still decides nothing, and it can be read off the chart. The chart used pieces of its own before (25 m and longer, a climb as steep as a descent), so its colors could differ from what is counted. Saved trails are rated again when a game is loaded |
+| D123 | 2026-12-29 | The final goal is a path through real regions in three tiers, each with a larger map: Northeast China and New England, California and Japan, the Alps and Colorado (owner). It comes after the demo as M15 to M17; the demo keeps its one region | A finished demo shows whether the business is fun before six regions are made of it, and M13 finds the limits larger maps have to stay within. Already there: `WorldRegion.All`, `ResortRegion` (season, busy days, market, climate and appeal of a map), `MapFrame` for any size, `Resorts[]` with one cash in the save. Missing: `EconomySettings.Region` is always the default and not looked up by the region's id; `TerrainView` builds 2 km maps only; the camera's home and farthest distance are set for 2 km; the generator makes one mountain with one base; a save with more than one resort is refused; nothing is unlocked |
+| D124 | 2026-12-30 | Speed comes from drawing far trees and guests simply and from working less per guest, with results that stay the same to the last bit; no guests or trees are left out, nothing is simulated more coarsely, and the simulation stays on one thread (M13) | Measured first: the graphics card spent its time on trees (whole view), the processor on the guests' movement (fast speeds). Both had one plain cause. A coarser simulation for guests out of sight would make money and mood depend on the camera; several threads were weighed again after D120 and are kept back until larger regions need thousands of guests (M15 to M17) |
+| D125 | 2026-12-30 | The first session is guided by steps done with the game's own buttons, at the player's own pace, offered and never forced; progress is kept beside the saves, not in them | A tutorial with locked buttons teaches the tutorial. Doing the real things in the real resort leaves the player with a season that has begun, and saves need no new version |
+| D126 | 2026-12-30 | At the fastest speed a smooth picture goes before the last bit of speed: the ticks of a frame get about 1/30 s, and time runs slower if that is not enough, never below 30× (approved by the owner) | With 1,000 guests 420× was out of reach anyway (about 140×), and trying for it left five pictures a second. Now it is 18 a second at about 110×. The same ticks run, only spread over more frames, so nothing that happens changes. Several threads were tried once more: a third quicker at best, slower while the computer is busy, so the simulation stays on one (D124) |
+| D127 | 2026-12-30 | Every snow gun is off until the player turns it on, trail by trail, by choosing how deep the snow should get: those of a new game and those bought later (owner's request). Until then every trail was made 50 cm deep unasked | Making snow is a decision that costs money and water; the player should be the one to make it. New players are led to it by the first steps, others by the welcome, an alert and the window. Snow of late November opens the resort without a gun as well (D117). Games saved before keep their guns as they were |
 | D106 | 2026-12-28 | The resort's daily overhead is $6,000 instead of $2,500; nothing else of the economy changed for M9 | Measured at the gate: the region brings the inherited resort nearly twice the guests of M8 and the winter has 126 days instead of the 60 assumed, so it earned $1.1 million untouched. With $6,000 an ordinary day earns what it did in M8, and a day's costs are close to those of the design's example day (§4). One fixed amount leaves prices, demand and what buildings and lifts are worth to the player alone, makes quiet and stormy days cost something, and is one number to turn back (`EconomySettings.OverheadDollars`) |
 | D110 | 2026-12-28 | The game has its own pointer in five looks, and a drag holds the ground under it instead of moving the map by a speed (A14, asked for by the owner). Turning goes by the share of the screen, about twice as far as before | The map lagged because `Mouse.delta` on a Mac tells a quarter of the way, and up and down the tilt was left out on top. A larger factor would have been right for one screen, one tilt and one slope only; ground that stays under the pointer is right for all of them and needs no setting. The system's cursor is used rather than a picture drawn by the game, which would trail the hand by a frame or more whenever the frame rate drops. (D109 is M10's and comes with its branches) |
 | D108 | 2026-12-28 | The first alpha, 0.1.0-alpha (asked for by the owner): releases have the starter resort as their only scene and lose the developer panels while the scene is built. Player settings: version `0.1.0-alpha`, company `Josephyhl`, bundle id `com.josephyhl.chairliftandco`. macOS universal, signed ad hoc; Windows x64 with Mono | A switch hidden in the menu would still ship the panels and their keys. Taking them out at build time leaves the scenes, the setup and the tests as they are. The template's `DefaultCompany` would have named the players' settings and log folders, and changing it later moves them. Notarizing needs a paid Apple developer account, and IL2CPP for Windows can only be built on Windows |

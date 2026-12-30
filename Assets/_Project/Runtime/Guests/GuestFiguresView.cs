@@ -19,12 +19,16 @@ namespace ChairliftCo.Runtime.Guests
         /// <summary>Lean into the turn, degrees; positive to the right (see <see cref="GuestLean"/>).</summary>
         public float LeanDegrees;
 
+        /// <summary>Looked at from so far off that the simpler figure does (Step 13.4).</summary>
+        public bool FromAfar;
+
         public GuestPose(Vector3 position, float headingDegrees, float pitchDegrees = 0f, float leanDegrees = 0f)
         {
             Position = position;
             HeadingDegrees = headingDegrees;
             PitchDegrees = pitchDegrees;
             LeanDegrees = leanDegrees;
+            FromAfar = false;
         }
 
         /// <summary>The figure's rotation: heading, then pitch along the slope, then the lean about the line of travel.</summary>
@@ -32,16 +36,30 @@ namespace ChairliftCo.Runtime.Guests
     }
 
     /// <summary>
-    /// Draws guests as miniature skiers and snowboarders (Step 5.2). Each frame: <see cref="BeginFrame"/>,
-    /// <see cref="Show"/> for every visible guest, <see cref="EndFrame"/> hides the rest. One object per
-    /// guest id, reused; one shared mesh per equipment and jacket (2 × 8). Movement (5.3+) supplies poses.
+    /// Draws guests as miniature skiers and snowboarders (Step 5.2). Each frame: <see cref="BeginFrame"/>, <see cref="Show"/> for every visible
+    /// guest, <see cref="EndFrame"/> hides the rest. One shared mesh per equipment and jacket (2 × 8). The object of a guest who is no longer
+    /// shown goes to the next one who is (Step 13.2), so there are only as many of them as guests on the snow from one frame to the next, however
+    /// many come in a season. Movement (5.3+) supplies poses.
     /// </summary>
     public sealed class GuestFiguresView
     {
-        readonly Dictionary<int, GameObject> _figures = new Dictionary<int, GameObject>();
+        sealed class FigureObject
+        {
+            public GameObject Object;
+            public Transform Place;
+            public MeshFilter Shape;
+            public int GuestId;
+            public bool FromAfar;
+            public long Frame; // shown last in
+        }
+
+        readonly Dictionary<int, FigureObject> _figures = new Dictionary<int, FigureObject>(); // by the guest that has it
+        readonly List<FigureObject> _inUse = new List<FigureObject>();
+        readonly Stack<FigureObject> _free = new Stack<FigureObject>();
         readonly Dictionary<(GuestEquipment, int), Mesh> _meshes = new Dictionary<(GuestEquipment, int), Mesh>();
-        readonly HashSet<int> _shown = new HashSet<int>();
+        readonly Dictionary<(GuestEquipment, int), Mesh> _distantMeshes = new Dictionary<(GuestEquipment, int), Mesh>();
         readonly Material _material;
+        long _frame;
 
         public GuestFiguresView(Material material, Transform parent = null)
         {
@@ -53,47 +71,86 @@ namespace ChairliftCo.Runtime.Guests
         public GameObject Root { get; private set; }
 
         /// <summary>Figures drawn this frame.</summary>
-        public int ShownCount => _shown.Count;
+        public int ShownCount { get; private set; }
+
+        /// <summary>Figure objects there are, shown or waiting for a guest.</summary>
+        public int ObjectCount => _inUse.Count + _free.Count;
 
         /// <summary>Distinct figure meshes built so far (at most 2 × <see cref="GuestFigureFactory.Jackets"/>).</summary>
         public int MeshCount => _meshes.Count;
 
-        public void BeginFrame() => _shown.Clear();
+        public void BeginFrame()
+        {
+            _frame++;
+            ShownCount = 0;
+        }
 
         /// <summary>Draws <paramref name="guest"/> at <paramref name="pose"/> this frame.</summary>
         public void Show(Guest guest, GuestPose pose)
         {
-            if (!_figures.TryGetValue(guest.Id, out var go) || go == null)
+            if (!_figures.TryGetValue(guest.Id, out var figure))
             {
-                go = new GameObject("Guest " + guest.Id) { hideFlags = HideFlags.DontSave };
-                go.transform.SetParent(Root.transform, false);
-                go.AddComponent<MeshFilter>().sharedMesh = MeshFor(guest);
-                var renderer = go.AddComponent<MeshRenderer>();
-                renderer.sharedMaterial = _material;
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-                _figures[guest.Id] = go;
+                figure = _free.Count > 0 ? _free.Pop() : Make();
+                figure.GuestId = guest.Id;
+                figure.FromAfar = !pose.FromAfar;
+                _figures[guest.Id] = figure;
+                _inUse.Add(figure);
             }
 
-            go.transform.SetPositionAndRotation(pose.Position, pose.Rotation);
-            if (!go.activeSelf) go.SetActive(true);
-            _shown.Add(guest.Id);
+            if (figure.FromAfar != pose.FromAfar)
+            {
+                figure.FromAfar = pose.FromAfar;
+                figure.Shape.sharedMesh = MeshFor(guest, pose.FromAfar);
+            }
+
+            figure.Place.SetPositionAndRotation(pose.Position, pose.Rotation);
+            if (!figure.Object.activeSelf) figure.Object.SetActive(true);
+            if (figure.Frame != _frame) ShownCount++;
+            figure.Frame = _frame;
         }
 
-        /// <summary>Hides every figure not shown since <see cref="BeginFrame"/>.</summary>
+        FigureObject Make()
+        {
+            var go = new GameObject("Guest") { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(Root.transform, false);
+            var shape = go.AddComponent<MeshFilter>();
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = _material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            return new FigureObject { Object = go, Place = go.transform, Shape = shape };
+        }
+
+        /// <summary>Hides every figure not shown since <see cref="BeginFrame"/>, free for whoever comes next.</summary>
         public void EndFrame()
         {
-            foreach (var pair in _figures)
-                if (pair.Value != null && !_shown.Contains(pair.Key) && pair.Value.activeSelf) pair.Value.SetActive(false);
+            int kept = 0;
+            for (int i = 0; i < _inUse.Count; i++)
+            {
+                var figure = _inUse[i];
+                if (figure.Frame == _frame)
+                {
+                    _inUse[kept++] = figure;
+                    continue;
+                }
+
+                figure.Object.SetActive(false);
+                _figures.Remove(figure.GuestId);
+                _free.Push(figure);
+            }
+
+            _inUse.RemoveRange(kept, _inUse.Count - kept);
         }
 
-        /// <summary>The figure object for a guest id, or null if it was never shown.</summary>
-        public GameObject Figure(int id) => _figures.TryGetValue(id, out var go) ? go : null;
+        /// <summary>The figure object of a guest that is shown, or null.</summary>
+        public GameObject Figure(int id) => _figures.TryGetValue(id, out var figure) ? figure.Object : null;
 
-        public Mesh MeshFor(Guest guest)
+        public Mesh MeshFor(Guest guest, bool fromAfar = false)
         {
             int jacket = ((guest.Jacket % GuestFigureFactory.Jackets.Length) + GuestFigureFactory.Jackets.Length) % GuestFigureFactory.Jackets.Length;
             var key = (guest.Equipment, jacket);
-            if (!_meshes.TryGetValue(key, out var mesh) || mesh == null) _meshes[key] = mesh = GuestFigureFactory.Create(guest.Equipment, jacket);
+            var meshes = fromAfar ? _distantMeshes : _meshes;
+            if (!meshes.TryGetValue(key, out var mesh) || mesh == null)
+                meshes[key] = mesh = fromAfar ? GuestFigureFactory.CreateDistant(guest.Equipment, jacket) : GuestFigureFactory.Create(guest.Equipment, jacket);
             return mesh;
         }
 
@@ -103,9 +160,14 @@ namespace ChairliftCo.Runtime.Guests
             Root = null;
             foreach (var mesh in _meshes.Values)
                 if (mesh != null) Object.DestroyImmediate(mesh);
+            foreach (var mesh in _distantMeshes.Values)
+                if (mesh != null) Object.DestroyImmediate(mesh);
             _meshes.Clear();
+            _distantMeshes.Clear();
             _figures.Clear();
-            _shown.Clear();
+            _inUse.Clear();
+            _free.Clear();
+            ShownCount = 0;
         }
     }
 }

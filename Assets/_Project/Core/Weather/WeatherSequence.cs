@@ -45,14 +45,26 @@ namespace ChairliftCo.Core.Weather
         {
             var days = new DayWeather[DaysBefore + _calendar.DaysIn(season)];
             var opening = _calendar.OpeningOf(season);
+            var (storm, stormMm) = StormOf(opening.Year);
             var state = new State();
             for (int i = 0; i < days.Length; i++)
             {
                 var date = opening.AddDays(i - DaysBefore);
-                days[i] = Next(ref state, date, DeterministicRandom.ForItem(_seed, RandomStreams.Weather, (ulong)(date.Ticks / TimeSpan.TicksPerDay)));
+                int into = (date - storm).Days;
+                double falls = stormMm > 0.0 && into >= 0 && into < _climate.FirstStorm.Shares.Length ? stormMm * _climate.FirstStorm.Shares[into] : 0.0;
+                days[i] = Next(ref state, date, DeterministicRandom.ForItem(_seed, RandomStreams.Weather, (ulong)(date.Ticks / TimeSpan.TicksPerDay)), falls);
             }
 
             return days;
+        }
+
+        /// <summary>The first day of a year's first great snowfall, and all the water in it, mm; 0 where the climate has none.</summary>
+        (DateTime From, double Mm) StormOf(int year)
+        {
+            var storm = _climate.FirstStorm;
+            if (storm == null) return (default, 0.0);
+            var random = DeterministicRandom.ForItem(_seed, RandomStreams.FirstStorm, (ulong)year);
+            return (storm.From.In(year).AddDays(random.Range(0, storm.WithinDays)), random.Range(storm.LeastMm, storm.MostMm));
         }
 
         /// <summary>What one day hands on to the next.</summary>
@@ -64,7 +76,8 @@ namespace ChairliftCo.Core.Weather
             public bool Wet;
         }
 
-        DayWeather Next(ref State state, DateTime date, DeterministicRandom random)
+        /// <param name="stormMm">What the first great snowfall brings on this day, mm; 0 on every other.</param>
+        DayWeather Next(ref State state, DateTime date, DeterministicRandom random, double stormMm)
         {
             var c = _climate;
             state.Warmth = Follow(state.Warmth, c.TemperaturePersistence, Normal(random));
@@ -72,6 +85,14 @@ namespace ChairliftCo.Core.Weather
             state.Wet = random.NextDouble() < (state.Wet ? c.WetShare + c.WetPersistence * (1.0 - c.WetShare) : c.WetShare * (1.0 - c.WetPersistence));
             double water = c.WaterMedianMm * Math.Exp(c.WaterSpread * Normal(random)), sky = random.NextDouble(), range = random.Range(0.85, 1.15);
             double steady = random.Range(0.42, 0.62), gustHour = random.Range(7.0, 18.0), gustHours = random.Range(2.0, 5.0);
+
+            if (stormMm > 0.0)
+            {
+                // Every draw is made as on any other day, so that the rest of the winter keeps its own chance.
+                state.Wet = true;
+                state.Warmth = Math.Min(state.Warmth, -c.FirstStorm.Cold);
+                water = stormMm;
+            }
 
             // Clear nights are cold and clear days warm; clouds keep both closer together.
             var (low, high) = c.UsualOn(date);

@@ -1,4 +1,5 @@
 using System;
+using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -61,6 +62,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             _question = question;
             _askedAt = Time.frameCount;
+            this.Sound(Cue.Question);
             panel?.focusController?.focusedElement?.Blur(); // Enter answers now, and does not press again what is behind this
             _badge.Show(question.Icon ?? "info", question.Tone);
             _title.text = question.Title;
@@ -121,6 +123,7 @@ namespace ChairliftCo.Runtime.Interface
 
         public void Close()
         {
+            if (IsOpen) this.Sound(Cue.Close);
             _question = null;
             _plate.RemoveFromClassList("pop--in");
             this.Show(false);

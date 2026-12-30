@@ -101,15 +101,16 @@ namespace ChairliftCo.Core.Demo
     /// summit, D73; the real area has a detachable quad there), Schoolhouse Double (short beginner lift), Starter
     /// Double (the inherited starter double on its reservations, to the upper bench on the east side) and Meadow
     /// Double (beginner lift east of the base; it stands in for the real area's surface lift, which the game does not
-    /// have). The summit has two blue ridge
-    /// runs (the easiest ways down, round the east and west perimeters) and short black headwall runs that end on
-    /// the green Upper Traverse; the blacks lower down are short shortcuts from one run to another. Trails are
-    /// listed in build order: a junction's trail is always built first. The connectors (Step 6.5a) are short green
-    /// trails across the gently sloping base area that link Schoolhouse Double, Summit Express and West Ridge Quad,
-    /// which stand too far from the base pad to walk to; each starts on the uphill side of one station and ends
-    /// below the next. The link to West Ridge Quad runs one way: skiers who finish there ride it again (or ski
-    /// Upper Traverse out) rather than all gliding back to the summit express. The points were planned on the terrain
-    /// (a pitch-aware path search) and checked by building them with the real tools (DemoResortTests).
+    /// have). The summit has two long green ridge runs (the easiest ways down, round the east and west perimeters) and
+    /// short, steep black runs that end on the green Upper Traverse; the blacks lower down are short, narrow shortcuts from
+    /// one run to another. A trail has the level with the largest share of its length (D122): the Ledges, blue for four fifths of their
+    /// length with a short black stretch, are blue. Trails are listed in build
+    /// order: a junction's trail is always built first. The connectors (Step 6.5a) are short green trails across the
+    /// gently sloping base area that link Schoolhouse Double, Summit Express and West Ridge Quad, which stand too far
+    /// from the base pad to walk to; each starts on the uphill side of one station and ends below the next. The link to
+    /// West Ridge Quad runs one way: skiers who finish there ride it again (or ski Upper Traverse out) rather than all
+    /// gliding back to the summit express. The points were planned on the terrain (a pitch-aware path search) and
+    /// checked by building them with the real tools (DemoResortTests).
     /// </remarks>
     public static class DemoResortPlan
     {
@@ -154,7 +155,7 @@ namespace ChairliftCo.Core.Demo
                 1254, 992, 1260, 960, 1260, 936, 1273.3, 909.3, 1286.7, 882.7, 1300, 856, 1304, 840, 1318.7, 809.3,
                 1333.3, 778.7, 1348, 748, 1332, 715.3, 1316, 682.7, 1300, 650, 1300, 616.5, 1300, 583, 1300, 549.5, 1300, 516,
                 1284, 484.3, 1268, 452.7, 1252, 421)),
-            new DemoTrail("Ridgeline", DifficultyLevel.Blue, 20, DemoEnd.Lift("Summit Express"), DemoEnd.Trail("Pine Hollow"), Points(
+            new DemoTrail("Ridgeline", DifficultyLevel.Green, 20, DemoEnd.Lift("Summit Express"), DemoEnd.Trail("Pine Hollow"), Points(
                 791.5, 1629.4, 825.2, 1612.3, 858.9, 1595.2, 892.6, 1578.2, 926.3, 1561.1, 960, 1544, 988, 1515.8, 1016, 1487.6,
                 1044, 1459.4, 1072, 1431.2, 1100, 1403, 1128, 1374.8, 1156, 1346.6, 1184, 1318.4, 1212, 1290.2, 1240, 1262,
                 1273.3, 1245.8, 1306.7, 1229.7, 1340, 1213.5, 1373.3, 1197.3, 1406.7, 1181.2, 1440, 1165, 1478, 1164.5,
@@ -163,7 +164,7 @@ namespace ChairliftCo.Core.Demo
                 1892, 916, 1860.6, 900, 1838.3, 884, 1816, 868, 1789, 841, 1762, 814, 1735, 787, 1708, 760, 1666.7, 743.3,
                 1633.3, 726.7, 1600, 710, 1566.7, 693.3, 1533.3, 676.7, 1500, 660, 1474.7, 634.7, 1449.3, 609.3, 1424, 584,
                 1392, 568, 1356, 568, 1328.2, 554.6, 1300.4, 541.1)),
-            new DemoTrail("Westward", DifficultyLevel.Blue, 16, DemoEnd.Lift("Summit Express"), DemoEnd.Lift("West Ridge Quad"), Points(
+            new DemoTrail("Westward", DifficultyLevel.Green, 16, DemoEnd.Lift("Summit Express"), DemoEnd.Lift("West Ridge Quad"), Points(
                 763.4, 1628.5, 732, 1612, 694, 1612, 656, 1612, 641.9, 1631.3, 623.8, 1644.2, 605.7, 1657.2, 576.6, 1668.9,
                 559.3, 1668, 548.9, 1658.2, 542.2, 1637.3, 545.3, 1625.7, 540.7, 1586.9, 536.1, 1548.2, 529.4, 1537.1,
                 505.3, 1535.6, 488.2, 1544.6, 475, 1558.5, 449.5, 1576.9, 424, 1595.3, 398.6, 1613.8, 380.5, 1619.2,
@@ -186,18 +187,18 @@ namespace ChairliftCo.Core.Demo
             new DemoTrail("Sidewinder", DifficultyLevel.Black, 16, DemoEnd.Trail("Ridgeline"), DemoEnd.Trail("Upper Traverse"), Points(
                 1105.9, 1397.1, 1105.6, 1360.4, 1105.4, 1323.6, 1105.1, 1286.9, 1104.8, 1250.2, 1104.5, 1213.5, 1104.3, 1176.7,
                 1104, 1140, 1089.3, 1110.7, 1074.7, 1081.3, 1060, 1052, 1050.3, 1040.5)),
-            new DemoTrail("Ledges", DifficultyLevel.Black, 16, DemoEnd.Trail("Westward"), DemoEnd.Trail("Upper Traverse"), Points(
+            new DemoTrail("Ledges", DifficultyLevel.Blue, 16, DemoEnd.Trail("Westward"), DemoEnd.Trail("Upper Traverse"), Points(
                 537.7, 1554.7, 536.9, 1515.3, 536, 1476, 546, 1456, 556, 1436, 574, 1418, 592, 1400, 612, 1376, 640, 1348,
                 668, 1320, 680, 1296, 680, 1266, 683.3, 1227.1)),
             new DemoTrail("Main Street", DifficultyLevel.Blue, 30, DemoEnd.Trail("Upper Traverse"), DemoEnd.Lift("Summit Express"), Points(
                 825.7, 1141.8, 808, 1132, 800, 1120, 800, 1085, 800, 1050, 800, 1015, 800, 980, 818.1, 946.3, 836.3, 912.6,
                 836, 872, 836, 841, 836, 810, 836, 779, 836, 748, 852, 716, 872, 698, 892, 680, 906, 652, 920, 624, 920, 588.8,
                 920, 553.6, 920, 518.4, 920, 483.2, 920, 448, 912, 420)),
-            new DemoTrail("Tamarack", DifficultyLevel.Blue, 24, DemoEnd.Lift("West Ridge Quad"), DemoEnd.Lift("West Ridge Quad"), Points(
+            new DemoTrail("Tamarack", DifficultyLevel.Green, 24, DemoEnd.Lift("West Ridge Quad"), DemoEnd.Lift("West Ridge Quad"), Points(
                 606, 1214, 589.5, 1181.5, 573, 1149, 556.5, 1116.5, 540, 1084, 540, 1056, 540, 1028, 540, 1000, 550, 980,
                 560, 960, 560, 925, 560, 890, 560, 855, 560, 820, 560, 785, 560, 750, 581.3, 729.3, 602.7, 708.7, 624, 688,
                 640, 656, 656, 624, 672, 592, 688, 560, 704, 528, 720, 496, 736, 464, 749, 446, 762, 420)),
-            new DemoTrail("Hemlock", DifficultyLevel.Blue, 20, DemoEnd.Lift("West Ridge Quad"), DemoEnd.Lift("West Ridge Quad"), Points(
+            new DemoTrail("Hemlock", DifficultyLevel.Green, 20, DemoEnd.Lift("West Ridge Quad"), DemoEnd.Lift("West Ridge Quad"), Points(
                 626.7, 1220, 640, 1212, 655, 1182, 670, 1152, 685, 1122, 700, 1092, 700, 1061.3, 700, 1030.7, 700, 1000,
                 712, 976, 724, 952, 736, 928, 736, 894.4, 736, 860.8, 736, 827.2, 736, 793.6, 736, 760, 752, 728, 768, 696,
                 784, 664, 784, 624.7, 784, 585.3, 784, 546, 784, 506.7, 784, 467.3, 780, 420)),

@@ -117,6 +117,8 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Shot("game-settings");
             Press("Graphics");
             yield return Shot("game-settings-graphics");
+            Press("Sound");
+            yield return Shot("game-settings-sound");
             Press("Controls");
             yield return Shot("game-settings-controls");
             Press("Keys");

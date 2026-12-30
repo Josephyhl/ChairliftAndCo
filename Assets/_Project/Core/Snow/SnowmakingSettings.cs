@@ -72,6 +72,9 @@ namespace ChairliftCo.Core.Snow
         public double MaximumCm { get; set; } = 80.0;
         public double DeepestCustomCm { get; set; } = 120.0;
 
+        /// <summary>What guns do on a trail nobody has decided about yet, those taken over with the resort as well: nothing. None runs, and costs, unasked (D127).</summary>
+        public SnowTarget AtFirst { get; set; } = SnowTarget.Off;
+
         public double TargetCm(TrailCare care) => care.Target switch
         {
             SnowTarget.Off => 0.0,

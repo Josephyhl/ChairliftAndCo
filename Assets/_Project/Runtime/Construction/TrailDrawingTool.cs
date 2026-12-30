@@ -98,6 +98,7 @@ namespace ChairliftCo.Runtime.Construction
         bool _dragEngaged;
         Vector2 _dragStart;
         MapPoint _dragOriginal;
+        (TrailDraft Draft, MapPoint At, MapPoint Clicked)? _drawnIn, _drawnInBeforeDrag;
         bool _pickingWasEnabled;
 
         public TerrainView Terrain { get => terrain; set => terrain = value; }
@@ -280,6 +281,9 @@ namespace ChairliftCo.Runtime.Construction
         /// <summary>Raised when the draft's points change.</summary>
         public event Action<TrailDrawingTool> DraftChanged;
 
+        /// <summary>Enter could not build what is drawn (<see cref="LastConfirmMessage"/> says why), or a click was outside the map.</summary>
+        public event Action<TrailDrawingTool> Refused;
+
         Camera ActiveCamera => viewCamera != null ? viewCamera : Camera.main;
 
         void LateUpdate()
@@ -350,7 +354,7 @@ namespace ChairliftCo.Runtime.Construction
         {
             if (Draft == null || IsDragging) return;
             int v = Draft.Version;
-            Draft.RemoveLast();
+            if (Draft.RemoveLast() && Draft.Count > 1) DrawInLast(Draft.Points[Draft.Count - 1]);
             Notify(v);
         }
 
@@ -415,7 +419,7 @@ namespace ChairliftCo.Runtime.Construction
 
             if (frame.Confirm && !IsDragging)
             {
-                TryConfirm();
+                if (TryConfirm() == null) Refused?.Invoke(this);
                 if (Draft == null) return;
             }
 
@@ -441,8 +445,9 @@ namespace ChairliftCo.Runtime.Construction
                 if (_dragEngaged && pick.IsValid)
                 {
                     int v = Draft.Version;
-                    bool end = _dragIndex == 0 || _dragIndex == Draft.Count - 1;
-                    Draft.Move(_dragIndex, end ? SnapToJunction(pick.Point) : pick.Point);
+                    if (_dragIndex == 0) Draft.Move(0, SnapEnd(pick.Point, start: true));
+                    else if (_dragIndex == Draft.Count - 1) DrawInLast(pick.Point);
+                    else Draft.Move(_dragIndex, pick.Point);
                     Notify(v);
                 }
             }
@@ -456,8 +461,9 @@ namespace ChairliftCo.Runtime.Construction
                 else if (_click.Release(frame, clickSlopPixels) && _hover.Pick.IsValid)
                 {
                     int v = Draft.Version;
-                    LastAddResult = Draft.Add(SnapToJunction(_hover.Pick.Point)); // a new point is always an end
+                    LastAddResult = AddEnd(_hover.Pick.Point);
                     Notify(v);
+                    if (LastAddResult == DraftEditResult.OutsideMap) Refused?.Invoke(this);
                 }
             }
         }
@@ -475,8 +481,14 @@ namespace ChairliftCo.Runtime.Construction
             if (IsActive && _view == null) _view = new TrailDraftView(transform, _markers.Material, ribbonMaterial, signTextMaterial);
             if (_view != null) _view.SignLabel = Draft != null ? EffectiveDraftName : "";
 
-            // The hover ring marks where a click adds a point; over a control point the point itself lights up.
+            // The hover ring marks where a click adds a point (at the station or the trail that draws it in); over a control point the point itself lights up.
             var hover = IsActive && HoveredPoint < 0 ? _hover.Pick : TerrainPick.Invalid(PickFailure.Miss);
+            if (hover.IsValid && Draft != null && terrain.Picker != null)
+            {
+                var at = SnapEnd(hover.Point, Draft.IsEmpty);
+                if (!at.Equals(hover.Point)) hover = terrain.Picker.PickAt(at, _forest != null ? _forest.Exclusions : null);
+            }
+
             _markers?.Update(camera, hover, TerrainPick.Invalid(PickFailure.Miss), IsActive);
             _view?.Update(Draft, Path, Corridor, Ribbon, Metrics, Rating, _query, camera, HoveredPoint, IsActive);
             UpdateHighlight();
@@ -551,13 +563,11 @@ namespace ChairliftCo.Runtime.Construction
             var end = start ? path.Points[0] : path.Points[path.Points.Count - 1];
             // A run starts at a lift's top station (riders unload there) and ends at a lift's bottom station; a
             // connector (Step 6.5a) starts at a lift's bottom station and glides down to another lift's bottom.
-            var lift = LiftStationReach.Find(Lifts, point, upper: start);
-            if (lift != null) return TrailEnd.AtLift(lift.Id, start, LiftStationReach.StationName(lift, start), end);
-            var bottom = start ? LiftStationReach.Find(Lifts, point, upper: false) : null;
-            if (bottom != null) return TrailEnd.AtLift(bottom.Id, false, LiftStationReach.StationName(bottom, false), end);
+            if (LiftStationReach.EndAt(Lifts, point, start, end) is TrailEnd station
+                && (start || !station.IsUpperStation || !(DraftEnd(start: true) is TrailEnd top && station.IsSameStation(top)))) return station;
             var site = TrailSiteCheck.Check(path.Points, _forest != null ? _forest.Exclusions : null);
-            string station = start ? site.StartsAt : site.EndsAt;
-            return station != null ? TrailEnd.AtStation(station, end) : TrailEnd.Open(end);
+            string name = start ? site.StartsAt : site.EndsAt;
+            return name != null ? TrailEnd.AtStation(name, end) : TrailEnd.Open(end);
         }
 
         /// <summary>How far a draft end may sit from a built centerline and still count as joining it, meters.</summary>
@@ -565,6 +575,55 @@ namespace ChairliftCo.Runtime.Construction
 
         /// <summary>A point on a built trail's surface moves to its centerline (a junction); elsewhere it stays.</summary>
         public MapPoint SnapToJunction(MapPoint point) => _network.TryFindJunction(point, out var junction) ? junction.Point : point;
+
+        /// <summary>How far a station may lie above a point clicked for a trail's bottom and still draw it in: guests do not ski uphill, meters.</summary>
+        const double MaxClimbToStationMeters = 2.0;
+
+        /// <summary>
+        /// Where a trail's top or bottom goes that was put at <paramref name="point"/> (D121): built trails and lift stations are magnets. On a trail's
+        /// surface it moves to the centerline, near a station up to the snow packed around it; elsewhere it stays.
+        /// </summary>
+        public MapPoint SnapEnd(MapPoint point, bool start)
+        {
+            if (_network.TryFindJunction(point, out var junction)) return junction.Point;
+            if (!(LiftStationReach.EndAt(Lifts, point, start, point) is TrailEnd end)) return point;
+            var lift = Lifts.Find(end.LiftId);
+            var at = (end.IsUpperStation ? lift.Upper : lift.Lower).ApronToward(point, LiftStationReach.ApronMeters);
+            bool climbs = !start && _query != null && _query.TryGetHeight(point, out double from) && _query.TryGetHeight(at, out double to) && to - from > MaxClimbToStationMeters;
+            return climbs ? point : at; // from there it is a short walk
+        }
+
+        /// <summary>What a trail's top or bottom put at <paramref name="point"/> would join: "Fox Run", "Lift 1 top station"; null for nothing.</summary>
+        public string JoinsAt(MapPoint point, bool start)
+        {
+            if (_network.TryFindJunction(point, out var junction)) return _network.Find(junction.TrailId)?.Name;
+            return LiftStationReach.EndAt(Lifts, point, start, point)?.StationName;
+        }
+
+        /// <summary>Adds a point at the end of the draft; the one before it is no end any more and goes back to where it was clicked.</summary>
+        DraftEditResult AddEnd(MapPoint clicked)
+        {
+            int last = Draft.Count - 1;
+            var before = LastDrawnIn;
+            if (last > 0 && before.HasValue) Draft.Move(last, before.Value.Clicked);
+            var at = SnapEnd(clicked, start: Draft.IsEmpty);
+            var result = Draft.Add(at);
+            if (result == DraftEditResult.Added) _drawnIn = at.Equals(clicked) ? null : ((TrailDraft, MapPoint, MapPoint)?)(Draft, at, clicked);
+            else if (last > 0 && before.HasValue) Draft.Move(last, before.Value.At);
+            return result;
+        }
+
+        /// <summary>Puts the draft's last point at a place, or at what draws it in there.</summary>
+        void DrawInLast(MapPoint place)
+        {
+            int last = Draft.Count - 1;
+            var at = SnapEnd(place, start: false);
+            if (Draft.Move(last, at)) _drawnIn = at.Equals(place) ? null : ((TrailDraft, MapPoint, MapPoint)?)(Draft, at, place);
+        }
+
+        /// <summary>Where the draft's last point was put, when something near drew it in; null when it lies where it was put.</summary>
+        (TrailDraft Draft, MapPoint At, MapPoint Clicked)? LastDrawnIn =>
+            _drawnIn.HasValue && ReferenceEquals(_drawnIn.Value.Draft, Draft) && Draft.Count > 0 && Draft.Points[Draft.Count - 1].Equals(_drawnIn.Value.At) ? _drawnIn : null;
 
         static double Distance(MapPoint a, MapPoint b)
         {
@@ -657,6 +716,7 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             _network.ContinueFrom(state.NextId);
+            _network.JoinLifts(Lifts); // a game from before D121 has ends that lie at a station and do not know it
             _query = null;
             _pathDraft = null;
         }
@@ -904,7 +964,7 @@ namespace ChairliftCo.Runtime.Construction
             return rating.HasValue ? DescribeDifficulty(rating.Value) : "";
         }
 
-        /// <summary>"Difficulty ■ Blue square — steepest 17.2° over 30 m (blue: 10–20°)".</summary>
+        /// <summary>"Difficulty ■ Blue square — 62% of it blue (10–20°), average 12.3°, steepest 17.2°".</summary>
         public static string DescribeDifficulty(DifficultyRating rating) =>
             "Difficulty " + rating.Symbol + " " + rating.Name + " — " + rating.DecidingFactor();
 
@@ -930,7 +990,7 @@ namespace ChairliftCo.Runtime.Construction
             return "";
         }
 
-        public const string HintLine = "          click add · drag move · [ ] width · Enter build · Backspace undo · Esc cancel · T exit\n          start or end a point on a built trail to join it";
+        public const string HintLine = "          click add · drag move · [ ] width · Enter build · Backspace undo · Esc cancel · T exit\n          start or end near a lift station or on a built trail to join it";
 
         int FindPointUnder(in PointerFrame frame, Camera camera)
         {
@@ -961,6 +1021,7 @@ namespace ChairliftCo.Runtime.Construction
             _dragEngaged = false;
             _dragStart = position;
             _dragOriginal = Draft.Points[index];
+            _drawnInBeforeDrag = _drawnIn;
             _click.Cancel();
             if (cameraController != null) cameraController.PrimaryDragCaptured = true;
         }
@@ -968,7 +1029,14 @@ namespace ChairliftCo.Runtime.Construction
         void EndDrag(bool restore)
         {
             if (_dragIndex < 0) return;
-            if (restore && Draft != null && _dragIndex < Draft.Count) { int v = Draft.Version; Draft.Move(_dragIndex, _dragOriginal); Notify(v); }
+            if (restore && Draft != null && _dragIndex < Draft.Count)
+            {
+                int v = Draft.Version;
+                Draft.Move(_dragIndex, _dragOriginal);
+                _drawnIn = _drawnInBeforeDrag;
+                Notify(v);
+            }
+
             _dragIndex = -1;
             _dragEngaged = false;
             if (cameraController != null) cameraController.PrimaryDragCaptured = false;

@@ -1,4 +1,4 @@
-# itch.io page for 0.2.0-alpha
+# itch.io page for 0.3.0-alpha
 
 Not published yet. Copy the parts into the page's form.
 
@@ -9,7 +9,7 @@ Not published yet. Copy the parts into the page's form.
 | Classification, kind | Games, Downloadable |
 | Release status | In development |
 | Pricing | No payments (or "$0 or donate") |
-| Uploads | `ChairliftAndCo-0.2.0-alpha-macOS.zip` (macOS) and `ChairliftAndCo-0.2.0-alpha-Windows-x64.zip` (Windows). Try the Windows one on a PC first |
+| Uploads | `ChairliftAndCo-0.3.0-alpha-macOS.zip` (macOS) and `ChairliftAndCo-0.3.0-alpha-Windows-x64.zip` (Windows). Try the Windows one on a PC first |
 | Genre | Simulation |
 | Tags | management, tycoon, ski, winter, snow, building, singleplayer, 3d, low-poly, alpha |
 | Inputs, languages | Keyboard, mouse; English |
@@ -34,11 +34,13 @@ their friends how it was.
 - **Draw your own trails** point by point. The slope of the ground makes them green, blue or black, and junctions let trails merge
   and split.
 - **Run the base**: ticket offices, rental shops, restaurants and parking lots. Decide how many meals the kitchens prepare.
-- **Make snow**: snow falls, wears off, turns to ice and melts. Snow guns and snowcats work at night; the reservoir, the cold and your cash set the limits.
+- **Make snow**: snow falls, wears off, turns to ice and melts. You decide which trails get snow from the guns and how deep, and snowcats smooth them at night; the reservoir, the cold and your cash set the limits.
 - **Plan ahead**: weekends, holidays and powder days bring crowds; wind stops lifts and a snowstorm can close the resort. The forecast
   looks seven days ahead and is sometimes wrong.
 - **Read the books**: a report every evening, accounts down to each ticket and bowl of soup, prices to set and a bank to borrow from.
 - **Follow anyone**: click a guest to see how they feel and why.
+- **Find your feet**: a short tour takes you through your first day, one step at a time.
+- **Listen**: calm music for the title, the planning, the day and the night, and a sound for everything you build.
 
 Your first goal is a good week: seven days with a profit, $50,000 of your own and happy guests. After that, keep growing, winter
 after winter, or open the sandbox and build whatever you like.
@@ -46,14 +48,13 @@ after winter, or open the sandbox and build whatever you like.
 ### This is an early alpha
 
 - Games can be saved at any moment and save themselves. Later versions are meant to open them, but an alpha makes no promise.
-- No sound or music yet.
 - One mountain, one starting resort, English only, mouse and keyboard.
 - Prices and demand are still being balanced. Tell me what felt too easy or too hard!
 
 ### Controls
 
 Everything works with the mouse: drag to move, right-drag to turn, wheel to zoom, click things to look at them. **Space** pauses, **1–4**
-set the speed, **N** opens the day, **L T B** build lifts, trails and buildings, **Esc** closes a panel or opens the menu. The full list is
+set the speed, **5** and **P** skip to the evening or the morning, **N** opens the day, **L T B** build lifts, trails and buildings, **Esc** closes a panel or opens the menu. The full list is
 in the game under Settings > Keys and in the README.
 
 ## Install instructions

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using ChairliftCo.Core.Lifts;
+using ChairliftCo.Core.Routing;
 
 namespace ChairliftCo.Core.Trails
 {
@@ -38,94 +39,81 @@ namespace ChairliftCo.Core.Trails
     {
         /// <summary>
         /// The loop on <paramref name="lift"/> with the fewest trails (ties: the shorter ski), or null when no
-        /// chain of trails leads from its top station back to its bottom station.
+        /// chain of trails leads from its top station back to its bottom station. It is found on the resort's <paramref name="graph"/>, by the ways guests
+        /// really take (D121): a run that begins at the top of a lift close by, or ends at the bottom of one, counts too. Without a graph only the
+        /// trails joined to this lift itself do.
         /// </summary>
-        public static LiftLoop Find(BuiltLift lift, TrailNetwork trails)
+        public static LiftLoop Find(BuiltLift lift, TrailNetwork trails, ResortGraph graph = null)
         {
             if (lift == null) throw new ArgumentNullException(nameof(lift));
-            if (trails == null) return null;
+            if (trails == null || trails.Count == 0) return null;
+            graph ??= Alone(lift, trails);
+            ResortNode top = graph.LiftTop(lift.Id), bottom = graph.LiftBottom(lift.Id);
+            if (top == null || bottom == null) return null;
 
-            // Breadth-first over (trail, distance where it is entered); the earliest entry into a trail
-            // dominates later ones (every fork and the end reachable from a later entry are reachable from it).
-            var entry = new Dictionary<int, double>();
-            var parent = new Dictionary<int, int>();
-            var skied = new Dictionary<int, double>();
-            var frontier = new List<BuiltTrail>();
-            foreach (var t in trails.Trails)
-            {
-                if (t.Start.Kind != TrailEndKind.Lift || t.Start.LiftId != lift.Id || !t.Start.IsUpperStation) continue;
-                entry[t.Id] = 0.0;
-                parent[t.Id] = 0;
-                skied[t.Id] = 0.0;
-                frontier.Add(t);
-            }
+            // Dijkstra over the edges of the graph: fewest trails first, then fewest meters skied.
+            int n = graph.Edges.Count;
+            var cost = new (int Trails, double Meters)[n];
+            var via = new int[n];
+            var done = new bool[n];
+            for (int i = 0; i < n; i++) (cost[i], via[i]) = ((int.MaxValue, 0.0), -1);
+            Start(top);
+            foreach (var step in graph.OutOf(top))
+                if (RunOptions.IsStepToRuns(step)) Start(step.To);
 
-            while (frontier.Count > 0)
+            while (true)
             {
-                BuiltTrail best = null;
-                double bestMeters = double.MaxValue;
-                foreach (var t in frontier)
+                int at = -1;
+                for (int i = 0; i < n; i++)
+                    if (!done[i] && cost[i].Trails < int.MaxValue && (at < 0 || Less(cost[i], cost[at]))) at = i;
+                if (at < 0) return null;
+                done[at] = true;
+                var edge = graph.Edges[at];
+                if (edge.To == bottom) return new LiftLoop(lift, Chain(graph, at, via, trails), cost[at].Meters);
+                foreach (var next in graph.OutOf(edge.To))
                 {
-                    if (t.End.Kind != TrailEndKind.Lift || t.End.LiftId != lift.Id || t.End.IsUpperStation) continue;
-                    double meters = skied[t.Id] + Math.Max(0.0, Length(t) - entry[t.Id]);
-                    if (meters < bestMeters) { best = t; bestMeters = meters; }
+                    bool skis = next.Kind == ResortEdgeKind.Trail;
+                    // Down at a lift's line guests walk on to another; up here only from the end of a run to a line beside it.
+                    if (!skis && (next.Kind != ResortEdgeKind.Walk || edge.To.Kind != ResortNodeKind.LiftBottom && edge.To.Kind != ResortNodeKind.Base && !RunOptions.IsStepToLift(next))) continue;
+                    bool same = skis && edge.Kind == ResortEdgeKind.Trail && edge.TrailId == next.TrailId;
+                    Reach(next, at, (cost[at].Trails + (skis && !same ? 1 : 0), cost[at].Meters + (skis ? next.LengthMeters : 0.0)));
                 }
-
-                if (best != null) return new LiftLoop(lift, Chain(best, parent, trails), bestMeters);
-
-                var next = new List<BuiltTrail>();
-                foreach (var t in frontier)
-                {
-                    double at = entry[t.Id], before = skied[t.Id];
-                    if (t.End.Kind == TrailEndKind.Trail)
-                    {
-                        var joined = trails.Find(t.End.TrailId);
-                        if (joined != null) Visit(joined, t.End.DistanceMeters, t, before + Math.Max(0.0, Length(t) - at), entry, parent, skied, next);
-                    }
-
-                    foreach (var fork in trails.Trails)
-                    {
-                        if (fork.Start.Kind != TrailEndKind.Trail || fork.Start.TrailId != t.Id || fork.Start.DistanceMeters < at - 1e-6) continue;
-                        Visit(fork, 0.0, t, before + (fork.Start.DistanceMeters - at), entry, parent, skied, next);
-                    }
-                }
-
-                frontier = next;
             }
 
-            return null;
-        }
-
-        static void Visit(BuiltTrail trail, double at, BuiltTrail from, double meters, Dictionary<int, double> entry, Dictionary<int, int> parent,
-            Dictionary<int, double> skied, List<BuiltTrail> next)
-        {
-            if (entry.TryGetValue(trail.Id, out double known) && known <= at + 1e-6) return;
-            entry[trail.Id] = at;
-            parent[trail.Id] = from.Id;
-            skied[trail.Id] = meters;
-            if (!next.Contains(trail)) next.Add(trail);
-        }
-
-        /// <summary>Horizontal length of the centerline (the measure junction distances use).</summary>
-        static double Length(BuiltTrail t)
-        {
-            double sum = 0.0;
-            for (int i = 1; i < t.Centerline.Count; i++)
+            void Start(ResortNode node)
             {
-                double de = t.Centerline[i].East - t.Centerline[i - 1].East, dn = t.Centerline[i].North - t.Centerline[i - 1].North;
-                sum += Math.Sqrt(de * de + dn * dn);
+                foreach (var e in graph.OutOf(node))
+                    if (e.Kind == ResortEdgeKind.Trail) Reach(e, -1, (1, e.LengthMeters));
             }
 
-            return sum;
+            void Reach(ResortEdge e, int from, (int Trails, double Meters) now)
+            {
+                if (done[e.Index] || !Less(now, cost[e.Index])) return;
+                cost[e.Index] = now;
+                via[e.Index] = from;
+            }
+
+            static bool Less((int Trails, double Meters) a, (int Trails, double Meters) b) => a.Trails != b.Trails ? a.Trails < b.Trails : a.Meters < b.Meters;
         }
 
-        static List<BuiltTrail> Chain(BuiltTrail last, Dictionary<int, int> parent, TrailNetwork trails)
+        /// <summary>The graph of a resort that has only this lift.</summary>
+        static ResortGraph Alone(BuiltLift lift, TrailNetwork trails)
+        {
+            var lifts = new LiftNetwork();
+            lifts.Add(lift);
+            return ResortGraph.Build(trails, lifts);
+        }
+
+        /// <summary>The trails skied up to the edge <paramref name="last"/>, each once for every time it is entered.</summary>
+        static List<BuiltTrail> Chain(ResortGraph graph, int last, int[] via, TrailNetwork trails)
         {
             var chain = new List<BuiltTrail>();
-            for (var t = last; t != null; t = parent.TryGetValue(t.Id, out int p) && p != 0 ? trails.Find(p) : null)
+            int after = 0;
+            for (int i = last; i >= 0; i = via[i])
             {
-                chain.Insert(0, t);
-                if (chain.Count > trails.Count) break; // defensive: a cycle of junctions cannot be built, but never loop forever
+                int id = graph.Edges[i].TrailId;
+                if (id != 0 && id != after) chain.Insert(0, trails.Find(id));
+                after = id;
             }
 
             return chain;
@@ -136,12 +124,13 @@ namespace ChairliftCo.Core.Trails
         /// "served by Lift 1 (no way back to a lift yet)" when it starts at a lift's top station but leads to
         /// no loop, or null when no lift serves it. Skiers arrive in M5–M6; until then a trail stays closed.
         /// </summary>
-        public static string ServiceOf(BuiltTrail trail, LiftNetwork lifts, TrailNetwork trails)
+        public static string ServiceOf(BuiltTrail trail, LiftNetwork lifts, TrailNetwork trails, ResortGraph graph = null)
         {
             if (trail == null || lifts == null) return null;
+            graph ??= ResortGraph.Build(trails, lifts);
             foreach (var lift in lifts.Lifts)
             {
-                var loop = Find(lift, trails);
+                var loop = Find(lift, trails, graph);
                 if (loop != null && loop.Runs.Contains(trail)) return "on " + lift.Name + "'s loop";
             }
 
@@ -157,15 +146,19 @@ namespace ChairliftCo.Core.Trails
         /// <summary>
         /// "Loop      Lift 1 up, ski Fox Run → Long Way back down (1,240 m) · running" or what is still missing.
         /// </summary>
-        public static string Describe(BuiltLift lift, TrailNetwork trails)
+        public static string Describe(BuiltLift lift, TrailNetwork trails, ResortGraph graph = null)
         {
-            var loop = Find(lift, trails);
+            var loop = Find(lift, trails, graph);
             if (loop == null)
             {
                 bool fromTop = false;
-                if (trails != null)
-                    foreach (var t in trails.Trails)
-                        if (t.Start.Kind == TrailEndKind.Lift && t.Start.LiftId == lift.Id && t.Start.IsUpperStation) fromTop = true;
+                if (trails != null && trails.Count > 0)
+                {
+                    graph ??= Alone(lift, trails);
+                    var top = graph.LiftTop(lift.Id);
+                    if (top != null) fromTop = graph.OutOf(top).Any(e => e.Kind == ResortEdgeKind.Trail || RunOptions.IsStepToRuns(e));
+                }
+
                 return "Loop      none yet: " + (fromTop
                     ? "no run leads back to the " + LiftStationReach.StationName(lift, false)
                     : "draw a run from the " + LiftStationReach.StationName(lift, true));

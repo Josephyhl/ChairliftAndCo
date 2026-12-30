@@ -21,6 +21,7 @@ Close the Unity editor for this project first; batch mode cannot share it.
 - `tools/verify.sh build` — macOS game as players get it (release, no developer panels) in `Builds/macOS/`; `build-windows` needs Windows Build Support
 - `tools/release.sh macos | windows` — build and pack the ZIP for players into `Builds/Release/<version>/` (never uploads)
 - `tools/verify.sh all` — tests + build
+- `tools/benchmark.sh build`, then `run <name> [-crowd 500,1000] [-maps 4000] [-days 7 -visitors 300]` — the built game measures itself (`Logs/Benchmark/`); needs a quiet computer
 Logs: `Logs/Verification/latest/` (`unity.log`, `summary.txt`, `results.xml`). Unity exit 198 = Unity Hub not running or signed out; the script starts Hub.
 
 ## Code rules

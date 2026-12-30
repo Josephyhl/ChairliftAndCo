@@ -89,11 +89,15 @@ All code is in `Runtime/Winter/`, all shaders in `Shaders/`, prefabs in `Prefabs
 | Icy | blue, smooth, with a sheen |
 | Slush | darker, wet, gray-blue ruts |
 | Thin Cover | grass and stones showing through |
-| Moguls | packed mounds, about half a meter high |
+| Moguls | soft mounds in loose groups, up to about half a meter high, with smooth snow between them |
 
 Each segment has its own; neighbors blend over a few meters. Patterns fade out with distance before they could flicker. Moguls are real
 mounds within a reach of the camera: fine sheets lying exactly on the terrain's triangles, one built a frame, drawn with the
 terrain's own material so there is no seam. Farther away the same mounds are only shaded.
+
+Mounds never fill a run (A17): they stand in groups of a few, no two alike, and more than half of the run is smooth; on a wide run a winding
+line down the middle stays free as well. They rise and end softly, without creases, and flatten out toward the ends of a run. How many there are
+and how large is set in one place for the picture and once more for the sheets: `MogulHeight` in `WinterGround.hlsl` and `MogulField.HeightOf` must stay the same.
 
 ### 10.3 · Snow guns
 
@@ -269,6 +273,7 @@ and 1280×720 (close-ups at 1280×720 only), are in `Logs/WinterGallery` after a
 | ![Hardpack](images/m10/condition-2-hardpack.jpg)<br>Hardpack | ![Icy](images/m10/condition-3-icy.jpg)<br>Icy |
 | ![Slush](images/m10/condition-4-slush.jpg)<br>Slush | ![Thin Cover](images/m10/condition-5-thincover.jpg)<br>Thin Cover |
 | ![Moguls](images/m10/condition-6-moguls.jpg)<br>Moguls | ![Moguls close up](images/m10/condition-6-moguls-close.jpg)<br>Moguls close up |
+| ![A narrow mogul run](images/m10/mogul-run.jpg)<br>A narrow mogul run | |
 
 ### Equipment
 

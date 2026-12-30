@@ -173,12 +173,12 @@ namespace ChairliftCo.Tests.EditMode
                 Assert.AreEqual(plan.IsConnector, trail.IsConnector, plan.Name + " is a connector");
             }
 
-            // A small New England area: blue the most common runs, blacks short; the connectors are green.
+            // A small New England area: green and blue the most common runs, blacks few and short (by the largest share of their length, D122); the connectors are green.
             Assert.AreEqual(3, DemoResortPlan.Trails.Count(t => t.IsConnector));
             Assert.IsTrue(DemoResortPlan.Trails.Where(t => t.IsConnector).All(t => t.Level == DifficultyLevel.Green), "connectors are easy");
             var levels = DemoResortPlan.Trails.Where(t => !t.IsConnector).GroupBy(t => t.Level).ToDictionary(g => g.Key, g => g.Count());
-            Assert.Greater(levels[DifficultyLevel.Blue], levels[DifficultyLevel.Green]);
-            Assert.Greater(levels[DifficultyLevel.Green], levels[DifficultyLevel.Black]);
+            Assert.Greater(levels[DifficultyLevel.Green], levels[DifficultyLevel.Blue]);
+            Assert.GreaterOrEqual(levels[DifficultyLevel.Blue], levels[DifficultyLevel.Black]);
             Assert.IsFalse(levels.ContainsKey(DifficultyLevel.DoubleBlack));
             double total = report.Trails.Values.Sum(t => t.Profile.HorizontalLengthMeters);
             double black = report.Trails.Values.Where(t => t.Difficulty.Level == DifficultyLevel.Black).Sum(t => t.Profile.HorizontalLengthMeters);

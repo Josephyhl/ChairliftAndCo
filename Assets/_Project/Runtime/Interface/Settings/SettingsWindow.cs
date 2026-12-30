@@ -9,7 +9,7 @@ namespace ChairliftCo.Runtime.Interface
     public sealed class SettingsWindow : Window
     {
         public SettingsWindow(UiContext ui, Action close) : base("settings", "Settings", Palette.Slate, 1080f, 740f, close,
-            ("General", new GeneralSettings(ui)), ("Graphics", new GraphicsSettings(ui)), ("Controls", new ControlSettings(ui)), ("Keys", new KeysPage(ui)))
+            ("General", new GeneralSettings(ui)), ("Graphics", new GraphicsSettings(ui)), ("Sound", new SoundSettings(ui)), ("Controls", new ControlSettings(ui)), ("Keys", new KeysPage(ui)))
         {
             var usual = Kit.Push(Palette.Snow, "undo", "Reset all", () =>
             {
@@ -172,6 +172,35 @@ namespace ChairliftCo.Runtime.Interface
         }
     }
 
+    /// <summary>How loud it is: everything together, and the music and the sounds against each other.</summary>
+    public sealed class SoundSettings : SettingsPage
+    {
+        readonly Stepper _all, _music, _cues;
+
+        public SoundSettings(UiContext ui) : base(ui)
+        {
+            _all = Steps(d => Options.Sound.All += SoundOptions.Step * d);
+            _music = Steps(d => Options.Sound.Music += SoundOptions.Step * d);
+            _cues = Steps(d => Options.Sound.Cues += SoundOptions.Step * d);
+            Columns(
+                Kit.Column(Heading("THE WHOLE GAME"), Option("Volume", "Everything you hear.", _all)),
+                Kit.Column(Heading("ONE BY ONE"), Option("Music", "Quiet pieces, for the plans, for the day and for the night.", _music), Option("Sounds", "Buttons, building, and what happens at the resort.", _cues)));
+        }
+
+        public override void Refresh()
+        {
+            Show(_all, Options.Sound.All);
+            Show(_music, Options.Sound.Music);
+            Show(_cues, Options.Sound.Cues);
+        }
+
+        static void Show(Stepper stepper, int percent)
+        {
+            stepper.Set(percent == 0 ? "Off" : percent + "%");
+            Ends(stepper, percent <= 0, percent >= SoundOptions.Loudest, "It is off already.", "This is as loud as it gets.");
+        }
+    }
+
     /// <summary>How the camera is steered.</summary>
     public sealed class ControlSettings : SettingsPage
     {
@@ -207,7 +236,7 @@ namespace ChairliftCo.Runtime.Interface
         static readonly (string Heading, (string Keys, string What)[] Lines)[] Groups =
         {
             ("THE CAMERA", new[] { ("W A S D", "Move (or drag with the mouse)"), ("Q E", "Turn (or drag the right button)"), ("R F", "Look from higher or lower"), ("Z X", "Closer, farther (or the wheel)"), ("H", "Back to where you started") }),
-            ("TIME", new[] { ("Space", "Pause and go on"), ("1 2 3 4", "Real time to very fast"), ("P", "Skip to morning"), ("N", "Open the day") }),
+            ("TIME", new[] { ("Space", "Pause and go on"), ("1 2 3 4", "Real time to a day a minute"), ("5", "Skip to the evening"), ("P", "Skip to the next morning"), ("N", "Open the day") }),
             ("PANELS", new[] { ("L T B", "Build lifts, trails, buildings"), ("G O J", "Guests, resort, snow"), ("M V K", "Money, map views, winter"), ("Esc", "Close, or this menu") }),
             ("BUILDING", new[] { ("Click", "Set a station, point or building"), ("Enter", "Build what is drawn"), ("Backspace", "Take back the last point or building"), ("C", "The next kind"), ("[ ]", "Trail width, turn a building") }),
         };

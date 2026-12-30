@@ -121,8 +121,10 @@ namespace ChairliftCo.Tests.EditMode
         /// <param name="ordinary">Every day is an ordinary one, whatever its date (Step 9.5); else the calendar counts.</param>
         /// <param name="snow">With real snow (M10); else every trail is always groomed, as the milestones before it were balanced.</param>
         /// <param name="preseason">Winters begin on November 1, with days of getting ready (Step 10.13); else at Thanksgiving, open from the first day on.</param>
-        public ResortBusiness NewBusiness(bool ordinary = true, bool snow = false, bool preseason = false)
+        /// <param name="guns">The snow guns are at work, as after a player has turned them on; else they are off, as every game begins (D127).</param>
+        public ResortBusiness NewBusiness(bool ordinary = true, bool snow = false, bool preseason = false, bool guns = true)
         {
+            Funds.Settings.Snowmaking.AtFirst = guns ? Core.Snow.SnowTarget.Standard : Core.Snow.SnowTarget.Off;
             var season = Funds.Settings.Region.Season;
             if (!preseason && season.Opens.In(2026) == new System.DateTime(2026, 11, 1)) season.Opens = Thanksgiving;
             var business = _simulationObject.AddComponent<ResortBusiness>();

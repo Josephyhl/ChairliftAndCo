@@ -52,7 +52,7 @@ namespace ChairliftCo.Core.Snow
             _calendar = calendar ?? throw new ArgumentNullException(nameof(calendar));
             _weather = weather ?? throw new ArgumentNullException(nameof(weather));
             OpensAtHour = opensAtHour;
-            Snow = new MountainSnow(funds.Settings.Snow, terrain, baseMeters);
+            Snow = new MountainSnow(funds.Settings.Snow, terrain, baseMeters, funds.Settings.Snowmaking.AtFirst);
             Snowmaking = new Snowmaking(funds.Settings.Snowmaking, Snow);
             Grooming = new Grooming(funds.Settings.Grooming, Snow);
             _trails.Changed += Follow;

@@ -2,7 +2,9 @@ using System;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Simulation;
+using ChairliftCo.Runtime.Audio;
 using ChairliftCo.Runtime.Guests;
+using ChairliftCo.Runtime.Simulation;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -18,9 +20,20 @@ namespace ChairliftCo.Runtime.Interface
         readonly MoodFace _face;
         readonly DayTrack _track;
         readonly WeatherStrip _weather;
-        readonly PuffButton _pause, _open, _skip;
+        readonly PuffButton _pause, _open, _skip, _toEvening, _toMorning;
+        readonly VisualElement _skips;
         readonly PuffButton[] _speeds = new PuffButton[GameSpeeds.All.Count];
         MoodSummary _summary;
+        bool _morning;
+        float _morningCame;
+
+        /// <summary>The large button that goes on: to the next morning while the resort gets ready, else to the open day.</summary>
+        public VisualElement OpenButton => _open;
+
+        /// <summary>The first of the faster speeds, and the way straight to the evening.</summary>
+        public VisualElement FasterButton => _speeds[GameSpeeds.Start];
+
+        public VisualElement EveningButton => _toEvening;
 
         /// <summary>The player has set the clock going or stopped it.</summary>
         public event Action TimeChosen;
@@ -68,13 +81,13 @@ namespace ChairliftCo.Runtime.Interface
             // The day while it runs.
             _day = Kit.Text("", "night-soft status__day");
             _clock = Kit.Text("", "night status__clock");
-            _pause = ui.Tips.On(Speed("pause", TogglePause), () => _ui.Business.TimePasses ? ("Pause", "Time stands still; you can still build and look around.") : ("Go on", _ui.Planning ? "Watch the night go by, " + Kit.Number(Simulation.ResortBusiness.NightPace) + " times as fast as a day." : "The day goes on."), "Space");
+            _pause = ui.Tips.On(Speed("pause", TogglePause), () => _ui.Business.TimePasses ? ("Pause", "Time stands still; you can still build and look around.") : ("Go on", _ui.Planning ? "Watch the night go by, " + Kit.Number(ResortBusiness.NightPace) + " times as fast as a day." : "The day goes on."), "Space");
             var speeds = Kit.Row(_pause.Margin(right: 12f));
             string[] icons = { "play", "fast2", "fast3", "fast4" };
             for (int i = 0; i < _speeds.Length; i++)
             {
                 int index = i;
-                _speeds[i] = ui.Tips.On(Speed(icons[i], () => SetSpeed(index)), () => (GameSpeeds.Name(index), GameSpeeds.Describe(index, _ui.Traffic.Day.CloseSeconds) + (_ui.Business.SimulateSnow ? ", the night " + Kit.Span((24.0 * 3600.0 - _ui.Traffic.Day.CloseSeconds) / GameSpeeds.All[index] / Simulation.ResortBusiness.NightPace) : "")), (i + 1).ToString());
+                _speeds[i] = ui.Tips.On(Speed(icons[i], () => SetSpeed(index)), () => (GameSpeeds.Name(index), GameSpeeds.Describe(index, _ui.Traffic.Day.CloseSeconds) + (_ui.Business.SimulateSnow ? ", the night " + Kit.Span((24.0 * 3600.0 - _ui.Traffic.Day.CloseSeconds) / GameSpeeds.All[index] / ResortBusiness.NightPace) : "")), (i + 1).ToString());
                 speeds.Add(_speeds[i].Margin(right: i + 1 < _speeds.Length ? 6f : 0f));
             }
 
@@ -82,7 +95,11 @@ namespace ChairliftCo.Runtime.Interface
             var hours = Kit.Column(_day, _clock);
             hours.pickingMode = PickingMode.Position;
             ui.Tips.On(hours, () => _ui.Planning ? ("Before the resort opens", "The snow guns and the snowcats work, and the weather goes on. You can build and change everything meanwhile.") : ("Opening hours", DayTip()));
-            _running = Kit.Column(Kit.Row(hours, Kit.Spring(), speeds), _track).Class("status__time");
+            _toEvening = ui.Tips.On(Kit.Push(Palette.Night, "skip", "To the evening", () => Skip(SkipTo.Evening), 46f), () => ("Skip to the evening", "The rest of the day runs as fast as the computer can, up to the evening's accounts. " + SameAsWatched), "5");
+            _toMorning = ui.Tips.On(Kit.Push(Palette.Night, "sunrise", "To the morning", SkipToMorning, 46f), () => ("Skip to tomorrow morning", "The rest of the day runs as fast as the computer can, and then the night with its snow guns and snowcats. " + SameAsWatched), "P");
+            (_toEvening.name, _toMorning.name) = ("skip-to-evening", "skip-to-morning");
+            _skips = Kit.Row(_toEvening.Grow(), _toMorning.Margin(left: 10f).Grow()).Margin(top: 12f);
+            _running = Kit.Column(Kit.Row(hours, Kit.Spring(), speeds), _track, _skips).Class("status__time");
 
             // Between days.
             _openTitle = Kit.Text("", "puff__text status__open");
@@ -94,7 +111,7 @@ namespace ChairliftCo.Runtime.Interface
             }, 18f, 6f).Tall(78f);
             _open.Holding(_openIcon, Kit.Column(_openTitle, _openText).Margin(left: 12f));
             ui.Tips.On(_open, () => _ui.Business.SeasonEnded != null ? ("The winter is over", "Look back on it, then go on to the next one.") : (OpenTitle(), OpenTip()), "N");
-            _skip = ui.Tips.On(new PuffButton(Palette.Night, SkipNight, 18f, 6f).Size(84f, 78f).Holding(new Icon("moon", 40f)), () => _ui.Business.Preparing ? ("Wait a day", "Stay closed today and look again tomorrow. " + WaitCosts()) : ("Skip to morning", "The night's work is done at once and paid for, just as if you had watched it. The resort stays closed until you open it."), "P");
+            _skip = ui.Tips.On(new PuffButton(Palette.Night, SkipNight, 18f, 6f).Size(84f, 78f).Holding(new Icon("moon", 40f)), () => !_ui.Business.IsNight ? ("Wait a day", "Stay closed today and look again tomorrow. " + WaitCosts()) : ("Skip to morning", "The night's work is done at once and paid for, just as if you had watched it. The resort stays closed until you open it."), "P");
             _skip.name = "skip-night";
             _planning = Kit.Row(_open.Grow(), _skip.Margin(left: 10f)).Class("status__time");
 
@@ -110,16 +127,37 @@ namespace ChairliftCo.Runtime.Interface
         {
             if (_ui.Planning && !_ui.Business.IsNight && !_ui.Business.Preparing) return;
             LetPass(!_ui.Business.TimePasses);
+            this.Sound(_ui.Business.TimePasses ? Cue.Resume : Cue.Pause);
             TimeChosen?.Invoke();
             Refresh();
         }
 
         public void SetSpeed(int index)
         {
+            _ui.Business.Skip(SkipTo.Nowhere);
             _ui.Clock.SetSpeed(GameSpeeds.All[index]);
+            this.Sound(Cue.Speed1 + index);
             LetPass(true);
             TimeChosen?.Invoke();
             Refresh();
+        }
+
+        const string SameAsWatched = "Everything comes out just as if you had watched it. A speed or the pause ends it on the way.";
+
+        /// <summary>Hurries through what is left of the open day (D120).</summary>
+        public void Skip(SkipTo target)
+        {
+            if (!_ui.Business.Skip(target)) return;
+            this.Sound(Cue.Speed4);
+            TimeChosen?.Invoke();
+            Refresh();
+        }
+
+        /// <summary>On to the next morning, wherever in the day or the night it is now; from the morning on that is a day with the resort closed.</summary>
+        public void SkipToMorning()
+        {
+            if (_ui.Planning) SkipNight();
+            else Skip(SkipTo.Morning);
         }
 
         void LetPass(bool on)
@@ -129,12 +167,18 @@ namespace ChairliftCo.Runtime.Interface
             if (on && _ui.Business.IsNight && !_ui.Business.TimePasses) _ui.Say(_ui.Business.CashWarning(), ToastKind.Bad); // first the bills
         }
 
+        /// <summary>To the next morning with the resort closed: through the night, or in the morning a day of waiting.</summary>
         public void SkipNight()
         {
             var business = _ui.Business;
-            if (business.Preparing ? !business.WaitADay() : business.IsNight && !business.SkipToMorning()) _ui.Say(business.CashWarning(), ToastKind.Bad);
+            if (business.SeasonEnded != null) return;
+            if (_morning && !business.Preparing && Time.unscaledTime - _morningCame < SecondClick) return;
+            if (!business.WaitADay()) _ui.Say(OpenBlocker(_ui) ?? business.CashWarning(), ToastKind.Bad);
             Refresh();
         }
+
+        /// <summary>For so long after the night a click or a key is still meant for the night: a day of an open winter must not be lost by it.</summary>
+        const float SecondClick = 0.8f;
 
         public void OpenDay()
         {
@@ -182,7 +226,7 @@ namespace ChairliftCo.Runtime.Interface
         }
 
         /// <summary>Whether bills are overdue that have to be paid before another day opens.</summary>
-        static bool MustPay(UiContext ui) => ui.Business.Solvency.State == SolvencyState.MustSettle && ui.Funds.BalanceCents < 0;
+        public static bool MustPay(UiContext ui) => ui.Business.Solvency.State == SolvencyState.MustSettle && ui.Funds.BalanceCents < 0;
 
         public void Refresh()
         {
@@ -190,7 +234,7 @@ namespace ChairliftCo.Runtime.Interface
             var funds = _ui.Funds;
             _cash.text = Kit.Dollars(funds.BalanceCents);
             _cash.style.color = funds.BalanceCents < 0 && !funds.Unlimited ? Palette.BadOnNight : Color.white;
-            var today = business.Report(Simulation.ReportPeriod.Today);
+            var today = business.Report(ReportPeriod.Today);
             long change = today?.NetCashCents ?? 0;
             _today.text = funds.Unlimited ? "Sandbox" : Kit.Change(change);
             var tint = funds.Unlimited || Math.Abs(change) < 50 ? Palette.NightText : change > 0 ? Palette.GoodOnNight : Palette.BadOnNight;
@@ -220,7 +264,13 @@ namespace ChairliftCo.Runtime.Interface
             _running.Show(!planning || night || preparing);
             _track.Show(!planning);
             _planning.Show(planning);
-            _skip.Show(preparing ? ready : night);
+            _skip.Show(preparing ? ready : !over);
+            bool morning = planning && !night && !over;
+            if (morning && !_morning) _morningCame = Time.unscaledTime;
+            _morning = morning;
+            _skips.Show(!planning);
+            Choose(_toEvening, business.Skipping == SkipTo.Evening);
+            Choose(_toMorning, business.Skipping == SkipTo.Morning);
             if (night || preparing) (_day.text, _clock.text) = (NightText(business), Kit.TimeOfDay(business.Hour));
             if (planning)
             {
@@ -238,7 +288,7 @@ namespace ChairliftCo.Runtime.Interface
                 double now = _ui.Now;
                 var stage = _ui.Traffic.Stage;
                 bool held = _ui.Traffic.AdmissionsSuspended && stage != OperatingStage.Closing;
-                _day.text = held ? _ui.Traffic.SuspendedForSnow ? "Every trail is closed" : "Lifts on wind hold" : StageText(_ui.Traffic, stage);
+                _day.text = business.Skipping != SkipTo.Nowhere ? "Skipping ahead" : held ? _ui.Traffic.SuspendedForSnow ? "Every trail is closed" : "Lifts on wind hold" : StageText(_ui.Traffic, stage);
                 _day.style.color = held || stage == OperatingStage.LastChair ? Palette.Hex(0xFFC75A) : stage == OperatingStage.Closing ? Palette.Hex(0xFF9E8A) : new StyleColor(StyleKeyword.Null);
                 _clock.text = _ui.Traffic.Day.TimeOfDay(now);
                 _track.Set(now / _ui.Traffic.Day.CloseSeconds, _ui.Traffic.Day.LastChairSeconds / _ui.Traffic.Day.CloseSeconds);
@@ -249,16 +299,15 @@ namespace ChairliftCo.Runtime.Interface
             _pause.Selected = paused;
             int speed = GameSpeeds.IndexOf(_ui.Clock.Speed);
             for (int i = 0; i < _speeds.Length; i++)
-            {
-                _speeds[i].Tone = !paused && i == speed ? Palette.Green : Palette.Night;
-                _speeds[i].Selected = !paused && i == speed;
-            }
+                Choose(_speeds[i], !paused && i == speed && business.Skipping == SkipTo.Nowhere);
 
             _pause.Tone = paused ? Palette.Amber : Palette.Night;
         }
 
+        static void Choose(PuffButton button, bool on) => (button.Tone, button.Selected) = (on ? Palette.Green : Palette.Night, on);
+
         /// <summary>What part of the hours before the next opening it is.</summary>
-        static string NightText(Simulation.ResortBusiness business) => business.Preparing ? "Getting ready" : business.Hour >= business.Traffic.Day.OpensAtHour ? business.Hour < 16.0 ? "Closed today" : "The evening before" : business.Hour < 5.0 ? "The night before" : "Early morning";
+        static string NightText(ResortBusiness business) => business.Preparing ? "Getting ready" : business.Hour >= business.Traffic.Day.OpensAtHour ? business.Hour < 16.0 ? "Closed today" : "The evening before" : business.Hour < 5.0 ? "The night before" : "Early morning";
 
         /// <summary>"Last chair at 16:00": what part of its day the resort is in.</summary>
         static string StageText(GuestTraffic traffic, OperatingStage stage)
@@ -293,7 +342,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             var funds = _ui.Funds;
             if (funds.Unlimited) return "The sandbox: you can always pay.";
-            var r = _ui.Business.Report(Simulation.ReportPeriod.Today);
+            var r = _ui.Business.Report(ReportPeriod.Today);
             string text = "";
             if (r != null)
             {
@@ -365,11 +414,11 @@ namespace ChairliftCo.Runtime.Interface
             {
                 string missing = "";
                 if (!business.IsNight) foreach (var check in business.OpeningChecks()) if (check.Missing != null) missing += check.Missing + ".\n";
-                return missing + WaitCosts();
+                return missing + (SnowWords.GunsAreOff(_ui.Operations) ? "The snow guns are off; the Snow panel turns them on.\n" : "") + WaitCosts();
             }
 
             if (business.Preparing) return "From today on guests come, and every day costs what an open one does: " + Funds.Format(business.QuietDayDollars(false)) + " even with every trail closed. Trails that are only just covered may close again soon.";
-            if (WindWords.WaitsForMorning(_ui)) return "No trail is open now. Let the snow guns work through the night, then see whether one can open.";
+            if (WindWords.WaitsForMorning(_ui)) return "No trail is open now. " + (SnowWords.GunsAreOff(_ui.Operations) ? "The snow guns are off: turn them on in the Snow panel, or see in the morning whether snow has fallen." : "Let the snow guns work through the night, then see whether one can open.");
             if (shut != null) return Words.Sentence(shut) + ": no guests, no tickets and no lifts today. Buildings, lifts and trails still need their upkeep, and the bank its interest. Click to go on to the next day.";
             var f = _ui.Business.Forecast();
             var prices = _ui.Business.Prices;
@@ -383,8 +432,8 @@ namespace ChairliftCo.Runtime.Interface
             return text;
         }
 
-        /// <summary>"A day of getting ready costs about $2,418, and the snow comes on top."</summary>
-        string WaitCosts() => "A day of getting ready costs " + Funds.Format(_ui.Business.QuietDayDollars(true)) + "; making snow comes on top.";
+        /// <summary>"A day of getting ready costs $345; making snow comes on top."</summary>
+        string WaitCosts() => (_ui.Business.Preparing ? "A day of getting ready costs " : "Nobody comes, and a closed day costs ") + Funds.Format(_ui.Business.QuietDayDollars(_ui.Business.Preparing)) + "; making snow comes on top.";
 
         /// <summary>The sun on its way over the skiing day.</summary>
         sealed class DayTrack : VisualElement

@@ -39,6 +39,9 @@ namespace ChairliftCo.Runtime.Interface
 
         public CameraOptions Camera { get; set; } = new CameraOptions(null);
 
+        /// <summary>How loud the music and the sounds are.</summary>
+        public SoundOptions Sound { get; set; } = new SoundOptions(null);
+
         /// <summary>Percent of the normal size.</summary>
         public int Size
         {
@@ -90,6 +93,7 @@ namespace ChairliftCo.Runtime.Interface
             Graphics.Limit = 1;
             Camera.Speed = Camera.Zoom = 100;
             Camera.ZoomTurned = Camera.TiltTurned = false;
+            Sound.Reset();
         }
 
         public bool HasReadouts => _showReadouts != null;

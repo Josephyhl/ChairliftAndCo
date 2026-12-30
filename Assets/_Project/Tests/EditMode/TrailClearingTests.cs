@@ -387,10 +387,13 @@ namespace ChairliftCo.Tests.EditMode
         {
             DrawForestRun();
             var rating = _tool.Rating.Value;
-            Assert.AreEqual(TrailDifficulty.LevelForPitch(_tool.Metrics.SteepestSustainedDegrees, _tool.DifficultySettings), rating.Level);
+            var meters = _tool.Metrics.Pitches.GroupBy(p => TrailDifficulty.LevelForPitch(p.Degrees, _tool.DifficultySettings)).ToDictionary(g => g.Key, g => g.Sum(p => p.LengthMeters));
+            Assert.AreEqual(meters.OrderByDescending(m => m.Value).First().Key, rating.Level, "the largest share decides (D122)");
+            Assert.AreEqual(meters[rating.Level] / _tool.Metrics.HorizontalLengthMeters, rating.Share, 1e-6);
             Assert.AreEqual(DifficultyFactor.Pitch, rating.Factor);
             string line = _tool.DifficultyLine();
-            StringAssert.StartsWith("Difficulty " + rating.Symbol + " " + rating.Name + " — steepest ", line);
+            StringAssert.StartsWith("Difficulty " + rating.Symbol + " " + rating.Name + " — ", line);
+            StringAssert.Contains("% of it " + TrailDifficulty.ShortName(rating.Level) + " (", line);
             Assert.IsNotNull(_tool.View.Sign);
             Assert.IsTrue(_tool.View.Sign.activeSelf);
             Assert.AreEqual(rating.Level, _tool.View.ShownLevel);
@@ -414,8 +417,7 @@ namespace ChairliftCo.Tests.EditMode
         [Test]
         public void Difficulty_NarrowingCanDecideIt()
         {
-            _tool.DifficultySettings.DoubleBlackFromDegrees = 60; // make the run black by pitch
-            DrawForestRun();
+            DrawForestRun(); // black by its largest share
             Assert.AreEqual(DifficultyLevel.Black, _tool.Rating.Value.Level);
             for (int i = 0; i < 10; i++) _tool.Step(new PointerFrame { Position = Corner, HasPointer = true, WidthStep = -1 });
             _tool.UpdateVisuals();
@@ -423,7 +425,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(TrailDraft.MinWidthMeters, _tool.Draft.WidthMeters);
             Assert.AreEqual(DifficultyLevel.DoubleBlack, rating.Level);
             Assert.AreEqual(DifficultyFactor.NarrowCorridor, rating.Factor);
-            StringAssert.Contains("narrow: 8 m wide (under 12 m) raises black", _tool.DifficultyLine());
+            StringAssert.Contains("% of it black (20–30°), raised to double black: only 8 m wide (under 12 m)", _tool.DifficultyLine());
             Assert.AreEqual(DifficultyLevel.DoubleBlack, _tool.View.ShownLevel);
         }
 

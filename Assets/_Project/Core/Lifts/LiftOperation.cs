@@ -309,6 +309,9 @@ namespace ChairliftCo.Core.Lifts
             HeldSeconds = SlowSeconds = 0.0;
         }
 
+        /// <summary>How far the rope runs in so many seconds as things are now: for drawing it between two ticks.</summary>
+        public double MetersIn(double seconds) => RopeRunning && seconds > 0.0 ? Chairs.LineSpeedMetersPerSecond * SpeedFactor * seconds : 0.0;
+
         /// <summary>
         /// Runs the lift up to simulation time <paramref name="seconds"/> (earlier times are ignored): the rope
         /// moves at line speed while open or closing; chairs passing the unload point empty, chairs passing the

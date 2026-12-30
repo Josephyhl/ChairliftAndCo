@@ -64,6 +64,7 @@
 .icon--settings { background-image: url("Icons/settings.svg"); }
 .icon--ski { background-image: url("Icons/ski.svg"); }
 .icon--snow { background-image: url("Icons/snow.svg"); }
+.icon--skip { background-image: url("Icons/skip.svg"); }
 .icon--snowcat { background-image: url("Icons/snowcat.svg"); }
 .icon--snowgun { background-image: url("Icons/snowgun.svg"); }
 .icon--water { background-image: url("Icons/water.svg"); }
@@ -73,6 +74,7 @@
 .icon--steep { background-image: url("Icons/steep.svg"); }
 .icon--stop { background-image: url("Icons/stop.svg"); }
 .icon--sun { background-image: url("Icons/sun.svg"); }
+.icon--sunrise { background-image: url("Icons/sunrise.svg"); }
 .icon--tag { background-image: url("Icons/tag.svg"); }
 .icon--ticket { background-image: url("Icons/ticket.svg"); }
 .icon--trail { background-image: url("Icons/trail.svg"); }

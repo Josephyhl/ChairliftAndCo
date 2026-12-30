@@ -15,7 +15,7 @@ namespace ChairliftCo.Tests.PlayMode
     /// <summary>The settings (12B.8): each of them does what it says, in the title and in the game, and the project's own settings stay what they are.</summary>
     public partial class ResortUiPlayModeTests
     {
-        static readonly string[] Kept = { "graphics.quality", "graphics.shadows", "graphics.weather", "graphics.limit", "graphics.sync", "camera.speed", "camera.zoom", "camera.zoomTurned", "camera.tiltTurned", "ui.size", "ui.reducedMotion", "title.moving" };
+        static readonly string[] Kept = { "graphics.quality", "graphics.shadows", "graphics.weather", "graphics.limit", "graphics.sync", "camera.speed", "camera.zoom", "camera.zoomTurned", "camera.tiltTurned", "ui.size", "ui.reducedMotion", "title.moving", "sound.all", "sound.music", "sound.effects" };
 
         VisualElement OptionOf(string name) => Up<Plate>(Root.Query<Label>().Build().First(l => Showing(l) && l.text == name));
         T Control<T>(string option) where T : VisualElement => OptionOf(option).Q<T>();
@@ -66,6 +66,16 @@ namespace ChairliftCo.Tests.PlayMode
 
                 settings.Turn(2);
                 yield return Refreshed();
+                var sound = _ui.Sound;
+                Click(Control<Stepper>("Volume").Less);
+                Click(Control<Stepper>("Music").More);
+                for (int i = 0; i < SoundOptions.UsualCues / SoundOptions.Step; i++) Click(Control<Stepper>("Sounds").Less);
+                Assert.AreEqual((0.9f * (SoundOptions.UsualMusic + SoundOptions.Step) / 100f, 0f), (sound.MusicVolume, sound.CueVolume));
+                Assert.AreEqual("Off", Control<Stepper>("Sounds").Q<Label>(className: "stepper__value").text);
+                Assert.IsNotNull(Control<Stepper>("Sounds").Less.Blocked);
+
+                settings.Turn(3);
+                yield return Refreshed();
                 Click(Control<Stepper>("Zoom").More);
                 Click(Control<Stepper>("Moving, turning and tilting").Less);
                 Click(Control<Switch>("Invert tilt"));
@@ -75,6 +85,7 @@ namespace ChairliftCo.Tests.PlayMode
                 Click(Push("Reset all"));
                 Assert.AreEqual((1f, 1f, false, true, 100), (camera.ZoomSpeed, camera.Speed, camera.TiltTurned, _ui.Context.Options.Graphics.Weather, _ui.Context.Options.Size));
                 Assert.AreEqual((scale, distance), (own.renderScale, own.shadowDistance));
+                Assert.AreEqual((SoundOptions.UsualMusic / 100f, SoundOptions.UsualCues / 100f), (sound.MusicVolume, sound.CueVolume));
                 yield return Leave();
                 Assert.AreSame(shipped, QualitySettings.renderPipeline);
                 Assert.AreEqual((sync, distance, scale), (QualitySettings.vSyncCount, shipped.shadowDistance, shipped.renderScale));

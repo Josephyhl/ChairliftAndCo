@@ -7,6 +7,7 @@ using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Guests;
 using ChairliftCo.Runtime.Simulation;
+using ChairliftCo.Runtime.Spatial;
 using ChairliftCo.Runtime.Terrain;
 using ChairliftCo.Runtime.Vegetation;
 using NUnit.Framework;
@@ -178,6 +179,11 @@ namespace ChairliftCo.Tests.EditMode
             StringAssert.EndsWith(" km/h", _traffic.StatusLine());
 
             // Drawn on the trail surface on their own line, inside the trail, facing along the line.
+            var camera = Camera.main;
+            GameObject own = null;
+            if (camera == null) camera = (own = new GameObject("Camera") { tag = "MainCamera" }).AddComponent<Camera>();
+            var middle = route.PointAt(0.5 * route.LengthMeters);
+            camera.transform.position = MapFrame.Default.MapToWorld(middle, _view.Query.HeightAt(middle) + 60.0).ToVector3();
             _traffic.DrawFrame(0.5);
             Assert.AreEqual(5, _traffic.View.ShownCount);
             foreach (var progress in _traffic.Movement.Moving)
@@ -199,6 +205,21 @@ namespace ChairliftCo.Tests.EditMode
                 double drop = _view.Query.HeightAt(progress.Turns.PointOn(route, s - 2)) - _view.Query.HeightAt(progress.Turns.PointOn(route, s + 2));
                 if (System.Math.Abs(drop) > 0.05) Assert.AreEqual(-System.Math.Sign(drop), System.Math.Sign(forward.y), "tipped forward downhill, back uphill");
             }
+
+            // From far off they are at the same places in simpler figures, upright, and it makes no difference to them (Step 13.5).
+            var before = _traffic.Movement.Moving.ToDictionary(p => p.GuestId, p => (p.DistanceMeters, _traffic.View.Figure(p.GuestId).transform.position));
+            camera.transform.position += 2000f * Vector3.up;
+            _traffic.DrawFrame(0.5);
+            Assert.AreEqual(5, _traffic.View.ShownCount);
+            foreach (var progress in _traffic.Movement.Moving)
+            {
+                var figure = _traffic.View.Figure(progress.GuestId);
+                Assert.AreEqual(before[progress.GuestId], (progress.DistanceMeters, figure.transform.position));
+                Assert.AreEqual(0f, figure.transform.forward.y, 1e-4f);
+                Assert.Less(figure.GetComponent<MeshFilter>().sharedMesh.vertexCount, 300);
+            }
+
+            Object.DestroyImmediate(own);
         }
 
         [Test]

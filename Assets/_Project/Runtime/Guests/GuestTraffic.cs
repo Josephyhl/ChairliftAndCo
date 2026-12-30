@@ -6,6 +6,7 @@ using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Routing;
+using ChairliftCo.Core.Simulation;
 using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Trails;
@@ -532,6 +533,43 @@ namespace ChairliftCo.Runtime.Guests
             return n;
         }
 
+        /// <summary><see cref="HeadingTo"/> for several lifts at once, looking at every moving guest only once (Step 13.6).</summary>
+        void CountHeading(List<BuiltLift> lifts, List<double> within)
+        {
+            _heading.Clear();
+            bool any = false;
+            for (int i = 0; i < lifts.Count; i++)
+            {
+                _heading.Add(0);
+                any |= within[i] > 0.0;
+            }
+
+            if (!any || _movement == null) return;
+            for (int k = 0; k < _movement.MovingCount; k++)
+            {
+                var route = _movement.OnItsWay(k, out double left, out double speed);
+                BuiltLift to = null;
+                if (_descents.TryGetValue(route, out var d)) to = d.ToLift;
+                else if (_trips.TryGetValue(route, out var trip))
+                {
+                    to = trip.ToLift;
+                    left += trip.MetersAfterCurrent;
+                }
+
+                if (to == null) continue;
+                for (int i = 0; i < lifts.Count; i++)
+                {
+                    if (!ReferenceEquals(to, lifts[i])) continue;
+                    if (within[i] > 0.0 && left / System.Math.Max(0.5, speed) <= within[i]) _heading[i]++;
+                    break;
+                }
+            }
+        }
+
+        readonly List<int> _heading = new List<int>();
+        readonly List<double> _within = new List<double>();
+        readonly List<BuiltLift> _choosable = new List<BuiltLift>();
+
         /// <summary>
         /// The lifts <paramref name="guest"/> could queue for from <paramref name="from"/> (the base or a lift's bottom
         /// station) — every lift it can get to on foot or along connectors it can ski, or with <paramref name="dropOff"/>
@@ -543,15 +581,21 @@ namespace ChairliftCo.Runtime.Guests
             if (guest == null || !LiftsCarryGuests || (from == null && !dropOff)) return null;
             var ways = dropOff ? null : ApproachesFrom(from, guest.Skill);
             var candidates = new List<LiftCandidate>();
-            var lifts = new List<BuiltLift>(liftTool.Lifts.Lifts);
+            var lifts = _choosable;
+            lifts.Clear();
+            lifts.AddRange(liftTool.Lifts.Lifts);
             lifts.Sort((a, b) => a.Id.CompareTo(b.Id));
-            foreach (var lift in lifts)
+            _within.Clear();
+            foreach (var l in lifts) _within.Add(!dropOff && ways.TryGetValue(l.Id, out var w) ? w.Seconds : 0.0);
+            CountHeading(lifts, _within);
+            for (int i = 0; i < lifts.Count; i++)
             {
+                var lift = lifts[i];
                 LiftApproach way = null;
                 if (!dropOff && !ways.TryGetValue(lift.Id, out way)) continue;
                 var op = lift.Operation;
                 candidates.Add(new LiftCandidate(lift.Id, lift.Name, way != null ? way.WalkMeters : 0.0, TakesGuests(lift), op.Queue.Count,
-                    HeadingTo(lift, way != null ? way.Seconds : 0.0), op.SeatsPerChair, op.IntervalSeconds, op.RideSeconds,
+                    _heading[i], op.SeatsPerChair, op.IntervalSeconds, op.RideSeconds,
                     OptionsFromTop(lift.Id), way?.Path, way != null ? way.SkiSeconds : 0.0, way?.Note));
             }
 
@@ -594,7 +638,9 @@ namespace ChairliftCo.Runtime.Guests
         void Update()
         {
             if (clock == null) return;
+            double began = Time.realtimeSinceStartupAsDouble;
             AdvanceTicks(clock.LastStepTicks);
+            clock.TicksTook(clock.LastStepTicks, Time.realtimeSinceStartupAsDouble - began);
             DrawFrame(clock.Clock.InterpolationAlpha);
         }
 
@@ -978,7 +1024,9 @@ namespace ChairliftCo.Runtime.Guests
             for (long t = 0; t < ticks; t++)
             {
                 double tickEnd = _liftTimeOffset + movement.ElapsedSeconds + movement.TickSeconds;
+                TickLaps.Start();
                 if (DayByDay) Mountain?.RunTo(_openedAtHours + tickEnd / 3600.0);
+                TickLaps.Lap(0);
                 bool lifts = LiftsCarryGuests;
                 if (lifts)
                 {
@@ -986,9 +1034,11 @@ namespace ChairliftCo.Runtime.Guests
                     FeelTheWind(roster, tickEnd - movement.TickSeconds, movement.TickSeconds);
                     if (roster != null) DrainClosedQueues(roster, tickEnd - movement.TickSeconds);
                     foreach (var lift in liftTool.Lifts.Lifts) lift.Operation.AdvanceTo(tickEnd);
+                    TickLaps.Lap(1);
                     if (roster != null)
                     {
                         if (timedArrivals) AdvanceRestaurants(roster, tickEnd - movement.TickSeconds);
+                        TickLaps.Lap(2);
                         if (timedArrivals) ArriveOnTime(roster, tickEnd);
                         else ArriveAtBase(roster, tickEnd);
                     }
@@ -996,8 +1046,10 @@ namespace ChairliftCo.Runtime.Guests
                 else if (roster != null && DayByDay && timedArrivals && liftTool != null) ArriveOnTime(roster, tickEnd); // nothing to ski: turned away
                 else if (roster != null) Depart(roster, movement.ElapsedSeconds);
 
+                TickLaps.Lap(3);
                 // Ticket and rental lines run every tick, lifts or not, so nobody waits in one forever (Step 7.8).
                 if (roster != null && timedArrivals && facilityTool != null) AdvanceServices(roster, tickEnd);
+                TickLaps.Lap(4);
 
                 int before = _arrivals.Count;
                 movement.Tick(_arrivals);
@@ -1005,7 +1057,9 @@ namespace ChairliftCo.Runtime.Guests
                 if (_arrivals.Count - before > 1)
                     _arrivals.Sort(before, _arrivals.Count - before, ArrivalOrder.Instance);
                 for (int i = before; i < _arrivals.Count; i++) Arrive(roster, _arrivals[i]);
+                TickLaps.Lap(11);
                 if (roster != null) AdvanceNeeds(roster, _liftTimeOffset + movement.ElapsedSeconds, movement.TickSeconds);
+                TickLaps.Lap(12);
                 if (DayByDay && tickEnd >= Day.CloseSeconds && EndOfDay(roster, tickEnd)) break;
             }
 
@@ -2089,11 +2143,14 @@ namespace ChairliftCo.Runtime.Guests
             _view ??= new GuestFiguresView(material, transform);
             var roster = guests.Roster;
             _view.BeginFrame();
+            var camera = Camera.main;
+            var eye = camera != null ? camera.transform.position : (Vector3?)null;
             foreach (var progress in _movement.Moving)
             {
                 var guest = roster.Find(progress.GuestId);
                 if (guest == null) continue;
-                _view.Show(guest, PoseAt(progress.Route, progress.InterpolatedDistance(alpha), progress.SpeedMetersPerSecond, progress.Turns, progress.InterpolatedShift(alpha)));
+                double at = progress.InterpolatedDistance(alpha), shift = progress.InterpolatedShift(alpha);
+                _view.Show(guest, PoseAt(progress.Route, at, progress.SpeedMetersPerSecond, progress.Turns, shift, eye));
             }
 
             if (liftTool != null)
@@ -2104,7 +2161,10 @@ namespace ChairliftCo.Runtime.Guests
                     for (int i = 0; i < queue.Count; i++)
                     {
                         var guest = roster.Find(queue[i].GuestId);
-                        if (guest != null) _view.Show(guest, QueuePose(lift, i));
+                        if (guest == null) continue;
+                        var pose = QueuePose(lift, i);
+                        pose.FromAfar = eye.HasValue && IsFar(pose.Position, eye.Value);
+                        _view.Show(guest, pose);
                     }
                 }
             }
@@ -2340,18 +2400,28 @@ namespace ChairliftCo.Runtime.Guests
             return n.ToString(CultureInfo.InvariantCulture) + suffix;
         }
 
+        /// <summary>From this far a guest is some five pixels high: how it leans cannot be seen.</summary>
+        const float PlainPoseMeters = 400f;
+
+        static bool IsFar(Vector3 place, Vector3 eye) => (place - eye).sqrMagnitude > PlainPoseMeters * PlainPoseMeters;
+
         /// <summary>
         /// The figure pose <paramref name="distanceMeters"/> down <paramref name="route"/> on the guest's own line
         /// (its <paramref name="turns"/>, stepped aside by <paramref name="shiftMeters"/> to pass): on the trail
         /// surface, facing along the line, pitched by the descent along it and leaning by its radius.
         /// </summary>
-        public GuestPose PoseAt(GuestRoute route, double distanceMeters, double speed, GuestTurns turns = null, double shiftMeters = 0.0)
+        /// <param name="seenFrom">Where it is looked at from, if known: from beyond <see cref="PlainPoseMeters"/> it only faces the way it goes,
+        /// upright (Step 13.5).</param>
+        public GuestPose PoseAt(GuestRoute route, double distanceMeters, double speed, GuestTurns turns = null, double shiftMeters = 0.0, Vector3? seenFrom = null)
         {
             turns ??= GuestTurns.None;
             var query = terrain.Query;
             var frame = query.Field.Frame;
             var point = turns.PointOn(route, distanceMeters, shiftMeters);
             var world = frame.MapToWorld(point, query.HeightAt(point) + SurfaceLiftMeters);
+
+            var feet = new Vector3((float)world.X, (float)world.Y, (float)world.Z);
+            if (seenFrom.HasValue && IsFar(feet, seenFrom.Value)) return new GuestPose(feet, (float)turns.HeadingOn(route, distanceMeters)) { FromAfar = true };
 
             // Pitch: the descent along the guest's line over ± 2 m of centerline (positive downhill tips it forward).
             const double half = 2.0;
@@ -2367,7 +2437,7 @@ namespace ChairliftCo.Runtime.Guests
             }
 
             double lean = GuestLean.Degrees(speed, turns.TurnRadiusOn(route, distanceMeters));
-            return new GuestPose(new Vector3((float)world.X, (float)world.Y, (float)world.Z), (float)turns.HeadingOn(route, distanceMeters), (float)pitch, (float)lean);
+            return new GuestPose(feet, (float)turns.HeadingOn(route, distanceMeters), (float)pitch, (float)lean);
         }
 
         /// <summary>
@@ -2632,6 +2702,14 @@ namespace ChairliftCo.Runtime.Guests
         void SyncRoutes()
         {
             var trails = trailTool != null ? trailTool.BuiltTrails : null;
+            if (trails != null && trails.Count == _routes.Count)
+            {
+                // Nothing built or removed since: nearly every time this is asked.
+                bool same = true;
+                for (int i = 0; i < trails.Count && same; i++) same = _routes.ContainsKey(trails[i]);
+                if (same) return;
+            }
+
             var current = new HashSet<BuiltTrail>();
             if (trails != null)
             {

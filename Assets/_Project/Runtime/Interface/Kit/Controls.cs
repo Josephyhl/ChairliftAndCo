@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -35,7 +36,14 @@ namespace ChairliftCo.Runtime.Interface
             // Held down it goes on by itself after a moment, faster the longer it is held.
             int held = 0;
             IVisualElementScheduledItem repeat = null;
-            var knob = new PuffButton(Palette.Blue, () => { if (held == 0) step(direction); }, 11f, 4f).Size(size, size + 2f).Holding(new Icon(icon, size * 0.56f));
+            PuffButton knob = null;
+            void Go(int times)
+            {
+                knob.Sound(direction > 0 ? Cue.StepUp : Cue.StepDown);
+                for (int i = 0; i < times; i++) step(direction);
+            }
+
+            knob = new PuffButton(Palette.Blue, () => { if (held == 0) Go(1); }, 11f, 4f) { Voice = null }.Size(size, size + 2f).Holding(new Icon(icon, size * 0.56f));
             knob.RegisterCallback<PointerDownEvent>(e =>
             {
                 held = 0;
@@ -43,8 +51,7 @@ namespace ChairliftCo.Runtime.Interface
                 repeat = knob.schedule.Execute(() =>
                 {
                     if (knob.Blocked != null) return;
-                    int times = ++held > 24 ? 5 : held > 10 ? 2 : 1;
-                    for (int i = 0; i < times; i++) step(direction);
+                    Go(++held > 24 ? 5 : held > 10 ? 2 : 1);
                 }).StartingIn(420).Every(90);
             }, TrickleDown.TrickleDown);
             void Stop() { repeat?.Pause(); repeat = null; }
@@ -68,7 +75,11 @@ namespace ChairliftCo.Runtime.Interface
             for (int i = 0; i < names.Length; i++)
             {
                 int index = i;
-                var tab = new Button(() => Open(index)) { text = names[i], focusable = false };
+                var tab = new Button(() =>
+                {
+                    this.Sound(Cue.Choose);
+                    Open(index);
+                }) { text = names[i], focusable = false };
                 tab.ClearClassList();
                 tab.Class("tab");
                 _tabs.Add(tab);
@@ -107,6 +118,7 @@ namespace ChairliftCo.Runtime.Interface
             clicked += () =>
             {
                 Set(!_on);
+                this.Sound(_on ? Cue.SwitchOn : Cue.SwitchOff);
                 _changed(_on);
             };
         }

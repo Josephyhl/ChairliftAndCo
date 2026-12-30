@@ -93,6 +93,62 @@ namespace ChairliftCo.Tests.EditMode
             Say("PRE|" + guns + "|median day " + opened[opened.Count / 2] + "|latest " + opened[opened.Count - 1]);
         }
     }
+
+    /// <summary>
+    /// The month before the opening (D116): what is left of the starting cash when nothing opens until the end of November, and when the sky alone lets the
+    /// resort open. Every winter is played twice, with the guns as a new game has them and without any.
+    /// </summary>
+    [Explicit("Minutes long: run by name."), Timeout(3_600_000)]
+    public sealed class PreseasonMonth : M10Experiment
+    {
+        [Test]
+        public void WhatAMonthOfGettingReadyCosts()
+        {
+            var left = new List<double>();
+            var natural = new List<int>();
+            Say("MONTH|seed|cash Nov 16|cash Dec 1|days until the cash is gone|snowmaking|first day of 15 cm|snow Nov 20-30, cm|opens with guns|without guns");
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                double half = 0.0, whole = 0.0, snowmaking = 0.0;
+                int gone = 0, withGuns = 0, heavy = 0, without = 0;
+                string fell;
+                using (var lab = Winter(seed, Guns.Both))
+                {
+                    var b = lab.Business;
+                    int thirtieth = b.Calendar.DayOn(new DateTime(2026, 11, 30)).Value, twentieth = thirtieth - 10;
+                    while (b.Day <= thirtieth && b.SeasonEnded == null && Settle(b))
+                    {
+                        if (withGuns == 0 && b.CanOpenSeason) withGuns = b.Day;
+                        if (!b.WaitADay()) continue; // the bills come first: Settle pays them
+                        double cash = (lab.Funds.BalanceCents - lab.Funds.Ledger.DebtCents) / 100.0;
+                        if (gone == 0 && cash < 0.0) gone = b.Day - 1;
+                        if (b.Day == 16) half = cash;
+                        whole = cash;
+                    }
+
+                    snowmaking = FinancialReport.Of(lab.Funds.Ledger, 1, b.Day).Of(LedgerCategory.Snowmaking) / 100.0;
+                    for (int d = 1; d <= 90 && heavy == 0; d++) if (b.WeatherOn(d).SnowCm >= DayWeather.HeavySnowCm) heavy = d;
+                    fell = N(Enumerable.Range(twentieth, 11).Sum(d => b.WeatherOn(d).SnowCm));
+                    lab.CheckBooks();
+                }
+
+                using (var lab = Winter(seed, Guns.None))
+                {
+                    var b = lab.Business;
+                    if (GetReady(b)) without = b.Day;
+                    left.Add(whole);
+                    natural.Add(without > 0 ? without : int.MaxValue);
+                    string Date(int day) => day > 0 ? b.Calendar.Describe(day) : "-";
+                    Say(string.Join("|", new[] { "MONTH", N(seed), N(half), N(whole), gone > 0 ? N(gone) : "-", N(snowmaking), Date(heavy), fell, Date(withGuns), Date(without) }));
+                }
+            }
+
+            left.Sort();
+            natural.Sort();
+            Say("MONTH|median left " + N(left[10]) + "|least " + N(left[0]) + "|natural opening, median day " + natural[10] + "|latest " + natural[19]);
+        }
+    }
+
     /// <summary>
     /// Whole winters of the inherited resort with its snow guns, without them, and with an owner who puts what is earned into more snow. One that goes
     /// bankrupt goes on in the sandbox, so that its winter can be compared all the same.

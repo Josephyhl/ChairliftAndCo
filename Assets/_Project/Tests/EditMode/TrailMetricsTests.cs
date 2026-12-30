@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
@@ -159,11 +160,19 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(m.SteepestSustainedDegrees, profile.SteepestSustainedDegrees);
             Assert.AreEqual(m.VerticalDropMeters, profile.VerticalDropMeters);
 
+            // Piece by piece (D122): one piece between each two samples, together the whole length, none steeper than the steepest window.
+            Assert.AreEqual(path.Points.Count - 1, profile.Pitches.Count);
+            Assert.AreEqual(m.HorizontalLengthMeters, profile.Pitches.Sum(p => p.LengthMeters), 1e-6);
+            Assert.LessOrEqual(profile.Pitches.Max(p => p.Degrees), m.SteepestSustainedDegrees + 0.5);
+            Assert.LessOrEqual(m.AverageAngleDegrees, profile.Pitches.Max(p => p.Degrees));
+
             var single = new TrailPath();
             single.Rebuild(new[] { TrailRibbonTests.Zigzag[0] }, Frame);
             m.Compute(single, query);
             Assert.IsFalse(m.IsValid);
             Assert.AreEqual(0, m.UphillStretchCount);
+            Assert.AreEqual(0, m.Pitches.Count);
+            Assert.AreEqual(path.Points.Count - 1, profile.Pitches.Count, "a built trail keeps its own");
             Assert.Throws<ArgumentOutOfRangeException>(() => new TrailMetrics(new TrailMetricsSettings { WindowMeters = 1 }));
             Assert.Throws<ArgumentOutOfRangeException>(() => new TrailMetrics(new TrailMetricsSettings { UphillToleranceDegrees = -1 }));
         }

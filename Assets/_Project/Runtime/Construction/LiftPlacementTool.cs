@@ -249,10 +249,13 @@ namespace ChairliftCo.Runtime.Construction
                     cleared = _forest != null ? _forest.ClearTrees(zone) : 0;
                     var built = new BuiltLift(id, name, report, chairs, capacity, quote, zone, cleared, CirculationSeconds);
                     _lifts.Add(built);
+                    Network?.JoinLifts(_lifts); // trails that were here first (D121)
+                    ClearWays(built);
                     return built;
                 }, () =>
                 {
                     _lifts.Remove(id);
+                    LeaveTrails(id);
                     _forest?.RemoveClearing(zone.Name);
                 });
             if (lift == null)
@@ -377,7 +380,77 @@ namespace ChairliftCo.Runtime.Construction
         /// placed and the pointer is on the terrain (not over a placed terminal); null otherwise.
         /// </summary>
         public MapPoint? Candidate =>
-            Proposal != null && Proposal.Next.HasValue && !HoveredTerminal.HasValue && _hover.Pick.IsValid ? _hover.Pick.Point : (MapPoint?)null;
+            Proposal != null && Proposal.Next is TerminalEnd next && !HoveredTerminal.HasValue && _hover.Pick.IsValid ? SnapTerminal(_hover.Pick.Point, next) : (MapPoint?)null;
+
+        /// <summary>How near a terminal comes to the end of a trail before that draws it in, meters. Farther off, up to the station's reach, the two are joined just the same.</summary>
+        public const double MagnetMeters = 15.0;
+
+        (LiftProposal Proposal, int Version, int Trails, int Lifts, int Buildings, TerminalEnd End, MapPoint Point) _snapFor;
+        MapPoint? _snapped;
+
+        /// <summary>
+        /// Where a terminal goes that is put at <paramref name="point"/> (D121): onto the end of a trail that is joined to nothing yet when one is near, the
+        /// lower terminal at a trail's bottom and the upper one at a trail's top. From a place it could not stand at, such as the trail itself, it goes there
+        /// from as far as a station reaches. It stays when it could not stand at the trail's end.
+        /// </summary>
+        public MapPoint SnapTerminal(MapPoint point, TerminalEnd end)
+        {
+            if (Proposal == null || _query == null || Network == null) return point;
+            var facilities = GetComponent<FacilityPlacementTool>();
+            var plan = facilities != null ? facilities.Plan : null;
+            var key = (Proposal, Proposal.Version, Network.Count, _lifts.Count, plan?.Version ?? -1, end, point);
+            if (!_snapped.HasValue || !key.Equals(_snapFor)) (_snapFor, _snapped) = (key, Snap());
+            return _snapped.Value;
+
+            MapPoint Snap()
+            {
+                MapPoint? near = null;
+                double distance = LiftStationReach.ReachMeters;
+                foreach (var trail in Network.Trails)
+                {
+                    var to = end == TerminalEnd.Lower ? trail.End : trail.Start;
+                    double de = to.Point.East - point.East, dn = to.Point.North - point.North, d = Math.Sqrt(de * de + dn * dn);
+                    if (!to.IsFree || d > distance) continue;
+                    near = to.Point;
+                    distance = d;
+                }
+
+                if (!near.HasValue) return point;
+                var here = CheckWith(end, point, plan);
+                if (distance > MagnetMeters && !here.HasErrorAt(end)) return point;
+                var there = CheckWith(end, near.Value, plan);
+                return there.HasErrorAt(end) || there.HasErrors && !here.HasErrors ? point : near.Value;
+            }
+        }
+
+        /// <summary>Checks of the proposal with one terminal at another place.</summary>
+        LiftPlacementReport CheckWith(TerminalEnd end, MapPoint point, FacilityPlan plan)
+        {
+            MapPoint? lower = end == TerminalEnd.Lower ? point : Proposal.HasLower ? Proposal.Lower : (MapPoint?)null;
+            MapPoint? upper = end == TerminalEnd.Upper ? point : Proposal.HasUpper ? Proposal.Upper : (MapPoint?)null;
+            return Check(lower, upper, plan);
+        }
+
+        LiftPlacementReport Check(MapPoint? lower, MapPoint? upper, FacilityPlan plan)
+        {
+            var report = LiftPlacementCheck.Check(lower, upper, _query, _forest != null ? _forest.Exclusions : null, _forest != null ? _forest.StarterSites : null, Network, _settings, _lifts);
+            FacilityObstacles.AddTo(report, plan); // Step 7.3: buildings stand in the way
+            return report;
+        }
+
+        /// <summary>
+        /// The trails a terminal of the proposal will be joined to (D121): those whose bottom lies in reach of the lower one or whose top lies in reach of
+        /// the upper one. Empty while that terminal has no place.
+        /// </summary>
+        public List<BuiltTrail> TrailsAt(TerminalEnd end)
+        {
+            var found = new List<BuiltTrail>();
+            var report = Report;
+            if (report != null && Network != null && (end == TerminalEnd.Lower ? report.Lower : report.Upper) is TerminalFootprint foot)
+                foreach (var trail in Network.Trails)
+                    if (foot.DistanceTo(end == TerminalEnd.Lower ? trail.End.Point : trail.Start.Point) <= LiftStationReach.ReachMeters) found.Add(trail);
+            return found;
+        }
 
         /// <summary>
         /// Checks of the proposal with the candidate standing in for the terminal not yet placed; null
@@ -398,16 +471,13 @@ namespace ChairliftCo.Runtime.Construction
                 {
                     MapPoint? lower = Proposal.HasLower ? Proposal.Lower : candidate;
                     MapPoint? upper = Proposal.HasUpper ? Proposal.Upper : Proposal.HasLower ? candidate : null;
-                    _report = lower.HasValue || upper.HasValue
-                        ? LiftPlacementCheck.Check(lower, upper, _query, _forest != null ? _forest.Exclusions : null, _forest != null ? _forest.StarterSites : null, Network, _settings, _lifts)
-                        : null;
+                    _report = lower.HasValue || upper.HasValue ? Check(lower, upper, facilities) : null;
                     _reportProposal = Proposal;
                     _reportVersion = Proposal.Version;
                     _reportCandidate = candidate;
                     _reportTrailCount = trails;
                     _reportLiftCount = _lifts.Count;
                     _reportFacilityVersion = facilityVersion;
-                    if (_report != null) FacilityObstacles.AddTo(_report, facilities); // Step 7.3: buildings stand in the way
                 }
 
                 return _report;
@@ -419,6 +489,9 @@ namespace ChairliftCo.Runtime.Construction
 
         /// <summary>Raised when the proposal's terminals change.</summary>
         public event Action<LiftPlacementTool> ProposalChanged;
+
+        /// <summary>Enter could not build what is drawn; <see cref="LastBuildMessage"/> says why.</summary>
+        public event Action<LiftPlacementTool> Refused;
 
         TrailNetwork Network => TrailToolResolved != null ? TrailToolResolved.Network : null;
         TrailDrawingTool TrailToolResolved => trailTool != null ? trailTool : GetComponent<TrailDrawingTool>();
@@ -536,7 +609,7 @@ namespace ChairliftCo.Runtime.Construction
             if (frame.Undo && !IsDragging) Undo();
             if (frame.Confirm && !IsDragging && Proposal.IsComplete)
             {
-                TryBuild();
+                if (TryBuild() == null) Refused?.Invoke(this);
                 return;
             }
 
@@ -557,15 +630,15 @@ namespace ChairliftCo.Runtime.Construction
             {
                 if (!_dragEngaged && Vector2.Distance(frame.Position, _dragStart) > clickSlopPixels) _dragEngaged = true;
                 var pick = _hover.Pick;
-                if (_dragEngaged && pick.IsValid) Change(() => Proposal.Move(_drag.Value, pick.Point));
+                if (_dragEngaged && pick.IsValid) Change(() => Proposal.Move(_drag.Value, SnapTerminal(pick.Point, _drag.Value)));
             }
 
             if (frame.PrimaryReleased)
             {
                 if (IsDragging) EndDrag(restore: false);
-                else if (_click.Release(frame, clickSlopPixels) && _hover.Pick.IsValid && Proposal.Next.HasValue)
+                else if (_click.Release(frame, clickSlopPixels) && _hover.Pick.IsValid && Proposal.Next is TerminalEnd next)
                 {
-                    var point = _hover.Pick.Point;
+                    var point = SnapTerminal(_hover.Pick.Point, next);
                     Change(() => Proposal.Place(point));
                 }
             }
@@ -625,20 +698,28 @@ namespace ChairliftCo.Runtime.Construction
                 PackStation(lift, TerminalEnd.Upper);
             }
 
+            PackWays();
             AdvanceLifts();
+            double seconds = CirculationSeconds;
             for (int i = 0; i < _builtViews.Count; i++)
             {
                 var lift = _lifts.Lifts[i];
                 var op = lift.Operation;
-                _builtViews[i].ShowChairsAtTravel(lift.Chairs, material, query.Field.Frame, op.TravelMeters, op.RidersOnChair);
+                _builtViews[i].ShowChairsAtTravel(lift.Chairs, material, query.Field.Frame, op.TravelMeters + op.MetersIn(seconds - op.Seconds), op.RidersOnChair);
             }
         }
 
-        /// <summary>Runs every built lift up to the clock's time (boarding, unloading, draining).</summary>
+        /// <summary>
+        /// Runs every built lift up to the clock's last whole tick (boarding, unloading, draining). Where guests ride, their traffic has done so
+        /// already and nothing is left to do: how often a day is drawn must not change it, not even in the last digit (D120). While time stands still no
+        /// rope runs: after a day the clock may be further than the lifts, and the chairs of the next one must not start elsewhere for it.
+        /// </summary>
         public void AdvanceLifts()
         {
-            double seconds = CirculationSeconds;
-            foreach (var lift in _lifts.Lifts) lift.Operation.AdvanceTo(seconds);
+            if (clock == null || clock.IsPaused) return;
+            double seconds = clock.Clock.ElapsedSeconds, half = 0.5 * clock.Clock.TickDurationSeconds;
+            foreach (var lift in _lifts.Lifts)
+                if (seconds - lift.Operation.Seconds > half) lift.Operation.AdvanceTo(seconds);
         }
 
         // ---- Lift controls (Step 4.10) ----
@@ -683,7 +764,7 @@ namespace ChairliftCo.Runtime.Construction
             if (blocker != null) return LastControlMessage = "can't remove " + lift.Name + ": " + blocker;
             int index = IndexOf(lift);
             _lifts.Remove(id);
-            Network?.LiftRemoved(id);
+            LeaveTrails(id);
             if (index >= 0 && index < _builtViews.Count)
             {
                 _builtViews[index].Destroy();
@@ -693,6 +774,74 @@ namespace ChairliftCo.Runtime.Construction
 
             LiftRemoved?.Invoke(this, lift);
             return LastControlMessage = lift.Name + " removed (its line stays cleared)";
+        }
+
+        /// <summary>Trail ends at a lift that is gone are free again, unless another lift is in reach of them.</summary>
+        void LeaveTrails(int liftId)
+        {
+            if (Network == null) return;
+            var forest = terrain != null ? terrain.GetComponent<ForestView>() : null;
+            Network.LiftRemoved(liftId, trail =>
+            {
+                var site = TrailSiteCheck.Check(trail.Centerline, forest != null ? forest.Exclusions : null);
+                return (site.StartsAt, site.EndsAt);
+            });
+            Network.JoinLifts(_lifts);
+        }
+
+        // ---- Ways between trail ends and stations (D121) ----
+
+        /// <summary>The widest way between a station and a trail that ends near it, meters.</summary>
+        const double MaxWayWidthMeters = 20.0;
+
+        /// <summary>The way from a trail's end to the station it is joined to; false when the snow around the station reaches it.</summary>
+        bool TryWay(TrailEnd end, out BuiltLift lift, out MapPoint[] way)
+        {
+            way = null;
+            lift = end.Kind == TrailEndKind.Lift ? _lifts.Find(end.LiftId) : null;
+            if (lift == null) return false;
+            var foot = end.IsUpperStation ? lift.Upper : lift.Lower;
+            if (foot.DistanceTo(end.Point) <= PackedMarginMeters + 0.5) return false;
+            way = new[] { end.Point, foot.Nearest(end.Point) };
+            return true;
+        }
+
+        static double WayWidth(BuiltTrail trail) => Math.Min(MaxWayWidthMeters, trail.WidthMeters);
+
+        /// <summary>Fells the trees that stand between a new lift's stations and the trails they are joined to.</summary>
+        void ClearWays(BuiltLift lift)
+        {
+            if (_forest == null || Network == null) return;
+            foreach (var trail in Network.Trails)
+            foreach (var end in new[] { trail.Start, trail.End })
+                if (TryWay(end, out var at, out var way) && at == lift)
+                    _forest.ClearTrees(ExclusionZone.Path(BuiltLift.ClearingName(lift.Id), ExclusionKind.Clearing, way, WayWidth(trail), 0.0));
+        }
+
+        readonly List<string> _ways = new List<string>();
+        int _waysFor;
+
+        /// <summary>Packs the snow on the ways between stations and trails, again whenever a trail or a lift was joined or left.</summary>
+        void PackWays()
+        {
+            if (terrain.Groomed == null) return;
+            int state = 17;
+            if (Network != null)
+                foreach (var trail in Network.Trails)
+                    state = HashCode.Combine(state, trail.Id, trail.Start.LiftId, trail.Start.IsUpperStation, trail.End.LiftId, trail.End.IsUpperStation);
+            if (state == _waysFor) return;
+            _waysFor = state;
+            foreach (var name in _ways) terrain.Groomed.Remove(name);
+            _ways.Clear();
+            if (Network == null) return;
+            foreach (var trail in Network.Trails)
+            foreach (var end in new[] { trail.Start, trail.End })
+            {
+                if (!TryWay(end, out var lift, out var way)) continue;
+                string name = BuiltLift.ClearingName(lift.Id) + (end.IsUpperStation ? " upper to " : " lower to ") + BuiltTrail.ClearingName(trail.Id);
+                terrain.Groomed.SetTrail(name, way, WayWidth(trail));
+                _ways.Add(name);
+            }
         }
 
         int IndexOf(BuiltLift lift)
@@ -721,6 +870,7 @@ namespace ChairliftCo.Runtime.Construction
         {
             foreach (var v in _builtViews) v.Destroy();
             _builtViews.Clear();
+            _waysFor = 0;
         }
 
         Material MarkerMaterialResolved

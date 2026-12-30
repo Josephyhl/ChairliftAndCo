@@ -70,7 +70,7 @@ namespace ChairliftCo.Runtime.Interface
             foreach (var lift in lifts)
             {
                 var op = lift.Operation;
-                var loop = LiftLoops.Find(lift, trails);
+                var loop = LiftLoops.Find(lift, trails, ui.Traffic.Graph);
                 if (loop != null) anyRun = true;
                 else if (trails.Count > 0) found.Add(new Alert("loop-" + lift.Id, AlertLevel.Warning, "trail", lift.Name + " has no run back down", "Draw a trail from its top station to its bottom one.", AlertTarget.Lift, lift.Id));
                 if (ui.Planning)
@@ -169,11 +169,13 @@ namespace ChairliftCo.Runtime.Interface
             if (mountain == null || ui.Business.SeasonEnded != null) return;
             var closed = new List<TrailSnow>();
             var thin = new List<TrailSnow>();
+            var off = new List<TrailSnow>();
             bool open = false;
             foreach (var trail in mountain.Snow.Trails)
             {
                 open |= trail.IsOpen;
                 if (trail.Care.Closed) continue;
+                if (trail.Care.GunsAreOff && trail.ThinnestCm < trail.Need.FairCm) off.Add(trail);
                 if (!trail.HasSnowToOpen) closed.Add(trail);
                 else if (trail.ThinnestCm < trail.Need.FairCm) thin.Add(trail);
             }
@@ -189,6 +191,8 @@ namespace ChairliftCo.Runtime.Interface
             else if (thin.Count > 1)
                 found.Add(new Alert("snow-thin", AlertLevel.Info, "snow", "Thin cover on " + Kit.Number(thin.Count) + " trails", "Guests mind. More snow would help.", AlertTarget.Snow, SnowWindow.Overview));
             if (!ui.Planning) return;
+            if (off.Count > 0)
+                found.Add(new Alert("snow-off", AlertLevel.Info, "snowgun", "Snow guns are off", "On " + (off.Count == 1 ? off[0].Trail.Name : Kit.Number(off.Count) + " trails") + ". Choose how deep the snow should get, and they work as soon as it freezes.", AlertTarget.Snow, SnowWindow.Guns));
             var guns = SnowGunsPage.Ahead(ui);
             if (guns.Limit == SnowmakingLimit.Water)
                 found.Add(new Alert("snow-water", AlertLevel.Warning, "water", "Too little water for the snow guns", "They will stand still part of the next 24 hours. A larger reservoir would help, or fewer trails at a time.", AlertTarget.Snow, SnowWindow.Water));

@@ -23,14 +23,17 @@ namespace ChairliftCo.Core.Snow
         readonly TerrainQuery _terrain;
         readonly SortedDictionary<int, TrailSnow> _trails = new SortedDictionary<int, TrailSnow>();
         readonly double _lowest;
+        readonly SnowTarget _atFirst;
         readonly SnowPack[,] _ground;
 
         /// <summary>Open ground by band of height and exposure.</summary>
         internal SnowPack[,] Table => _ground;
 
         /// <param name="baseMeters">The height the weather is told for.</param>
-        public MountainSnow(SnowSettings settings, TerrainQuery terrain, double baseMeters)
+        /// <param name="atFirst">How deep snow is made on a new trail until the player decides.</param>
+        public MountainSnow(SnowSettings settings, TerrainQuery terrain, double baseMeters, SnowTarget atFirst = SnowTarget.Off)
         {
+            _atFirst = atFirst;
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
             _settings.Validate();
             _terrain = terrain ?? throw new ArgumentNullException(nameof(terrain));
@@ -79,6 +82,7 @@ namespace ChairliftCo.Core.Snow
                 kept.Add(trail.Id);
                 if (_trails.TryGetValue(trail.Id, out var known) && ReferenceEquals(known.Trail, trail)) continue;
                 var snow = new TrailSnow(trail, _terrain, _settings);
+                snow.Care.Target = _atFirst;
                 for (int i = 0; i < snow.Packs.Length; i++) snow.Packs[i] = Ground(snow.Segments[i].ElevationMeters, snow.Segments[i].Exposure);
                 _trails[trail.Id] = snow;
             }

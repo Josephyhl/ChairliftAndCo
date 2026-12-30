@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
+using ChairliftCo.Core.Terrain;
 
 namespace ChairliftCo.Core.Trails
 {
@@ -57,6 +59,13 @@ namespace ChairliftCo.Core.Trails
         public MapPoint Point { get; }
 
         public bool IsJunction => Kind == TrailEndKind.Trail;
+
+        /// <summary>Joined to nothing yet: a lift whose station comes to stand near may have it (D121). The base is something, whatever lifts stand on it.</summary>
+        public bool IsFree => Kind == TrailEndKind.Open || Kind == TrailEndKind.Station && StationName != StarterSites.BasePadZone;
+
+        /// <summary>Whether both ends are at the same station of the same lift.</summary>
+        public bool IsSameStation(TrailEnd other) =>
+            Kind == TrailEndKind.Lift && other.Kind == TrailEndKind.Lift && LiftId == other.LiftId && IsUpperStation == other.IsUpperStation;
 
         public static TrailEnd Open(MapPoint point) => new TrailEnd(TrailEndKind.Open, 0, 0.0, null, point);
         public static TrailEnd OnTrail(int trailId, double distanceMeters, MapPoint point) => new TrailEnd(TrailEndKind.Trail, trailId, distanceMeters, null, point);
@@ -122,18 +131,46 @@ namespace ChairliftCo.Core.Trails
         /// <summary>The level of the snow guns it was taken over with from top to bottom, 0 for none (Step 10.5); what the player adds is the snow's business.</summary>
         public int InheritedSnowGuns { get; }
 
-        /// <summary>What the top and bottom connect to; in the open once the lift there is taken down (<see cref="TrailNetwork.LiftRemoved"/>).</summary>
+        /// <summary>What the top and bottom connect to: a lift built near them later too (<see cref="TrailNetwork.JoinLifts"/>), until it is taken down (<see cref="TrailNetwork.LiftRemoved"/>).</summary>
         public TrailEnd Start { get; private set; }
         public TrailEnd End { get; private set; }
 
-        /// <summary>Leaves the ends at the stations of a lift in the open; false when the trail has none there.</summary>
-        internal bool LeaveLift(int liftId)
+        /// <summary>
+        /// Leaves the ends at the stations of a lift in the open, or at the station site they lie in (its name, or null); false when the trail has
+        /// none there.
+        /// </summary>
+        internal bool LeaveLift(int liftId, string startSite = null, string endSite = null)
         {
             bool At(TrailEnd end) => end.Kind == TrailEndKind.Lift && end.LiftId == liftId;
+            TrailEnd Left(TrailEnd end, string site) => site != null ? TrailEnd.AtStation(site, end.Point) : TrailEnd.Open(end.Point);
             bool start = At(Start), end = At(End);
-            if (start) Start = TrailEnd.Open(Start.Point);
-            if (end) End = TrailEnd.Open(End.Point);
+            if (start) Start = Left(Start, startSite);
+            if (end) End = Left(End, endSite);
             return start || end;
+        }
+
+        /// <summary>
+        /// Joins the ends that lie near a lift's station and are not joined to anything yet (D121). A start that only has a bottom station moves on to
+        /// a top one: riders arrive there. False when nothing changed.
+        /// </summary>
+        internal bool JoinLifts(LiftNetwork lifts)
+        {
+            bool joined = false;
+            bool connector = Start.Kind == TrailEndKind.Lift && !Start.IsUpperStation;
+            if (End.IsFree && LiftStationReach.EndAt(lifts, End.Point, false, End.Point) is TrailEnd end && !end.IsSameStation(Start))
+            {
+                End = end;
+                joined = true;
+            }
+
+            if ((Start.IsFree || connector) && LiftStationReach.EndAt(lifts, Start.Point, true, Start.Point) is TrailEnd start && (start.IsUpperStation || !connector) && !start.IsSameStation(End))
+            {
+                Start = start;
+                IsConnector = !start.IsUpperStation;
+                joined = true;
+            }
+
+            return joined;
         }
 
         /// <summary>

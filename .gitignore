@@ -47,6 +47,9 @@ crashlytics-build.properties
 /TestResults/
 *.trx
 
+# Python (tools/audio)
+__pycache__/
+
 # OS files
 .DS_Store
 Thumbs.db

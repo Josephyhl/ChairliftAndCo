@@ -5,6 +5,7 @@ using System.Linq;
 using ChairliftCo.Core.Companies;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Saves;
+using ChairliftCo.Core.Simulation;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Viewing;
 using ChairliftCo.Runtime.Demo;
@@ -157,7 +158,7 @@ namespace ChairliftCo.Runtime.Simulation
             Loading = null;
             if (_restored)
             {
-                _business.Clock.SetSpeed(_start.Saved.Clock.Speed); // the interface begins a first day at a speed of its own
+                _business.Clock.SetSpeed(GameSpeeds.All[GameSpeeds.IndexOf(_start.Saved.Clock.Speed)]); // the interface begins a first day at a speed of its own; an older game may have had another
                 if (_goesOn) _business.TimePasses = true;
             }
 

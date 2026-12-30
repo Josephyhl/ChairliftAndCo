@@ -253,5 +253,40 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(5000.0 / 0.7, arrivals[0].ArrivalSeconds, 1e-6);
             Assert.AreEqual(71429, arrivals[0].Tick);
         }
+
+        [Test]
+        public void ManyGuestsOnOneRoute_SkiAsIfEachHadItToItself()
+        {
+            // Where a guest was looked up last is its own affair (Step 13.6): neither the others nor a drawing of them may change what it does.
+            MapPoint[] line = Enumerable.Range(0, 240).Select(i => new MapPoint(800 + 60 * Math.Sin(i * 0.11), 1800 - 6.5 * i)).ToArray();
+            double[] heights = Enumerable.Range(0, 240).Select(i => 1000 - 2.2 * i - 3 * Math.Sin(i * 0.4)).ToArray();
+            GuestRoute Make() => new GuestRoute(line, 1, 30.0, heights);
+            var shared = Make();
+            GuestMovement together = new GuestMovement(0.1), apart = new GuestMovement(0.1);
+            for (int id = 1; id <= 60; id++)
+            {
+                var skill = (GuestSkill)(id % 4);
+                double from = id * 23.0 % 1500.0;
+                together.Begin(id, shared, 4.0, from, GuestTurns.For(3, id, skill, 30.0), GuestPace.For(3, id, skill));
+                apart.Begin(id, Make(), 4.0, from, GuestTurns.For(3, id, skill, 30.0), GuestPace.For(3, id, skill));
+            }
+
+            List<GuestArrival> a = new List<GuestArrival>(), b = new List<GuestArrival>();
+            for (int tick = 0; tick < 6000 && apart.MovingCount > 0; tick++)
+            {
+                together.Tick(a);
+                apart.Tick(b);
+                if (tick % 7 != 0) continue;
+                foreach (var p in together.Moving)
+                {
+                    Assert.IsTrue(apart.TryGetProgress(p.GuestId, out var q));
+                    Assert.AreEqual(q.DistanceMeters, p.DistanceMeters);
+                    Assert.AreEqual(q.InterpolatedPoint(0.5).East, p.InterpolatedPoint(0.5).East);
+                }
+            }
+
+            Assert.AreEqual(60, a.Count);
+            CollectionAssert.AreEqual(b.Select(x => (x.GuestId, x.Tick, x.ArrivalSeconds)).ToList(), a.Select(x => (x.GuestId, x.Tick, x.ArrivalSeconds)).ToList());
+        }
     }
 }

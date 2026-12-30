@@ -955,6 +955,143 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(LiftProposalView.ErrorColor, _tool.View.LowerOutlineColor);
             Assert.AreEqual(built, _trails.BuiltTrails.Count, "the trail is untouched");
         }
+
+        // ---- D121: stations and trail ends are magnets ----
+
+        static double Away(MapPoint a, MapPoint b) => System.Math.Sqrt((a.East - b.East) * (a.East - b.East) + (a.North - b.North) * (a.North - b.North));
+
+        static MapPoint Off(MapPoint p, double east, double north) => new MapPoint(p.East + east, p.North + north);
+
+        void DrawTo(MapPoint p)
+        {
+            var frame = PointerFrame.At(Screen(p));
+            _trails.Step(frame);
+            var press = frame; press.PrimaryPressed = true; _trails.Step(press);
+            var release = frame; release.PrimaryReleased = true; _trails.Step(release);
+        }
+
+        ChairliftCo.Core.Trails.BuiltTrail DrawTrail(params MapPoint[] points)
+        {
+            _trails.Activate();
+            _trails.Step(default);
+            foreach (var p in points) DrawTo(p);
+            var trail = _trails.TryConfirm();
+            Assert.IsNotNull(trail, _trails.LastConfirmMessage);
+            return trail;
+        }
+
+        BuiltLift BuildLift(MapPoint lower, MapPoint upper)
+        {
+            Start();
+            Click(lower);
+            Click(upper);
+            var lift = _tool.TryBuild();
+            Assert.IsNotNull(lift, _tool.LastBuildMessage);
+            return lift;
+        }
+
+        void AssertJoined(ChairliftCo.Core.Trails.BuiltTrail trail, BuiltLift lift)
+        {
+            Assert.AreEqual((lift.Id, true), (trail.Start.LiftId, trail.Start.IsUpperStation), trail.Name + "'s top: " + trail.Start.Kind);
+            Assert.AreEqual((lift.Id, false), (trail.End.LiftId, trail.End.IsUpperStation), trail.Name + "'s bottom: " + trail.End.Kind);
+            StringAssert.DoesNotContain("none yet", ChairliftCo.Core.Trails.LiftLoops.Describe(lift, _trails.Network));
+        }
+
+        [Test]
+        public void ATrailBuiltFirst_IsJoined_WhenALiftComesToStandNearItsEnds()
+        {
+            _trails.Funds = _tool.Funds = new Funds(0, unlimited: true);
+            var trail = DrawTrail(Off(FreeUpper, 32, -4), Off(FreeLower, 90, 110), Off(FreeLower, 32, 4));
+            var lift = BuildLift(FreeLower, FreeUpper);
+            Assert.Less(Away(lift.Lower.Center, FreeLower), 1.0, "it stands where it was put");
+            AssertJoined(trail, lift);
+
+            // The snow is packed and no tree is left between the two.
+            _tool.UpdateBuiltVisuals();
+            CollectionAssert.IsSubsetOf(new[] { BuiltLift.ClearingName(1) + " upper to Trail 1", BuiltLift.ClearingName(1) + " lower to Trail 1" }, _view.Groomed.Names);
+            var between = Mid(trail.End.Point, lift.Lower.Nearest(trail.End.Point));
+            Assert.IsFalse(_forest.Trees.Any(t => Away(new MapPoint(t.Position.East, t.Position.North), between) < 8.0));
+
+            // Without the lift the ends are free, and the next one there takes them.
+            Assert.IsNull(lift.Operation.RemoveBlocker);
+            _tool.RemoveLift(lift.Id);
+            Assert.IsTrue(trail.Start.IsFree && trail.End.IsFree);
+            _tool.UpdateBuiltVisuals();
+            Assert.IsFalse(_view.Groomed.Names.Any(n => n.Contains(" to ")));
+            AssertJoined(trail, BuildLift(FreeLower, FreeUpper));
+        }
+
+        [Test]
+        public void ATerminal_IsDrawnOntoTheEndOfATrail_AlsoFromTheTrailItself()
+        {
+            _trails.Funds = _tool.Funds = new Funds(0, unlimited: true);
+            var trail = DrawTrail(FreeUpper, Off(FreeLower, 90, 110), FreeLower);
+            Start();
+            Hover(Off(FreeLower, -10, -5));
+            Assert.AreEqual(trail.End.Point, _tool.Candidate.Value, "a few steps from the trail's bottom");
+            CollectionAssert.AreEqual(new[] { trail }, _tool.TrailsAt(TerminalEnd.Lower));
+            Hover(Off(FreeLower, -40, -30));
+            Assert.Greater(Away(trail.End.Point, _tool.Candidate.Value), 45.0, "too far off to be drawn in");
+
+            // On the trail, where no terminal can stand, it goes to the bottom as well.
+            var on = trail.Centerline.Last(p => Away(p, trail.End.Point) > 28.0);
+            Click(on);
+            Assert.AreEqual(trail.End.Point, _tool.Proposal.Lower);
+            Click(Off(FreeUpper, 6, 9));
+            Assert.AreEqual(trail.Start.Point, _tool.Proposal.Upper);
+            var lift = _tool.TryBuild();
+            Assert.IsNotNull(lift, _tool.LastBuildMessage);
+            AssertJoined(trail, lift);
+        }
+
+        [Test]
+        public void ATrail_IsDrawnToTheStationsNearItsEnds_ButNotInItsMiddle()
+        {
+            _trails.Funds = _tool.Funds = new Funds(0, unlimited: true);
+            var lift = BuildLift(FreeLower, FreeUpper);
+            _trails.Activate();
+            _trails.Step(default);
+            DrawTo(Off(FreeUpper, 42, 2)); // 34 m from the station
+            Assert.AreEqual(LiftStationReach.ApronMeters, lift.Upper.DistanceTo(_trails.Draft.Points[0]), 0.01, "at the snow around the top station");
+
+            // A point near the bottom station is an end only until the next one.
+            var beside = Off(FreeLower, 36, 60);
+            DrawTo(Off(FreeLower, 90, 130));
+            DrawTo(beside);
+            Assert.AreEqual(3, _trails.Draft.Count);
+            var near = Off(FreeLower, 38, 14);
+            DrawTo(near);
+            Assert.AreEqual(LiftStationReach.ApronMeters, lift.Lower.DistanceTo(_trails.Draft.Points[3]), 0.01);
+            Assert.AreEqual((lift.Id, false), (_trails.DraftFinish.Value.LiftId, _trails.DraftFinish.Value.IsUpperStation));
+            Assert.AreEqual("Lift 1 bottom station", _trails.JoinsAt(near, start: false));
+            DrawTo(Off(FreeLower, 60, -60));
+            Assert.Less(Away(near, _trails.Draft.Points[3]), 1.0, "back where it was put");
+            Assert.AreEqual(ChairliftCo.Core.Trails.TrailEndKind.Open, _trails.DraftFinish.Value.Kind);
+            _trails.Undo();
+            Assert.AreEqual(4, _trails.Draft.Count);
+            Assert.AreEqual(LiftStationReach.ApronMeters, lift.Lower.DistanceTo(_trails.Draft.Points[3]), 0.01, "the end again");
+
+            var trail = _trails.TryConfirm();
+            Assert.IsNotNull(trail, _trails.LastConfirmMessage);
+            AssertJoined(trail, lift);
+        }
+
+        [Test]
+        public void AGameSavedBeforeTheEndsWereJoined_HasThemJoinedWhenItIsLoaded()
+        {
+            _trails.Funds = _tool.Funds = new Funds(0, unlimited: true);
+            var lift = BuildLift(FreeLower, FreeUpper);
+            DrawTrail(Off(FreeUpper, 14, -2), Off(FreeLower, 90, 110), Off(FreeLower, 14, 2));
+            var state = _trails.Network.Capture();
+            for (int i = 0; i < 2; i++)
+            {
+                ref var end = ref (i == 0 ? ref state.Trails[0].Start : ref state.Trails[0].End);
+                (end.Kind, end.LiftId, end.UpperStation, end.Station) = (ChairliftCo.Core.Trails.TrailEndKind.Open, 0, false, null);
+            }
+
+            _trails.Restore(state);
+            AssertJoined(_trails.BuiltTrails.Single(), lift);
+        }
     }
 
     static class RendererTestExtensions

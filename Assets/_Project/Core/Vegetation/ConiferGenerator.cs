@@ -30,7 +30,7 @@ namespace ChairliftCo.Core.Vegetation
     public sealed class ConiferMesh
     {
         internal ConiferMesh(int variant, ConiferForm form, float[] positions, float[] normals, float[] colors,
-            int[] triangles, ConiferPart[] parts, double height, double canopyRadius, int tiers)
+            int[] triangles, ConiferPart[] parts, double height, double canopyRadius, int tiers, bool[] snowy)
         {
             Variant = variant;
             Form = form;
@@ -39,6 +39,7 @@ namespace ChairliftCo.Core.Vegetation
             Colors = colors;
             Triangles = triangles;
             TriangleParts = parts;
+            Snowy = snowy;
             HeightMeters = height;
             CanopyRadiusMeters = canopyRadius;
             Tiers = tiers;
@@ -60,6 +61,9 @@ namespace ChairliftCo.Core.Vegetation
         public int[] Triangles { get; }
 
         public ConiferPart[] TriangleParts { get; }
+
+        /// <summary>Per vertex, whether it carries snow: what thaws, and what sinks into the dark of a far forest.</summary>
+        public bool[] Snowy { get; }
 
         public int VertexCount => Positions.Length / 3;
         public int TriangleCount => Triangles.Length / 3;
@@ -102,7 +106,80 @@ namespace ChairliftCo.Core.Vegetation
 
         public static ConiferForm FormOf(int variant) => (ConiferForm)(((variant % 3) + 3) % 3);
 
-        public static ConiferMesh Generate(int variant)
+        public static ConiferMesh Generate(int variant) => Grow(variant, null);
+
+        /// <summary>Tiers and sides of a tree seen from afar.</summary>
+        const int DistantTiers = 4, DistantSides = 6;
+
+        /// <summary>
+        /// The same tree for where it is a few pixels high (Step 13.4): plain cones in place of the boughs, as tall and as wide, a tenth of the
+        /// triangles. Snow and needles take turns around a cone, in the proportion the boughs show from the usual height of the view, so that a
+        /// wood keeps its brightness and its speckle where the two meet.
+        /// </summary>
+        public static ConiferMesh GenerateDistant(int variant)
+        {
+            var tiers = new List<Tier>();
+            var full = Grow(variant, tiers);
+            double snow = SnowInView(full);
+            double white = Math.Min(1.0, 2.0 * snow), dark = 2.0 * snow - white; // every other side
+            var b = new Builder { Snowy = true };
+            int shown = Math.Min(DistantTiers, tiers.Count);
+            for (int i = 0; i < shown; i++)
+            {
+                Tier low = tiers[i * tiers.Count / shown], high = tiers[(i + 1) * tiers.Count / shown - 1];
+                var apex = new[] { high.LeanX * high.Top, high.Top, high.LeanZ * high.Top };
+                float[] snowy = Snowed(low.Needles, white), green = Snowed(low.Needles, dark);
+                for (int k = 0; k < DistantSides; k++)
+                {
+                    var p = low.OnRim(low.Twist + 2.0 * Math.PI * k / DistantSides);
+                    var q = low.OnRim(low.Twist + 2.0 * Math.PI * (k + 1) / DistantSides);
+                    var middle = Mid(p, q);
+                    b.Triangle(apex, p, q, Sub(middle, new[] { apex[0], middle[1], apex[2] }), k % 2 == 0 ? snowy : green, ConiferPart.Foliage);
+                }
+            }
+
+            b.Snowy = false;
+            if (full.Form == ConiferForm.Windswept) // the only trunk that shows
+                AddPrism(b, tiers[0].TrunkRadius, 0.0, tiers[0].Rim, 3, 0.4, tiers[0].LeanX, tiers[0].LeanZ, TrunkColor);
+            return b.Build(variant, full.Form, full.HeightMeters, shown);
+        }
+
+        static float[] Snowed(float[] needles, double share)
+        {
+            var color = new float[3];
+            for (int c = 0; c < 3; c++) color[c] = needles[c] + (float)share * (SnowColor[c] - needles[c]);
+            return color;
+        }
+
+        /// <summary>How much of what one sees of a tree is snow, looking down at it from about 35 degrees, from all around.</summary>
+        static double SnowInView(ConiferMesh m)
+        {
+            double snow = 0.0, all = 0.0;
+            for (int t = 0; t < m.TriangleCount; t++)
+            {
+                int a = 3 * m.Triangles[3 * t], b = 3 * m.Triangles[3 * t + 1], c = 3 * m.Triangles[3 * t + 2];
+                var p = m.Positions;
+                double ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+                double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+                double seen = 0.0;
+                for (int k = 0; k < 8; k++) seen += Math.Max(0.0, 0.82 * (nx * Math.Cos(k * Math.PI / 4) + nz * Math.Sin(k * Math.PI / 4)) + 0.57 * ny);
+                all += seen;
+                if (m.TriangleParts[t] == ConiferPart.Snow) snow += seen;
+            }
+
+            return all > 0.0 ? snow / all : 0.0;
+        }
+
+        /// <summary>The outline of one tier: from its rim, as wide as its boughs reach on average, to its top.</summary>
+        sealed class Tier
+        {
+            public double Rim, Top, Radius, Twist, LeanX, LeanZ, TrunkRadius;
+            public float[] Needles;
+
+            public double[] OnRim(double angle) => new[] { Radius * Math.Cos(angle) + LeanX * Rim, Rim, Radius * Math.Sin(angle) + LeanZ * Rim };
+        }
+
+        static ConiferMesh Grow(int variant, List<Tier> shapes)
         {
             var random = DeterministicRandom.ForStream(variant, RandomStreams.Vegetation);
             var form = FormOf(variant);
@@ -179,6 +256,16 @@ namespace ChairliftCo.Core.Vegetation
                 float shade = (float)(0.86 + 0.24 * f0); // the crown gets more light than the skirts
                 var needles = new[] { foliage[0] * shade, foliage[1] * shade, foliage[2] * shade };
                 AddTier(b, random, apex, ring, center, count, needles, last);
+                if (shapes == null) continue;
+                double reach = 0.0, height0 = 0.0;
+                for (int i = 0; i < 2 * count; i++)
+                {
+                    double x = ring[3 * i] - leanX * ring[3 * i + 1], z = ring[3 * i + 2] - leanZ * ring[3 * i + 1];
+                    reach += Math.Sqrt(x * x + z * z) / (2 * count);
+                    height0 += ring[3 * i + 1] / (2 * count);
+                }
+
+                shapes.Add(new Tier { Rim = height0, Top = top, Radius = reach, Twist = twist, LeanX = leanX, LeanZ = leanZ, TrunkRadius = trunkRadius, Needles = needles });
             }
 
             var mesh = b.Build(variant, form, height, tiers);
@@ -245,6 +332,10 @@ namespace ChairliftCo.Core.Vegetation
             readonly List<float> _colors = new List<float>();
             readonly List<int> _triangles = new List<int>();
             readonly List<ConiferPart> _parts = new List<ConiferPart>();
+            readonly List<bool> _snowy = new List<bool>();
+
+            /// <summary>All that is added while this is set carries snow, whatever part it is.</summary>
+            public bool Snowy;
             double _maxRadius;
 
             /// <summary>Adds a flat triangle, flipping its winding if needed so it faces toward <paramref name="outward"/>.</summary>
@@ -269,6 +360,7 @@ namespace ChairliftCo.Core.Vegetation
                     _normals.Add((float)(n[1] / length));
                     _normals.Add((float)(n[2] / length));
                     _colors.AddRange(color);
+                    _snowy.Add(Snowy || part == ConiferPart.Snow);
                     _maxRadius = Math.Max(_maxRadius, Math.Sqrt(p[0] * p[0] + p[2] * p[2]));
                 }
 
@@ -277,7 +369,7 @@ namespace ChairliftCo.Core.Vegetation
 
             public ConiferMesh Build(int variant, ConiferForm form, double height, int tiers) =>
                 new ConiferMesh(variant, form, _positions.ToArray(), _normals.ToArray(), _colors.ToArray(),
-                    _triangles.ToArray(), _parts.ToArray(), height, _maxRadius, tiers);
+                    _triangles.ToArray(), _parts.ToArray(), height, _maxRadius, tiers, _snowy.ToArray());
 
             static double[] Cross(double[] a, double[] b) =>
                 new[] { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };

@@ -18,7 +18,9 @@ namespace ChairliftCo.Tests.EditMode
             Assert.That(GameSpeeds.Start, Is.InRange(0, GameSpeeds.All.Count - 1));
             for (int i = 0; i < GameSpeeds.All.Count; i++) Assert.AreEqual(i, GameSpeeds.IndexOf(GameSpeeds.All[i]));
             Assert.AreEqual((0, 1, 2, 3), (GameSpeeds.IndexOf(0.5), GameSpeeds.IndexOf(8.0), GameSpeeds.IndexOf(40.0), GameSpeeds.IndexOf(1e6)), "the nearest one");
+            Assert.AreEqual(30.0, GameSpeeds.All[GameSpeeds.IndexOf(100.0)], "a game saved at the fastest speed of 0.2.0");
             Assert.AreEqual("10× · a day of skiing takes about 42 min", GameSpeeds.Describe(1, 25_200.0));
+            Assert.AreEqual("420× · a day of skiing takes about 1 min", GameSpeeds.Describe(3, 25_200.0));
             Assert.AreEqual("1× · a day of skiing takes about 7 hours", GameSpeeds.Describe(0, 25_200.0));
         }
 

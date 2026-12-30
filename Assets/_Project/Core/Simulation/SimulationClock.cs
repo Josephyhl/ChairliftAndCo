@@ -32,7 +32,7 @@ namespace ChairliftCo.Core.Simulation
         public const double DefaultSpeed = 1.0;
 
         /// <summary>Upper bound for <see cref="Speed"/>. Speed must also be greater than zero; use <see cref="Pause"/> to stop time.</summary>
-        public const double MaxSpeed = 100.0;
+        public const double MaxSpeed = 1000.0;
 
         /// <summary>Smallest accepted tick duration (1 ms).</summary>
         public const double MinTickDurationSeconds = 0.001;

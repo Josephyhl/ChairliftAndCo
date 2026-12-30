@@ -63,8 +63,12 @@ namespace ChairliftCo.Tests.EditMode
         [Test]
         public void TheMonths_AreThoseOfNewEngland()
         {
-            double Low(int month) => Sample.Where(s => s.Date.Month == month).Average(s => s.Weather.MinC);
-            double RainShare(int month) => Sample.Count(s => s.Date.Month == month && s.Weather.RainMm > 0) / (double)Sample.Count(s => s.Date.Month == month);
+            // The whole of November, from the first day of the game's own winters: its last days alone are those of the first great snowfall (D117).
+            var calendar = new SeasonCalendar();
+            var months = Enumerable.Range(1, Winters).Select(seed => new WeatherSequence(new ClimateSettings(), seed, calendar)).SelectMany(weather =>
+                Enumerable.Range(1, calendar.DaysIn(1)).Select(day => (Date: calendar.DateOf(day), Weather: weather.On(day)))).ToLookup(s => s.Date.Month);
+            double Low(int month) => months[month].Average(s => s.Weather.MinC);
+            double RainShare(int month) => months[month].Count(s => s.Weather.RainMm > 0) / (double)months[month].Count();
             foreach (int warm in new[] { 11, 3 })
                 foreach (int cold in new[] { 1, 2 })
                 {
@@ -74,9 +78,34 @@ namespace ChairliftCo.Tests.EditMode
 
             Assert.That(Low(1), Is.InRange(-14.5, -10.5));
             Assert.That(Sample.Sum(s => s.Weather.SnowCm) / (double)Winters, Is.InRange(120.0, 280.0), "snow of a winter, cm");
-            foreach (var month in Sample.GroupBy(s => s.Date.Month))
+            foreach (var month in months)
                 TestContext.WriteLine("month {0}: {1:0.0} to {2:0.0} °C, {3:0.0} cm and {4:0.0} mm a day, rain on {5:0} %, above freezing all day {6:0} %", month.Key, month.Average(s => s.Weather.MinC), month.Average(s => s.Weather.MaxC),
                     month.Average(s => s.Weather.SnowCm), month.Average(s => s.Weather.RainMm), 100.0 * RainShare(month.Key), 100.0 * month.Count(s => s.Weather.MinC > 0) / month.Count());
+        }
+
+        /// <summary>The owner's rule of 2026-12-29 (D117): around the end of November it has snowed in earnest, every winter.</summary>
+        [Test]
+        public void TheFirstGreatSnowfall_ComesBeforeDecember_EveryWinter()
+        {
+            var calendar = new SeasonCalendar();
+            var starts = new HashSet<int>();
+            for (int seed = 1; seed <= Winters; seed++)
+            {
+                WeatherSequence with = new WeatherSequence(new ClimateSettings(), seed, calendar), without = new WeatherSequence(new ClimateSettings { FirstStorm = null }, seed, calendar);
+                for (int season = 1; season <= 3; season++)
+                {
+                    int first = calendar.FirstDayOf(season), november21 = first + 20, january15 = first + 75;
+                    var days = Enumerable.Range(november21, 10).Select(with.On).ToList();
+                    string winter = "seed " + seed + ", winter " + season;
+                    Assert.GreaterOrEqual(days.Sum(d => d.SnowCm), 36, winter);
+                    Assert.IsTrue(days.Any(d => d.SnowCm >= DayWeather.HeavySnowCm), winter);
+                    if (season == 1) starts.Add(days.FindIndex(d => d.SnowCm >= DayWeather.HeavySnowCm));
+                    for (int day = first; day < november21; day++) Assert.AreEqual(without.On(day), with.On(day), winter + ": nothing changes before it");
+                    if (seed <= 10) for (int day = january15; day <= calendar.LastDayOf(season); day++) Assert.AreEqual(without.On(day), with.On(day), winter + ": the rest keeps its own chance");
+                }
+            }
+
+            Assert.Greater(starts.Count, 4, "not the same day every year");
         }
 
         [Test]
@@ -137,6 +166,9 @@ namespace ChairliftCo.Tests.EditMode
             Assert.Throws<ArgumentException>(() => new DayWeather(0, 1, windKmh: 20, gustKmh: 19));
             Assert.Throws<ArgumentException>(() => new ClimateSettings { SnowBelowC = 5.0 }.Validate());
             Assert.Throws<ArgumentException>(() => new ClimateSettings { WetShare = 1.5 }.Validate());
+            Assert.Throws<ArgumentException>(() => new ClimateSettings { FirstStorm = new FirstStorm { Shares = new[] { 0.5, 0.2 } } }.Validate());
+            Assert.Throws<ArgumentException>(() => new ClimateSettings { FirstStorm = new FirstStorm { WithinDays = 0 } }.Validate());
+            Assert.DoesNotThrow(() => new ClimateSettings { FirstStorm = null }.Validate());
         }
     }
 }

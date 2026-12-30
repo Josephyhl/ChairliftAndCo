@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using ChairliftCo.Core.Companies;
 using ChairliftCo.Core.Saves;
+using ChairliftCo.Runtime.Audio;
 using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Inspection;
 using ChairliftCo.Runtime.Showcase;
@@ -29,6 +30,7 @@ namespace ChairliftCo.Runtime.Interface
         static readonly Color SnowVeil = Palette.Hex(0xEEF4FB), DuskVeil = Palette.Hex(0x5E6F98);
 
         [SerializeField] MountainShowcase showcase;
+        [SerializeField] GameSound sound;
 
         UiContext _ui;
         UIDocument _document;
@@ -50,6 +52,9 @@ namespace ChairliftCo.Runtime.Interface
         float _sinceRefresh = float.PositiveInfinity;
 
         public MountainShowcase Showcase { get => showcase; set => showcase = value; }
+
+        /// <summary>Plays the music and the sounds; without one the title is silent.</summary>
+        public GameSound Sound { get => sound; set => sound = value; }
 
         /// <summary>What the menus work with; null until they are up.</summary>
         public UiContext Context => _ui;
@@ -74,6 +79,7 @@ namespace ChairliftCo.Runtime.Interface
             showcase.ShowsWeather = _ui.Options.Graphics.Weather;
             if (_curtain.IsClosed && !_curtain.Stays && showcase.Ready && !(_ui.Campaign.Loading is { IsDone: false })) Reveal();
             _curtain.Step(seconds);
+            if (sound != null) sound.Mood = _curtain.IsClosed ? (Mood?)null : Mood.Title;
             _veil.style.opacity = showcase.Veil;
             if (showcase.Veil > 0f) _veil.style.backgroundColor = showcase.Dusk ? DuskVeil : SnowVeil;
             UiFocus.IsAsking = true; // the letters that start a tool or steer the camera mean nothing here
@@ -92,11 +98,12 @@ namespace ChairliftCo.Runtime.Interface
             Campaign ??= GetComponent<ICampaign>();
             _asset = _document.panelSettings;
             _document.panelSettings = _panelSettings = Instantiate(_asset); // the player's size never changes the asset
-            _ui = new UiContext { Campaign = Campaign, View = showcase.View, Options = new UiOptions(_panelSettings, null) };
+            _ui = new UiContext { Campaign = Campaign, View = showcase.View, Options = new UiOptions(_panelSettings, null) { Sound = new SoundOptions(sound) } };
             _ui.Options.Graphics.Apply();
             _root = _document.rootVisualElement;
             _root.Clear();
             _root.Class("ui").pickingMode = PickingMode.Ignore;
+            if (sound != null) _root.panel.visualTree.RegisterCallback<CueEvent>(e => sound.Ask(e.Cue, e.Step));
             UiFonts.ApplyTo(_root);
             VisualElement windows = Kit.Box("layer"), tips = Kit.Box("layer");
             _ui.Tips = new Tips(tips);
@@ -179,16 +186,21 @@ namespace ChairliftCo.Runtime.Interface
         }
 
         /// <summary>Loads a save behind the curtain. If it fails the title is still here and says why.</summary>
-        public void Load(SaveSummary save) => _curtain.Follow("Opening " + save.ResortName, () => Campaign.Load(save.Id), t =>
+        public void Load(SaveSummary save)
         {
-            if (!t.Succeeded) _ui?.Say(SaveWords.Done(t), ToastKind.Bad);
-        });
+            _root.Sound(Cue.Start);
+            _curtain.Follow("Opening " + save.ResortName, () => Campaign.Load(save.Id), t =>
+            {
+                if (!t.Succeeded) _ui?.Say(SaveWords.Done(t), ToastKind.Bad);
+            });
+        }
 
         /// <summary>Starts a company behind the curtain; the next scene takes over from there.</summary>
         void Begin(NewCompany company)
         {
             company.CompanyName = company.CompanyName.Trim();
             company.ResortName = company.ResortName.Trim();
+            _root.Sound(Cue.Start);
             _curtain.Close("Opening " + company.ResortName, then: () => Campaign.StartNew(company));
         }
 

@@ -118,14 +118,16 @@ namespace ChairliftCo.Tests.EditMode
             StringAssert.EndsWith("walk to Base", down.Describe(trails));
             Assert.AreEqual(down.Edges.Select(e => e.Index), ResortPaths.Shortest(g, g.LiftTop(2), g.Base, open).Edges.Select(e => e.Index), "the same route every time");
 
-            // Beginners (green runs only): Lifts 4 and 5 serve them; the other tops have no green way back.
+            // Beginners (green runs only): Lifts 4 and 5 serve them; the other tops have no green way back to the base
+            // (the long green runs from the summit and the west shoulder end at Lift 3 or on a blue run).
             var beginners = ResortReach.FromBase(g, ResortPaths.Both(open, ResortPaths.TrailsUpTo(trails, DifficultyLevel.Green)));
             var issues = beginners.Issues(trails, lifts);
             foreach (var i in issues) TestContext.WriteLine("beginners: " + i.Kind + ": " + i);
             Assert.IsFalse(issues.Any(i => i.LiftId == 4 || i.LiftId == 5), "the beginner lifts work for beginners");
-            foreach (int id in new[] { 1, 2 })
-                Assert.AreEqual(lifts.Find(id).Name + " has no run from its top station", issues.Single(i => i.LiftId == id).ToString());
-            Assert.AreEqual(RouteIssueKind.NoWayBack, issues.Single(i => i.LiftId == 3).Kind, "Upper Traverse is green but ends on blue Birch Run");
+            Assert.AreEqual(lifts.Find(1).Name + " has no run from its top station", issues.Single(i => i.LiftId == 1).ToString());
+            foreach (int id in new[] { 2, 3 })
+                Assert.AreEqual(lifts.Find(id).Name + " has no way back to the base from its top", issues.Single(i => i.LiftId == id).ToString());
+            Assert.AreEqual("Ridgeline joins Pine Hollow, which leads nowhere back", issues.Single(i => i.Subject == "Ridgeline").ToString());
             Assert.AreEqual("Upper Traverse joins Birch Run, which leads nowhere back", issues.Single(i => i.Subject == "Upper Traverse").ToString());
             foreach (string green in new[] { "Easy Street", "Schoolhouse Loop", "Meadow", "Meadow Loop" })
                 Assert.IsFalse(issues.Any(i => i.Subject == green), green);

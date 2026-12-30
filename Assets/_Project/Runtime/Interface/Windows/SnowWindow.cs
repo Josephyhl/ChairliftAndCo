@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Snow;
+using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -25,6 +26,9 @@ namespace ChairliftCo.Runtime.Interface
 
         /// <summary>The trail its pages are about.</summary>
         public SnowFocus Work { get; }
+
+        /// <summary>Where guns are switched on: how deep the snow of the chosen trail shall get.</summary>
+        public VisualElement Depths => this.Q(SnowGunsPage.DepthsName);
     }
 
     /// <summary>What the player is working on in the snow window: a trail and stretches of it.</summary>
@@ -43,6 +47,18 @@ namespace ChairliftCo.Runtime.Interface
             TrailId = trail.Trail.Id;
             From = 0;
             To = trail.Segments.Count - 1;
+        }
+
+        /// <summary>Takes up the first trail that has guns, unless the one at hand has some.</summary>
+        public void OnGuns(MountainOperations mountain)
+        {
+            if (mountain == null || Of(mountain)?.Care.HasGuns != false) return;
+            foreach (var trail in mountain.Snow.Trails)
+            {
+                if (!trail.Care.HasGuns) continue;
+                On(trail);
+                return;
+            }
         }
 
         public TrailSnow Of(MountainOperations mountain)
@@ -159,7 +175,7 @@ namespace ChairliftCo.Runtime.Interface
         readonly DifficultyMark _mark = new DifficultyMark(38f);
         readonly Label _name = Kit.Text("", "snow__name"), _why = Kit.Text("", "soft small wrap");
         readonly StretchStrip _strip = new StretchStrip(40f);
-        readonly Line _minimum = new Line("Opens with"), _good = new Line("Nobody minds from"), _thinnest = new Line("Thinnest stretch"), _average = new Line("On average"), _made = new Line("Of it from snow guns"), _guns = new Line("Snow guns, next 24 hours"), _cats = new Line("Snowcats, next night");
+        readonly Line _minimum = new Line("Opens with"), _good = new Line("Nobody minds from"), _thinnest = new Line("Thinnest stretch"), _average = new Line("On average"), _made = new Line("Of it from snow guns"), _guns = new Line("Guns, next 24 hours"), _cats = new Line("Snowcats, next night");
         readonly Notes _notes = new Notes();
         readonly PuffButton _toGuns, _toCats, _close;
         readonly Dictionary<int, SnowBill> _bills = new Dictionary<int, SnowBill>();
@@ -235,7 +251,7 @@ namespace ChairliftCo.Runtime.Interface
             double made = 0.0;
             for (int i = 0; i < trail.Segments.Count; i++) made += trail[i].MadeCm * trail.Segments[i].AreaSquareMeters / trail.AreaSquareMeters;
             _made.Set(Kit.Number(made) + " cm");
-            _guns.Set(!trail.Care.HasGuns ? "None stand here" : _bills.TryGetValue(trail.Trail.Id, out var bill) && bill.CubicMeters >= 1.0 ? Kit.Number(bill.CubicMeters) + " m³, " + Kit.Dollars((long)Math.Round(bill.Cents(Mountain.Snowmaking.Settings))) : "Nothing to make");
+            _guns.Set(!trail.Care.HasGuns ? "None stand here" : trail.Care.GunsAreOff ? "Switched off" : _bills.TryGetValue(trail.Trail.Id, out var bill) && bill.CubicMeters >= 1.0 ? Kit.Number(bill.CubicMeters) + " m³, " + Kit.Dollars((long)Math.Round(bill.Cents(Mountain.Snowmaking.Settings))) : "Nothing to make");
             _cats.Set(SnowcatsPage.Has(_grooming.LeftOver, trail) ? "No time" : SnowcatsPage.Has(_grooming.Trails, trail) ? "Will groom it" : "Not due");
             _close.Say(trail.Care.Closed ? "Let it open" : "Keep closed");
         }
@@ -270,6 +286,7 @@ namespace ChairliftCo.Runtime.Interface
     /// <summary>Where snow guns stand, how deep they make the snow and who comes first (Step 10.5).</summary>
     public sealed class SnowGunsPage : TrailCarePage
     {
+        public const string DepthsName = "snow-depths";
         const int LimitStep = 250;
 
         readonly Tile _running = new Tile("snowgun", Palette.Ice, "Snow guns running"), _next = new Tile("money", Palette.Gold, "In the next 24 hours"), _water = new Tile("water", Palette.Teal, "In the reservoir");
@@ -296,7 +313,7 @@ namespace ChairliftCo.Runtime.Interface
             Top.With(_running.Grow(), Kit.Gap(12f), _next.Grow(), Kit.Gap(12f), _water.Grow(0.86f), Kit.Gap(12f), ui.Tips.On(limit.Solid().Grow(0.86f), "The daily limit", "Counts from the evening, when the lifts have closed, to the next. Guns never run on credit."));
             Heads(("", 50f), ("Trail", 0f), ("Snow, top to bottom", 178f), ("Up to", 72f), ("In line", 74f), ("24 hours", 70f));
 
-            _target = new Pills(i => Care(c => c.Target = (SnowTarget)i), "Off", "30", "50", "80", "Own");
+            _target = new Pills(i => Care(c => c.Target = (SnowTarget)i), "Off", "30", "50", "80", "Own") { name = DepthsName };
             _own = new Stepper(d => Care(c => c.CustomCm = Math.Clamp(c.CustomCm + 5 * d, 10.0, Mountain.Snowmaking.Settings.DeepestCustomCm)), 62f, 32f);
             _priority = new Pills(i => Care(c => c.Snowmaking = (CarePriority)i), "First", "Normal", "Last");
             _strip = new StretchStrip(40f, (from, to) =>
@@ -342,7 +359,12 @@ namespace ChairliftCo.Runtime.Interface
         void Install()
         {
             var trail = Work.Of(Mountain);
-            if (Mountain.Snowmaking.Install(trail, Chosen(trail), _wanted, Ui.Funds)) Ui.Say("Snow guns stand on " + trail.Trail.Name + ".", ToastKind.Good);
+            if (Mountain.Snowmaking.Install(trail, Chosen(trail), _wanted, Ui.Funds))
+            {
+                this.Sound(Cue.Equip);
+                Ui.Say("Snow guns stand on " + trail.Trail.Name + "." + (trail.Care.GunsAreOff ? " They are off: choose how deep the snow should get." : ""), ToastKind.Good);
+            }
+
             Refresh();
         }
 
@@ -378,10 +400,10 @@ namespace ChairliftCo.Runtime.Interface
                 hourly += gun.Output * guns.FullOutput(Mountain.Snow.Of(gun.TrailId), gun.SegmentIndex);
             }
 
-            _running.Set(Kit.Number(running) + " of " + Kit.Number(all), running > 0 ? Kit.Number(hourly) + " m³ of snow an hour" : all == 0 ? "none stand yet" : Why(guns.Limit) ?? "nothing to do");
+            _running.Set(Kit.Number(running) + " of " + Kit.Number(all), running > 0 ? Kit.Number(hourly) + " m³ of snow an hour" : all == 0 ? "none stand yet" : SnowWords.GunsAreOff(Mountain) ? "all switched off" : Why(guns.Limit) ?? "nothing to do");
             _bills.Clear();
             var ahead = Ahead(Ui, _bills);
-            _next.Set(Kit.Dollars((long)Math.Round(ahead.Cents)), ahead.CubicMeters >= 1.0 && ahead.Limit <= SnowmakingLimit.Warm ? Kit.Number(ahead.CubicMeters) + " m³ of snow" : Words.Sentence(Why(ahead.Limit) ?? "no snow to make"),
+            _next.Set(Kit.Dollars((long)Math.Round(ahead.Cents)), ahead.CubicMeters >= 1.0 && ahead.Limit <= SnowmakingLimit.Warm ? Kit.Number(ahead.CubicMeters) + " m³ of snow" : Words.Sentence(SnowWords.GunsAreOff(Mountain) ? "all switched off" : Why(ahead.Limit) ?? "no snow to make"),
                 ahead.Limit > SnowmakingLimit.Warm ? Palette.Warn : (Color?)null);
             _water.Set(Kit.Number(guns.WaterCubicMeters) + " m³", "of " + Kit.Number(guns.Size.CubicMeters) + " m³", guns.WaterCubicMeters < 0.1 * guns.Size.CubicMeters ? Palette.Warn : (Color?)null);
             _limit.Set(Funds.Format(guns.DailyLimitDollars));
@@ -427,7 +449,7 @@ namespace ChairliftCo.Runtime.Interface
             _place.text = Kit.Meters(meters);
             _output.Set((now > 0.0 && output > now + 0.5 ? Kit.Number(now) + " now, then " : "") + Kit.Number(output) + " m³ an hour");
             _price.Set("$" + Kit.Of("{0:0.00}", level.UnitCost * s.CentsPerCubicMeter / 100.0));
-            _missing.Set(missing < 1.0 ? "Nothing" : Kit.Number(missing) + " m³, " + Kit.Dollars((long)Math.Round(missing * level.UnitCost * s.CentsPerCubicMeter)));
+            _missing.Set(care.Target == SnowTarget.Off ? "Switched off" : missing < 1.0 ? "Nothing" : Kit.Number(missing) + " m³, " + Kit.Dollars((long)Math.Round(missing * level.UnitCost * s.CentsPerCubicMeter)));
             long price = guns.Quote(trail, chosen, _wanted);
             bool any = care.HasGuns && chosen.Exists(i => care.Guns[i] > 0);
             _install.Say(price == 0 ? "They stand already" : (any ? "Exchange and add for " : "Set up for ") + Funds.Format(price));
@@ -518,7 +540,12 @@ namespace ChairliftCo.Runtime.Interface
 
         void Buy(GroomerKind kind)
         {
-            if (Mountain.Grooming.Buy(kind, Ui.Funds)) Ui.Say("Another snowcat is in the garage. It goes out next night if it is needed.", ToastKind.Good);
+            if (Mountain.Grooming.Buy(kind, Ui.Funds))
+            {
+                this.Sound(Cue.Equip);
+                Ui.Say("Another snowcat is in the garage. It goes out next night if it is needed.", ToastKind.Good);
+            }
+
             Refresh();
         }
 
@@ -682,7 +709,12 @@ namespace ChairliftCo.Runtime.Interface
 
         void Enlarge()
         {
-            if (Ui.Operations.Snowmaking.Enlarge(Ui.Funds)) Ui.Say("The reservoir holds " + Kit.Number(Ui.Operations.Snowmaking.Size.CubicMeters) + " m³ now.", ToastKind.Good);
+            if (Ui.Operations.Snowmaking.Enlarge(Ui.Funds))
+            {
+                this.Sound(Cue.Upgrade);
+                Ui.Say("The reservoir holds " + Kit.Number(Ui.Operations.Snowmaking.Size.CubicMeters) + " m³ now.", ToastKind.Good);
+            }
+
             Refresh();
         }
     }

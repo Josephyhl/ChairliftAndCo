@@ -54,6 +54,9 @@ namespace ChairliftCo.Core.Randomness
 
         /// <summary>How far the forecast is off (Step 9.9); nothing else may draw from it.</summary>
         public const ulong ForecastError = 19;
+
+        /// <summary>When each winter's first great snowfall comes and how much it brings (D117).</summary>
+        public const ulong FirstStorm = 20;
     }
 
     /// <summary>

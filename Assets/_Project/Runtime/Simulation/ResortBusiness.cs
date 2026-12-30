@@ -27,6 +27,18 @@ namespace ChairliftCo.Runtime.Simulation
         Open,
     }
 
+    /// <summary>How far the player skips an open day (D120).</summary>
+    public enum SkipTo
+    {
+        Nowhere,
+
+        /// <summary>To the evening's accounts.</summary>
+        Evening,
+
+        /// <summary>Through the night as well, to the next morning.</summary>
+        Morning,
+    }
+
     /// <summary>One of the things a season's opening needs (Step 10.13).</summary>
     public readonly struct OpeningCheck
     {
@@ -372,7 +384,7 @@ namespace ChairliftCo.Runtime.Simulation
         /// <summary>Raised when a day has opened, and when one has closed.</summary>
         public event Action<ResortBusiness> PhaseChanged;
 
-        /// <summary>How much faster than a day of skiing the night goes by at the same speed: at 100× it takes a minute.</summary>
+        /// <summary>How much faster than a day of skiing the night goes by at the same speed: at 420× it takes a quarter of a minute.</summary>
         public const double NightPace = 10.0;
 
         /// <summary>
@@ -390,8 +402,29 @@ namespace ChairliftCo.Runtime.Simulation
             {
                 if (Phase == DayPhase.Planning) _watching = value && IsNight && MayOpen;
                 else if (clock != null && value) clock.Resume();
-                else if (clock != null) clock.Pause();
+                else if (clock != null)
+                {
+                    Skip(SkipTo.Nowhere);
+                    clock.Pause();
+                }
             }
+        }
+
+        /// <summary>Where the open day is hurrying to (<see cref="Skip"/>).</summary>
+        public SkipTo Skipping { get; private set; }
+
+        /// <summary>
+        /// Runs what is left of the open day as fast as the computer can (D120), to the evening's accounts or on through the night to the next morning. The
+        /// same ticks run as when the player watches, so everything comes out the same. Stopping the clock or skipping to nowhere ends it, and time goes
+        /// on as before. False when no day is open.
+        /// </summary>
+        public bool Skip(SkipTo target)
+        {
+            bool open = Phase == DayPhase.Open && clock != null;
+            Skipping = open ? target : SkipTo.Nowhere;
+            if (clock != null) clock.FlatOut = Skipping != SkipTo.Nowhere;
+            if (Skipping != SkipTo.Nowhere) clock.Resume();
+            return open;
         }
 
         /// <summary>Whether there are lifts and trails enough, but every trail is closed now (Step 10.9): the resort cannot open like this.</summary>
@@ -454,8 +487,22 @@ namespace ChairliftCo.Runtime.Simulation
             return OpenDay();
         }
 
-        /// <summary>Lets a day before the opening go by, to the next morning: what was done is paid for, nobody comes.</summary>
-        public bool WaitADay() => Preparing && (IsNight || OpenDay()) && (SeasonEnded != null || SkipToMorning());
+        /// <summary>
+        /// Lets a day go by with the resort closed, to the next morning: what was done is paid for, nobody comes. After the season's opening too, when the
+        /// player would rather wait for snow (D120); then it costs what any closed day does. At night only the night goes by. False while a day is
+        /// running, and when a bill holds things up.
+        /// </summary>
+        public bool WaitADay()
+        {
+            if (Phase == DayPhase.Open) return false;
+            Waits = true;
+            bool passed = IsNight || BeginDay(false);
+            Waits = false;
+            return passed && (!IsNight || SkipToMorning());
+        }
+
+        /// <summary>Whether the day that closes at this moment is one the player lets go by (<see cref="WaitADay"/>).</summary>
+        public bool Waits { get; private set; }
 
         /// <summary>The visitors to expect on the day being planned, at the planned prices with what is open now.</summary>
         public DemandForecast Forecast() => ForecastFor(PlannedDay);
@@ -561,7 +608,10 @@ namespace ChairliftCo.Runtime.Simulation
         /// until the player goes on (Step 9.1). A day the weather keeps the resort closed (Step 9.8), without a trail that may open (Step 10.9), or before the
         /// season's opening (Step 10.13) is over at once, without guests.
         /// </summary>
-        public bool OpenDay()
+        public bool OpenDay() => BeginDay(true);
+
+        /// <param name="welcome">Whether guests may come, if anything lets them; else the resort stays closed.</param>
+        bool BeginDay(bool welcome)
         {
             if (Phase == DayPhase.Open || SeasonEnded != null || traffic == null || guests == null || Funds == null) return false;
             _sandboxUsed |= Funds.Unlimited;
@@ -576,14 +626,14 @@ namespace ChairliftCo.Runtime.Simulation
             guests.Settings.Needs.ReferencePrices = economy.ReferencePrices;
             int day = Day;
             bool preparing = Preparing;
-            TodaysForecast = preparing ? ForecastFor(day, new DemandModifiers(0.0, 1.0)) : Forecast();
+            TodaysForecast = preparing || !welcome && !ImpactOn(day).Closed ? ForecastFor(day, new DemandModifiers(0.0, 1.0)) : Forecast(); // no weather keeps away who was not asked to come
             int passholders = preparing ? 0 : Passes.OpenDay(day, TodaysForecast.Offer, Posted, Reputation.Score, economy, Funds.Ledger, TodaysForecast.Modifiers, Crowd, DemandModel.Swing(guests.Seed, day, economy.Demand));
             int visitors = DemandModel.Visitors(TodaysForecast, guests.Seed, day, economy.Demand, passholders);
             guests.StartDay(day, new VisitorDay(visitors, passholders, Posted.TicketDollars, Posted.RentalDollars, economy.ReferencePrices.TicketDollars, economy.LunchMoneyDollars, TodaysForecast.RenterFactor));
             var weather = WeatherOn(day);
             traffic.SetWind(GustsOf(weather), economy.LiftWind);
             traffic.StartDay();
-            var closure = preparing ? DayClosure.Preseason : ImpactOn(day).Closed ? DayClosure.Weather : NoTrailOpen ? DayClosure.NoTrail : DayClosure.None;
+            var closure = preparing ? DayClosure.Preseason : ImpactOn(day).Closed ? DayClosure.Weather : NoTrailOpen ? DayClosure.NoTrail : welcome ? DayClosure.None : DayClosure.ByChoice;
             ChargeTheDay(0.0, closure);
             if (closure != DayClosure.None)
             {
@@ -696,7 +746,7 @@ namespace ChairliftCo.Runtime.Simulation
         void ChargeTheDay(double seconds, DayClosure closure)
         {
             var tool = traffic.FacilityTool;
-            OperatingExpenses.ChargeFacilities(tool.Plan, Funds, tool.TicketWindows.Operations, tool.Restaurants.Settings, seconds, closure != DayClosure.None);
+            OperatingExpenses.ChargeFacilities(tool.Plan, Funds, tool.TicketWindows.Operations, tool.Restaurants.Settings, seconds, closure != DayClosure.None, closure == DayClosure.Preseason);
             OperatingExpenses.ChargeUpkeep(Lifts, Trails, Funds, seconds, closure == DayClosure.Preseason);
         }
 
@@ -705,9 +755,9 @@ namespace ChairliftCo.Runtime.Simulation
         public long QuietDayDollars(bool before)
         {
             var tool = traffic.FacilityTool;
-            double overhead = Economy.OverheadDollars * (before ? Economy.PreseasonOverheadShare : 1.0);
-            return (long)Math.Round(overhead) + tool.Plan.Sites.Sum(s => FacilityUpgrades.DayCost(s, Economy, tool.TicketWindows.Operations, tool.Restaurants.Settings).Closed)
-                + Lifts.Sum(l => l.Quote.DailyUpkeep) + Trails.Sum(t => t.Quote.DailyMaintenance);
+            long Owed(long dollars) => before ? Economy.BeforeOpening(dollars) : dollars; // each by itself, as it is charged
+            return Owed(Economy.OverheadDollars) + tool.Plan.Sites.Sum(s => Owed(FacilityUpgrades.DayCost(s, Economy, tool.TicketWindows.Operations, tool.Restaurants.Settings).Closed))
+                + Lifts.Sum(l => Owed(l.Quote.DailyUpkeep)) + Trails.Sum(t => Owed(t.Quote.DailyMaintenance));
         }
 
         /// <summary>Runs one whole day at once without the clock (tests and simulations), going on to the next winter when one has ended; returns it.</summary>
@@ -738,7 +788,10 @@ namespace ChairliftCo.Runtime.Simulation
             if (traffic == null) return;
             if (Phase == DayPhase.Open)
             {
-                CloseDay();
+                if (!CloseDay()) return;
+                bool on = Skipping == SkipTo.Morning;
+                Skip(SkipTo.Nowhere);
+                if (on) SkipToMorning(); // unless a bill is overdue or the winter is over
                 return;
             }
 

@@ -32,8 +32,33 @@ A successful first session should tell a story. On Saturday morning the double c
 | M8 · First playable business | Price tickets, serve lunch, pay costs, compare days and face insolvency | Dynamic snow, full calendar, persistent saves |
 | M12 · Winter campaign | Manage storms, snowmaking, progression and save games | Large-scale tuning |
 | M14 · Demo candidate | Play a guided scenario on tested desktop builds | Commercial release commitment |
+| M17 · Full game | Take a company from a small hill to linked valleys in the Alps or Colorado, region by region | Summer business, multiplayer |
 
-The first release focuses on one winter mountain. Summer biking, camping, sightseeing, hotels, a ski school, terrain parks, regional acquisitions and shared passes belong in the expansion backlog. Multiplayer, direct skiing controls and a live map or weather service are outside the current plan.
+The demo focuses on one winter mountain. The full game after it is the path through the regions below (owner, 2026-12-29). Summer biking, camping, sightseeing, hotels, a ski school, terrain parks, buying up other operators' resorts and shared passes belong in the expansion backlog. Multiplayer, direct skiing controls and a live map or weather service are outside the current plan.
+
+### The final goal: from a small hill to the great mountains (owner, 2026-12-29)
+
+The world of the game follows the real one. When a company is founded, the player chooses a region on a map of the world and runs a ski resort there. With a rating that is good enough and enough money, the company may go on to a region of the next tier and build there. Every tier is a larger map, a higher mountain and a harder business.
+
+| Tier | Regions | Map (working figures) | What is new to master |
+|---|---|---|---|
+| 1 · Start | Northeast China, New England | 2.0 × 2.0 km, as today | One small mountain with one base |
+| 2 · Advanced | California and the American West, Japan | at least 2.8 × 2.8 km, twice the ground; grows with the top tier | A large mountain with more than one side to it |
+| 3 · Top | The Alps, Colorado | at least 4 × 4 km, four times the ground; larger if it runs well | Several valleys, each with a base of its own, joined by lifts over the ridges |
+
+The model for the top tier is Les Trois Vallées in France: guests start in one valley, ski over into the next and have to be back in their own before the last chair. What makes the Alps special is this network, not only the size.
+
+- **Real places, own resorts.** Regions carry their real names and lie where they really are. Relief, height, climate, season, holidays and the number of skiers follow the real region. Resorts, trails and maps stay the game's own, as the design commitments ask.
+- **Each region plays differently.** Northeast China is cold and dry and lives on its snow guns; New England is fickle, with thaws and rain; California gets few but enormous storms and a mild spring; Japan has deep natural snow almost every week; Colorado is high, cold and dry; the Alps are high and open above the trees, with villages in the valleys.
+- **A character of its own (owner, 2026-12-29; details to be discussed later).** Regions may have local buildings, weather, plants and landforms. Weather and landforms change how a region plays, plants are only seen, and one or two buildings of a region have a real effect. First ideas are in `docs/ART_REQUESTS.md`, A19. No step depends on it yet.
+- **Size.** The top tier is to feel huge (owner, 2026-12-29). Three to four times the ground of the first map is the least, not the aim: 4 km a side is the floor, and 6 km (9 times the ground) and 8 km (16 times) are tried in 15.2. The largest size that runs well and that the player can fill with a living resort is taken.
+- **Moving up.** Two conditions, both always visible with how far the company has come: the resort's rating and the company's money. The figures are set by measuring played winters, not guessed here.
+
+**Working assumptions, open to the owner.**
+
+1. The company keeps its resort when it moves up: one company, one cash, a result for each resort, as saved games are already laid out. What a resort earns while the player is elsewhere is decided in 16.3.
+2. The rating is the reputation the game already has (0 to 100, from what departing guests think), judged at the end of a season.
+3. Any region of the next tier may be chosen; the other region of the same tier stays open too.
 
 ## 2. Starting scenario and the daily loop
 
@@ -57,7 +82,7 @@ At M8, repeat a simple day with fixed conditions. At M9 add dates, weekends, for
 
 ### Terrain and camera
 
-Use meters, Y up, X/Z horizontal, with a configurable 2,000 m square landscape, approximately 400–1,100 m elevation, two or three ridges and a gently sloped base. Start with 4 m horizontal samples. Store the sampled terrain separately from display geometry. Split render meshes into chunks and share edge samples to avoid seams. A chosen seed and generator version must reproduce the layout.
+Use meters, Y up, X/Z horizontal, with a configurable 2,000 m square landscape (larger in later regions, §1), approximately 400–1,100 m elevation, two or three ridges and a gently sloped base. Start with 4 m horizontal samples. Store the sampled terrain separately from display geometry. Split render meshes into chunks and share edge samples to avoid seams. A chosen seed and generator version must reproduce the layout.
 
 Calculate local inclination in degrees from the height gradient. Record signed grade separately as 100 × elevation change / horizontal distance. Use a consistent downhill sign convention. Reject a zero horizontal span before division. On a flat patch, aspect is undefined. Make slope windows configurable so a single noisy sample cannot silently determine trail difficulty.
 
@@ -71,7 +96,7 @@ Pan with drag or WASD, rotate with a secondary drag, zoom toward the pointer and
 4. Confirm once. Clear only affected vegetation and create the trail and graph edges together. Cancellation leaves money, trees and graph unchanged.
 5. Display surface length, vertical drop, average angle, steepest sustained section, width, difficulty, open status and hourly traffic.
 
-Begin with green circle, blue square, black diamond and double diamond. Use a rolling 30 m slope estimate with provisional bands below 10°, 10–20°, 20–30° and 30° or higher. Rate short runs over their available length. Add explicit adjustments for narrow corridors and obstacles. Display the deciding factor. Keep temporary ice or poor coverage in a separate condition warning. Place symbols alongside color.
+Begin with green circle, blue square, black diamond and double diamond. Rate a trail by its average pitch from start to end, with provisional bands below 10°, 10–20°, 20–30° and 30° or higher (owner, 2026-12-29; until then its steepest 30 m decided). A short steep stretch does not decide the rating; show the steepest rolling 30 m beside it, over the available length for short runs. Add explicit adjustments for narrow corridors and obstacles. Display the deciding factor. Keep temporary ice or poor coverage in a separate condition warning. Place symbols alongside color.
 
 ### Lift tool
 
@@ -257,7 +282,8 @@ Each numbered line is a separately assignable Claude Code task. The text after t
 | M7–M8 | 18 | 14–26 h | First playable business |
 | M9–M12 | 32 | 27–51 h | Winter campaign |
 | M13–M14 | 16 | 20–41 h | Demo candidate |
-| **Total** | **124** | **110–203 h** | **Before contingency** |
+| **Total to the demo** | **124** | **110–203 h** | **Before contingency** |
+| M15–M17 | 16 | Not estimated; after 15.2 has measured larger maps | Full game: the path through the regions |
 
 M0–M8 totals 76 steps and 63–111 hours. Treat all estimates as initial planning assumptions for an AI-assisted solo developer. They include prompting, review, testing and routine fixes. Allow another 30–50% for integration and rework. Track elapsed time separately from active owner effort. Re-estimate after M2 and M5. No launch date is implied.
 
@@ -475,6 +501,39 @@ Revised by the owner on 2026-12-29. One save is one resort company. Unlocking up
 - [ ] **14.8** Produce desktop builds — record platform-specific launch, save and reload tests.
 
 **Gate.** A new player can finish a day without developer assistance. List untested platforms and unresolved defects. A build alone is insufficient evidence of a successful launch.
+
+### M15 · Regions and larger maps
+
+M15 to M17 are the owner's final goal of 2026-12-29 (§1). They are an outline: each milestone is worked out again with the owner before it begins.
+
+- [ ] **15.1** One definition for each region — tier, place, map size, relief, climate, season, holidays and market in one table; New England comes out exactly as it is today.
+- [ ] **15.2** Larger maps — generate, show, build on, save and load 4, 6 and 8 km a side; report frame time, memory, loading time and save size against 2 km, and name the largest size for each tier.
+- [ ] **15.3** Mountains after real places — decide how the relief is made and log the license of any elevation data before it enters the project; green to black runs are possible in every region.
+- [ ] **15.4** Several valleys and bases — a guest skis into the next valley and is back at its own base before closing; nobody is stranded.
+- [ ] **15.5** Choosing a region on a map of the world — both starting regions can be chosen; locked ones say what they ask for.
+- [ ] **15.6** Northeast China — a whole winter is played there and its books agree.
+
+**Gate.** Found one company in each starting region, play a winter in both, save and reload them; the two winters differ in weather, guests and what the player has to do.
+
+### M16 · Moving up
+
+- [ ] **16.1** Conditions for the next tier — rating and money with their progress, judged once at the end of a season; no way to pass them by reloading or by borrowed money.
+- [ ] **16.2** A resort in a new region — paid once from the company's cash; the old resort and its history stay.
+- [ ] **16.3** Several resorts in one company — saved and loaded together, one played at a time; what the others earn meanwhile is explained and reconciles with the ledger.
+- [ ] **16.4** Unlocking upgrades — which are earned and how (put off in M12).
+- [ ] **16.5** Balance of the path — measured winters from the start to the top tier at every difficulty.
+
+**Gate.** Take one company from a starting region into the second tier. Its cash, its loans and both resorts' results agree to the cent, before and after a reload.
+
+### M17 · The great mountains
+
+- [ ] **17.1** Japan — deep snow decides how the resort is run; a whole winter reconciles.
+- [ ] **17.2** California and the American West — a great storm closes and then fills the mountain; a whole winter reconciles.
+- [ ] **17.3** Colorado — a top-tier map at the size chosen in 15.2, within the limits measured in M13.
+- [ ] **17.4** The Alps — three valleys joined by lifts in the manner of Les Trois Vallées.
+- [ ] **17.5** The whole path — a new player understands what the next region asks for and gets there without help.
+
+**Gate.** Play one company from a starting region to the top tier. In the Alps, follow a guest through all three valleys and back to its own base before closing.
 
 ## 8. Claude Code execution contract
 

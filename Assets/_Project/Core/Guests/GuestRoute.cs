@@ -45,7 +45,11 @@ namespace ChairliftCo.Core.Guests
         readonly double[] _distances;
         readonly double[] _elevations; // null: no elevation (flat)
         readonly double _length;
-        int _near; // segment found last: guests move on from where they were, so the next lookup starts there (only a hint)
+        /// <summary>
+        /// The segment found last, where the next lookup starts: only a hint. Whoever moves along the route keeps its own (Step 13.6), as many
+        /// guests on one trail would only spoil a common one for each other, and could not be worked out side by side.
+        /// </summary>
+        internal int Near;
 
         /// <param name="points">At least two points with some length between them; repeated points are dropped.</param>
         /// <param name="trailId">The trail it follows (0 for none).</param>
@@ -106,10 +110,12 @@ namespace ChairliftCo.Core.Guests
         public bool HasElevation => _elevations != null;
 
         /// <summary>Ground elevation <paramref name="distanceMeters"/> along the route (0 without elevation; clamped to its ends).</summary>
-        public double ElevationAt(double distanceMeters)
+        public double ElevationAt(double distanceMeters) => ElevationAt(distanceMeters, ref Near);
+
+        internal double ElevationAt(double distanceMeters, ref int near)
         {
             if (_elevations == null) return 0.0;
-            int i = SegmentAt(distanceMeters);
+            int i = SegmentAt(distanceMeters, ref near);
             double length = _distances[i + 1] - _distances[i];
             double t = Clamp((distanceMeters - _distances[i]) / length, 0.0, 1.0);
             return _elevations[i] + (_elevations[i + 1] - _elevations[i]) * t;
@@ -120,14 +126,16 @@ namespace ChairliftCo.Core.Guests
         /// <paramref name="windowMeters"/> of horizontal distance centered there (a full window kept inside the
         /// route near its ends), so single bumps of the height grid do not jolt speeds. 0 without elevation.
         /// </summary>
-        public double PitchAt(double distanceMeters, double windowMeters = 10.0)
+        public double PitchAt(double distanceMeters, double windowMeters = 10.0) => PitchAt(distanceMeters, windowMeters, ref Near);
+
+        internal double PitchAt(double distanceMeters, double windowMeters, ref int near)
         {
             if (!(windowMeters > 0.0)) throw new ArgumentOutOfRangeException(nameof(windowMeters), windowMeters, "Must be positive.");
             if (_elevations == null) return 0.0;
             double window = Math.Min(windowMeters, LengthMeters);
             double from = Clamp(distanceMeters - 0.5 * window, 0.0, LengthMeters - window);
             double to = from + window;
-            return Math.Atan2(ElevationAt(from) - ElevationAt(to), window) * 180.0 / Math.PI;
+            return Math.Atan2(ElevationAt(from, ref near) - ElevationAt(to, ref near), window) * 180.0 / Math.PI;
         }
 
         public int TrailId { get; }
@@ -146,14 +154,14 @@ namespace ChairliftCo.Core.Guests
         /// <summary>The point <paramref name="distanceMeters"/> along the route (clamped to its ends).</summary>
         public MapPoint PointAt(double distanceMeters)
         {
-            Along(distanceMeters, out double east, out double north);
+            Along(distanceMeters, ref Near, out double east, out double north);
             return new MapPoint(east, north);
         }
 
         /// <summary><see cref="PointAt"/> without the struct: every moving guest asks for this some twenty times a tick, so it is kept lean.</summary>
-        internal void Along(double distanceMeters, out double east, out double north)
+        internal void Along(double distanceMeters, ref int near, out double east, out double north)
         {
-            int i = SegmentAt(distanceMeters);
+            int i = SegmentAt(distanceMeters, ref near);
             double from = _distances[i];
             double t = (distanceMeters - from) / (_distances[i + 1] - from);
             if (t < 0.0) t = 0.0;
@@ -166,7 +174,7 @@ namespace ChairliftCo.Core.Guests
         /// <summary>Position and direction <paramref name="distanceMeters"/> along the route (clamped to its ends).</summary>
         public RouteSample Sample(double distanceMeters)
         {
-            int i = SegmentAt(distanceMeters);
+            int i = SegmentAt(distanceMeters, ref Near);
             var a = _points[i];
             var b = _points[i + 1];
             double length = _distances[i + 1] - _distances[i];
@@ -180,7 +188,10 @@ namespace ChairliftCo.Core.Guests
         /// (the chord between those points), so it turns gradually through the polyline's corners; used to
         /// offset guests sideways without jumps.
         /// </summary>
-        public void SmoothDirection(double distanceMeters, out double directionEast, out double directionNorth, double halfWindowMeters = 1.0)
+        public void SmoothDirection(double distanceMeters, out double directionEast, out double directionNorth, double halfWindowMeters = 1.0) =>
+            SmoothDirection(distanceMeters, ref Near, out directionEast, out directionNorth, halfWindowMeters);
+
+        internal void SmoothDirection(double distanceMeters, ref int near, out double directionEast, out double directionNorth, double halfWindowMeters = 1.0)
         {
             double from = Clamp(distanceMeters - halfWindowMeters, 0.0, LengthMeters);
             double to = Clamp(distanceMeters + halfWindowMeters, 0.0, LengthMeters);
@@ -191,8 +202,8 @@ namespace ChairliftCo.Core.Guests
                 to = Clamp(from + 2.0 * halfWindowMeters, 0.0, LengthMeters);
             }
 
-            Along(from, out double ae, out double an);
-            Along(to, out double be, out double bn);
+            Along(from, ref near, out double ae, out double an);
+            Along(to, ref near, out double be, out double bn);
             double de = be - ae, dn = bn - an, length = Math.Sqrt(de * de + dn * dn);
             if (length < 1e-9)
             {
@@ -227,15 +238,20 @@ namespace ChairliftCo.Core.Guests
             return (to - from) / turn;
         }
 
-        int SegmentAt(double distanceMeters)
+        int SegmentAt(double distanceMeters, ref int hint)
         {
             if (!(distanceMeters > 0.0)) return 0;
             if (distanceMeters >= _length) return _points.Length - 2;
-            int near = _near;
+            int near = hint; // the first point lies at 0 and the last at the length, so neither walk leaves the route
             if (_distances[near] <= distanceMeters)
             {
-                if (distanceMeters < _distances[near + 1]) return near;
-                if (distanceMeters < _distances[near + 2]) return _near = near + 1; // in range: d < length, so near + 1 is not the last point
+                for (int k = 0; k < 6; k++, near++)
+                    if (distanceMeters < _distances[near + 1]) return hint = near;
+            }
+            else
+            {
+                for (int k = 0; k < 6; k++)
+                    if (_distances[--near] <= distanceMeters) return hint = near;
             }
 
             int lo = 0, hi = _distances.Length - 1; // _distances[lo] <= d < _distances[hi]
@@ -246,7 +262,7 @@ namespace ChairliftCo.Core.Guests
                 else hi = mid;
             }
 
-            return _near = lo;
+            return hint = lo;
         }
 
         static double Distance(MapPoint a, MapPoint b)

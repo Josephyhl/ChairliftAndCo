@@ -1,6 +1,7 @@
 using System;
 using ChairliftCo.Core.Companies;
 using ChairliftCo.Core.Saves;
+using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -139,6 +140,7 @@ namespace ChairliftCo.Runtime.Interface
             Refresh();
             task.Finished += t =>
             {
+                if (t.Succeeded) this.Sound(Cue.Save);
                 _ui.Say(SaveWords.Done(t), t.Succeeded ? ToastKind.Good : ToastKind.Bad);
                 if (t.Succeeded && IsOpen) _close();
                 else Refresh();

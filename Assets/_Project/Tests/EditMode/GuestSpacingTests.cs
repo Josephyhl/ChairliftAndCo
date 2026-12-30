@@ -249,5 +249,41 @@ namespace ChairliftCo.Tests.EditMode
             Assert.Greater(forward.Count(l => !double.IsInfinity(l)), 5, "the crowd does hold some back");
             Assert.IsTrue(forward.All(l => l >= new GuestSpacingSettings().FloorMetersPerSecond), "never below the floor");
         }
+
+        [Test]
+        public void Spacing_KeepingLastTicksOrder_ComesToTheSameAsStartingAfresh()
+        {
+            // The same crowd tick after tick, wandering, now and then jumping about, some leaving and others coming (Step 13.6).
+            var random = new Random(7);
+            var kept = new GuestSpacing();
+            var agents = new List<SpacingAgent>();
+            int id = 0, held = 0;
+            for (int tick = 0; tick < 400; tick++)
+            {
+                if (tick % 9 == 0 && agents.Count > 30) agents.RemoveAt(random.Next(agents.Count));
+                while (agents.Count < 60 + tick % 5) agents.Add(new SpacingAgent { Id = ++id, East = random.Next(60), North = random.Next(200), Speed = 2 + random.Next(9), DesiredSpeed = 9 });
+                for (int i = 0; i < agents.Count; i++)
+                {
+                    var a = agents[i];
+                    double heading = random.NextDouble() - 0.5;
+                    a.DirectionEast = Math.Sin(heading);
+                    a.DirectionNorth = -Math.Cos(heading);
+                    a.East += a.DirectionEast * a.Speed * 0.1;
+                    a.North = tick % 50 == 49 ? random.Next(200) : a.North + a.DirectionNorth * a.Speed * 0.1;
+                    a.OffsetMeters = random.NextDouble() - 0.5;
+                    agents[i] = a;
+                }
+
+                double[] limits = new double[agents.Count], fresh = new double[agents.Count];
+                int[] sides = new int[agents.Count], freshSides = new int[agents.Count];
+                kept.Limits(agents, limits, sides);
+                new GuestSpacing().Limits(agents, fresh, freshSides);
+                CollectionAssert.AreEqual(fresh, limits, "tick " + tick);
+                CollectionAssert.AreEqual(freshSides, sides, "tick " + tick);
+                held += limits.Count(l => !double.IsInfinity(l));
+            }
+
+            Assert.Greater(held, 1000, "the crowd does hold some back");
+        }
     }
 }

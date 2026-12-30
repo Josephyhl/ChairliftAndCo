@@ -28,10 +28,27 @@ namespace ChairliftCo.Core.Trails
         }
     }
 
+    /// <summary>A short piece of a trail and how steeply it descends there.</summary>
+    public readonly struct TrailPitch
+    {
+        public TrailPitch(double lengthMeters, double degrees)
+        {
+            LengthMeters = lengthMeters;
+            Degrees = degrees;
+        }
+
+        /// <summary>Horizontal length of the piece.</summary>
+        public double LengthMeters { get; }
+
+        /// <summary>Descent over the window around the piece, degrees (negative where the trail climbs).</summary>
+        public double Degrees { get; }
+    }
+
     /// <summary>The numbers of <see cref="TrailMetrics"/> frozen for a built trail.</summary>
     public readonly struct TrailProfile
     {
-        public TrailProfile(double horizontal, double surface, double drop, double descent, double climb, double average, double steepest, double steepestClimb, double window, bool sustainedUphill)
+        /// <param name="pitches">The trail piece by piece from its start; null for one even slope at the average pitch.</param>
+        public TrailProfile(double horizontal, double surface, double drop, double descent, double climb, double average, double steepest, double steepestClimb, double window, bool sustainedUphill, IReadOnlyList<TrailPitch> pitches = null)
         {
             HorizontalLengthMeters = horizontal;
             SurfaceLengthMeters = surface;
@@ -43,6 +60,7 @@ namespace ChairliftCo.Core.Trails
             SteepestClimbDegrees = steepestClimb;
             WindowMeters = window;
             HasSustainedUphill = sustainedUphill;
+            Pitches = pitches ?? new[] { new TrailPitch(horizontal, average) };
         }
 
         public double HorizontalLengthMeters { get; }
@@ -55,6 +73,9 @@ namespace ChairliftCo.Core.Trails
         public double SteepestClimbDegrees { get; }
         public double WindowMeters { get; }
         public bool HasSustainedUphill { get; }
+
+        /// <summary>How steep the trail is piece by piece, from its start to its end.</summary>
+        public IReadOnlyList<TrailPitch> Pitches { get; }
     }
 
     /// <summary>
@@ -66,11 +87,13 @@ namespace ChairliftCo.Core.Trails
     /// over a rolling window of <see cref="TrailMetricsSettings.WindowMeters"/> of horizontal distance along
     /// the centerline, with the window's far end interpolated between samples: atan(drop / window). It is
     /// the slope a skier following the trail meets, so a traverse across a steep face rates gentler than
-    /// the fall line. Buffers are reused between computations.
+    /// the fall line. <see cref="Pitches"/> tells it for every piece between two samples, with the window
+    /// around the piece (moved inside the trail near its ends). Buffers are reused between computations.
     /// </remarks>
     public sealed class TrailMetrics
     {
         readonly List<double> _heights = new List<double>();
+        readonly List<TrailPitch> _pitches = new List<TrailPitch>();
         readonly List<int> _uphillStarts = new List<int>();
         readonly List<int> _uphillEnds = new List<int>();
 
@@ -117,6 +140,9 @@ namespace ChairliftCo.Core.Trails
         /// <summary>Steepest climb over any window, degrees (0 if no window climbs).</summary>
         public double SteepestClimbDegrees { get; private set; }
 
+        /// <summary>How steep the trail is between each two centerline samples, in order: one fewer than the samples.</summary>
+        public IReadOnlyList<TrailPitch> Pitches => _pitches;
+
         /// <summary>Stretches (centerline sample ranges, inclusive) whose windows climb beyond the tolerance.</summary>
         public int UphillStretchCount => _uphillStarts.Count;
         public int UphillStretchStart(int stretch) => _uphillStarts[stretch];
@@ -129,6 +155,7 @@ namespace ChairliftCo.Core.Trails
             if (query == null) throw new ArgumentNullException(nameof(query));
             Settings.Validate();
             _heights.Clear();
+            _pitches.Clear();
             _uphillStarts.Clear();
             _uphillEnds.Clear();
             IsValid = false;
@@ -196,12 +223,34 @@ namespace ChairliftCo.Core.Trails
             if (uphillFrom >= 0) AddUphill(uphillFrom, uphillTo);
             SteepestSustainedDegrees = double.IsNegativeInfinity(steepest) ? AverageAngleDegrees : steepest;
             SteepestClimbDegrees = climb;
+            FindPitches(distances, window);
             IsValid = true;
+        }
+
+        /// <summary>The descent of every piece over the window around its middle.</summary>
+        void FindPitches(IReadOnlyList<double> distances, double window)
+        {
+            int before = 1, after = 1;
+            for (int i = 1; i < distances.Count; i++)
+            {
+                double from = Math.Max(0.0, Math.Min(HorizontalLengthMeters - window, (distances[i - 1] + distances[i] - window) / 2.0));
+                double drop = HeightAlong(distances, from, ref before) - HeightAlong(distances, from + window, ref after);
+                _pitches.Add(new TrailPitch(distances[i] - distances[i - 1], Degrees(Math.Atan2(drop, window))));
+            }
+        }
+
+        /// <summary>The height at a distance along the trail; <paramref name="next"/> only moves on, so ask in order.</summary>
+        double HeightAlong(IReadOnlyList<double> distances, double at, ref int next)
+        {
+            while (next < distances.Count - 1 && distances[next] < at) next++;
+            double step = distances[next] - distances[next - 1];
+            double t = step > 0.0 ? Math.Max(0.0, Math.Min(1.0, (at - distances[next - 1]) / step)) : 1.0;
+            return _heights[next - 1] + (_heights[next] - _heights[next - 1]) * t;
         }
 
         /// <summary>The current numbers, frozen.</summary>
         public TrailProfile ToProfile() => new TrailProfile(HorizontalLengthMeters, SurfaceLengthMeters, VerticalDropMeters, TotalDescentMeters,
-            TotalClimbMeters, AverageAngleDegrees, SteepestSustainedDegrees, SteepestClimbDegrees, WindowMeters, HasSustainedUphill);
+            TotalClimbMeters, AverageAngleDegrees, SteepestSustainedDegrees, SteepestClimbDegrees, WindowMeters, HasSustainedUphill, _pitches.ToArray());
 
         void AddUphill(int from, int to)
         {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using ChairliftCo.Runtime.Audio;
 using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Guests;
@@ -73,6 +74,7 @@ namespace ChairliftCo.Editor.Setup
         public const string SkyId = "bootstrap.sky";
         public const string InterfaceId = "bootstrap.interface";
         public const string WinterId = "bootstrap.winter";
+        public const string SoundId = "bootstrap.sound";
 
         public const string CameraName = "Main Camera";
         public const string LightName = "Directional Light";
@@ -81,6 +83,7 @@ namespace ChairliftCo.Editor.Setup
         public const string SkyName = "Sky";
         public const string InterfaceName = "Interface";
         public const string WinterName = "Winter";
+        public const string SoundName = "Sound";
 
         /// <summary>Faceted snow material for terrain chunks. Created if missing, never overwritten.</summary>
         public const string TerrainMaterialPath = "Assets/_Project/Materials/TerrainSnow.mat";
@@ -218,6 +221,7 @@ namespace ChairliftCo.Editor.Setup
             EnsureGuestLinks(scene, result);
             EnsureInterface(scene, result);
             EnsureWinter(scene, result);
+            EnsureSound(scene, result);
             if (layout.HasValue) EnsureDemoResort(scene, layout.Value, result);
             EnsureDays(scene, layout == ResortLayout.Starter, result);
             CheckAudioListeners(scene, result);
@@ -828,6 +832,20 @@ namespace ChairliftCo.Editor.Setup
             serialized.FindProperty("simulateSnow").boolValue = game;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             if (!isNew) result.Repaired.Add($"{business.name}: {(game ? "waits for the player to open the winter" : "opens by itself, always with snow")}");
+        }
+
+        /// <summary>The music and the sounds (14.6), on an object of their own that the interface plays them on.</summary>
+        static void EnsureSound(Scene scene, BootstrapSetupResult result)
+        {
+            var go = EnsureObject(scene, SoundId, SoundName, result, out bool created);
+            var sound = EnsureComponent<GameSound>(go, created, result, out bool added);
+            var itself = new SerializedObject(sound);
+            bool linked = LinkIfEmpty(itself, "bank", SoundSetup.EnsureBank(result));
+            itself.ApplyModifiedPropertiesWithoutUndo();
+            var ui = new SerializedObject(EnsureObject(scene, InterfaceId, InterfaceName, result, out _).GetComponent<ResortUi>());
+            linked |= LinkIfEmpty(ui, "sound", sound);
+            ui.ApplyModifiedPropertiesWithoutUndo();
+            if (linked && !added && !created) result.Repaired.Add($"{go.name}: linked the sound");
         }
 
         static bool LinkIfEmpty(SerializedObject serialized, string property, UnityEngine.Object value)

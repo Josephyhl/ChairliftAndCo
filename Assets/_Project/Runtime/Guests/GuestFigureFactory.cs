@@ -59,6 +59,31 @@ namespace ChairliftCo.Runtime.Guests
             return b.ToMesh($"{equipment} ({jacket % Jackets.Length})");
         }
 
+        /// <summary>The same guest for where it is a few pixels high (Step 13.4): a jacket, legs, a helmet and what it stands on, a tenth of the triangles.</summary>
+        public static Mesh CreateDistant(GuestEquipment equipment, int jacket)
+        {
+            var b = new Builder();
+            var color = Jacket(jacket);
+            if (equipment == GuestEquipment.Snowboard)
+            {
+                b.Box(new Vector3(0f, 0.02f, 0f), new Vector3(0.27f, 0.04f, BoardLengthMeters), Quaternion.identity, GearColor);
+                b.Box(new Vector3(0.05f, 0.5f, 0f), new Vector3(0.2f, 0.92f, 0.5f), Quaternion.identity, PantsColor);
+                b.Box(new Vector3(0.1f, 1.22f, 0.01f), new Vector3(0.18f, 0.16f, 1.05f), Quaternion.identity, color); // both arms out
+                b.Ellipsoid(new Vector3(0.06f, 1.2f, 0.015f), new Vector3(0.16f, 0.3f, 0.23f), Quaternion.identity, color, 3, 6);
+                b.Ellipsoid(new Vector3(0.15f, 1.59f, 0.06f), new Vector3(0.125f, 0.13f, 0.125f), Quaternion.identity, HelmetColor, 3, 6);
+            }
+            else
+            {
+                for (int s = -1; s <= 1; s += 2) b.Box(new Vector3(0.12f * s, 0.02f, 0.04f), new Vector3(0.085f, 0.04f, SkiLengthMeters), Quaternion.identity, GearColor);
+                b.Box(new Vector3(0f, 0.55f, 0.05f), new Vector3(0.34f, 0.9f, 0.22f), Quaternion.identity, PantsColor);
+                b.Box(new Vector3(0f, 1.2f, 0.27f), new Vector3(0.64f, 0.14f, 0.3f), Quaternion.Euler(-25f, 0f, 0f), color); // both arms, poles in front
+                b.Ellipsoid(new Vector3(0f, 1.22f, 0.065f), new Vector3(0.22f, 0.3f, 0.15f), Quaternion.Euler(20f, 0f, 0f), color, 3, 6);
+                b.Ellipsoid(new Vector3(0f, 1.61f, 0.2f), new Vector3(0.12f, 0.13f, 0.13f), Quaternion.identity, HelmetColor, 3, 6);
+            }
+
+            return b.ToMesh($"{equipment} ({jacket % Jackets.Length}) from afar");
+        }
+
         static Color Shade(Color c, float k) => new Color(c.r * k, c.g * k, c.b * k, c.a);
 
         static void Skier(Builder b, Color jacket)

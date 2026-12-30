@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using ChairliftCo.Core.Saves;
+using ChairliftCo.Runtime.Audio;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -27,7 +28,13 @@ namespace ChairliftCo.Runtime.Interface
         public void Quit(SaveTask failed = null) => Ask("Quit the game?", "Save and exit", "Exit without saving", Campaign.Quit, failed);
 
         public void Load(SaveSummary save) => Ask("Load “" + save.Name + "”?", "Save and load", "Load without saving",
-            () => _curtain.Follow("Opening " + save.ResortName, () => Campaign.Load(save.Id), Told), keep: Spares(save) ? Campaign.SaveAutomatically : () => Campaign.Save("Before loading"));
+            () => Open(save), keep: Spares(save) ? Campaign.SaveAutomatically : () => Campaign.Save("Before loading"));
+
+        void Open(SaveSummary save)
+        {
+            _curtain.Sound(Cue.Start);
+            _curtain.Follow("Opening " + save.ResortName, () => Campaign.Load(save.Id), Told);
+        }
 
         /// <summary>Only the latest automatic saves of a company are kept: one more could push out the very one that is to be loaded.</summary>
         bool Spares(SaveSummary save) => save.Kind != SaveKind.Automatic || save.CompanyId != Campaign.Current?.CompanyId;

@@ -1,4 +1,5 @@
 using System;
+using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -40,6 +41,9 @@ namespace ChairliftCo.Runtime.Interface
 
         /// <summary>Where the icon and text go; they move with the button's face.</summary>
         public VisualElement Face => _face;
+
+        /// <summary>What it sounds like; null when that is for what it does to say.</summary>
+        public Cue? Voice { get; set; } = Cue.Click;
 
         /// <summary>Raised when the player clicks while <see cref="Blocked"/> says why it cannot be used.</summary>
         public event Action<PuffButton> Refused;
@@ -88,8 +92,15 @@ namespace ChairliftCo.Runtime.Interface
 
         void Press()
         {
-            if (_blocked != null) Refused?.Invoke(this);
-            else _click?.Invoke();
+            if (_blocked != null)
+            {
+                this.Sound(Cue.Denied);
+                Refused?.Invoke(this);
+                return;
+            }
+
+            if (Voice.HasValue) this.Sound(Voice.Value);
+            _click?.Invoke();
         }
 
         void Redraw()

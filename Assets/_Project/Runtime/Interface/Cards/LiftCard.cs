@@ -141,7 +141,7 @@ namespace ChairliftCo.Runtime.Interface
             double ideal = slow ? op.RidersPerHourNow : _lift.Capacity.IdealRidersPerHour, window = Math.Max(60.0, Math.Min(1800.0, Ui.Now)), now = op.Boardings.RidersPerHour(op.Seconds, window), share = idle || Ui.Now < 60.0 ? 0.0 : now / ideal;
             _load.text = Kit.Number(idle ? 0.0 : now) + " of " + Kit.Number(ideal) + " an hour";
             _full.Set(share, share > 0.92 ? Palette.Red.Main : share > 0.7 ? Palette.Amber.Main : Palette.Green.Main);
-            var loop = LiftLoops.Find(_lift, Ui.Trails.Network);
+            var loop = LiftLoops.Find(_lift, Ui.Trails.Network, Ui.Traffic.Graph);
             if (loop != null)
             {
                 var names = new List<string>();

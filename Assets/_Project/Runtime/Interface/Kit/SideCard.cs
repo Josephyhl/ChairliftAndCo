@@ -1,4 +1,5 @@
 using System;
+using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -68,6 +69,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             if (IsOpen == open) return;
             IsOpen = open;
+            this.Sound(open ? Cue.Open : Cue.Close);
             this.Show(open);
             if (open)
             {

@@ -4,6 +4,7 @@ using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Trails;
+using ChairliftCo.Runtime.Construction;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -48,11 +49,11 @@ namespace ChairliftCo.Runtime.Interface
             Footer.Show(false);
         }
 
-        /// <summary>How steep each kind of trail is; also the key to the colors of the steepness on the mountain.</summary>
+        /// <summary>How steep the largest share of each kind of trail is (D122); also the key to the colors of the steepness on the mountain.</summary>
         static VisualElement Guide()
         {
             var guide = new Plate(PlateLook.Ice, 14f).Class("draft__guide");
-            guide.Add(Kit.Text("HOW HARD WILL IT BE?", "caps"));
+            guide.Add(Kit.Text("HOW STEEP, MOSTLY?", "caps"));
             void Row(DifficultyLevel level, string pitch) => guide.Add(Kit.Row(new DifficultyMark(23f, level), Kit.Text(DifficultyMark.NameOf(level), "bold").Margin(left: 9f), Kit.Spring(), Kit.Text(pitch, "soft").Margin(left: 14f)).Margin(top: 5f));
             var s = new DifficultySettings();
             Row(DifficultyLevel.Green, Kit.Of("under {0:0}°", s.BlueFromDegrees));
@@ -142,6 +143,8 @@ namespace ChairliftCo.Runtime.Interface
                     if (issue.Severity == LiftIssueSeverity.Warning) _notes.Say(NoteKind.Warning, issue.Message);
                 var blocker = tool.Blocker;
                 if (blocker.HasValue && blocker.Value.Code == "funds") _notes.Say(NoteKind.Error, blocker.Value.Message);
+                Joined(tool, TerminalEnd.Upper);
+                Joined(tool, TerminalEnd.Lower);
             }
 
             _notes.End();
@@ -151,6 +154,18 @@ namespace ChairliftCo.Runtime.Interface
             Cost(("Two stations", q.Terminals), (Kit.Count(q.TowerCount, "tower"), q.Towers), (Kit.Number(q.RopeMeters) + " m of rope", q.Rope),
                 (Kit.Count(q.ChairCount, preset.CarrierName), q.Chairs), ("Felling " + Kit.Count(q.Trees, "tree"), q.Clearing));
             Total(q.Total, Kit.Of("{0} + {1}/h", Funds.Format(q.DailyUpkeep), Funds.Format((long)Math.Round(q.HourlyRunning))));
+        }
+
+        /// <summary>Which trails a station of the lift will be joined to (D121).</summary>
+        void Joined(LiftPlacementTool tool, TerminalEnd end)
+        {
+            var report = tool.Report;
+            if (report == null || !(end == TerminalEnd.Lower ? report.Lower : report.Upper).HasValue) return;
+            bool upper = end == TerminalEnd.Upper;
+            var names = new List<string>();
+            foreach (var trail in tool.TrailsAt(end)) names.Add(trail.Name);
+            if (names.Count > 0) _notes.Say(NoteKind.Good, (upper ? "Joins the top of " : "Joins the bottom of ") + string.Join(", ", names) + ".");
+            else if (upper) _notes.Say(NoteKind.Info, "No trail starts here yet: draw one from the top station.");
         }
 
         void Trail()
@@ -165,11 +180,11 @@ namespace ChairliftCo.Runtime.Interface
             {
                 _mark.Set(rating.Value.Level);
                 _rating.text = DifficultyMark.NameOf(rating.Value.Level);
-                _why.text = rating.Value.Factor == DifficultyFactor.NarrowCorridor ? Kit.Of("Its steepest stretch is {0:0}°, and it is narrow.", rating.Value.PitchDegrees) : Kit.Of("Its steepest stretch is {0:0}°.", rating.Value.PitchDegrees);
+                _why.text = TrailCard.Why(rating.Value);
             }
 
             _chart.Show(valid);
-            if (valid) _chart.Trail(tool.Draft, tool.Path, _ui.Terrain.Query);
+            if (valid) _chart.Trail(tool.Draft, tool.Path, m.Pitches, _ui.Terrain.Query);
             _facts[0].Named("Length", "length").Set(valid ? Kit.Meters(m.SurfaceLengthMeters) : "—");
             _facts[1].Named("Drop", "drop").Set(valid ? Kit.Meters(m.VerticalDropMeters) : "—");
             _facts[2].Named("Width", "width").Set(Kit.Number(tool.Draft?.WidthMeters ?? 0.0) + " m");
@@ -258,11 +273,15 @@ namespace ChairliftCo.Runtime.Interface
         }
     }
 
-    /// <summary>The ground along a line from the side: a lift with its towers and rope, or a trail colored by how hard it is.</summary>
+    /// <summary>
+    /// The ground along a line from the side: a lift with its towers and rope, or a trail colored by how hard it is piece by piece. The colors come from
+    /// the same pieces as the rating (D122): the color there is most of on the chart is the color of the trail.
+    /// </summary>
     public sealed class HeightChart : VisualElement
     {
         LiftPlacementReport _lift;
         readonly List<Vector2> _ground = new List<Vector2>();
+        readonly List<(int To, DifficultyLevel Level)> _stretches = new List<(int, DifficultyLevel)>();
         TrailDraft _draft;
         int _version;
         static readonly DifficultySettings Bands = new DifficultySettings();
@@ -285,24 +304,32 @@ namespace ChairliftCo.Runtime.Interface
         }
 
         /// <summary>The trail being drawn. The tool has one path for all drafts, so it is the draft that tells one trail from the next.</summary>
-        public void Trail(TrailDraft draft, TrailPath path, Core.Terrain.TerrainQuery query)
+        public void Trail(TrailDraft draft, TrailPath path, IReadOnlyList<TrailPitch> pitches, Core.Terrain.TerrainQuery query)
         {
             if (ReferenceEquals(draft, _draft) && draft.Version == _version) return;
-            Trail(path.Points, query);
+            Trail(path.Points, pitches, query);
             _draft = draft;
             _version = draft.Version;
         }
 
-        public void Trail(IReadOnlyList<Core.Spatial.MapPoint> points, Core.Terrain.TerrainQuery query)
+        /// <param name="pitches">How steep the trail is between each two of the points.</param>
+        public void Trail(IReadOnlyList<Core.Spatial.MapPoint> points, IReadOnlyList<TrailPitch> pitches, Core.Terrain.TerrainQuery query)
         {
             _lift = null;
             _draft = null;
             _ground.Clear();
+            _stretches.Clear();
             double along = 0.0;
             for (int i = 0; i < points.Count; i++)
             {
                 if (i > 0) along += Math.Sqrt(Math.Pow(points[i].East - points[i - 1].East, 2) + Math.Pow(points[i].North - points[i - 1].North, 2));
-                if (query.TryGetHeight(points[i], out double h)) _ground.Add(new Vector2((float)along, (float)h));
+                if (!query.TryGetHeight(points[i], out double h)) continue;
+                _ground.Add(new Vector2((float)along, (float)h));
+                if (_ground.Count < 2) continue;
+                var level = TrailDifficulty.LevelForPitch(pitches[Mathf.Min(i, pitches.Count) - 1].Degrees, Bands);
+                int last = _stretches.Count - 1;
+                if (last >= 0 && _stretches[last].Level == level) _stretches[last] = (_ground.Count - 1, level);
+                else _stretches.Add((_ground.Count - 1, level));
             }
 
             MarkDirtyRepaint();
@@ -340,19 +367,17 @@ namespace ChairliftCo.Runtime.Interface
             if (_lift == null)
             {
                 p.lineCap = LineCap.Round;
-                float window = Mathf.Max(12f, length / 26f);
+                p.lineJoin = LineJoin.Round;
+                p.lineWidth = 6f;
                 int from = 0;
-                for (int i = 1; i < _ground.Count; i++)
+                foreach (var (to, level) in _stretches)
                 {
-                    if (_ground[i].x - _ground[from].x < window && i < _ground.Count - 1) continue;
-                    float pitch = Mathf.Atan2(Mathf.Abs(_ground[i].y - _ground[from].y), Mathf.Max(0.1f, _ground[i].x - _ground[from].x)) * Mathf.Rad2Deg;
-                    p.strokeColor = DifficultyMark.ColorOf(TrailDifficulty.LevelForPitch(pitch, Bands));
-                    p.lineWidth = 6f;
+                    p.strokeColor = DifficultyMark.ColorOf(level);
                     p.BeginPath();
                     p.MoveTo(At(_ground[from].x, _ground[from].y));
-                    for (int k = from + 1; k <= i; k++) p.LineTo(At(_ground[k].x, _ground[k].y));
+                    for (int k = from + 1; k <= to; k++) p.LineTo(At(_ground[k].x, _ground[k].y));
                     p.Stroke();
-                    from = i;
+                    from = to;
                 }
 
                 return;

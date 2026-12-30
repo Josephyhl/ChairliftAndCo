@@ -120,7 +120,7 @@ namespace ChairliftCo.Tests.EditMode
             _demo = new DemoResortFixture(guests: 60);
             var traffic = _demo.Traffic;
             var roster = _demo.Guests.Roster;
-            traffic.AdvanceTicks(3600);
+            traffic.AdvanceTicks(6000);
             var panel = _demo.Traffic.gameObject.AddComponent<TerrainInspectionPanel>();
             panel.Guests = _demo.Guests;
             panel.Traffic = traffic;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ChairliftCo.Core.Simulation;
 using ChairliftCo.Core.Spatial;
 
 namespace ChairliftCo.Core.Guests
@@ -113,9 +114,10 @@ namespace ChairliftCo.Core.Guests
             public bool GivingWay;
             public double Shift, PreviousShift;
             public double Stretch, Target; // of its line where it stands at the start of this tick (see Look)
+            public int Near; // where on its route it was looked up last
         }
 
-        readonly List<SpacingAgent> _agents = new List<SpacingAgent>();
+        SpacingAgent[] _agents = new SpacingAgent[0];
         double[] _limits = new double[0];
         int[] _sides = new int[0];
 
@@ -193,6 +195,15 @@ namespace ChairliftCo.Core.Guests
             }
         }
 
+        /// <summary>The route the <paramref name="index"/>-th moving guest is on, how far it still has to go there and how fast it goes; the short way for who looks at all of them.</summary>
+        public GuestRoute OnItsWay(int index, out double metersLeft, out double metersPerSecond)
+        {
+            var m = _movers[index];
+            metersLeft = m.Route.LengthMeters - m.Distance;
+            metersPerSecond = m.Current;
+            return m.Route;
+        }
+
         /// <summary>Changes a moving guest's speed from the next tick on (held within its pace's limits, which then keep adjusting it).</summary>
         public void SetSpeed(int guestId, double speedMetersPerSecond)
         {
@@ -245,6 +256,7 @@ namespace ChairliftCo.Core.Guests
             TickCount++;
             bool spaced = Spacing != null && _movers.Count > 1;
             foreach (var m in _movers) Look(m);
+            TickLaps.Lap(5);
             if (spaced) ComputeLimits();
             int write = 0;
             for (int read = 0; read < _movers.Count; read++)
@@ -269,7 +281,7 @@ namespace ChairliftCo.Core.Guests
                 // Centerline rate = ground speed / stretch (1 without turns), taken at the tick's midpoint.
                 double rate = speed / m.Stretch;
                 if (!ReferenceEquals(m.Turns, GuestTurns.None))
-                    rate = speed / m.Turns.StretchOn(m.Route, Math.Min(length, m.Distance + 0.5 * rate * TickSeconds));
+                    rate = speed / m.Turns.StretchOn(m.Route, Math.Min(length, m.Distance + 0.5 * rate * TickSeconds), ref m.Near);
                 double next = m.Distance + rate * TickSeconds;
                 if (next >= length)
                 {
@@ -283,6 +295,7 @@ namespace ChairliftCo.Core.Guests
             }
 
             _movers.RemoveRange(write, _movers.Count - write);
+            TickLaps.Lap(10);
         }
 
         /// <summary>Advances <paramref name="ticks"/> ticks (as from <c>SimulationClock.Advance</c>), adding arrivals in order.</summary>
@@ -308,47 +321,52 @@ namespace ChairliftCo.Core.Guests
         /// <summary>The stretch of the guest's line where it stands and the speed it wants there: used by both spacing and the move, worked out once a tick.</summary>
         static void Look(Mover m)
         {
-            m.Stretch = m.Turns.StretchOn(m.Route, m.Distance);
-            m.Target = m.Pace != null ? m.Pace.TargetSpeedOn(m.Route, m.Distance, m.Stretch) : m.Speed;
+            m.Stretch = m.Turns.StretchOn(m.Route, m.Distance, ref m.Near);
+            m.Target = m.Pace != null ? m.Pace.TargetSpeedOn(m.Route, m.Distance, m.Stretch, ref m.Near) : m.Speed;
         }
 
         /// <summary>Spacing limits for every mover from their positions and speeds at the start of this tick.</summary>
         void ComputeLimits()
         {
-            _agents.Clear();
-            foreach (var m in _movers)
+            int count = _movers.Count;
+            if (_agents.Length < count)
             {
-                var p = m.Turns.PointOn(m.Route, m.Distance, m.Shift);
-                _agents.Add(new SpacingAgent
-                {
-                    Id = m.Id, East = p.East, North = p.North,
-                    Speed = m.Current, DesiredSpeed = m.Target,
-                });
-            }
-
-            if (_limits.Length < _agents.Count)
-            {
-                int size = Math.Max(_agents.Count, 2 * _limits.Length);
+                int size = Math.Max(count, 2 * _agents.Length);
+                _agents = new SpacingAgent[size];
                 _limits = new double[size];
                 _sides = new int[size];
             }
 
-            Spacing.Place(_agents);
-            for (int i = 0; i < _agents.Count; i++)
+            for (int i = 0; i < count; i++)
+            {
+                var m = _movers[i];
+                ref var a = ref _agents[i];
+                a.Id = m.Id;
+                m.Turns.Along(m.Route, m.Distance, m.Shift, ref m.Near, out a.East, out a.North);
+                a.Speed = m.Current;
+                a.DesiredSpeed = m.Target;
+                a.DirectionEast = a.DirectionNorth = a.OffsetMeters = 0.0;
+            }
+
+            TickLaps.Lap(6);
+            Spacing.Place(_agents, count);
+            TickLaps.Lap(7);
+            for (int i = 0; i < count; i++)
             {
                 _limits[i] = double.PositiveInfinity;
                 _sides[i] = 0;
                 if (!Spacing.HasCompany(i)) continue; // nobody near: which way it skis does not matter
                 var m = _movers[i];
-                double heading = m.Turns.HeadingOn(m.Route, m.Distance) * Math.PI / 180.0;
-                var a = _agents[i];
+                double heading = m.Turns.HeadingOn(m.Route, m.Distance, 1.0, ref m.Near) * Math.PI / 180.0;
+                ref var a = ref _agents[i];
                 a.DirectionEast = Math.Sin(heading);
                 a.DirectionNorth = Math.Cos(heading);
                 a.OffsetMeters = m.Turns.OffsetAt(m.Distance, m.Route.LengthMeters) + m.Shift;
-                _agents[i] = a;
             }
 
-            Spacing.Hold(_agents, _limits, _sides);
+            TickLaps.Lap(8);
+            Spacing.Hold(_agents, count, _limits, _sides);
+            TickLaps.Lap(9);
         }
 
         static void ValidateSpeed(double speed)

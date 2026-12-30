@@ -1,5 +1,7 @@
 using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
+using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Inspection;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -74,17 +76,24 @@ namespace ChairliftCo.Runtime.Interface
             tag.style.top = top;
         }
 
+        /// <summary>" · joins Fox Run", " · joins 2 trails" or nothing.</summary>
+        static string Joins(LiftPlacementTool tool, TerminalEnd end)
+        {
+            var trails = tool.TrailsAt(end);
+            return trails.Count == 0 ? "" : " · joins " + (trails.Count == 1 ? trails[0].Name : trails.Count + " trails");
+        }
+
         (string Price, string Note, bool Bad) Words()
         {
             if (_ui.Lifts.IsActive)
             {
                 var tool = _ui.Lifts;
                 if (!tool.Hover.IsValid && !tool.IsDragging || tool.Proposal == null) return default;
-                if (tool.Proposal.IsEmpty) return (null, "Lower station here", false);
                 var report = tool.Report;
                 string error = report?.FirstError?.Message;
+                if (tool.Proposal.IsEmpty) return (null, "Lower station here" + Joins(tool, TerminalEnd.Lower), false);
                 var quote = tool.Quote;
-                return (quote.HasValue ? Funds.Format(quote.Value.Total) : null, error != null ? Interface.Words.Sentence(error) : tool.Proposal.IsComplete ? null : "Upper station here",
+                return (quote.HasValue ? Funds.Format(quote.Value.Total) : null, error != null ? Interface.Words.Sentence(error) : tool.Proposal.IsComplete ? null : "Upper station here" + Joins(tool, TerminalEnd.Upper),
                     error != null || quote.HasValue && !_ui.Funds.CanAfford(quote.Value.Total));
             }
 
@@ -93,8 +102,8 @@ namespace ChairliftCo.Runtime.Interface
                 var tool = _ui.Trails;
                 if (!tool.Hover.IsValid || tool.Draft == null) return default;
                 var quote = tool.Quote;
-                bool snaps = tool.SnapToJunction(tool.Hover.Point) is MapPoint at && (at.East != tool.Hover.Point.East || at.North != tool.Hover.Point.North);
-                return (quote.HasValue ? Funds.Format(quote.Value.Total) : null, snaps ? "Joins this trail" : tool.Draft.IsEmpty ? "Start here" : null, quote.HasValue && !_ui.Funds.CanAfford(quote.Value.Total));
+                string joins = tool.HoveredPoint < 0 ? tool.JoinsAt(tool.Hover.Point, tool.Draft.IsEmpty) : null;
+                return (quote.HasValue ? Funds.Format(quote.Value.Total) : null, joins != null ? (tool.Draft.IsEmpty ? "Starts at " : "Joins ") + joins : tool.Draft.IsEmpty ? "Start here" : null, quote.HasValue && !_ui.Funds.CanAfford(quote.Value.Total));
             }
 
             var site = _ui.Buildings;

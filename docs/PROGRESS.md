@@ -2,10 +2,20 @@
 
 ## Current state
 
-- **Last verified step:** 12.11 (batch), with 12.1 to 12.10 and the menus joined to them
-- **Milestone:** M12 · Saves, companies and the main menu — Verified 2026-12-29 (batch and in the built game), scope revised by the owner on 2026-12-29, gate met; open for the owner's own play (M10 · Snow operations — Verified 2026-12-29 (batch), scope revised by the owner on 2026-12-28, gate met; M9 Verified 2026-12-28 (batch), scope revised (D97), gate met; M11 In progress: open for the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
+- **Last verified step:** 13.8 (batch and in the built game), with 13.1 to 13.7 and 5.10
+- **Milestone:** M13 · Scale and stability — Verified 2026-12-30 (batch and in the built game), gate met; open for the owner's own play (M12 · Saves, companies and the main menu — Verified 2026-12-29 (batch and in the built game), scope revised by the owner on 2026-12-29, gate met; open for the owner's own play; M10 · Snow operations — Verified 2026-12-29 (batch), scope revised by the owner on 2026-12-28, gate met; M9 Verified 2026-12-28 (batch), scope revised (D97), gate met; M11 In progress: open for the owner's own play; M8 Verified 2026-12-28 (batch), gate met; M7 Verified 2026-12-28 (batch), committed on the owner's word after the balancing pass; M6 Verified 2026-12-27 (batch); M5 Verified 2026-12-27, 5.10 moved to M13; M4 Verified 2026-12-26; M3, M2 Verified 2026-12-26; M0, M1 Verified 2026-12-25)
 - **M10 · Snow operations** (owner's revised scope of 2026-12-28, thirteen steps, D109, D111): Verified 2026-12-29 (batch), gate met. Built on `feature/m10-gameplay` with `feature/m10-art` joined to it, and merged into `main` with the owner's approval of 2026-12-29
-- **Now:** the second alpha, 0.2.0-alpha, is packed for macOS and Windows and not published (D108); the Windows package still has to be tried on a PC. M12 was built on `feature/m12-core` with `feature/m12-ui` joined to it, and merged into `main` with the owner's approval of 2026-12-29; M13 waits for the owner's word. Open for the owner: playing M12, playing M10 and M9, whether the preseason's overhead should fall from 25 to 15 % and larger reservoirs should tempt more (M10 gate, balance), whether the daily overhead of D106 feels right, and how the new drag feels in the hand (it came after the alpha was packed)
+- **Now:** the third alpha, 0.3.0-alpha, is packed (last on 2026-12-30, on the owner's word, in place of the packages before) with the music, the faster days, the cheaper preseason, the earlier winter, the trails rated by the largest share of their length, the new mogul runs, lifts and trails that join by themselves, the tour for new players, the speed of M13, the smoother fastest speed and snow guns that are off at first for macOS and Windows and not published (D108); the Windows package still has to be tried on a PC. M12 was built on `feature/m12-core` with `feature/m12-ui` joined to it, and merged into `main` with the owner's approval of 2026-12-29; M13 and the first steps for a new player (14.7) were built on 2026-12-30. **Next:** somebody who does not know the game plays its first steps while the owner watches (14.7); then M14, whose steps wait for the owner's word. Open for the owner: playing M12, playing M10 and M9, how the cheaper preseason and the earlier winter feel (D116, D117), whether larger reservoirs should tempt more (M10 gate, balance), whether the daily overhead of D106 feels right, and how the new drag feels in the hand (it came after the alpha was packed)
+- **Owner request 2026-12-30 (D127), outside the numbered steps:** the snow guns are off until the player turns them on ("能不能让游戏 默认的 造雪机都是off") — Verified 2026-12-30 (batch and from pictures), not yet played by the owner (evidence below, "Snow guns are off at first"). In the packages of 0.3.0-alpha
+- **Owner request 2026-12-30 (D126), outside the numbered steps:** at 420× with a great crowd the picture moved only two to five times a second; it now keeps moving and time runs a little slower instead — Verified 2026-12-30 (batch and in the built game), not yet played by the owner (evidence below, "The picture keeps moving at the fastest speed"). In the packages of 0.3.0-alpha since the same day
+- **Owner decision 2026-12-29 (D123), the final goal of the game:** the player chooses a region on a map of the real world, runs a resort there, and with a good rating and enough money goes on to a more advanced region with a larger map: Northeast China or New England, then California or Japan, then the Alps or Colorado at no less than three to four times the first map ("具体可以参考 三峡谷的感觉", Les Trois Vallées). Written into the design (`Chairlift_and_Co.md` §1, M15 to M17) as an outline; nothing of it is built, and the next step does not change. The owner then said that "三四倍" means the ground ("指面积") and may well be more ("可能都不止3/4倍大", "会很大"): 4 km a side is the floor, and 15.2 tries 6 and 8 km. Open for the owner: the three working assumptions left in §1. Idea for later, also the owner's: buildings, weather, plants and landforms of its own for every region (A19)
+- **Owner change 2026-12-29 (D122):** a trail has the color of the largest share of its length: if black has the largest share, it is a black run. Verified (batch), not yet played by the owner (evidence below, "A trail has the color of its largest share"). In the packages of 0.3.0-alpha
+- **Owner request 2026-12-29 (D121), outside the numbered steps:** a lift that is built joins the trail ends near it, and a trail that is drawn joins the stations near its ends, so that a lift with a trail beside it is never said to have none — Verified 2026-12-29 (batch), not yet played by the owner (evidence below, "Lifts and trails join by themselves"). In the packages of 0.3.0-alpha
+- **Owner change 2026-12-29 (D118; replaced by D122):** a trail is as hard as it is on average; a short black stretch does not make it a black run
+- **Owner change 2026-12-29 (D116, D117):** the starting money has to last through the month in which the resort can hardly open, and heavy snow has to come around the end of November in the region the game has now. Getting ready costs about $345 a day instead of $2,418; a first great snowfall comes between November 21 and 29 of every winter
+- **Owner request 2026-12-29 (A17):** mogul runs must not be covered in mounds from edge to edge. Done, the look approved by the owner from pictures. In the packages of 0.3.0-alpha
+- **Owner request 2026-12-29 (A16, D119):** simple, chill music for the whole game and sounds in the same style for buttons, building and upgrading. Step 14.6, taken early; accepted by the owner on 2026-12-29
+- **Owner request 2026-12-29 (A18, D120), outside the numbered steps:** a day of skiing in a minute, an open day that can be skipped, and *Wait a day* after the season's opening too — Verified 2026-12-29 (batch and in the built game), not yet played by the owner (evidence below, "Faster days"). In the packages of 0.3.0-alpha
 - **Owner request 2026-12-28 (A14, D110):** a pointer in the style of the interface, and a map that answers a drag more readily
 - **Owner request 2026-12-28 (A13, D96):** the game is ready to show, its interface is not: one interface for every function, laid out like Two Point Hospital, in the game's own style, with buttons to click instead of only keys
 - **Owner decision 2026-12-28 (M8, D83):** wages and routine expenses are part of each facility's daily operating cost, by kind and size; facilities are upgraded (small, medium, large); no payroll or staff screen
@@ -19,6 +29,135 @@
 - **Outside the numbered steps:** Lift models to choose from (owner A11, D73) — Verified (batch), look approved by the owner from pictures, not yet looked at in the editor
 - **Outside the numbered steps:** Facility buildings and the very large parking lot (owner A12, D75) — Verified (batch), committed on the owner's word after seeing the pictures, not yet looked at in the editor
 - **Blockers:** none
+
+### Snow guns are off at first (owner, 2026-12-30, D127)
+
+Asked for after playing: "能不能让游戏 默认的 造雪机都是off". Until then the guns of the inherited trails made 50 cm of snow unasked, and so did every gun bought.
+
+| Part | Evidence | Status |
+|---|---|---|
+| Off in a new game, and new guns too | `ANewGame_BeginsWithItsSnowGunsOff_AndTheyRunOnlyWhereThePlayerTurnsThemOn`: three days of frost bring no snow and no bill; after one trail is turned on only that one gets both | Verified (batch) |
+| The player is told | An alert that leads to the page, *all switched off* on it, a word after buying, in the welcome and at *Wait a day*: `TheSnowOverview_TellsWhatOpens…`, `SnowGunsAndSnowcats_AreBought…` | Verified (batch) |
+| The first steps lead to it | A seventeenth step, done with the page's own buttons: `TheFirstSteps_LeadThroughTheFirstDay_…`; pictures of all steps at 1920 × 1080 and with the interface at 130 % | Verified (batch) |
+| The resort can open without a gun | `TheFirstGreatSnowfall_OpensTheResort_BeforeDecember`, five seeds with the guns off | Verified (batch) |
+| Saved games | The depth chosen for each trail is in the save since 0.2.0: a game saved before goes on with its guns running | By design; the tests of saved games pass |
+| Whole suite | EditMode 1,243 and PlayMode 78 passed, 0 failed, on the code of the packages, in copies of the project in parts; the tests run by name only were left out | Verified (batch) |
+
+- Tests and balance experiments that need snow turn the guns on themselves (`DemoResortFixture.NewBusiness(guns: true)`), so what M10 and M12 were balanced on has not moved.
+- Not checked: how it feels to play; whether a player who ignores all of it waits too long for the first snow.
+
+### The picture keeps moving at the fastest speed (owner, 2026-12-30, D126)
+
+Asked for after a showpiece resort with 1,100 guests on the mountain ran at two or three pictures a second at 420×: "查一下卡顿", then "合进项目".
+
+| Part | Evidence | Status |
+|---|---|---|
+| The cause | 420× let up to 280 ticks into every frame, however long they took. With that save 462 of a frame's 471 ms were ticks, three quarters of them the movement of 500 skiers; drawing took 9 ms | Shown (editor, batch) |
+| In the built game, before and after, twice each in turns | `tools/benchmark.sh run … -crowd 1000`: a frame at 420× 192 and 199 → 55 and 55 ms (5 → 18 pictures a second), the longest 259 and 305 → 105 and 113 ms; speed reached 144× and 135× → 116× and 103× | Met |
+| Nothing that happens changes | Place, speed, state and mood of all guests, queues and boardings hash to the same value at three ticks with and without the clock holding back (measured with the first version of the fix; the second only changes how many ticks a frame gets) | Met (batch) |
+| A busy computer | The first version fell to 4× in the built game while another program used seven of the eight cores. Now a slow frame is believed only little by little and time is never held back below 30×: `AnotherProgramInTheWay_HoldsTheClockBackOnlyALittle`, `OnlyTheFastestSpeedIsHeldBack_AndNeverBelowTheOneBefore`. In the built game with about five cores taken: 57 ms a frame, 108× | Met |
+| In play | `AGreatCrowdAtTheFastestSpeed_StillMovesSmoothly`: more than 15 pictures a second with ticks of 2 ms | Met |
+| Whole suite | EditMode 1,239 and PlayMode 78 passed, 0 failed, on the first version, in copies of the project in parts; the tests run by name only were left out. On the final version all 78 of PlayMode again and the 56 EditMode tests of the clock, the guest traffic and the assembly rules (two of them new) | Verified (batch) |
+
+- 420× is still out of reach with a great crowd: the computer cannot work out the ticks any faster. *Skip* stays the quick way through a day.
+- At 100×, which the game does not offer, the same measuring reached 75 to 85× instead of 92 to 98×.
+- Not checked: Windows, a slower computer, the owner's own play.
+
+### First steps for a new player (Step 14.7, D125): "Guide the first session. Observe a new player opening the hill and reading profit"
+
+Taken early at the owner's request of 2026-12-29 ("M13 和新手教程"). On 2026-12-30 the owner asked for the basics in it as well: building a trail, a lift and a building, money, the trails' snow, snow guns, snowcats, the reservoir ("就是基础那些东西 得过一遍").
+
+| Part | Evidence | Status |
+|---|---|---|
+| Seventeen steps (sixteen until D127), done with the game's own buttons | `TheFirstSteps_LeadThroughTheFirstDay_AndAreDoneByDoing` plays all of them with the buttons a player has, from the welcome to a building enlarged; looking at the eight places costs nothing. `FirstStepsTests` for the order and what counts as done | Verified (batch) |
+| Never forced | `TheFirstSteps_CanBePassed_OrLeft_AndComeBackFromHowToPlay` | Verified (batch) |
+| It goes on after loading | `CampaignPlayModeTests.TheFirstSteps_GoOnWhereTheyWere_WhenTheirCompanyIsLoaded` | Verified (batch) |
+| It stays readable | Pictures of every step at 1920 × 1080, 1280 × 720, 4:3 and with the interface at 130 %. Found and put right there: at 130 % the windows covered the guide; `TheFirstSteps_StayInSight_BesideAWindow_AlsoWithALargeInterface` | Verified (batch) |
+| **A new player opens the hill and reads the profit** | Nobody new has played it yet | **Needs verification** |
+
+To try it: a new company offers it in the welcome window (*Show me around*). On a computer where the welcome was read before it does not come by itself: **Menu → How to Play → Show me around**. The texts are in English like the rest of the game.
+
+### M13 gate (closed): "Publish measured limits and known issues. Skip speculative optimizations when evidence shows no benefit"
+
+Measured on 2026-12-30 with `tools/benchmark.sh` in a release build: MacBook with M1 Pro (8 cores, 16 GB), 1920 × 1080, vertical sync on (120 Hz, so 8.3 ms is the best there is), the demo resort at noon with five lifts and 24 trails.
+Another program was using up to three of the eight cores at the time.
+
+**Guests**
+
+| Visitors a day (on the mountain at noon) | A simulated minute, before → after | A frame at 1× | A frame at 100× | Top speed reached at 420× |
+|---|---|---|---|---|
+| 200 (170) | 70 → 52 ms | 8.4 ms | 8.5 ms | 420× (16.6 ms a frame) |
+| 500 (425) | 201 → 144 ms | 8.4 ms | 16.8 ms | 319× |
+| 1,000 (842) | 493 → 326 ms | 8.5 ms | 25 ms (before 59) | 152× |
+| 3,000 (2,556) | 1,202 → 696 ms | 8.6 ms; 16.6 at the busiest lift | 84 ms, and only 72× (before 158) | 71× |
+
+- **Tested ceiling:** 3,000 visitors a day, 2,556 of them at once, run smoothly at 1×, and at 10× and 30× by the figures. 100× holds up to about 1,000 a day, the full 420× up to about 200 at once; beyond that a skipped day only takes longer
+  (a day with 300 visitors 44 s with every tick, one with 1,000 about 3 minutes), nothing goes wrong.
+- **First bottleneck:** the processor, one thread, in the guests' movement; with 3,000 visitors: their speed on the slope (22 % of a tick), who is heading for which lift (17 %), moving (16 %), spacing and neighbors (22 %). The graphics card is not the limit any more on today's map.
+
+**Mountains (Step 15.2, taken early)**: bare terrain and trees, without a resort or snow on it.
+
+| Side | Trees | Made and built in | The whole mountain, before → after | From 700 m | From 150 m | Memory of the code |
+|---|---|---|---|---|---|---|
+| 2 km (today) | 19,310 | 0.3 s | 8.4 → 8.3 ms | 12.7 → 8.3 ms | 12.5 → 8.3 ms | 30 MB |
+| 4 km | 55,121 | 1.1 s | 16.6 → 11.6 ms | 16.6 → 12.4 ms | 12.6 → 9.8 ms | 48 MB |
+| 6 km | 110,141 | 2.4 s | 33.3 → 16.9 ms | 16.7 → 13.2 ms | 12.6 → 12.1 ms | 77 MB |
+| 8 km | 204,553 | 4.3 s | 50.0 → 23.4 ms | 12.4 → 8.5 ms | 8.7 → 8.4 ms | 116 MB |
+
+6 km a side (nine times today's ground) runs at 60 pictures a second as it is; 8 km needs a simpler terrain far away as well, which now costs more than its trees.
+
+| Step | Evidence | Status |
+|---|---|---|
+| 13.1 | `tools/benchmark.sh build` and `run`; machine, frames, ticks, memory and each part of a tick in one text file | Met |
+| 13.2 | Figure objects are lent: 213 for ten days of about 300 visitors, 740 for 1,100, no more on the last day than on the second. `View_…` tests in `GuestFigureTests` check that nothing of the guest before is left on one. A still crowd makes 3 to 5 KB of garbage a frame at 1× | Met |
+| 13.3 | Only the trees were worth it: cells of 250 m instead of 500 m, so that fewer are drawn out of sight. Lifts, buildings and guests take under 1 ms and were left alone | Met |
+| 13.4 | Whole mountain at noon: 9.8 → 3.2 million triangles. All trees in full against as drawn from 200 to 3,000 m: brightness within 0.7 of 255, mean difference of a pixel 0.6 to 4.1. Zooming in 97 steps from 1,300 to 180 m with guests on the snow: no step stands out (largest against its neighbors 1.06, the same with all trees in full); pictures looked at | Met |
+| 13.5 | 500 and 2,000 guests for 3.5 hours: state, mood, lift choices, places of all and the cash hash to the same value as before the changes (`M13Fingerprint`, `7D390EC590C41DD5` and `D25303383EC733A7`) | Met |
+| 13.6 | Ways and routes were cached before and are dropped when a lift or trail closes (tests of M6 and M9 pass unchanged); measuring showed no more to gain there. What cost time was finding each guest's place on its route again every tick: kept now | Met |
+| 13.7 | Tables above; includes the trials of 100 and 500 guests from 5.10 | Met |
+| 13.8 | Ten days, about 300 visitors each: the ledger adds up every evening, nobody is left on the mountain at night, memory 124 → 130 MB (all of it 246 → 259 MB), about 0.7 MB a day. Four days on the final code: the same money to the cent | Met |
+| Whole suite | 1,315 passed, 0 failed (EditMode 1,238, PlayMode 77), in copies of the project in parts; the tests run by name only were left out. After it only a comment and the measuring code changed, which no other build contains. The macOS release build succeeded and has no measuring code in it | Verified (batch) |
+
+**Known issues**
+- **Demo resort, Lift 3 (West Ridge Quad):** about a third of the visitors are brought down by staff every day, nearly all at its bottom station. It stands 416 m from the base and no way leads home from there for any skill, so whoever ends the day there is stuck.
+  It is a fault of that map, there before M13; the starter resort does not have this lift. Not changed: a connector to the base would be the repair.
+- A company's memory grows by about 0.7 MB a day (the records of the winter, most likely): some 100 MB over a whole winter of 151 days, not measured that long.
+- On a Mac the game's clock slowed down or stood still in some of the measuring runs, most likely while another window covered the game; with the window in front it always kept time. Nothing is lost by it.
+- With the interface at 130 % on 1920 × 1080 the *Menu* button is partly under the status panel (there before M13); Esc opens the menu.
+
+**Tried and left out:** several threads for the simulation (weighed again after D120: not needed for today's map, and a risk for equal results), simulating guests out of sight more coarsely (money would depend on the camera), baking lifts and buildings together (no gain measured).
+**Not checked:** Windows and other computers, a slower Mac, a whole winter in one go, the owner's own play.
+
+### Lifts and trails join by themselves (owner, 2026-12-29, D121)
+
+Asked for: "当我建设缆车的时候， 自动和旁边靠近的雪道端点相连", "雪道的起点和终点 如果离缆车的端点 近的话 就自动相连", so that no lift is said to lack a trail that is there.
+
+| Part | Evidence | Status |
+|---|---|---|
+| The fault shown first | On the code from before, three tests of the tools failed as the owner told: trail first and then the lift, 24 m apart; the same with the stations exactly on the trail's ends; lift first and then a trail with its ends 24 m away. In all three the trail's ends stayed in the open and the lift had "none yet" | Shown |
+| A lift joins the trails near it | `ATrailBuiltFirst_IsJoined_WhenALiftComesToStandNearItsEnds` (also after the lift is taken down and built again), `ATerminal_IsDrawnOntoTheEndOfATrail_AlsoFromTheTrailItself` | Met |
+| A trail joins the lifts near its ends | `ATrail_IsDrawnToTheStationsNearItsEnds_ButNotInItsMiddle` | Met |
+| No false "no run back down" | `StationJoinTests` (5): both ends in reach and out of it, two lifts side by side on the same run, ends that lie on another trail, a lift taken down beside another, connectors. The warning, the lift's card, the map and the resort's list ask the graph the guests use | Met |
+| Games saved before | `AGameSavedBeforeTheEndsWereJoined_HasThemJoinedWhenItIsLoaded` | Met |
+| Looked at | Pictures of the starter resort with the interface: both terminals beside a trail with "joins Timberline" at the pointer and on the card, the packed way from the trail to the station, a trail's start drawn to the top station | Verified (batch) |
+| Whole suite | EditMode 1,209 passed, PlayMode 74 passed, 0 failed, in copies of the project, in parts side by side; the tests run by name only were left out. While the first parts ran, the wording of the developer panel's loop line was still changed; after that the 94 EditMode tests of lifts, trails, the graph, the demo resort and the assembly rules ran again, and all of PlayMode ran on the final code. The tests of the demo and the starter resort (their trails, ends, ratings and ways) passed without a change to them | Verified (batch) |
+| Not checked | The owner's own play; how strong the magnets feel in the hand; Windows | — |
+
+### Faster days (owner, 2026-12-29, D120)
+
+Asked for: "开门到关门 在一分钟左右模拟完", "玩家可以选择是否跳过营业这一天" with a button in the game's style, and "在开业后 也有wait a day的功能".
+
+| Part | Evidence | Status |
+|---|---|---|
+| A day in about a minute | The built release game (1600 × 900, M1 Pro), the resort of a new game with 173 guests: 61.4 s from 9:02 until the last one had gone, 15 ms a frame, the worst 25 ms | Met |
+| Skipping an open day | *To the evening* (5) and *To the morning* (P). Four days with 144 to 179 guests took 19 to 23 s each in the built game, 98 ms a frame, the longest 157 ms. `ADay_IsSkipped_ToTheEveningOrTheNextMorning_AndComesOutTheSame`: the ledger, the mood, the reputation and the water are those of a day run at once, with the pause and a speed used on the way | Met |
+| Waiting a day after the opening | The moon beside *Open the resort* (P). `PreseasonTests` (what it costs, nobody comes, the reason of a day that is shut anyway, the end of the winter, overdue bills, days that open by themselves), `SavedDayTests.ADayThePlayerWaitedOut…` (it survives a save), `AfterTheOpening_TheMoonWaitsADay_AndASecondClickForTheNightDoesNot` | Met |
+| The same result however often it is drawn | **A fault from Step 4.10, found by the test above and put right:** the drawn chairs moved the lifts of the simulation on between two ticks and after closing. Two runs of the same two days differed in the electricity ($1) and in the mood (0.008). Now six ways through them (at once and skipped, with and without the pause and real time on the way, by the buttons or not) come to the same, compared field by field as a save keeps it; `DrawingTheLifts_ChangesNothing_NotEvenTheLastDigit` | Met |
+| Looked at | Pictures of the built game: the morning, the open day with its two buttons, their explanations, skipping, the morning after a day that was waited out, a morning without snow | Verified (batch) |
+| Whole suite | EditMode 1,170 passed, 0 failed, in three parts side by side (70 + 1,079 + 21; the first run of the second part had one failure, a figure of the old top speed written into `MaximumDeltaAtMaximumSpeed_DoesNotOverflow`, brought up to date and passed). After them only the clock that skips was changed (it measures a frame by real time); then PlayMode 70 passed, 0 failed, 14 run by name only and left out, and the 55 EditMode tests of the clock, the lifts and the preseason passed again. Run again whole when it was joined to the music and the rest ("Alpha 0.3.0" in the step log). The macOS release build succeeded; the played check build made no error | Verified (batch) |
+| Not checked | The owner's own play; Windows; how long skipping takes on a slower computer (it takes as long as the computer needs) | — |
+
+A closed day of the resort of a new game costs $6,918 before the snow; before the opening it is $345 since D116 ($2,418 when this was made).
 
 ### M0 gate (closed): "Open the baseline scene, run a smoke test and explain how to repeat it"
 
@@ -532,6 +671,140 @@ tools), 60 guests, one simulated hour.
 ## Step log
 
 Newest first. Logs referenced below live in `Logs/Verification/` of the machine that ran them (not committed).
+
+### Mogul runs with room between the mounds (owner A17) — Verified (batch) · look approved by the owner from pictures
+
+Outside the numbered steps; only the picture changed, nothing in `ChairliftCo.Core`.
+
+- **Mounds**: loose groups of soft mounds instead of a packed field (`MogulHeight` in `WinterGround.hlsl`, the same in `MogulField.HeightOf`); see [M10_ART.md](M10_ART.md) 10.2.
+- **Faults found on the way**: in the last 24 m of a run the trail map kept the place of the stretch before, so mounds broke into shards there (`TrailSnowMap`); where two runs meet, mounds were
+  drawn with the width and rows of the wrong one; the sheets of the first frame were made before the ground was painted.
+- **Tests**: 2026-12-29, in copies of the project: 320 EditMode tests on snow, trails, terrain, scene setup and assembly rules and all 71 PlayMode tests passed, 0 failed. The other EditMode tests, mostly long simulated days, were not run: they do not touch what changed. New in `WinterArtTests` are the mounds (15 to 45 % of a run raised, no creases) and the trail map at the ends of a run.
+- **Cost**: at 1920×1080 on the Apple M1 Pro about 0.6 ms a frame more with a mogul run in view and about 2.3 ms with moguls filling the picture (29 ms CPU and GPU one after the other), measured while other tests ran.
+- **Not checked**: Windows, and a game in play; the pictures are of the preview scene. Built since for the packages of 0.3.0-alpha.
+
+### Alpha 0.3.0 · Packages with the music and the faster days — macOS starts from the package; Windows built, needs verification on a PC
+
+Asked for by the owner on 2026-12-29: the latest version with the music, for macOS and Windows; then to join the faster days (D120), which lay uncommitted in the working copy of `feature/fast-days`, and to make
+the packages again under the same number. The first two packages of 0.3.0-alpha, made that afternoon without the faster days and the mogul runs, are replaced. Not published.
+
+- **Version** `0.3.0-alpha`: new since 0.2.0 are the music and sounds (D119), the faster days (D120), the cheaper preseason (D116), the first great snowfall (D117), trails rated by the largest share of their length (D122; by their average pitch, D118, until the packages of 2026-12-30) and the
+  mogul runs with room between the mounds (A17). The packages of 0.2.0-alpha stay as they were.
+- **Made once more** the same evening, on the owner's word, with lifts and trails that join by themselves (D121), in place of those before. Checked again as below: checksums, version, readme, signature, both processors, no
+  debug files, the new code in both; the Mac game ran for 16 seconds in batch mode without an error and left the saves alone. The readme tells of it and no longer lists as a limitation that a lift built again does not
+  take its old trails back. The tests are those under "Lifts and trails join by themselves".
+- **And again** on 2026-12-30, on the owner's word, with trails rated by the largest share of their length (D122), in place of those before (macOS 60 MB, Windows 53 MB). Checked again as below: checksums, version, readme, signature, both processors,
+  no debug files, the new code and the new words on the card in both; the Mac game ran for 16 seconds in batch mode without an error and left the saves alone. The tests are those under "A trail has the color of its largest share".
+- **And again** later on 2026-12-30, on the owner's word ("替换掉 alpha0.3"), with the tour for new players (14.7, D125), the speed of M13 (D124), the smoother fastest speed (D126) and snow guns that are off at first (D127), in place of those before (macOS 60 MB, Windows 53 MB).
+  Checked again as below: checksums, version, readme, signature, both processors, no debug files, the new code in both; the Mac game ran for 16 seconds in batch mode without an error and left the saves alone. The tests are those under "Snow guns are off at first".
+- **Joined**: the faster days met the music in `ResortUi` and `StatusPanel`. A day the player lets go by has no tune but that of its morning, and the skip buttons sound as the fastest speed does;
+  `TheDay_HasItsTunes_AndTheMusicGoesWithIt` checks both.
+- **Tests on the joined code** (2026-12-29, in parts in copies of the project): EditMode 1,201 passed, PlayMode 74 passed, 0 failed. The mogul runs came in while the EditMode tests ran: PlayMode ran on everything together, of EditMode
+  the 139 tests of the ground, the scenes, the lifts, the preseason, the sounds and the assembly rules ran again with them, the others only without.
+- **Balance experiments**: started by mistake, as naming a test marked *by name only* runs it. Of the 92 cases that finished, 12 failed: `M8TicketPrice.ADearerTicket_…`, `M8LiftCapacity.ASecondArea_…`,
+  `M8LiftCapacity.ASecondChairBesideTheFirst_…` and `M8WeekInvested.TheResortEarnsMoreEachDay`, each on all three seeds. **Not from the joining:** without the faster days the same four give the same figures
+  (seed 8). They expect what M8 was balanced on, about 130 guests a day; the first days have about 200 now. What they say of the balance today (seed 8, a day): a ticket at $140 earns more than one at $75
+  ($8,282 against $7,264); a quad with its runs on the West Ridge brings no more guests and costs more ($5,801 against $8,235). Not looked into further; it is for the owner to decide whether the balance or the
+  experiments should follow.
+- **Packages**: `tools/release.sh` made both ZIPs with the readme and checksums in `Builds/Release/0.3.0-alpha/` (macOS 60 MB, Windows 53 MB), both from the same files, of which much was **not committed yet** (on top of `cde3aaf`).
+- **Texts**: `docs/release/README.txt` and `docs/release/itch.md` tell what is new and no longer say that there is no sound; the pictures for itch.io are still those of 0.1.0-alpha.
+- **Checked of both**: checksums, version, readme, no debug files, the two skip buttons in the code, all nine pieces of music and the same 12.6 MB of sound in each. macOS: signature (ad hoc), Apple silicon and
+  Intel in one app; it ran for 14 seconds from the unpacked ZIP in batch mode without an error in the log and left the folder of saves as it was. Windows: program and engine are 64-bit.
+- **Not checked**: the game running on Windows, with or without its sound; a Mac with an Intel processor.
+
+### Step 14.6 · Music and sounds (owner A16, D119) — Verified (batch) · the sound accepted by the owner
+
+Acceptance check: "Mix audio — verify volume controls and asset rights." Taken before M13 because the owner asked for it. What is heard when, and how to change it: [SOUND.md](SOUND.md).
+
+- **Made**: nine pieces of music (21 minutes) and 44 sounds, 17 MB, all by `tools/audio`. In every scene: title, starter resort, demo resort and bootstrap. *Settings → Sound* has the volume of everything, of the music and of the sounds.
+- **Volume controls**: `Settings_DoWhatTheySay_…` turns each of them on its page, down to *Off* and back with *Reset all*; `Volumes_AreKept_…` checks that they are remembered and stay within their ends.
+- **Asset rights**: no sample, recording or file of anybody else's is used, so nothing needs a license (`tools/audio` is the whole source).
+- **The mix, measured**: all music within 0.1 dB of −18 LUFS, by night −19 and −20; no peak above −1 dB. At the volumes a new player gets, every sound stands 8 dB or more above nine tenths of the music where it is heard best.
+- **What comes out of the game**: a minute at the starter resort and the title were recorded at the scenes' listener (a scratch test, not kept) and compared with the files. All 22 sounds asked for were heard, within 22 ms and at
+  their volume; only a new trail came after 96 ms, because its frame also cuts the forest. The music had 0.48 of the 0.49 it is meant to have, and made room for the tunes. After the opening tune came a piece of the day.
+- **Rules, tested**: ninety minutes of music with five beginnings (pieces heard to their end, quiet for 5 to 11 seconds, none again too soon, all have their turn); one sound and the right one for each button, for building, enlarging, selling and taking
+  down, for opening, closing and the morning; the first notes of a game are heard on while the scene changes.
+- **Tests** (2026-12-29, in parts in copies of the project, on the code with D116 to D118 and this step together): EditMode 1,192 passed, PlayMode 71 passed, 0 failed, 14 for pictures and measurements only by name. New are `SoundTests`,
+  `SoundPlayModeTests` and one test of the scene setup, 19 in all. `tools/verify.sh setup` changes nothing when it is run again. The macOS build (`Builds/macOS/ChairliftAndCo-Sound.app`) has 12 MB of sound in its 134 MB and ran for 24 seconds in
+  batch mode without an error.
+- **How it sounds**: accepted by the owner on 2026-12-29, with nothing to change.
+- **Not checked**: Windows. Changing headphones while the game runs.
+- **To know**: `AnAlertPutAwayWhileCashIsLow_…` (M11) can fail on a very busy computer, with or without the sound: between finding the alert and clicking its cross the storm's alert may leave the board,
+  three seconds after its day, and the lines move up. Seen once here with four Unity instances at work; made to happen in the version before this step by waiting 1.2 seconds longer. Alone it passes. The test was left as it is.
+- The packages of 0.3.0-alpha have it; the player's readme and the itch.io text tell of it.
+
+### A trail has the color of its largest share (owner, D122) — Verified (batch) · not yet played by the owner
+
+Outside the numbered steps. The owner, with a picture of a trail of 654 m that was black for more than half of its length and called blue: if black has the largest share of a trail, it is a black run.
+
+- **Before** (D118): the average pitch from start to end. A gentle start pulled the trail of the picture down to 16°, which is blue.
+- **Now**: every piece of a trail falls in a band by its own pitch (over the 30 m around it: green under 10°, blue to 20°, black to 30°, double black from there), the lengths of each color are added up wherever they lie, and the color with the most decides;
+  the harder of two equals; a climb counts as green. A trail under 12 m wide still goes up one level from blue on. Average and steepest pitch are still shown.
+- **On the cards**: "54% of it is black, the largest share."; the profile chart is colored from the same pieces, so what it shows is what is counted. The key while drawing says "How steep, mostly?".
+- **What it does to known trails** (green / blue / black share): Chimney 21 / 34 / 46 % and Sidewinder 17 / 20 / 63 % are black again; the other 22 of the demo map keep their level (Headwall 0 / 38 / 62 % black, Ledges 12 / 80 / 8 % blue), and so do the three of a new game.
+  Close calls are Birch Run (48 / 52 %) and Pine Hollow (49 / 51 %), both blue.
+- **Saved games**: trails are rated again on loading, so some of a saved company's runs may be harder than when it was saved.
+- **To know**: with three or four colors on one trail the largest share can be less than half of it, and what is left may be harder.
+- **Tests**: `TrailDifficultyTests` (+3: the owner's run on given stretches and on the ground, stretches of one color counted together); `TrailMetricsTests` checks the pieces. The whole suite, in parts in copies of the project (2026-12-30): EditMode 1,212 passed,
+  PlayMode 74 passed, 0 failed, those for pictures and measurements only by name left out. Changed because of the new levels: the demo map has as many blue as black runs (5 each; blacks are still under a quarter of the length); the check that every run is skied lets guests
+  remember what they skied, as the game does, because the way over the Sidewinder starts on the green Ridgeline and is chosen first by nobody. The cards were looked at in pictures of the starter resort.
+- In the packages of 0.3.0-alpha since 2026-12-30.
+- **Not checked**: a grown resort of the owner's own.
+
+### A trail is as hard as it is on average (owner, D118; replaced by D122) — Verified (batch) · not yet played by the owner
+
+Outside the numbered steps. The owner: a trail's difficulty should be its average difficulty, not black because a little of it is black.
+
+- **Before**: the steepest 30 m decided. The Ledges of the demo map, 381 m long, were black for 8 % of their length and so a black run.
+- **Now**: `TrailDifficulty.Rate` takes the average pitch from start to end (drop over length), in the same bands: green under 10°, blue to 20°, black to 30°, double black from there. A trail under 12 m wide still goes up one level from blue on.
+  The steepest stretch is still shown, on the card as *Steepest* and in the line of the tool ("average 12.3° (blue: 10–20°), steepest 25.3°"); the card says "It is 12° steep on average."; the profile still colors every stretch by its own pitch.
+- **What it does to known trails** (average / steepest):
+
+  | Trail | Average | Steepest | Before | Now |
+  |---|---|---|---|---|
+  | First Tracks, Birch Run, Pine Hollow (a new game) | 5.9°, 10.6°, 11.0° | 9.4°, 18.9°, 16.6° | green, blue, blue | the same |
+  | Ledges | 15.3° | 20.5° | black | blue |
+  | Chimney, Sidewinder | 17.8°, 18.7° | 25.0°, 26.1° | black | blue |
+  | Headwall | 21.0° | 28.0° | black | black |
+  | Ridgeline, Westward, Tamarack, Hemlock | 7.8° to 9.3° | 14.5° to 18.7° | blue | green |
+
+- **What follows from it, to know**: no trail can become harder, only easier. The level also decides who skis a run, how much snow it needs, how it is groomed and what it adds to the appeal. On the demo map a green way now leads down from the summit, so
+  beginners ride the Summit Express and the West Ridge Quad, and the two short beginner lifts had no guests in the measured hours; 61 % of all rides were on the Summit Express. They have no green way back to the base from there. Left as it is for now (owner, 2026-12-29): beginners do not avoid a green trail for a steep stretch in it.
+- **Saved games**: trails are rated again on loading, so some of a saved company's runs may be easier than when it was saved. The packages of 0.2.0-alpha were made before this.
+- Tests: `TrailDifficultyTests` (+4, among them a blue run with 48 m as steep as a double black in it, which stays blue). The whole suite, in parts in copies of the project (2026-12-29): EditMode 1,177 passed, PlayMode 67 passed, 14 for pictures
+  and measurements only by name. `TrailDifficultyTests` and the checks that named the steepest pitch now name the average. Changed because of the new levels: the M3 gate draws a new blue and a new black run (14° and 22° on average); the demo map's
+  planned levels and their order (green, blue, black by number); where beginners find a green way (`RunChoiceTests`, `ResortRoutesTests`). `GuestLiftLoopTests` no longer asks for riders on the two beginner lifts and allows the busiest lift up to two
+  thirds of the rides instead of half; two short tests run longer, because the first guests are longer on their way; the check of the first place in a line leaves out the gondola, whose guests stand on its deck.
+- The macOS game was built with this and D116, D117 (`Builds/macOS/`) and ran for twelve seconds in batch mode without an error.
+- **Not checked**: the cards by eye, a new package for players, how it plays with a grown resort of the owner's own.
+
+### The month before the opening: money and snow (owner, D116, D117) — Verified (batch) · not yet played by the owner
+
+Outside the numbered steps. The owner, playing 0.2.0: in the first month the resort can hardly open, but the money is gone after some ten days; and winter comes too late, heavy snow should come around the end of November.
+
+- **What was wrong**: a day of getting ready cost $2,418 before the snow: a quarter of the overhead, but all of the upkeep of closed buildings, lifts and trails. With the snow guns of a new game it was $2,800 to $3,000.
+- **Money (D116)**: a twentieth of all fixed costs is owed before the opening, `EconomySettings.PreseasonCostShare`. One rule for the charge (`OperatingExpenses`) and for what the *Winter* window tells (`QuietDayDollars`). Starting cash, prices and
+  every day after the opening are unchanged.
+- **Snow (D117)**: November and December are colder (`ClimateSettings`), and `FirstStorm` brings 40 to 60 cm on three days running that begin between November 21 and 27, never the same day every year. The forecast sees it coming like any other weather.
+- **Measured** (`PreseasonMonth`, `M12Difficulty`, 20 winters, seeds 1 to 20, nothing built, guns as a new game has them):
+
+  | | Before | Now |
+  |---|---|---|
+  | Cash on November 16 | $4,900 to $8,500 | $35,100 to $39,100 |
+  | The $50,000 are gone | on day 17 to 19, in every winter | in none by December 1 |
+  | Cash on December 1, never opened | — | $25,300 (median), $23,200 at the least |
+  | First day with 15 cm by November 30 (400 winters) | 28 % | 100 % |
+  | Can open without any snow gun | November 1 to December 21; in four winters bankrupt before that | November 1 to 28, median November 23 |
+  | Hard, guns on every trail, reaches its first opening | 19 of 20 | 20 of 20, none with a loan by then |
+
+- **Not changed, to know**: whoever opens on the first few centimeters of early November pays the full costs of an open day ($6,000 of overhead) and may have to close again: of the four such winters played for two weeks at each level, one on Normal
+  (seed 6, opened on November 3) went from $46,840 to −$8,289, and two on Hard needed the whole loan. The *Winter* window warns of it.
+- **Saved games**: weather is worked out from the seed, so a company saved before goes on with the colder November and the first snowfall; what lies on its trails stays. The packages of 0.2.0-alpha were made before this.
+- Tests: `PreseasonTests` (+2, eight winters), `WeatherTests` (+1, 180 winters). The whole suite, in parts in copies of the project (2026-12-29): EditMode 1,173 passed, PlayMode 67 passed, 14 for pictures and measurements only by name.
+  Three tests failed at first, because of what they stood on and not of the game; each passes with its checks unchanged: `TheMonths_AreThoseOfNewEngland` took the last five days of November for the month and now looks at all of it (lows of −4 °C,
+  −11 °C in January; 95 cm of snow in November instead of 31); `TrailsWornBareByNoon_AreClosedInBoth` and `TheCalendar_ShowsBusyDays_…` depended on the old weather of one seed and now set their own.
+- **The warmest of the winters** (seed 3, `M10Season`, stopped in late December for its length): opened on November 22 instead of December 10, and had $65,555 on December 21.
+- **Not checked**: a whole winter at the new settings, the interface by eye, a new package.
 
 ### Steps 12.1 to 12.11 · Saves and companies: the core (D112–D115) — Verified (batch)
 

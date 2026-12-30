@@ -131,21 +131,44 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
-        public void Moguls_AreMoundsOfAboutHalfAMeterWithTroughsBetween()
+        public void TrailMap_RunsOnEvenlyToTheEnds_WhateverCornersTheLineHasThere()
         {
-            float low = 9f, high = 0f, sum = 0f;
-            int count = 0;
-            for (float across = -20f; across <= 20f; across += 0.4f)
-            for (float along = 100f; along <= 160f; along += 0.4f, count++)
+            var points = new[] { new MapPoint(500, 1000), new MapPoint(500, 992), new MapPoint(501, 984), new MapPoint(503, 700), new MapPoint(505, 688), new MapPoint(505, 680) };
+            double length = 0.0;
+            for (int i = 1; i < points.Length; i++) length += Math.Sqrt(Math.Pow(points[i].East - points[i - 1].East, 2) + Math.Pow(points[i].North - points[i - 1].North, 2));
+            var trail = new TrailLine(Trail(1, 30, points), Segments(1, length, SnowCondition.Moguls, SnowCondition.Moguls));
+            var map = new TrailSnowMap(2000.0);
+            map.Paint(new[] { trail });
+            for (double north = 682.0; north < 998.0; north += 3.0)
+            for (double east = 492.0; east <= 512.0; east += 5.0)
             {
-                float height = MogulField.HeightOf(across, along);
-                (low, high, sum) = (Mathf.Min(low, height), Mathf.Max(high, height), sum + height);
+                int x = (int)(east / map.MetersPerTexel), y = (int)(north / map.MetersPerTexel), texel = TrailSnowMap.Channels * (y * map.Size + x);
+                trail.Nearest(new MapPoint((x + 0.5) * map.MetersPerTexel, (y + 0.5) * map.MetersPerTexel), out double along, out double across);
+                Assert.AreEqual(trail.Coordinate(along), map.Texels[texel + 1] / 65535.0 * 256.0, 0.01, $"along at ({east}, {north})");
+                Assert.AreEqual(across, (map.Texels[texel + 2] / 65535.0 - 0.5) * 128.0, 0.01, $"across at ({east}, {north})");
+                Assert.AreEqual(Math.Min(64.0, Math.Min(along, length - along)), map.Texels[texel + 3] / 65535.0 * 64.0, 0.01, $"to the end at ({east}, {north})");
+            }
+        }
+
+        [TestCase(7f)]
+        [TestCase(20f)]
+        public void Moguls_AreSoftMoundsInLooseGroups_AndMostOfTheRunStaysSmooth(float half)
+        {
+            float high = 0f, steepest = 0f;
+            int count = 0, raised = 0;
+            for (float along = 100f; along <= 1100f; along += 0.5f)
+            for (float across = -half; across <= half; across += 0.5f, count++)
+            {
+                float height = MogulField.HeightOf(across, along, half);
+                Assert.GreaterOrEqual(height, 0f);
+                high = Mathf.Max(high, height);
+                steepest = Mathf.Max(steepest, Mathf.Abs(MogulField.HeightOf(across, along + 0.05f, half) - height) / 0.05f);
+                if (height > 0.05f) raised++;
             }
 
-            Assert.GreaterOrEqual(low, 0f);
-            Assert.That(high, Is.InRange(0.55f, 0.75f));
-            Assert.That(sum / count, Is.InRange(0.25f, 0.50f), "packed, not scattered");
-            Assert.Less(low, 0.05f);
+            Assert.That(high, Is.InRange(0.35f, 0.75f));
+            Assert.That(raised / (float)count, Is.InRange(0.15f, 0.45f), "mounds here and there, never wall to wall");
+            Assert.Less(steepest, 0.8f, "soft: no creases and no walls");
         }
 
         // ---- What it reads, and when ----

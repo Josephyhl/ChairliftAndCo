@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using ChairliftCo.Core.Economy;
+using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -140,10 +141,25 @@ namespace ChairliftCo.Runtime.Interface
 
         public static bool Shown(this VisualElement e) => e.style.display != DisplayStyle.None;
 
+        /// <summary>Asks for a sound, see <see cref="CueEvent"/>. What is on no screen is silent.</summary>
+        /// <param name="step">Which note of a row it is; 0 for the cue as it is.</param>
+        public static void Sound(this VisualElement e, Cue cue, int step = 0)
+        {
+            var root = e.panel?.visualTree;
+            if (root == null) return;
+            using var asked = CueEvent.GetPooled(cue, step);
+            asked.target = root;
+            root.SendEvent(asked);
+        }
+
         /// <summary>Does something when it is clicked, and shows that it does: the pointer is a hand there.</summary>
         public static T OnClick<T>(this T e, EventCallback<ClickEvent> click) where T : VisualElement
         {
-            e.RegisterCallback(click);
+            e.RegisterCallback<ClickEvent>(c =>
+            {
+                e.Sound(Cue.Click);
+                click(c);
+            });
             return e.Class(GamePointer.Clickable);
         }
 

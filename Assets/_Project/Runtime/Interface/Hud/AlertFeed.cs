@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ChairliftCo.Core.Overview;
+using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -11,13 +12,17 @@ namespace ChairliftCo.Runtime.Interface
     {
         public const int Most = 5, MostBesidePanel = 2;
 
+        /// <summary>Seconds a matter has to be off the board before it is news again that is heard. A line that comes and goes rings once.</summary>
+        const double NewsAgain = 60.0;
+
         readonly UiContext _ui;
         readonly AlertBoard _board = new AlertBoard();
         readonly List<Alert> _found = new List<Alert>();
         readonly Action<Alert> _show;
         readonly List<Pill> _pills = new List<Pill>();
+        readonly Dictionary<string, double> _known = new Dictionary<string, double>();
         readonly Label _more;
-        bool _tight;
+        bool _tight, _looked;
 
         public AlertFeed(UiContext ui, Action<Alert> show)
         {
@@ -53,8 +58,24 @@ namespace ChairliftCo.Runtime.Interface
         {
             _found.Clear();
             ResortWatch.Look(_ui, _found);
-            _board.Update(_found, Time.realtimeSinceStartupAsDouble);
+            double now = Time.realtimeSinceStartupAsDouble;
+            _board.Update(_found, now);
+            Ring(now);
             Fill();
+        }
+
+        /// <summary>What was not on the board lately is heard, the worst of it once for all. What a game begins with is not news.</summary>
+        void Ring(double now)
+        {
+            Alert news = null;
+            foreach (var alert in _board.Shown)
+            {
+                if (news == null && (!_known.TryGetValue(alert.Key, out double seen) || now - seen > NewsAgain)) news = alert;
+                _known[alert.Key] = now;
+            }
+
+            if (news != null && _looked) this.Sound(news.Level >= AlertLevel.Warning ? Cue.Alert : news.Level == AlertLevel.Good ? Cue.Good : Cue.Info);
+            _looked = true;
         }
 
         void Fill()
@@ -81,6 +102,7 @@ namespace ChairliftCo.Runtime.Interface
                 _detail = Kit.Text("", "wrap soft small");
                 var away = new Button(() =>
                 {
+                    this.Sound(Cue.Close);
                     if (_alert != null && feed._board.Dismiss(_alert.Key)) feed.Fill();
                 }) { focusable = false };
                 away.ClearClassList();

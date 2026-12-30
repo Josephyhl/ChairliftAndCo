@@ -284,6 +284,28 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void DemoResort_WhoIsOnTheWayToALift_IsCountedTheSameForAllLiftsAtOnce()
+        {
+            using var demo = new DemoResortFixture(guests: 200);
+            var traffic = demo.Traffic;
+            var guest = Mixed(1)[0];
+            int seen = 0;
+            for (int minute = 0; minute < 20; minute++)
+            {
+                traffic.AdvanceTicks(600);
+                foreach (var option in traffic.ChooseLift(guest, traffic.Graph.Base).Options)
+                {
+                    var c = option.Candidate;
+                    double way = traffic.ApproachesFrom(traffic.Graph.Base, guest.Skill)[c.LiftId].Seconds;
+                    Assert.AreEqual(traffic.HeadingTo(demo.Lifts.Lifts.Find(c.LiftId), way), c.Heading, $"{c.Name} after {minute + 1} min");
+                    seen += c.Heading;
+                }
+            }
+
+            Assert.Greater(seen, 20, "there was somebody to count");
+        }
+
+        [Test]
         public void DemoResort_ACrowdedLift_SendsArrivalsAndSkiersToOtherLifts()
         {
             using var demo = new DemoResortFixture(guests: 0);

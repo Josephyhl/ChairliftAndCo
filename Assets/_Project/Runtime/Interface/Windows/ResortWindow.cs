@@ -159,7 +159,7 @@ namespace ChairliftCo.Runtime.Interface
                 var picture = _ui.Pictures.Of(lift.Preset);
                 if (picture != null && _picture.style.backgroundImage.value.texture != picture) _picture.style.backgroundImage = new StyleBackground(picture);
                 _name.text = lift.Name;
-                bool loop = LiftLoops.Find(lift, _ui.Trails.Network) != null, idle = _ui.Planning;
+                bool loop = LiftLoops.Find(lift, _ui.Trails.Network, _ui.Traffic.Graph) != null, idle = _ui.Planning;
                 string wind = !loop || !op.IsOpen ? null : idle ? Ahead(lift) : op.State == LiftState.WindHold ? "On wind hold" : op.Wind == LiftWindState.Reduced ? "Reduced speed: wind" : null;
                 _kind.text = !loop ? "No run back down" : op.State == LiftState.Stopped ? "Stopped" : op.State == LiftState.Closing ? "Closing" : wind ?? lift.Preset.Name;
                 _kind.style.color = !loop ? Palette.Bad : op.State == LiftState.Stopped || wind != null ? Palette.Warn : Palette.SoftInk;

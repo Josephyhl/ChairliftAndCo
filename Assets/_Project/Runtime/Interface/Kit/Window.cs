@@ -1,4 +1,5 @@
 using System;
+using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -39,16 +40,21 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>Windows stand this far left of the middle, so the widest leave a gap to the card at the right edge.</summary>
         const float LeftOfMiddle = 14f;
 
+        /// <summary>What stays between the edge of the screen and a window that had to go aside.</summary>
+        const float EdgeGap = 8f;
+
         readonly Plate _plate;
         readonly Label _title;
         readonly Page[] _pages;
+        readonly float _width;
+        float _clearLeft;
         Vector2 _grab, _at, _size;
         bool _dragging, _moved;
 
         public Window(string icon, string title, Tone tone, float width, float height, Action close, params (string Name, Page Page)[] pages)
         {
             this.Class("window pop");
-            style.width = width;
+            style.width = _width = width;
             if (height > 0f) style.height = height;
             style.marginLeft = -0.5f * width - LeftOfMiddle;
             _plate = new Plate(PlateLook.Snow, 22f, true, title.Length * 7 + 3).Header(tone, HeaderHeight).Class("window__plate").Solid();
@@ -98,7 +104,8 @@ namespace ChairliftCo.Runtime.Interface
             // Where it was dragged to may lie outside once the screen or the size of the interface has changed.
             RegisterCallback<AttachToPanelEvent>(e => parent?.RegisterCallback<GeometryChangedEvent>(p =>
             {
-                if (_moved && IsOpen) MoveTo(_at);
+                if (!_moved) Place();
+                else if (IsOpen) MoveTo(_at);
             }));
         }
 
@@ -114,6 +121,19 @@ namespace ChairliftCo.Runtime.Interface
 
         /// <summary>The page that shows, or −1 in a window without any.</summary>
         public int Current => Tabs?.Current ?? -1;
+
+        /// <summary>What a page is opened with, or null.</summary>
+        public VisualElement TabOf(int page) => Tabs?.Tab(page);
+
+        /// <summary>How much of the screen's left side it leaves in sight, as far as it still fits beside it. Where the player has dragged it to counts more.</summary>
+        public float ClearLeft
+        {
+            set
+            {
+                _clearLeft = value;
+                if (!_moved) Place();
+            }
+        }
 
         /// <summary>Turns to a page; the window has to be opened too.</summary>
         public void Turn(int index)
@@ -140,6 +160,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             if (IsOpen) return;
             IsOpen = true;
+            this.Sound(Cue.Open);
             this.Show(true);
             if (_moved && parent != null) // back where it was dragged to, but whole: a strip at the edge would look as if nothing had opened
                 MoveTo(new Vector2(Mathf.Clamp(_at.x, 0f, Mathf.Max(0f, parent.layout.width - _size.x)), Mathf.Clamp(_at.y, 0f, Mathf.Max(0f, parent.layout.height - _size.y))));
@@ -152,8 +173,16 @@ namespace ChairliftCo.Runtime.Interface
         {
             if (!IsOpen) return;
             IsOpen = false;
+            this.Sound(Cue.Close);
             RemoveFromClassList("pop--in");
             this.Show(false);
+        }
+
+        /// <summary>In the middle, or as far to the right as <see cref="ClearLeft"/> asks for.</summary>
+        void Place()
+        {
+            float screen = parent?.layout.width ?? 0f, left = 0.5f * (screen - _width) - LeftOfMiddle;
+            if (screen > 0f) style.marginLeft = Mathf.Max(left, Mathf.Min(_clearLeft, screen - _width - EdgeGap)) - 0.5f * screen;
         }
 
         /// <summary>Puts it somewhere else, as far as enough of its header stays on the screen to take hold of.</summary>

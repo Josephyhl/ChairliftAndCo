@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using ChairliftCo.Editor.Setup;
+using ChairliftCo.Runtime.Audio;
 using ChairliftCo.Runtime.Construction;
 using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Guests;
@@ -58,6 +59,7 @@ namespace ChairliftCo.Editor.Title
                 Object.FindAnyObjectByType<WinterStage>(), Object.FindAnyObjectByType<SimulationClockDriver>(), view, BootstrapSceneSetup.EnsureConiferMaterial());
             Ensure<Campaign>(title); // companies are started and loaded from here
             Ensure<TitleScreen>(title).Showcase = showcase;
+            title.GetComponent<TitleScreen>().Sound = Object.FindAnyObjectByType<GameSound>();
             foreach (var component in new Object[] { document, showcase, title.GetComponent<TitleScreen>(), terrain.GetComponent<DemoResortBuilder>() }) EditorUtility.SetDirty(component);
 
             var scene = title.scene;

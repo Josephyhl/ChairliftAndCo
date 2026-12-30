@@ -283,6 +283,7 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             LastMessage = site.Name + " is now " + quote.Next.Name.ToLowerInvariant() + " for " + Funds.Format(quote.CostDollars);
+            FacilityEnlarged?.Invoke(this, site);
             return true;
         }
 
@@ -374,6 +375,15 @@ namespace ChairliftCo.Runtime.Construction
 
         /// <summary>What the last placement attempt said ("Placed Lodge 1 facing S", or why not); null before any.</summary>
         public string LastMessage { get; private set; }
+
+        /// <summary>A building stands, is larger or is gone now. Putting back a saved game raises none of these.</summary>
+        public event System.Action<FacilityPlacementTool, FacilitySite> FacilityBuilt, FacilityEnlarged, FacilitySold;
+
+        /// <summary>The kind of the next building or the way it faces has changed.</summary>
+        public event System.Action<FacilityPlacementTool> DraftChanged;
+
+        /// <summary>A click could not build anything there; <see cref="LastMessage"/> says why.</summary>
+        public event System.Action<FacilityPlacementTool> Refused;
 
         /// <summary>The terrain under the pointer.</summary>
         public TerrainPick Hover => _hover.Pick;
@@ -517,10 +527,18 @@ namespace ChairliftCo.Runtime.Construction
         }
 
         /// <summary>Picks the next (or previous) facility.</summary>
-        public void CycleKind(int step = 1) => Draft.CycleKind(step);
+        public void CycleKind(int step = 1)
+        {
+            Draft.CycleKind(step);
+            DraftChanged?.Invoke(this);
+        }
 
         /// <summary>Turns the next footprint by <paramref name="steps"/> × 15° (positive clockwise).</summary>
-        public void Rotate(int steps) => Draft.Rotate(steps);
+        public void Rotate(int steps)
+        {
+            Draft.Rotate(steps);
+            DraftChanged?.Invoke(this);
+        }
 
         /// <summary>Applies one frame of pointer input while the tool is active.</summary>
         public void Step(in PointerFrame frame)
@@ -543,7 +561,7 @@ namespace ChairliftCo.Runtime.Construction
             _hover.Update(frame, terrain, camera, _forest != null ? _forest.Exclusions : null);
             if (frame.PrimaryPressed) _click.Press(frame);
             else _click.Track(frame);
-            if (frame.PrimaryReleased && _click.Release(frame, clickSlopPixels) && _hover.Pick.IsValid) TryPlace(_hover.Pick.Point);
+            if (frame.PrimaryReleased && _click.Release(frame, clickSlopPixels) && _hover.Pick.IsValid && TryPlace(_hover.Pick.Point) == null) Refused?.Invoke(this);
         }
 
         /// <summary>Places the draft's facility at <paramref name="center"/>; null (with <see cref="LastMessage"/> saying why) if its check finds an error.</summary>
@@ -592,6 +610,7 @@ namespace ChairliftCo.Runtime.Construction
 
             LastMessage = string.Format(CultureInfo.InvariantCulture, "Built {0} facing {1} ({2:0}°) for {3}{4}", site.Name, footprint.FacingCompass, footprint.FacingDegrees,
                 Funds.Format(cost), cleared > 0 ? string.Format(CultureInfo.InvariantCulture, ", {0} tree{1} cleared", cleared, cleared == 1 ? "" : "s") : "");
+            FacilityBuilt?.Invoke(this, site);
             return site;
         }
 
@@ -619,6 +638,7 @@ namespace ChairliftCo.Runtime.Construction
             _forest?.RemoveClearing(site.Clearing.Name);
             if (price > 0) Funds.Receive(LedgerCategory.AssetSales, price, LedgerSource.Of(site), site.Name + ": sold", "sell:facility:" + site.Id.ToString(CultureInfo.InvariantCulture));
             LastMessage = "Sold " + site.Name + " for " + Funds.Format(price);
+            FacilitySold?.Invoke(this, site);
             return true;
         }
 

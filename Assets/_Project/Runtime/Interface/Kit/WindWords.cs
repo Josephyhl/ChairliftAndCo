@@ -53,7 +53,12 @@ namespace ChairliftCo.Runtime.Interface
         public static bool WaitsForMorning(UiContext ui) => ui.Business.IsNight && (ui.Business.Preparing || ui.Business.NoTrailOpen && !ui.Business.ImpactOn(ui.Business.Day).Closed);
 
         /// <summary>"closed by the weather", of a day that is over.</summary>
-        public static string ClosedBy(Core.Economy.BusinessDay day) => day.Closure == Core.Economy.DayClosure.Weather ? "closed by the weather" : "closed, no trail was open";
+        public static string ClosedBy(Core.Economy.BusinessDay day) => day.Closure switch
+        {
+            Core.Economy.DayClosure.Weather => "closed by the weather",
+            Core.Economy.DayClosure.ByChoice => "closed, as you decided",
+            _ => "closed, no trail was open",
+        };
 
         /// <summary>"70 cm of snow".</summary>
         public static string Closure(WeatherClosure closure, DayWeather weather) => closure == WeatherClosure.Snow ? Kit.Number(weather.SnowCm) + " cm of snow" : Kit.Number(weather.RainMm) + " mm of rain";

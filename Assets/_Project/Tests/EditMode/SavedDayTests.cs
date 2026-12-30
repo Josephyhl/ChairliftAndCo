@@ -81,14 +81,14 @@ namespace ChairliftCo.Tests.EditMode
             return lab;
         }
 
-        /// <summary>A winter of its own up to a day on which it can open: after a week of snow, or on the first day the guns have made just enough.</summary>
+        /// <summary>A winter of its own up to a day on which it can open: after a week of snow, or in dry frost on the first day the guns have made just enough.</summary>
         EconomyLab Ready(bool bare = false)
         {
             ref var ready = ref bare ? ref s_bare : ref s_snowy;
             if (ready.Resort == null)
             {
                 using var lab = new EconomyLab(Seed, winter: true);
-                if (!bare) lab.Business.FixedWeather = _ => new DayWeather(-9, -4, snowCm: 14);
+                lab.Business.FixedWeather = _ => new DayWeather(-9, -4, snowCm: bare ? 0 : 14);
                 for (int day = 0; day < 80 && (!lab.Business.CanOpenSeason || !bare && day < 7); day++) Assert.IsTrue(lab.Business.WaitADay());
                 Assert.IsTrue(lab.Business.CanOpenSeason);
                 ready = Now(lab);
@@ -220,9 +220,11 @@ namespace ChairliftCo.Tests.EditMode
         [Test]
         public void TrailsWornBareByNoon_AreClosedInBoth()
         {
+            _weather = _ => new DayWeather(4, 14); // a warm day on snow that is only just enough
             var lab = Ready(bare: true);
             Assert.IsTrue(lab.Business.OpenSeason());
             Run(lab, 1.0);
+            Assert.IsTrue(lab.Business.Operations.Snow.Trails.Any(t => t.IsOpen), "saved while there is still something to ski");
             GoOnAlike(lab, Loaded(lab), anotherDay: false);
             Assert.IsTrue(lab.Business.Operations.Snow.Trails.All(t => !t.IsOpen), "the cover did not last");
         }
@@ -278,6 +280,19 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual(DayClosure.Weather, lab.Business.LastDay.Closure);
             GoOnAlike(lab, Loaded(lab));
             Assert.AreEqual(DayClosure.None, lab.Business.LastDay.Closure);
+        }
+
+        [Test]
+        public void ADayThePlayerWaitedOut_IsRemembered_AndTheNextOneOpens()
+        {
+            var lab = Ready();
+            Assert.IsTrue(lab.Business.OpenSeason());
+            Finish(lab);
+            for (int i = 0; i < 2; i++) Assert.IsTrue(lab.Business.WaitADay()); // the night, and then a day
+            var loaded = Loaded(lab);
+            Assert.AreEqual((DayClosure.ByChoice, 0), (loaded.Business.LastDay.Closure, loaded.Business.LastDay.Visitors.Admitted));
+            GoOnAlike(lab, loaded);
+            Assert.AreEqual(DayClosure.None, loaded.Business.LastDay.Closure);
         }
 
         [Test]

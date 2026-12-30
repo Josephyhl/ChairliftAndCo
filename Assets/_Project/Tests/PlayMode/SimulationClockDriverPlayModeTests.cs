@@ -82,5 +82,56 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.AreEqual(0L, driver.BacklogTicks);
             Assert.Greater(driver.SimulationTimeSeconds, 90.0);
         }
+
+        /// <summary>A crowd at the fastest speed whose ticks take 2 ms each, and which says so.</summary>
+        sealed class Crowd : MonoBehaviour
+        {
+            public SimulationClockDriver Driver;
+
+            void LateUpdate()
+            {
+                double began = Time.realtimeSinceStartupAsDouble, ends = began + Driver.LastStepTicks * 0.002;
+                while (Time.realtimeSinceStartupAsDouble < ends) { }
+                Driver.TicksTook(Driver.LastStepTicks, Time.realtimeSinceStartupAsDouble - began);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AGreatCrowdAtTheFastestSpeed_StillMovesSmoothly()
+        {
+            var driver = _go.AddComponent<SimulationClockDriver>();
+            driver.SetSpeed(420.0);
+            _go.AddComponent<Crowd>().Driver = driver;
+            yield return new WaitForSecondsRealtime(1f);
+
+            int frames = Time.frameCount;
+            double from = Time.realtimeSinceStartupAsDouble, simulated = driver.SimulationTimeSeconds;
+            yield return new WaitForSecondsRealtime(3f);
+            double took = Time.realtimeSinceStartupAsDouble - from;
+            Assert.Greater((Time.frameCount - frames) / took, 15.0, "frames a second");
+            Assert.Greater((driver.SimulationTimeSeconds - simulated) / took, 25.0, "and most of the time still goes to the simulation");
+        }
+
+        /// <summary>D120: skipping gives every frame as much as fits, whether the resort is quiet or crowded, at whatever speed the clock is set to.</summary>
+        [UnityTest]
+        public IEnumerator FlatOut_TheClockRunsAsFastAsTheComputerCan_AndThePictureStillMoves()
+        {
+            var driver = _go.AddComponent<SimulationClockDriver>();
+            driver.FlatOut = true;
+            var work = _go.AddComponent<TooMuchToDo>();
+            work.Driver = driver;
+            yield return new WaitForSecondsRealtime(3f);
+            Assert.Less(work.LongestFrame, 0.4f);
+            Assert.Greater(driver.SimulationTimeSeconds, 90.0, "though the speed is real time");
+
+            double before = driver.SimulationTimeSeconds;
+            Object.Destroy(work);
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.Greater(driver.SimulationTimeSeconds - before, 1000.0);
+            driver.FlatOut = false;
+            before = driver.SimulationTimeSeconds;
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.Less(driver.SimulationTimeSeconds - before, 2.0);
+        }
     }
 }

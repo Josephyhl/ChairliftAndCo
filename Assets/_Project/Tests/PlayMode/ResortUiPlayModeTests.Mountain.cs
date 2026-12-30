@@ -69,6 +69,22 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Refreshed();
             Assert.AreEqual((MainPanel.Snow, "2 of 3"), (_ui.Current, Texts("tile__value")[0]));
             CollectionAssert.Contains(Texts("soft"), "Needs 9 cm more");
+            Assert.AreEqual(0.0, SnowGunsPage.Ahead(context).Cents, "nobody has turned the guns on (D127)");
+            _ui.Open(MainPanel.Snow);
+            Cover(5.0);
+            yield return Refreshed();
+            Click(AlertSaying("Snow guns are off"));
+            yield return Refreshed();
+            CollectionAssert.Contains(Texts("tile__small"), "all switched off");
+            Press(first.Trail.Name);
+            Press("50");
+            trails.Single(t => t.Care.GunsAreOff).Care.Target = SnowTarget.Standard;
+            Cover(17.0);
+            for (int i = 0; i < hollow.Segments.Count; i++) hollow.Put(i, new SnowPack { NaturalCm = 6.0 });
+            mountain.Assess();
+            Press("Overview");
+            for (int i = 0; i < 20 && AlertSaying("Snow guns are off") != null; i++) yield return Refreshed(); // an alert is not gone at once
+            Assert.IsNull(AlertSaying("Snow guns are off"));
             var ahead = SnowGunsPage.Ahead(context);
             Assert.Greater(ahead.Cents, 0.0);
             Assert.AreEqual("About " + Kit.Dollars((long)Math.Round(ahead.Cents + 100.0 * mountain.GroomingAhead().Dollars)), Texts("tile__value")[2]);
@@ -121,6 +137,9 @@ namespace ChairliftCo.Tests.PlayMode
             long price = guns.Quote(hollow, half, 1), cash = Business.Funds.Balance;
             Assert.Greater(price, 0);
             Press("Set up for " + Funds.Format(price));
+            Assert.IsTrue(hollow.Care.GunsAreOff, "what is new is off as well, and says so");
+            yield return null;
+            CollectionAssert.Contains(Texts("toast__text"), "Snow guns stand on Pine Hollow. They are off: choose how deep the snow should get.");
             Press("80");
             Press("First");
             Assert.AreEqual(cash - price, Business.Funds.Balance);
@@ -153,7 +172,7 @@ namespace ChairliftCo.Tests.PlayMode
         public IEnumerator TheNight_IsWatchedOrSkipped_FromTheStatusPanel()
         {
             yield return Load(Snowy, covered: false);
-            Assert.IsFalse(Showing(Root.Q("skip-night")), "the first day begins in the morning");
+            Assert.IsFalse(Business.IsNight, "the first day begins in the morning");
             Assert.IsTrue(Business.OpenDay());
             yield return RunTheDay();
             Assert.IsTrue(Showing(Root.Q("skip-night")));
@@ -176,9 +195,103 @@ namespace ChairliftCo.Tests.PlayMode
             Click(Root.Q("skip-night"));
             Assert.AreEqual(9.0, Business.Hour, 1e-9);
             yield return Refreshed();
-            Assert.IsFalse(Showing(Root.Q("skip-night")));
             Assert.AreEqual(DayPhase.Planning, Business.Phase, "opening is the player's");
             Assert.AreEqual(300_00, Business.Funds.Entries.Where(e => e.Day == 2 && e.Category == LedgerCategory.Grooming).Sum(e => e.Cents));
+            yield return Leave();
+        }
+
+        /// <summary>D120: an open day is skipped to its evening or to the next morning; what comes out is what a watched day brings.</summary>
+        [UnityTest, Timeout(300_000)]
+        public IEnumerator ADay_IsSkipped_ToTheEveningOrTheNextMorning_AndComesOutTheSame()
+        {
+            string Books() => string.Join("\n", Business.Funds.Entries.Select(e => e.Day + " " + e.Category + " " + e.Cents + " " + e.Source)) + "\n" + Business.LastDay.Visitors.AverageSatisfaction.ToString("R") + " " + Business.Reputation.Score.ToString("R") + " " + Business.Operations.Snowmaking.WaterCubicMeters.ToString("R");
+
+            yield return Load(Quiet, covered: false);
+            for (int day = 0; day < 2; day++) Business.RunDay();
+            Business.SkipToMorning();
+            string watched = Books();
+            yield return Leave();
+
+            yield return Load(Quiet, covered: false);
+            yield return Refreshed();
+            Assert.IsFalse(Showing(Root.Q("skip-to-evening")) || Showing(Root.Q("skip-to-morning")));
+            Click(ButtonSaying("Open the resort"));
+            yield return Refreshed();
+            Assert.IsTrue(Showing(Root.Q("skip-to-evening")) && Showing(Root.Q("skip-to-morning")) && !Showing(Root.Q("skip-night")));
+            Click(Root.Q("skip-to-evening"));
+            yield return Refreshed();
+            Assert.AreEqual((SkipTo.Evening, "Skipping ahead", true), (Business.Skipping, Text("status__day"), Root.Q<PuffButton>("skip-to-evening").Selected));
+
+            // On the way the player watches again.
+            Root.Q<StatusPanel>().TogglePause();
+            double at = _ui.Traffic.LiftSeconds;
+            yield return Refreshed();
+            Assert.AreEqual((SkipTo.Nowhere, at, DayPhase.Open), (Business.Skipping, _ui.Traffic.LiftSeconds, Business.Phase));
+            Root.Q<StatusPanel>().SetSpeed(0);
+            yield return Refreshed();
+            Assert.Less(_ui.Traffic.LiftSeconds, at + 60.0, "at the speed that was chosen");
+
+            Click(Root.Q("skip-to-evening"));
+            yield return Wait.Until(() => Business.Phase == DayPhase.Planning, 60f);
+            yield return Refreshed();
+            Assert.AreEqual((2, true, SkipTo.Nowhere), (Business.Day, Business.IsNight, Business.Skipping), "its evening");
+            Assert.IsTrue(ButtonSaying("Plan first") != null, "with the day's report");
+            Click(Root.Q("skip-night"));
+            yield return Refreshed();
+
+            Click(ButtonSaying("Open the resort"));
+            Click(Root.Q("skip-to-morning"));
+            Assert.AreEqual((DayPhase.Open, SkipTo.Morning), (Business.Phase, Business.Skipping));
+            yield return Wait.Until(() => Business.Phase == DayPhase.Planning, 60f);
+            yield return Refreshed();
+            Assert.AreEqual((3, 9.0, false), (Business.Day, Business.Hour, Business.TimePasses), "the next morning, and the player opens");
+            Assert.IsTrue(ButtonSaying("Plan first") != null, "with the day's report");
+            Assert.AreEqual(watched, Books());
+            yield return Leave();
+        }
+
+        static void Quiet(ResortBusiness b)
+        {
+            Snowy(b);
+            b.FixedModifiers = new DemandModifiers(0.08, 1.0);
+        }
+
+        /// <summary>D120: the moon also lets a day of an open winter go by. What was meant for the night does not cost a day.</summary>
+        [UnityTest]
+        public IEnumerator AfterTheOpening_TheMoonWaitsADay_AndASecondClickForTheNightDoesNot()
+        {
+            yield return Load(Quiet, covered: false);
+            var status = Root.Q<StatusPanel>();
+            var moon = Root.Q("skip-night");
+            yield return new UnityEngine.WaitForSecondsRealtime(1f);
+            Assert.IsTrue(Showing(moon) && Showing(ButtonSaying("Open the resort")));
+            long quiet = Business.QuietDayDollars(false);
+            Click(moon);
+            Assert.AreEqual((2, 9.0, DayPhase.Planning, DayClosure.ByChoice), (Business.Day, Business.Hour, Business.Phase, Business.LastDay.Closure));
+            var report = Business.LastDay.Report;
+            Assert.AreEqual(quiet * 100, report.ExpenseCents - report.Of(LedgerCategory.Snowmaking) - report.Of(LedgerCategory.Grooming) - report.Of(LedgerCategory.Depreciation) - report.Of(LedgerCategory.Interest), "what the button said");
+            yield return Refreshed();
+            Assert.IsEmpty(Texts("window__title"), "a day without guests needs no report");
+            Assert.IsTrue(Root.Query<Label>().Build().Any(l => Showing(l) && l.text.Contains("closed, as you decided")), "but a word");
+            status.SkipToMorning(); // the key
+            Assert.AreEqual((3, 9.0), (Business.Day, Business.Hour), "day after day");
+
+            // The calendar remembers it.
+            _ui.OpenAt(MainPanel.Season, SeasonWindow.Calendar);
+            yield return Refreshed();
+            Click(Root.Query<Button>(className: "calendar__cell").Build().First(c => c.visible && c.ClassListContains("calendar__cell--past")));
+            yield return Refreshed();
+            Assert.IsTrue(Root.Query<Label>().Build().Any(l => Showing(l) && l.text.StartsWith("Closed, as you decided. ")));
+            _ui.Open(MainPanel.Season);
+
+            Business.RunDay();
+            yield return Refreshed();
+            Assert.AreEqual((4, true), (Business.Day, Business.IsNight));
+            for (int i = 0; i < 3; i++) Click(moon);
+            Assert.AreEqual((4, 9.0, DayClosure.None), (Business.Day, Business.Hour, Business.LastDay.Closure), "the other clicks were for the night too");
+            yield return new UnityEngine.WaitForSecondsRealtime(1f);
+            Click(moon);
+            Assert.AreEqual((5, DayClosure.ByChoice), (Business.Day, Business.LastDay.Closure));
             yield return Leave();
         }
 

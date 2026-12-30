@@ -26,12 +26,12 @@ namespace ChairliftCo.Tests.EditMode
     {
         const int Width = 1600, Height = 900;
 
-        /// <summary>Three runs found on the default seed in Step 3.8: green, blue, black.</summary>
+        /// <summary>Three runs found on the default seed: green, blue, black by the largest share of their length (D122; 5°, 14° and 22° on average).</summary>
         static readonly MapPoint[][] Runs =
         {
             new[] { new MapPoint(1270, 560), new MapPoint(1396, 461) },
-            new[] { new MapPoint(1261, 659), new MapPoint(1399, 578) },
-            new[] { new MapPoint(887, 868), new MapPoint(917, 711) },
+            new[] { new MapPoint(1261, 659), new MapPoint(1364, 536) },
+            new[] { new MapPoint(887, 868), new MapPoint(887, 708) },
         };
 
         static readonly DifficultyLevel[] Levels = { DifficultyLevel.Green, DifficultyLevel.Blue, DifficultyLevel.Black };
@@ -221,9 +221,10 @@ namespace ChairliftCo.Tests.EditMode
                     Assert.Less(System.Math.Abs(pa.East - pb.East) + System.Math.Abs(pa.North - pb.North), 0.5, "the same map point under the pointer from either angle");
                 }
 
-                TestContext.WriteLine($"{Names[r]}: drop {a.VerticalDropMeters:0.00}/{b.VerticalDropMeters:0.00} m, steepest {a.SteepestSustainedDegrees:0.00}/{b.SteepestSustainedDegrees:0.00}°, surface {a.SurfaceLengthMeters:0.00}/{b.SurfaceLengthMeters:0.00} m");
+                TestContext.WriteLine($"{Names[r]}: drop {a.VerticalDropMeters:0.00}/{b.VerticalDropMeters:0.00} m, average {a.AverageAngleDegrees:0.00}/{b.AverageAngleDegrees:0.00}°, steepest {a.SteepestSustainedDegrees:0.00}/{b.SteepestSustainedDegrees:0.00}°, surface {a.SurfaceLengthMeters:0.00}/{b.SurfaceLengthMeters:0.00} m");
                 Assert.AreEqual(a.VerticalDropMeters, b.VerticalDropMeters, 0.5);
                 Assert.AreEqual(a.SurfaceLengthMeters, b.SurfaceLengthMeters, 0.5);
+                Assert.AreEqual(a.AverageAngleDegrees, b.AverageAngleDegrees, 0.3);
                 Assert.AreEqual(a.SteepestSustainedDegrees, b.SteepestSustainedDegrees, 0.3);
                 Assert.AreEqual(first[r].Difficulty.Level, again.Difficulty.Level);
             }

@@ -34,6 +34,12 @@ namespace ChairliftCo.Core.Vegetation
         /// <summary>Default batch cell: 4 × 4 cells over the 2 km map.</summary>
         public const double DefaultCellMeters = 500.0;
 
+        /// <summary>
+        /// The cell a map of this size is drawn in (Step 13.4): small enough for near and far trees to be told apart, 16 × 16 cells at most, so
+        /// that a larger map does not take more draws than a graphics driver likes.
+        /// </summary>
+        public static double CellMetersFor(double mapSizeMeters) => Math.Max(250.0, mapSizeMeters / 16.0);
+
         public static IReadOnlyList<TreeBatch> Group(IReadOnlyList<PlacedTree> trees, double cellMeters = DefaultCellMeters, int maxPerDraw = MaxInstancesPerDraw)
         {
             if (trees == null) throw new ArgumentNullException(nameof(trees));

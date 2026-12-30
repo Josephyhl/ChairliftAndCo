@@ -142,7 +142,7 @@ namespace ChairliftCo.Core.Routing
     /// lift's bottom station, included: Step 6.5a), and walks join
     /// the base with the lift bottoms beside it and nearby stations with each other. Trails meet only where
     /// one starts or ends on another (a junction the player made); two trails that merely cross share no node,
-    /// so no route turns from one to the other. Built in a stable order (base, lifts by id, trails by id and
+    /// so no route turns from one to the other. A trail end near several lifts is joined to each of them (D121). Built in a stable order (base, lifts by id, trails by id and
     /// distance), so equal resorts give equal graphs. Rebuilt when the network changes, never per frame.
     /// </summary>
     public sealed class ResortGraph
@@ -242,8 +242,48 @@ namespace ChairliftCo.Core.Routing
                 g.AddEdge(ResortEdgeKind.Walk, b, a, meters);
             }
 
-            if (trails != null) g.AddTrails(trails);
+            if (trails != null)
+            {
+                g.AddTrails(trails);
+                foreach (var lift in liftList) g.AddSteps(lift, trails);
+            }
+
             return g;
+        }
+
+        /// <summary>
+        /// One trail end can serve several lifts (D121): where a trail starts or ends within reach of a station but is recorded at another lift's
+        /// station or on another trail, guests step across. A start is reached from the station, an end reaches the bottom station, and two
+        /// stations are joined both ways, like those that stand side by side.
+        /// </summary>
+        void AddSteps(BuiltLift lift, TrailNetwork trails)
+        {
+            var bottom = _liftBottom[lift.Id];
+            var top = _liftTop[lift.Id];
+            foreach (var t in trails.Trails)
+            {
+                if (PiecesOf(t.Id) is not { Count: > 0 } pieces) continue;
+                var from = pieces[0].From;
+                var to = pieces[pieces.Count - 1].To;
+                // A fork from a run that begins at this station, or a merge into one that ends there, is joined to it already.
+                if (Joined(from) && !(t.Start.IsJunction && Ends(t.Start.TrailId, true) == top) && Near(lift.Upper, t.Start.Point)) Step(top, from);
+                if (from.Kind == ResortNodeKind.LiftTop && Near(lift.Lower, t.Start.Point)) Step(bottom, from);
+                if (Joined(to) && !(t.End.IsJunction && Ends(t.End.TrailId, false) == bottom) && Near(lift.Lower, t.End.Point)) Step(to, bottom);
+            }
+
+            static bool Near(TerminalFootprint station, MapPoint end) => station.DistanceTo(end) <= LiftStationReach.ReachMeters;
+            static bool Joined(ResortNode n) => n.Kind == ResortNodeKind.Junction || n.Kind == ResortNodeKind.LiftBottom || n.Kind == ResortNodeKind.LiftTop;
+
+            ResortNode Ends(int trailId, bool start) => PiecesOf(trailId) is { Count: > 0 } p ? start ? p[0].From : p[p.Count - 1].To : null;
+
+            void Step(ResortNode a, ResortNode b)
+            {
+                if (a == b) return;
+                bool stations = a.Kind != ResortNodeKind.Junction && b.Kind != ResortNodeKind.Junction;
+                double meters = Distance(a.Point, b.Point);
+                if (!Walks(a, b)) AddEdge(ResortEdgeKind.Walk, a, b, meters);
+                if (stations && !Walks(b, a)) AddEdge(ResortEdgeKind.Walk, b, a, meters);
+            }
         }
 
         /// <summary>

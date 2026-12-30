@@ -4,6 +4,7 @@ using System.Globalization;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Weather;
+using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -260,7 +261,12 @@ namespace ChairliftCo.Runtime.Interface
                 hierarchy.Add(_guests);
                 var signs = Kit.Row(_shut, _hold, _powder).Class("forecast__signs");
                 hierarchy.Add(signs);
-                clicked += () => { if (_day > 0) choose(_day); };
+                clicked += () =>
+                {
+                    if (_day <= 0) return;
+                    this.Sound(Cue.Choose);
+                    choose(_day);
+                };
             }
 
             public void Blank()

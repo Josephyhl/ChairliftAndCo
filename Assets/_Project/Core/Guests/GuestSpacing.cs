@@ -75,7 +75,9 @@ namespace ChairliftCo.Core.Guests
     {
         // Scratch space, one entry per agent, reused every tick.
         double[] _north = new double[0]; // sorted
+        double[] _east = new double[0];  // of each sorted entry
         int[] _order = new int[0];       // the agent each sorted entry belongs to
+        int _sorted;                     // how many it was sorted for last
         bool[] _company = new bool[0];
         int[] _binding = new int[0];     // whom it is held behind (−1 nobody)
         double[] _bindingRight = new double[0];
@@ -109,45 +111,43 @@ namespace ChairliftCo.Core.Guests
             }
 
             if (agents.Count < 2) return;
-            Place(agents);
-            Hold(agents, limits, passSides);
+            var all = new SpacingAgent[agents.Count];
+            for (int i = 0; i < all.Length; i++) all[i] = agents[i];
+            Place(all, all.Length);
+            Hold(all, all.Length, limits, passSides);
         }
 
         /// <summary>Finds every pair of guests close enough to matter to each other, whichever way they ski: sorted by north, so nobody is compared with the whole mountain.</summary>
-        internal void Place(IReadOnlyList<SpacingAgent> agents)
+        internal void Place(SpacingAgent[] agents, int count)
         {
-            int count = agents.Count;
             if (_order.Length < count)
             {
                 int size = Math.Max(count, 2 * _order.Length);
                 _north = new double[size];
+                _east = new double[size];
                 _order = new int[size];
                 _company = new bool[size];
                 _binding = new int[size];
+                _sorted = 0;
                 _bindingRight = new double[size];
             }
 
-            for (int i = 0; i < count; i++)
-            {
-                _north[i] = agents[i].North;
-                _order[i] = i;
-                _company[i] = false;
-            }
-
-            Array.Sort(_north, _order, 0, count);
+            Array.Clear(_company, 0, count);
+            Sort(agents, count);
+            for (int p = 0; p < count; p++) _east[p] = agents[_order[p]].East;
             _pairs.Clear();
             double reach = Settings.MaxLookaheadMeters + Settings.ClearanceMeters;
             for (int p = 0; p < count; p++)
             {
                 int i = _order[p];
-                double north = _north[p], east = agents[i].East;
+                double north = _north[p], east = _east[p];
                 for (int q = p + 1; q < count; q++)
                 {
                     double dn = _north[q] - north;
                     if (dn > reach) break;
-                    int j = _order[q];
-                    double dx = agents[j].East - east;
+                    double dx = _east[q] - east;
                     if (dx * dx + dn * dn > reach * reach) continue;
+                    int j = _order[q];
                     _company[i] = _company[j] = true;
                     _pairs.Add(i);
                     _pairs.Add(j);
@@ -155,29 +155,65 @@ namespace ChairliftCo.Core.Guests
             }
         }
 
+        /// <summary>
+        /// Sorts by north. As long as the same guests ski, they hardly change places in a tick, so the last order is put right one step at a
+        /// time (Step 13.6); when it is too far off, all is sorted anew. The order of equals does not matter: see <see cref="ComesFirst"/>.
+        /// </summary>
+        void Sort(SpacingAgent[] agents, int count)
+        {
+            if (count == _sorted)
+            {
+                int left = 4 * count; // steps
+                int p = 0;
+                for (; p < count && left > 0; p++)
+                {
+                    int agent = _order[p];
+                    double north = agents[agent].North;
+                    int q = p;
+                    for (; q > 0 && _north[q - 1] > north; q--, left--)
+                    {
+                        _north[q] = _north[q - 1];
+                        _order[q] = _order[q - 1];
+                    }
+
+                    _north[q] = north;
+                    _order[q] = agent;
+                }
+
+                if (p == count) return;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                _north[i] = agents[i].North;
+                _order[i] = i;
+            }
+
+            Array.Sort(_north, _order, 0, count);
+            _sorted = count;
+        }
+
         /// <summary>Whether anyone is close enough to placed guest <paramref name="i"/> to matter; if not, which way it skis makes no difference.</summary>
         internal bool HasCompany(int i) => _company[i];
 
         /// <summary><see cref="Limits"/> for guests already placed; <paramref name="limits"/> and <paramref name="passSides"/> start clear.</summary>
-        internal void Hold(IReadOnlyList<SpacingAgent> agents, double[] limits, int[] passSides)
+        internal void Hold(SpacingAgent[] agents, int count, double[] limits, int[] passSides)
         {
-            for (int i = 0; i < agents.Count; i++) _binding[i] = -1;
+            for (int i = 0; i < count; i++) _binding[i] = -1;
             for (int p = 0; p < _pairs.Count; p += 2)
             {
                 int i = _pairs[p], j = _pairs[p + 1];
-                var a = agents[i];
-                var b = agents[j];
-                Consider(a, i, b, j, agents, limits);
-                Consider(b, j, a, i, agents, limits);
+                Consider(agents[i], i, agents[j], j, agents, limits);
+                Consider(agents[j], j, agents[i], i, agents, limits);
             }
 
             if (passSides == null) return;
-            for (int i = 0; i < agents.Count; i++)
+            for (int i = 0; i < count; i++)
             {
                 // Held behind someone slower than it would like to go: step away from them to pass.
                 int binding = _binding[i];
                 if (binding < 0) continue;
-                var a = agents[i];
+                ref readonly var a = ref agents[i];
                 double right = _bindingRight[i];
                 if (agents[binding].Speed < a.DesiredSpeed - Settings.PassMarginMetersPerSecond)
                     passSides[i] = right > 0.0 ? -1 : right < 0.0 ? 1 : a.OffsetMeters > 0.0 ? -1 : 1;
@@ -185,7 +221,7 @@ namespace ChairliftCo.Core.Guests
         }
 
         /// <summary>Holds <paramref name="a"/> (agent i) back if <paramref name="b"/> (agent j) is in its way.</summary>
-        void Consider(in SpacingAgent a, int i, in SpacingAgent b, int j, IReadOnlyList<SpacingAgent> agents, double[] limits)
+        void Consider(in SpacingAgent a, int i, in SpacingAgent b, int j, SpacingAgent[] agents, double[] limits)
         {
             double clearance = Settings.ClearanceMeters;
             double dx = b.East - a.East, dn = b.North - a.North;

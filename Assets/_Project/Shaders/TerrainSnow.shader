@@ -395,7 +395,7 @@ Shader "ChairliftCo/Terrain Snow"
                 if (groomed > 0.0)
                 {
                     float half_ = g.inside + abs(g.across); // half the trail's width here
-                    float stripes = run.groomed + 0.16 * run.hardpack, skied = 1.0 - 0.75 * run.icy - run.moguls - 0.5 * run.slush;
+                    float stripes = run.groomed + 0.16 * run.hardpack, skied = 1.0 - 0.75 * run.icy - 0.4 * run.moguls - 0.5 * run.slush;
 
                     // Corduroy: ridges along the run; where they are under a pixel only the passes remain.
                     const float spacing = 0.28;
@@ -450,14 +450,14 @@ Shader "ChairliftCo/Terrain Snow"
                             shade -= run.hardpack * (0.045 * scrape.x * LayerFade(footprint, 1.1) + 0.05 * Noised(map / 9.0 + 4.0).x);
                         }
                         if (run.slush > 0.0) laid += 0.10 * run.slush * LayerFade(footprint, 1.6) * Noised(map / 1.6 + 7.0).yz;
-                        float moguls = run.moguls * smoothstep(0.4, 2.2, g.inside) * lane.clear_;
-                        if (moguls > 0.0)
+                        if (run.moguls > 0.0)
                         {
+                            float wide;
                             float2 slope;
-                            float height = MogulHeight(lane.across, lane.along, slope);
-                            float seen = moguls * (1.0 - saturate(footprint / 3.6 * 1.6 - 0.45));
+                            float moguls = min(run.moguls, MogulsOn(lane, run.stray, wide)) * lane.clear_, height = MogulHeight(lane.across, lane.along, wide, slope);
+                            float seen = moguls * (1.0 - saturate(footprint / 5.0 * 1.6 - 0.45));
                             laid += seen * (slope.x * lane.rightward + slope.y * float2(-lane.rightward.y, lane.rightward.x));
-                            shade += moguls * (seen * 0.30 * (height - 0.40) - 0.02);
+                            shade -= seen * (0.05 * height + 0.22 * length(slope)); // the sun on a hump is bright enough
                         }
                     }
 

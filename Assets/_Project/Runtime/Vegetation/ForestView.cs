@@ -12,7 +12,7 @@ namespace ChairliftCo.Runtime.Vegetation
     /// <summary>How the forest is drawn.</summary>
     public enum ForestRenderMode
     {
-        /// <summary>GPU instancing: one draw per variant per 500 m cell, culled by the camera (Step 2.7).</summary>
+        /// <summary>GPU instancing: one draw per variant and cell, culled by the camera (Step 2.7), far cells with simpler trees (Step 13.4).</summary>
         Instanced,
 
         /// <summary>One scene object per tree (Step 2.4's way; kept to compare and as a fallback).</summary>
@@ -43,11 +43,12 @@ namespace ChairliftCo.Runtime.Vegetation
         [Tooltip("Keep the base pad, the starter lift line and its top station free of trees.")]
         [SerializeField] bool protectStarterSites = true;
 
-        [Tooltip("Instanced: few draws, culled per 500 m cell. Per-tree objects: one renderer per tree (for comparison).")]
+        [Tooltip("Instanced: few draws, culled per cell. Per-tree objects: one renderer per tree (for comparison).")]
         [SerializeField] ForestRenderMode renderMode = ForestRenderMode.Instanced;
 
         readonly List<GameObject> _treeObjects = new List<GameObject>();
         readonly List<Mesh> _variantMeshes = new List<Mesh>();
+        readonly List<Mesh> _distantMeshes = new List<Mesh>();
         readonly List<ExclusionZone> _clearings = new List<ExclusionZone>();
         readonly List<InstancedDraw> _draws = new List<InstancedDraw>();
         bool _drawing;
@@ -149,6 +150,26 @@ namespace ChairliftCo.Runtime.Vegetation
 
         /// <summary>One shared mesh per standard variation (index = variant).</summary>
         public IReadOnlyList<Mesh> VariantMeshes => _variantMeshes;
+
+        /// <summary>The same variations for afar, with a tenth of the triangles (Step 13.4).</summary>
+        public IReadOnlyList<Mesh> DistantMeshes => _distantMeshes;
+
+        /// <summary>
+        /// Trees are drawn in full up to where a pixel covers this many meters, and as <see cref="DistantMeshes"/> beyond. Zero draws all of them
+        /// in full, with full shadows.
+        /// </summary>
+        public float DetailMetersPerPixel { get; set; } = 0.75f;
+
+        /// <summary>However fine or coarse the screen is, the change lies between these distances.</summary>
+        const float LeastDetailMeters = 500f, MostDetailMeters = 1200f;
+
+        /// <summary>Within this distance a tree's shadow is its own; beyond, that of the simpler tree.</summary>
+        const float DetailedShadowMeters = 200f;
+
+        /// <summary>How far down the light the shadow of a tree outside the view may still fall into it.</summary>
+        const float ShadowReachMeters = 400f;
+
+        readonly Plane[] _view = new Plane[6];
 
         void OnEnable() => Subscribe();
 
@@ -359,6 +380,10 @@ namespace ChairliftCo.Runtime.Vegetation
                 var mesh = ConiferMeshFactory.CreateMesh(variation);
                 mesh.hideFlags = HideFlags.DontSave;
                 _variantMeshes.Add(mesh);
+                var distant = ConiferMeshFactory.CreateMesh(ConiferGenerator.GenerateDistant(variation.Variant));
+                distant.name += " from afar";
+                distant.hideFlags = HideFlags.DontSave;
+                _distantMeshes.Add(distant);
             }
 
             bool canInstance = SystemInfo.supportsInstancing && material.enableInstancing;
@@ -383,7 +408,7 @@ namespace ChairliftCo.Runtime.Vegetation
             var toWorld = terrain.transform.localToWorldMatrix;
             _drawOf = new int[Trees.Count];
             _slotOf = new int[Trees.Count];
-            foreach (var batch in ForestBatching.Group(Trees))
+            foreach (var batch in ForestBatching.Group(Trees, ForestBatching.CellMetersFor(terrain.HeightField.Frame.SizeMeters)))
             {
                 var mesh = _variantMeshes[batch.Variant];
                 var meshBounds = mesh.bounds;
@@ -412,17 +437,30 @@ namespace ChairliftCo.Runtime.Vegetation
         void DrawForCamera(ScriptableRenderContext context, Camera camera)
         {
             if (this == null || material == null || camera.cameraType == CameraType.Preview || camera.cameraType == CameraType.Reflection) return;
+            float detail = DetailMeters(camera);
+            var sun = RenderSettings.sun;
+            var eye = camera.transform.position;
+            GeometryUtility.CalculateFrustumPlanes(camera, _view);
             foreach (var draw in _draws)
             {
-                var parameters = new RenderParams(material)
+                bool seen = GeometryUtility.TestPlanesAABB(_view, draw.Bounds);
+                if (!seen && sun != null)
                 {
-                    camera = camera,
-                    layer = gameObject.layer,
-                    worldBounds = draw.Bounds,
-                    shadowCastingMode = ShadowCastingMode.On,
-                    receiveShadows = true,
-                };
-                Graphics.RenderMeshInstanced(parameters, _variantMeshes[draw.Variant], 0, draw.Matrices);
+                    // Out of sight: only its shadow can matter. The matrices of a skipped cell are never handed over.
+                    var shaded = draw.Bounds;
+                    shaded.Encapsulate(new Bounds(draw.Bounds.center + ShadowReachMeters * sun.transform.forward, draw.Bounds.size));
+                    if (!GeometryUtility.TestPlanesAABB(_view, shaded)) continue;
+                }
+
+                float away = Mathf.Sqrt(draw.Bounds.SqrDistance(eye));
+                Mesh full = _variantMeshes[draw.Variant], distant = _distantMeshes[draw.Variant];
+                if (away < Mathf.Min(detail, DetailedShadowMeters) || float.IsPositiveInfinity(detail)) Submit(camera, draw, full, ShadowCastingMode.On);
+                else if (away >= detail) Submit(camera, draw, distant, ShadowCastingMode.On);
+                else
+                {
+                    if (seen) Submit(camera, draw, full, ShadowCastingMode.Off);
+                    Submit(camera, draw, distant, ShadowCastingMode.ShadowsOnly);
+                }
             }
 
             _rocks.Draw(camera, material, gameObject.layer);
@@ -442,6 +480,27 @@ namespace ChairliftCo.Runtime.Vegetation
                 };
                 Graphics.RenderMeshInstanced(parameters, _variantMeshes[draw.Variant], 0, draw.Matrices, draw.Count);
             }
+        }
+
+        void Submit(Camera camera, InstancedDraw draw, Mesh mesh, ShadowCastingMode shadows)
+        {
+            var parameters = new RenderParams(material)
+            {
+                camera = camera,
+                layer = gameObject.layer,
+                worldBounds = draw.Bounds,
+                shadowCastingMode = shadows,
+                receiveShadows = true,
+            };
+            Graphics.RenderMeshInstanced(parameters, mesh, 0, draw.Matrices);
+        }
+
+        /// <summary>From how far off this camera sees the simpler trees; infinite when it is to see none.</summary>
+        float DetailMeters(Camera camera)
+        {
+            if (DetailMetersPerPixel <= 0f || camera.orthographic) return float.PositiveInfinity;
+            float meters = DetailMetersPerPixel * Mathf.Max(1, camera.pixelHeight) / (2f * Mathf.Tan(0.5f * camera.fieldOfView * Mathf.Deg2Rad));
+            return Mathf.Clamp(meters, LeastDetailMeters, MostDetailMeters);
         }
 
         void BuildTreeObjects()
@@ -476,9 +535,11 @@ namespace ChairliftCo.Runtime.Vegetation
             _skirt.Clear();
             foreach (var go in _treeObjects) DestroyOwned(go);
             foreach (var mesh in _variantMeshes) DestroyOwned(mesh);
+            foreach (var mesh in _distantMeshes) DestroyOwned(mesh);
             DestroyOwned(_container);
             _treeObjects.Clear();
             _variantMeshes.Clear();
+            _distantMeshes.Clear();
             _container = null;
             Trees = null;
             Checksum = 0;

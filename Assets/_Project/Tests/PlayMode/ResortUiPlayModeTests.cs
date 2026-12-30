@@ -661,8 +661,8 @@ namespace ChairliftCo.Tests.PlayMode
             Assert.IsTrue(_ui.Pointer.HasPictures, "the style sheet names the pictures");
             _ui.ShowWelcome(); // it lies over the middle of the screen
             yield return Refreshed();
-            Assert.AreEqual(PointerLook.Hand, LookOn(ButtonSaying("Let's")));
-            Click(ButtonSaying("Let's"));
+            Assert.AreEqual(PointerLook.Hand, LookOn(ButtonSaying("I know my way")));
+            Click(ButtonSaying("I know my way"));
             yield return null;
             var snow = Snow();
             Assert.AreEqual(PointerLook.Arrow, LookAt(snow), "nothing to click on bare snow");
@@ -764,12 +764,12 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Load();
             Click(ButtonSaying("Open the resort"));
             var clock = _ui.Traffic.Clock;
-            var times = Find<VisualElement>("status__time").Query<PuffButton>().Build().ToList(); // pause, then the four speeds
-            Assert.AreEqual(5, times.Count);
+            var times = Find<VisualElement>("status__time").Query<PuffButton>().Build().ToList(); // pause, the four speeds, and the two ways to skip
+            Assert.AreEqual(7, times.Count);
             yield return Refreshed();
             Assert.AreEqual("Open until 16:00", Text("status__day"));
             Click(times[4]);
-            Assert.AreEqual((100.0, false), (clock.Speed, clock.IsPaused));
+            Assert.AreEqual((420.0, false), (clock.Speed, clock.IsPaused));
             Click(times[0]);
             Assert.IsTrue(clock.IsPaused);
 
@@ -866,7 +866,7 @@ namespace ChairliftCo.Tests.PlayMode
         [UnityTest]
         public IEnumerator TheCalendar_ShowsBusyDays_AndEveryDayCanBeLookedAt()
         {
-            yield return Load();
+            yield return Load(b => b.FixedWeather = _ => ChairliftCo.Core.Weather.DayWeather.Calm); // the dates alone: Thanksgiving is often a powder day
             yield return Refreshed();
             Assert.AreEqual("Thanksgiving", Text("status__season"), "the first day is a holiday");
             Click(Up<Plate>(Find<Label>("status__date")));

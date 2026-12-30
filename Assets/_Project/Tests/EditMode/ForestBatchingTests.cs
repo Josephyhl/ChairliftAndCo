@@ -124,7 +124,8 @@ namespace ChairliftCo.Tests.EditMode
             Assert.That(forest.InstancedDraws.Count, Is.LessThan(forest.Trees.Count / 50));
 
             var frame = MapFrame.Default;
-            var batches = ForestBatching.Group(forest.Trees);
+            var batches = ForestBatching.Group(forest.Trees, ForestBatching.CellMetersFor(frame.SizeMeters));
+            Assert.AreEqual(batches.Count, forest.InstancedDraws.Count);
             for (int b = 0; b < batches.Count; b++)
             {
                 var draw = forest.InstancedDraws[b];
@@ -180,6 +181,7 @@ namespace ChairliftCo.Tests.EditMode
             forest.Rebuild();
             var objects = Render(camera);
             forest.RenderMode = ForestRenderMode.Instanced;
+            forest.DetailMetersPerPixel = 0f; // every tree in full
             forest.Rebuild();
             Assert.AreEqual(ForestRenderMode.Instanced, forest.ActiveRenderMode);
             var instanced = Render(camera);
@@ -188,6 +190,51 @@ namespace ChairliftCo.Tests.EditMode
             Assert.That(treePixels, Is.GreaterThan(2000), "the view shows plenty of trees");
             int differing = objects.Zip(instanced, (a, b) => Math.Max(Math.Abs(a.r - b.r), Math.Max(Math.Abs(a.g - b.g), Math.Abs(a.b - b.b)))).Count(d => d > 3);
             Assert.That(differing, Is.LessThan(objects.Length / 1000), "same trees and shadows either way");
+        }
+
+        [Test]
+        public void CellMeters_KeepsTheDrawsOfALargerMapWithinBounds()
+        {
+            Assert.AreEqual(250.0, ForestBatching.CellMetersFor(1000.0));
+            Assert.AreEqual(250.0, ForestBatching.CellMetersFor(2000.0));
+            Assert.AreEqual(250.0, ForestBatching.CellMetersFor(4000.0));
+            Assert.AreEqual(500.0, ForestBatching.CellMetersFor(8000.0));
+        }
+
+        [Test]
+        public void FromAfar_TheSimplerTreesKeepTheForestAsDarkAndTheShadowsWhereTheyWere()
+        {
+            Assume.That(SystemInfo.graphicsDeviceType, Is.Not.EqualTo(UnityEngine.Rendering.GraphicsDeviceType.Null), "rendering checks need a graphics device");
+            Assume.That(SystemInfo.supportsInstancing, "needs GPU instancing");
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.fog = false;
+            var forest = MakeForest(instancing: true);
+            var terrain = _go.GetComponent<TerrainView>();
+            _light = new GameObject("Sun");
+            var light = _light.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.shadows = LightShadows.Soft;
+            _light.transform.rotation = Quaternion.Euler(35f, -35f, 0f);
+            _camera = new GameObject("Camera");
+            var camera = _camera.AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            camera.allowMSAA = false;
+            camera.farClipPlane = 4000f;
+            camera.transform.SetPositionAndRotation(new Vector3(0f, 1300f, -900f), Quaternion.Euler(45f, 0f, 0f));
+            terrain.Build(HeightField.Flat(MapFrame.Default, 450f));
+            float usual = forest.DetailMetersPerPixel;
+            Assert.Greater(usual, 0f);
+            forest.DetailMetersPerPixel = 0f;
+            var full = Render(camera);
+            forest.DetailMetersPerPixel = usual;
+            var simple = Render(camera);
+
+            double Bright(Color32[] all) => all.Average(c => (c.r + c.g + c.b) / 3.0);
+            Assert.AreEqual(Bright(full), Bright(simple), 4.0, "the wood does not change its shade where the two meet");
+            double off = full.Zip(simple, (a, b) => (Math.Abs(a.r - b.r) + Math.Abs(a.g - b.g) + Math.Abs(a.b - b.b)) / 3.0).Average();
+            Assert.That(off, Is.InRange(0.01, 12.0), "simpler trees, in the same places");
+            TestContext.WriteLine($"brightness {Bright(full):0.0} and {Bright(simple):0.0}, a pixel differs by {off:0.0}");
         }
 
         static Color32[] Render(Camera camera)

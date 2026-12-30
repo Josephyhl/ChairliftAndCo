@@ -148,13 +148,13 @@ namespace ChairliftCo.Core.Guests
         public double LinePitchDegrees(GuestRoute route, GuestTurns turns, double distanceMeters)
         {
             if (route == null) throw new ArgumentNullException(nameof(route));
-            return LinePitchDegrees(route, distanceMeters, (turns ?? GuestTurns.None).StretchOn(route, distanceMeters));
+            return LinePitchDegrees(route, distanceMeters, (turns ?? GuestTurns.None).StretchOn(route, distanceMeters), ref route.Near);
         }
 
         /// <summary>The same, for a line whose <paramref name="stretch"/> there is already known.</summary>
-        double LinePitchDegrees(GuestRoute route, double distanceMeters, double stretch)
+        double LinePitchDegrees(GuestRoute route, double distanceMeters, double stretch, ref int near)
         {
-            double pitch = route.PitchAt(distanceMeters, PitchWindowMeters);
+            double pitch = route.PitchAt(distanceMeters, PitchWindowMeters, ref near);
             if (stretch <= 1.0) return pitch;
             return Math.Atan(Math.Tan(pitch * Math.PI / 180.0) / stretch) * 180.0 / Math.PI;
         }
@@ -164,8 +164,8 @@ namespace ChairliftCo.Core.Guests
             TargetSpeed(LinePitchDegrees(route, turns, distanceMeters));
 
         /// <summary>The same, for a line whose <paramref name="stretch"/> (<see cref="GuestTurns.StretchOn"/>) there is already known.</summary>
-        public double TargetSpeedOn(GuestRoute route, double distanceMeters, double stretch) =>
-            TargetSpeed(LinePitchDegrees(route, distanceMeters, stretch));
+        internal double TargetSpeedOn(GuestRoute route, double distanceMeters, double stretch, ref int near) =>
+            TargetSpeed(LinePitchDegrees(route, distanceMeters, stretch, ref near));
 
         /// <summary>The speed after <paramref name="seconds"/> going from <paramref name="current"/> toward <paramref name="target"/> at limited acceleration or braking, within [min, max].</summary>
         public double Approach(double current, double target, double seconds)

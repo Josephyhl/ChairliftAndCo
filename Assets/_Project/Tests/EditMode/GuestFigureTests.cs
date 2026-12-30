@@ -224,13 +224,49 @@ namespace ChairliftCo.Tests.EditMode
                 Assert.LessOrEqual(view.MeshCount, 16);
                 Assert.AreSame(view.Figure(1).GetComponent<MeshFilter>().sharedMesh, view.MeshFor(roster.Guests[0]));
 
-                // Guests not shown in a frame are hidden, and come back when shown again.
+                // Guests not shown in a frame are hidden, and their objects go to whoever is shown next (Step 13.2).
                 view.BeginFrame();
                 view.Show(roster.Guests[0], new GuestPose(Vector3.zero, 0f));
                 view.EndFrame();
                 Assert.IsTrue(view.Figure(1).activeSelf);
-                Assert.IsFalse(view.Figure(2).activeSelf);
-                Assert.AreEqual(41, view.Root.GetComponentsInChildren<Transform>(true).Length, "no new objects for the same guests");
+                Assert.IsNull(view.Figure(2), "it has no figure while it is not seen");
+                Assert.AreEqual(1, view.ShownCount);
+                Assert.AreEqual(2, view.Root.GetComponentsInChildren<Transform>(false).Length, "the others are hidden");
+
+                // Three days' worth of other guests, forty at a time: no new objects, each in its own clothes.
+                var others = new GuestRoster(MountainSettings.DefaultSeed + 1);
+                others.Generate(160);
+                for (int from = 40; from < 160; from += 40)
+                {
+                    view.BeginFrame();
+                    for (int i = from; i < from + 40; i++) view.Show(others.Guests[i], new GuestPose(new Vector3(i, 0f, 0f), 30f, 10f, 5f));
+                    view.EndFrame();
+                    Assert.AreEqual(40, view.ShownCount);
+                    for (int i = from; i < from + 40; i++)
+                    {
+                        var figure = view.Figure(others.Guests[i].Id);
+                        Assert.IsTrue(figure.activeSelf);
+                        Assert.AreSame(view.MeshFor(others.Guests[i]), figure.GetComponent<MeshFilter>().sharedMesh, "nothing left of who had it before");
+                        Assert.AreEqual(new Vector3(i, 0f, 0f), figure.transform.position);
+                    }
+                }
+
+                // From afar a guest is a tenth of the triangles, as tall, in the same colors; close again it is itself.
+                var one = others.Guests[159];
+                view.BeginFrame();
+                view.Show(one, new GuestPose(Vector3.zero, 0f) { FromAfar = true });
+                view.EndFrame();
+                Mesh simple = view.Figure(one.Id).GetComponent<MeshFilter>().sharedMesh, whole = view.MeshFor(one);
+                Assert.AreNotSame(whole, simple);
+                Assert.Less(simple.triangles.Length * 8, whole.triangles.Length);
+                Assert.AreEqual(whole.bounds.max.y, simple.bounds.max.y, 0.06f);
+                CollectionAssert.IsSubsetOf(simple.colors.Distinct(), whole.colors.Distinct().ToList());
+                view.BeginFrame();
+                view.Show(one, new GuestPose(Vector3.zero, 0f));
+                view.EndFrame();
+                Assert.AreSame(whole, view.Figure(one.Id).GetComponent<MeshFilter>().sharedMesh);
+                Assert.AreEqual(80, view.ObjectCount, "one lot shown, one lot let go in the same frame, however many come");
+                Assert.AreEqual(81, view.Root.GetComponentsInChildren<Transform>(true).Length);
             }
             finally
             {

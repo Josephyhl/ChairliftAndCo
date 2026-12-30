@@ -108,7 +108,8 @@ namespace ChairliftCo.Core.Routing
         /// <summary>
         /// Every way down from <paramref name="start"/> along trail edges the filter allows, each ending where the
         /// guest leaves the trails at a lift's bottom station or the base; ways into open terrain or a station
-        /// site without a lift are not options. In a stable order (depth first, edges by index).
+        /// site without a lift are not options. Runs that begin a few steps from a top station, at the top of another lift or on another trail, count as
+        /// well, and so do those that end a few steps from a bottom station (D121). In a stable order (depth first, edges by index).
         /// </summary>
         public static List<RunOption> From(ResortGraph graph, ResortNode start, TrailNetwork trails, Func<ResortEdge, bool> allowed = null)
         {
@@ -118,14 +119,26 @@ namespace ChairliftCo.Core.Routing
             var path = new List<ResortEdge>();
             var used = new HashSet<int>();
             Walk(graph, start, trails, allowed, path, used, options);
+            if (start.Kind == ResortNodeKind.LiftTop)
+                foreach (var e in graph.OutOf(start))
+                    if (IsStepToRuns(e)) Walk(graph, e.To, trails, allowed, path, used, options);
             return options;
         }
+
+        /// <summary>Whether guests who get off a lift go this way on foot to the start of a run.</summary>
+        internal static bool IsStepToRuns(ResortEdge e) =>
+            e.Kind == ResortEdgeKind.Walk && e.From.Kind == ResortNodeKind.LiftTop && (e.To.Kind == ResortNodeKind.LiftTop || e.To.Kind == ResortNodeKind.Junction);
+
+        /// <summary>Whether guests who come down to a junction or another lift's top get to a lift's line this way on foot.</summary>
+        internal static bool IsStepToLift(ResortEdge e) =>
+            e.Kind == ResortEdgeKind.Walk && (e.From.Kind == ResortNodeKind.LiftTop || e.From.Kind == ResortNodeKind.Junction) && e.To.Kind == ResortNodeKind.LiftBottom;
 
         static void Walk(ResortGraph graph, ResortNode node, TrailNetwork trails, Func<ResortEdge, bool> allowed, List<ResortEdge> path, HashSet<int> used, List<RunOption> options)
         {
             foreach (var e in graph.OutOf(node))
             {
                 if (options.Count >= MaxOptions) return;
+                if (path.Count > 0 && IsStepToLift(e)) options.Add(new RunOption(path.ToArray(), e.To, trails));
                 if (e.Kind != ResortEdgeKind.Trail || used.Contains(e.Index) || (allowed != null && !allowed(e))) continue;
                 path.Add(e);
                 used.Add(e.Index);

@@ -23,6 +23,21 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>"11 cm at its thinnest"; a trail without enough snow never seems to have enough.</summary>
         public static string Thinnest(TrailSnow trail) => Kit.Number(trail.HasSnowToOpen ? trail.ThinnestCm : Math.Floor(trail.ThinnestCm)) + " cm at its thinnest";
 
+        /// <summary>Guns stand on the mountain and every one of them is switched off.</summary>
+        public static bool GunsAreOff(MountainOperations mountain)
+        {
+            bool any = false;
+            if (mountain == null) return false;
+            foreach (var trail in mountain.Snow.Trails)
+            {
+                if (!trail.Care.HasGuns) continue;
+                if (!trail.Care.GunsAreOff) return false;
+                any = true;
+            }
+
+            return any;
+        }
+
         /// <summary>The hint at the button that keeps a trail closed or lets it open.</summary>
         public static (string Title, string Text) Closing(TrailSnow trail) => trail != null && trail.Care.Closed
             ? ("Let it open", "It opens by itself as soon as it has enough snow.")

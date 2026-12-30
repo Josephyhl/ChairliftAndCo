@@ -58,6 +58,26 @@ namespace ChairliftCo.Tests.EditMode
         }
 
         [Test]
+        public void FromAfar_ATreeKeepsItsOutlineWithAFewTriangles()
+        {
+            foreach (var full in Library)
+            {
+                var simple = ConiferGenerator.GenerateDistant(full.Variant);
+                Assert.That(simple.TriangleCount, Is.InRange(12, Math.Min(30, full.TriangleCount / 4)), $"variant {full.Variant}");
+                Assert.AreEqual(full.Form, simple.Form);
+                Assert.AreEqual(full.HeightMeters, simple.HeightMeters, 1e-9);
+                Assert.AreEqual(full.HeightMeters, Enumerable.Range(0, simple.VertexCount).Max(v => P(simple, v).y), 0.02 * full.HeightMeters, "as tall");
+                Assert.That(simple.CanopyRadiusMeters, Is.InRange(0.65 * full.CanopyRadiusMeters, 1.02 * full.CanopyRadiusMeters), "about as wide");
+                Assert.AreEqual(simple.VertexCount, simple.Snowy.Length);
+                Assert.AreEqual(full.VertexCount, full.Snowy.Length);
+                for (int t = 0; t < full.TriangleCount; t++)
+                    Assert.AreEqual(full.TriangleParts[t] == ConiferPart.Snow, full.Snowy[full.Triangles[3 * t]], "what thaws of the full tree is its snow");
+                Assert.IsTrue(simple.Snowy.Any(s => s), "it thaws too");
+                CollectionAssert.AreEqual(simple.Positions, ConiferGenerator.GenerateDistant(full.Variant).Positions, "reproducible");
+            }
+        }
+
+        [Test]
         public void Faces_PointOutwardAndNormalsMatchTheWinding()
         {
             foreach (var m in Library)

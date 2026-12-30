@@ -7,12 +7,14 @@ namespace ChairliftCo.Runtime.Interface
     public sealed class WelcomeWindow : Window
     {
         readonly UiContext _ui;
-        readonly Action _close;
+        readonly Action _close, _guide;
 
-        public WelcomeWindow(UiContext ui, Action close) : base("resort", "Welcome to your mountain", Palette.Teal, 760f, 0f, close)
+        /// <param name="guide">Begins the first steps, for those who want company.</param>
+        public WelcomeWindow(UiContext ui, Action close, Action guide) : base("resort", "Welcome to your mountain", Palette.Teal, 760f, 0f, close)
         {
             _ui = ui;
             _close = close;
+            _guide = guide;
         }
 
         /// <summary>Writes the steps for the mountain as it is: without a lift the first one comes first.</summary>
@@ -29,7 +31,7 @@ namespace ChairliftCo.Runtime.Interface
                     Step(3, "sun", Palette.Green, "Open the resort", "Guests come, ski, get hungry and tell their friends. In the evening you see what the day brought."));
             else if (_ui.Business.Preparing)
                 Body.With(
-                    Step(1, "snowgun", Palette.Ice, "Get ready for the winter", "It is November and hardly any snow lies yet. The snow guns work when it freezes; the Snow panel shows what each trail still needs."),
+                    Step(1, "snowgun", Palette.Ice, "Get ready for the winter", "It is November and hardly any snow lies yet. Turn the snow guns on in the Snow panel: they are off until you do, and work when it freezes."),
                     Step(2, "sun", Palette.Green, "Open for the season", "As soon as a trail has snow enough. You choose the day: until then nobody comes, and a day costs less."),
                     Step(3, "wrench", Palette.Amber, "Build what is missing", "Click a guest, a lift, a trail or a building to see how it is doing. Lifts, trails and buildings are at the bottom left."));
             else
@@ -37,11 +39,19 @@ namespace ChairliftCo.Runtime.Interface
                     Step(1, "sun", Palette.Green, "Open the resort", "The large green button lets the guests in. In the evening you see what the day brought."),
                     Step(2, "guests", Palette.Teal, "See what they need", "Click a guest, a lift, a trail or a building to see how it is doing. What needs you comes up at the left."),
                     Step(3, "wrench", Palette.Amber, "Build what is missing", "Lifts, trails and buildings are at the bottom left. Pause whenever you want to plan in peace."));
-            Body.Add(Kit.Row(Kit.Text(Goal(), "soft wrap").Grow().Margin(right: 20f), Kit.Push(Palette.Green, "check", bare ? "Let's build a lift" : "Let's go", () =>
+            Body.Add(Kit.Text(Goal(), "soft wrap").Margin(top: 6f));
+            var alone = Kit.Push(bare ? Palette.Green : Palette.Snow, bare ? "check" : null, bare ? "Let's build a lift" : "I know my way", () =>
             {
                 _close();
                 if (bare) _ui.Open(MainPanel.Lifts);
-            }, 58f)).Margin(top: 18f));
+            }, 58f);
+            var shown = Kit.Push(Palette.Green, "goal", "Show me around", () =>
+            {
+                _close();
+                _guide();
+            }, 58f);
+            (alone.name, shown.name) = ("welcome-alone", "welcome-guide");
+            Body.Add(Kit.Row(Kit.Spring(), alone, bare ? null : shown.Margin(left: 12f)).Margin(top: 16f)); // the first steps are about a resort that has a lift
         }
 
         static VisualElement Step(int n, string icon, Tone tone, string title, string text) => new Plate(PlateLook.Card, 16f).Class("row welcome__step").With(

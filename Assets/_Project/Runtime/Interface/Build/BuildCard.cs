@@ -1,4 +1,5 @@
 using System;
+using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -28,7 +29,11 @@ namespace ChairliftCo.Runtime.Interface
             hierarchy.Add(_name);
             if (details != null) hierarchy.Add(details);
             generateVisualContent += Draw;
-            clicked += choose;
+            clicked += () =>
+            {
+                this.Sound(Cue.Choose);
+                choose();
+            };
             Price(null, true);
         }
 

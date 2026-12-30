@@ -43,7 +43,7 @@ namespace ChairliftCo.Runtime.Winter
         [Tooltip("How long a change of the snow takes to show, seconds.")]
         [SerializeField, Range(0f, 10f)] float settleSeconds = 2f;
 
-        const int Rows = 3, TraceSize = 2048, Cells = 96, CellRowsPerFrame = 12;
+        const int Rows = 4, TraceSize = 2048, Cells = 96, CellRowsPerFrame = 12;
 
         static readonly int SnowId = Shader.PropertyToID("_WinterSnow"), TableId = Shader.PropertyToID("_WinterTable"), DepthId = Shader.PropertyToID("_WinterDepth"),
             TrailsId = Shader.PropertyToID("_WinterTrails"), SegmentsId = Shader.PropertyToID("_WinterSegments"), TraceId = Shader.PropertyToID("_WinterTrace"),
@@ -280,7 +280,7 @@ namespace ChairliftCo.Runtime.Winter
             return color;
         }
 
-        // Three texels a segment: (depth, meters, groomed, hardpack), (icy, slush, thin cover, moguls), color of the map view.
+        // Four texels a segment: (depth, meters, groomed, hardpack), (icy, slush, thin cover, moguls), color of the map view, (half the trail's width).
         void WriteTable()
         {
             if (_table.Texture == null) return;
@@ -289,7 +289,7 @@ namespace ChairliftCo.Runtime.Winter
             for (int s = 0; s < columns; s++)
             {
                 var snow = _snow[slot][Mathf.Min(s, _snow[slot].Length - 1)]; // the last one goes on, so the end blends with nothing
-                int a = 4 * (Rows * slot * columns + s), b = a + 4 * columns, c = b + 4 * columns;
+                int a = 4 * (Rows * slot * columns + s), b = a + 4 * columns, c = b + 4 * columns, d = c + 4 * columns;
                 float fresh = Fresh(snow), moguls = MogulsOf(slot, s), rest = 1f - fresh - moguls;
                 float Of(SnowCondition condition) => snow.Condition == condition ? rest : 0f;
                 var t = _table.Wanted;
@@ -303,6 +303,7 @@ namespace ChairliftCo.Runtime.Winter
                 t[b + 3] = moguls;
                 var color = ViewColor(snow);
                 for (int k = 0; k < 4; k++) t[c + k] = color[k];
+                t[d] = (float)_lines[slot].WidthMeters / 2f;
             }
 
             _table.Moving = true;

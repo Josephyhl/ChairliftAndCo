@@ -3,6 +3,10 @@
 Step tracking for the delivery roadmap in [Chairlift_and_Co.md §7](../Chairlift_and_Co.md#7-delivery-roadmap).
 Step titles are abbreviated; the minimum evidence for each step and every milestone gate is in the design baseline.
 
+**Final goal (owner, 2026-12-29, D123):** a company starts in a region chosen on a map of the real world (Northeast China or New England), and with a good rating and enough
+money moves up to larger maps: California and the American West or Japan, then the Alps or Colorado, at least three to four times the ground of the first map and larger if it runs well, in the manner of Les Trois
+Vallées. Design baseline §1; M15 to M17 below. The demo (M13, M14) stays as it was, with one region.
+
 Status values: Planned, In progress, Blocked, Needs verification, Verified.
 A milestone stays open until its integrated gate is checked. Evidence for finished steps is in [PROGRESS.md](PROGRESS.md).
 
@@ -22,6 +26,21 @@ by the owner from pictures, not yet looked at in the editor; see PROGRESS.md).
 **Facility buildings (owner, 2026-12-27, A12, D75), outside the numbered steps:** modeled buildings for the five
 facilities of 7.1 and a very large parking lot (180 × 80 m, 400 places) at the base — **Verified** (batch; the look
 was shown to the owner in pictures before committing; not yet looked at in the editor; see PROGRESS.md). What the buildings do stays with 7.3–7.7.
+
+**The month before the opening (owner, 2026-12-29, D116, D117), outside the numbered steps:** getting ready costs a twentieth of the fixed
+costs instead of most of them, and winter comes earlier, with a first great snowfall between November 21 and 29 of every year — **Verified** (batch; measured over 20 winters; not yet played by the owner; see PROGRESS.md)
+
+**A trail has the color of the largest share of its length (owner, 2026-12-29, D122), outside the numbered steps:** the lengths of each color are added up
+and the color with the most decides, instead of the average pitch of D118 — **Verified** (batch; the whole suite; not yet played by the owner; see PROGRESS.md)
+
+**A trail is as hard as it is on average (owner, 2026-12-29, D118; replaced by D122), outside the numbered steps:** the average pitch decides a trail's level instead of
+its steepest 30 m — **Verified** (batch; the whole suite; not yet played by the owner; see PROGRESS.md)
+
+**Faster days (owner, 2026-12-29, A18, D120), outside the numbered steps:** a day of skiing in a minute at the fastest speed, buttons to skip an open day to its
+evening or to the next morning, and *Wait a day* after the season's opening too — **Verified 2026-12-29 (batch and in the built game), not yet played by the owner**.
+
+**Lifts and trails join by themselves (owner, 2026-12-29, D121), outside the numbered steps:** a station and a trail end near each other are joined whichever
+was built first, and drawn together while building — **Verified 2026-12-29 (batch), not yet played by the owner; in the packages of 0.3.0-alpha**
 
 ## M0 · Project foundation
 
@@ -113,7 +132,7 @@ Milestone status: **Verified** (gate checked 2026-12-27 in batch, see PROGRESS.m
 | 5.7 | Form a boarding queue | Verified | `git log --grep 'Step 5.7'` |
 | 5.8 | Board and ride | Verified | `git log --grep 'Step 5.8'` |
 | 5.9 | Unload and descend | Verified | `git log --grep 'Step 5.9'` |
-| 5.10 | Run 100 and 500 guest trials (moved to M13 by the owner, 2026-12-27) | Planned |  |
+| 5.10 | Run 100 and 500 guest trials (moved to M13 by the owner, 2026-12-27) | Verified (2026-12-30, in the built game, with 13.7) |  |
 
 ## M6 · Decisions and routing
 
@@ -244,18 +263,18 @@ the main menu and everything seen on `feature/m12-ui`, with `ICampaign` between 
 
 ## M13 · Scale and stability
 
-Milestone status: **Planned** · estimate 8–16 h
+Milestone status: **Verified** (2026-12-30, batch and in the built game) · gate met: measured limits and known issues are in PROGRESS.md · open for the owner's own play · estimate 8–16 h · measure again with `tools/benchmark.sh`
 
 | Step | Title | Status | Commit |
 |---|---|---|---|
-| 13.1 | Establish reproducible benchmarks | Planned |  |
-| 13.2 | Pool frequently recreated guest views | Planned |  |
-| 13.3 | Batch repeated geometry where profiling warrants it | Planned |  |
-| 13.4 | Add distance-based detail | Planned |  |
-| 13.5 | Reduce distant visual updates | Planned |  |
-| 13.6 | Cache routes | Planned |  |
-| 13.7 | Stress increasing loads (includes the 100 and 500 guest trials moved from 5.10) | Planned |  |
-| 13.8 | Run a multi-day soak test | Planned |  |
+| 13.1 | Establish reproducible benchmarks | Verified (`tools/benchmark.sh`) |  |
+| 13.2 | Pool frequently recreated guest views | Verified (batch) |  |
+| 13.3 | Batch repeated geometry where profiling warrants it | Verified: only the trees' cells warranted it; nothing else was batched |  |
+| 13.4 | Add distance-based detail | Verified (batch, and step by step while zooming in the built game) |  |
+| 13.5 | Reduce distant visual updates | Verified: guests and money the same to the last bit |  |
+| 13.6 | Cache routes | Verified: were cached already; places on them and who heads for a lift are now kept as well |  |
+| 13.7 | Stress increasing loads (includes the 100 and 500 guest trials moved from 5.10) | Verified up to 3,000 guests a day |  |
+| 13.8 | Run a multi-day soak test | Verified (ten days in the built game) |  |
 
 ## M14 · Demo preparation
 
@@ -268,6 +287,43 @@ Milestone status: **Planned** · estimate 12–25 h
 | 14.3 | Refine guests | Planned |  |
 | 14.4 | Add weather effects | Planned |  |
 | 14.5 | Add bounded tracks | Planned |  |
-| 14.6 | Mix audio | Planned |  |
-| 14.7 | Guide the first session | Planned |  |
-| 14.8 | Produce desktop builds | Planned (tools and the first packages for macOS and Windows made early for 0.1.0-alpha, D108, and again for 0.2.0-alpha; Windows still to be tried on a PC) |  |
+| 14.6 | Mix audio | Verified (2026-12-29, batch; the sound accepted by the owner; taken early at the owner's request, A16, D119: music and sounds made for the game, volumes in the settings; volume controls and origin checked, the mix measured; Windows still to be tried) |  |
+| 14.7 | Guide the first session | Needs verification: built and tested (2026-12-30, batch, D125; taken early at the owner's request, with the eight basics the owner asked for and, since D127, the snow guns to turn on); a new player still has to be watched with it |  |
+| 14.8 | Produce desktop builds | Planned (tools and the first packages for macOS and Windows made early for 0.1.0-alpha, D108, and again for 0.2.0-alpha and 0.3.0-alpha; Windows still to be tried on a PC) |  |
+
+## M15 · Regions and larger maps
+
+Milestone status: **Planned** · outline of the owner's final goal (2026-12-29, D123), to be worked out with the owner before it begins · not estimated
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 15.1 | One definition for each region | Planned |  |
+| 15.2 | Larger maps (4, 6 and 8 km a side tried; the size of each tier decided) | Planned; bare mountains of 4, 6 and 8 km measured early (2026-12-30, M13 gate in PROGRESS.md) |  |
+| 15.3 | Mountains after real places | Planned |  |
+| 15.4 | Several valleys and bases | Planned |  |
+| 15.5 | Choosing a region on a map of the world | Planned |  |
+| 15.6 | Northeast China | Planned |  |
+
+## M16 · Moving up
+
+Milestone status: **Planned** · outline (D123) · not estimated
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 16.1 | Conditions for the next tier: rating and money | Planned |  |
+| 16.2 | A resort in a new region | Planned |  |
+| 16.3 | Several resorts in one company | Planned |  |
+| 16.4 | Unlocking upgrades (put off in M12, D113) | Planned |  |
+| 16.5 | Balance of the path | Planned |  |
+
+## M17 · The great mountains
+
+Milestone status: **Planned** · outline (D123) · not estimated
+
+| Step | Title | Status | Commit |
+|---|---|---|---|
+| 17.1 | Japan | Planned |  |
+| 17.2 | California and the American West | Planned |  |
+| 17.3 | Colorado | Planned |  |
+| 17.4 | The Alps: three valleys joined by lifts | Planned |  |
+| 17.5 | The whole path | Planned |  |

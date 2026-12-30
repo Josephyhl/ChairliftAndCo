@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -42,6 +43,7 @@ namespace ChairliftCo.Runtime.Interface
 
         void Choose(int index)
         {
+            this.Sound(Cue.Choose);
             if (index == Current) return;
             Set(index);
             _choose(index);
@@ -100,7 +102,12 @@ namespace ChairliftCo.Runtime.Interface
             this.Class("listrow");
             foreach (var cell in cells) if (cell != null) hierarchy.Add(cell);
             _idle = click == null;
-            if (click != null) clicked += click;
+            if (click == null) return;
+            clicked += () =>
+            {
+                this.Sound(Cue.Click);
+                click();
+            };
         }
 
         bool IIdleButton.Idle => _idle;

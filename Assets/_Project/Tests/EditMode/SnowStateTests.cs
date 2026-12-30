@@ -17,7 +17,9 @@ namespace ChairliftCo.Tests.EditMode
 
         static SnowLab Resort()
         {
-            var lab = new SnowLab(Changing);
+            var economy = new Core.Economy.EconomySettings();
+            economy.Snowmaking.AtFirst = SnowTarget.Standard;
+            var lab = new SnowLab(Changing, economy: economy);
             var (green, black, bare) = (lab.Snow.Of(lab.Trail(300).Id), lab.Snow.Of(lab.Trail(400, level: DifficultyLevel.Black).Id), lab.Trail(700));
             lab.Mountain.Snowmaking.Put(green, green.Segments.Select(s => s.Index), 1);
             lab.Mountain.Snowmaking.Put(black, black.Segments.Select(s => s.Index).Take(5), 2);

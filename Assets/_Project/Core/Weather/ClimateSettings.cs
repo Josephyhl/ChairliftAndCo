@@ -1,20 +1,52 @@
 using System;
 using System.Linq;
+using ChairliftCo.Core.Seasons;
 
 namespace ChairliftCo.Core.Weather
 {
     /// <summary>
+    /// The first great snowfall of a winter (D117): it comes every year within the same few days, so that a resort can count on opening then. Which day it is
+    /// and how much falls is each winter's own.
+    /// </summary>
+    public sealed class FirstStorm
+    {
+        /// <summary>The first date it can begin on.</summary>
+        public DateRule From { get; set; } = DateRule.On(11, 21);
+
+        /// <summary>It begins on one of so many days from then on.</summary>
+        public int WithinDays { get; set; } = 7;
+
+        /// <summary>What each of its days brings of the whole, one after the other.</summary>
+        public double[] Shares { get; set; } = { 0.25, 0.5, 0.25 };
+
+        /// <summary>All that falls, as water, mm: about as many centimeters of fresh snow and a few more.</summary>
+        public double LeastMm { get; set; } = 36.0;
+
+        public double MostMm { get; set; } = 54.0;
+
+        /// <summary>It is at least this much colder than usual while it lasts, in standard deviations; the cold leaves as slowly as any other.</summary>
+        public double Cold { get; set; } = 0.7;
+
+        public void Validate()
+        {
+            if (From == null || WithinDays < 1) throw new ArgumentException("The first storm needs a date and at least one day to begin on.");
+            if (Shares == null || Shares.Length == 0 || Shares.Any(s => !(s > 0.0)) || Math.Abs(Shares.Sum() - 1.0) > 1e-9) throw new ArgumentException("The days of the first storm share all of its snow.");
+            if (!(LeastMm > 0.0 && MostMm >= LeastMm) || !(Cold >= 0.0)) throw new ArgumentException("The first storm needs snow, and cold that is not below 0.");
+        }
+    }
+
+    /// <summary>
     /// The climate of a map (Step 9.7): what is usual in each month, and how far and how long the weather strays from it. Defaults for a hill in
-    /// southern New Hampshire: a cold January and February, thaws and rain in November and March. Gameplay figures after the
-    /// region's normals, not a reconstruction.
+    /// southern New Hampshire: frost from the middle of November, the first great snowfall before the month is over (D117), a cold January and February,
+    /// thaws and rain in early November and March. Gameplay figures after the region's normals, not a reconstruction.
     /// </summary>
     public sealed class ClimateSettings
     {
         /// <summary>Usual lowest temperature of a day in the middle of each month, January to December, °C.</summary>
-        public double[] LowC { get; set; } = { -12.5, -11.5, -6.5, 0.0, 5.5, 11.0, 14.0, 13.0, 8.5, 2.5, -2.5, -8.5 };
+        public double[] LowC { get; set; } = { -12.5, -11.5, -6.5, 0.0, 5.5, 11.0, 14.0, 13.0, 8.5, 2.5, -4.0, -9.5 };
 
         /// <summary>Usual highest temperature of a day in the middle of each month, °C.</summary>
-        public double[] HighC { get; set; } = { -2.0, -0.5, 4.5, 11.0, 18.0, 23.0, 26.0, 25.0, 20.0, 13.0, 6.0, 0.5 };
+        public double[] HighC { get; set; } = { -2.0, -0.5, 4.5, 11.0, 18.0, 23.0, 26.0, 25.0, 20.0, 13.0, 3.5, -1.0 };
 
         /// <summary>How far a day's temperature strays from the usual (standard deviation, °C).</summary>
         public double SpreadC { get; set; } = 4.6;
@@ -39,6 +71,9 @@ namespace ChairliftCo.Core.Weather
 
         public double SnowBelowC { get; set; } = -1.0;
 
+        /// <summary>The first great snowfall of every winter; null where none can be counted on.</summary>
+        public FirstStorm FirstStorm { get; set; } = new FirstStorm();
+
         /// <summary>The strongest gust of half of the days, km/h.</summary>
         public double GustMedianKmh { get; set; } = 25.0;
 
@@ -59,6 +94,7 @@ namespace ChairliftCo.Core.Weather
             if (!(SpreadC >= 0.0 && SpreadC <= 15.0)) throw new ArgumentException("The spread of the temperature is in 0–15 °C.");
             if (!Share(TemperaturePersistence) || !Share(WindPersistence) || !Share(WetPersistence) || !(WetShare >= 0.0 && WetShare <= 1.0)) throw new ArgumentException("Shares and persistence are in 0–1, persistence below 1.");
             if (!(WaterMedianMm > 0.0) || !(WaterSpread >= 0.0 && WaterSpread <= 2.0)) throw new ArgumentException("The rain and snow need a median above 0 and a spread in 0–2.");
+            FirstStorm?.Validate();
             if (!(SnowBelowC < RainAboveC)) throw new ArgumentException("Snow has to turn to rain as it gets warmer.");
             if (!(GustMedianKmh > 0.0) || !(GustSpread >= 0.0 && GustSpread <= 2.0) || !(GustLimitKmh >= GustMedianKmh)) throw new ArgumentException("The gusts need a median above 0, a spread in 0–2 and a limit above the median.");
         }

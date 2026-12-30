@@ -43,6 +43,16 @@ namespace ChairliftCo.Runtime.Interface
                     ui.Tips.On(Kit.Push(Palette.Snow, "wrench", "Plan first", close, 50f), "Plan first", "Build, set prices and meals; time stands still until you open."), Kit.Spring(), _next).Margin(top: 20f));
         }
 
+        /// <summary>The report of a day with guests was put away.</summary>
+        public event Action Read;
+
+        public override void Close()
+        {
+            bool read = IsOpen && _ui.Business.LastDay != null && _ui.Business.LastDay.Visitors.Admitted > 0;
+            base.Close();
+            if (read) Read?.Invoke();
+        }
+
         /// <summary>Tells about the day that closed last.</summary>
         public void Tell()
         {

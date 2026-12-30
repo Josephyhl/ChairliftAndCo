@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using ChairliftCo.Core.Economy;
+using ChairliftCo.Runtime.Audio;
 using ChairliftCo.Runtime.Simulation;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -748,12 +749,14 @@ namespace ChairliftCo.Runtime.Interface
             _borrow = Kit.Push(Palette.Green, "bank", "", () =>
             {
                 long drawn = Ui.Business.Bank.Borrow(_dollars);
+                this.Sound(Cue.Money);
                 Ui.Say(Funds.Format(drawn) + " borrowed.", ToastKind.Good);
                 Refresh();
             }, 54f);
             _repay = Kit.Push(Palette.Blue, "check", "", () =>
             {
                 long repaid = Ui.Business.Bank.Repay(_dollars);
+                this.Sound(Cue.Money);
                 Ui.Say(Funds.Format(repaid) + " paid back.", ToastKind.Good);
                 Refresh();
             }, 54f);

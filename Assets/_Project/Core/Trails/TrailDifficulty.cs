@@ -15,7 +15,7 @@ namespace ChairliftCo.Core.Trails
     /// <summary>What decided a rating.</summary>
     public enum DifficultyFactor
     {
-        /// <summary>The steepest sustained pitch fell in the level's band.</summary>
+        /// <summary>The largest share of the trail's length has its pitch in the level's band.</summary>
         Pitch,
 
         /// <summary>The corridor is narrow, raising the pitch rating by one level.</summary>
@@ -25,13 +25,13 @@ namespace ChairliftCo.Core.Trails
     /// <summary>Adjustable rules of <see cref="TrailDifficulty"/>. Values are the design's provisional bands.</summary>
     public sealed class DifficultySettings
     {
-        /// <summary>Steepest sustained pitch (degrees) from which a run is blue; below is green.</summary>
+        /// <summary>Pitch (degrees) from which a stretch is blue; below is green.</summary>
         public double BlueFromDegrees { get; set; } = 10.0;
 
-        /// <summary>From here a run is black.</summary>
+        /// <summary>From here a stretch is black.</summary>
         public double BlackFromDegrees { get; set; } = 20.0;
 
-        /// <summary>From here a run is double black.</summary>
+        /// <summary>From here a stretch is double black.</summary>
         public double DoubleBlackFromDegrees { get; set; } = 30.0;
 
         /// <summary>
@@ -52,30 +52,36 @@ namespace ChairliftCo.Core.Trails
     /// <summary>A trail's difficulty, the level its pitch alone gives, and what decided it.</summary>
     public readonly struct DifficultyRating
     {
-        public DifficultyRating(DifficultyLevel level, DifficultyLevel pitchLevel, DifficultyFactor factor, double pitchDegrees, double windowMeters, double widthMeters, double bandFromDegrees, double bandToDegrees, double narrowWidthMeters)
+        public DifficultyRating(DifficultyLevel level, DifficultyLevel pitchLevel, DifficultyFactor factor, double averageDegrees, double steepestDegrees, double widthMeters, double bandFromDegrees, double bandToDegrees, double narrowWidthMeters, double share = 1.0)
         {
             Level = level;
             PitchLevel = pitchLevel;
             Factor = factor;
-            PitchDegrees = pitchDegrees;
-            WindowMeters = windowMeters;
+            AverageDegrees = averageDegrees;
+            SteepestDegrees = steepestDegrees;
             WidthMeters = widthMeters;
             BandFromDegrees = bandFromDegrees;
             BandToDegrees = bandToDegrees;
             NarrowWidthMeters = narrowWidthMeters;
+            Share = share;
         }
 
         public DifficultyLevel Level { get; }
 
-        /// <summary>The level of the steepest sustained pitch alone.</summary>
+        /// <summary>The level with the largest share of the trail's length, by pitch alone.</summary>
         public DifficultyLevel PitchLevel { get; }
+
+        /// <summary>How much of the trail's length is of the <see cref="PitchLevel"/>, 0–1.</summary>
+        public double Share { get; }
 
         public DifficultyFactor Factor { get; }
 
-        /// <summary>Steepest sustained pitch used (descent, ≥ 0).</summary>
-        public double PitchDegrees { get; }
+        /// <summary>The average pitch from the start to the end (descent, ≥ 0): worth knowing, but it does not decide the level.</summary>
+        public double AverageDegrees { get; }
 
-        public double WindowMeters { get; }
+        /// <summary>The steepest sustained pitch (descent, ≥ 0), which does not decide it either.</summary>
+        public double SteepestDegrees { get; }
+
         public double WidthMeters { get; }
 
         /// <summary>The pitch level's band, degrees (upper is +∞ for double black).</summary>
@@ -87,26 +93,29 @@ namespace ChairliftCo.Core.Trails
         public string Name => TrailDifficulty.Name(Level);
         public string Symbol => TrailDifficulty.Symbol(Level);
 
-        /// <summary>The deciding factor in words, e.g. "steepest 25.3° over 30 m (black: 20–30°)".</summary>
+        /// <summary>The deciding factor in words, e.g. "54% of it black (20–30°), average 16.0°, steepest 24.2°".</summary>
         public string DecidingFactor()
         {
-            string pitch = string.Format(CultureInfo.InvariantCulture, "steepest {0:0.0}° over {1:0} m", PitchDegrees, WindowMeters);
+            string most = string.Format(CultureInfo.InvariantCulture, "{0:0}% of it {1} ", 100.0 * Share, TrailDifficulty.ShortName(PitchLevel));
             string band = double.IsPositiveInfinity(BandToDegrees)
-                ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0}° or more", TrailDifficulty.ShortName(PitchLevel), BandFromDegrees)
+                ? string.Format(CultureInfo.InvariantCulture, "({0:0}° or more)", BandFromDegrees)
                 : BandFromDegrees <= 0.0
-                    ? string.Format(CultureInfo.InvariantCulture, "{0}: under {1:0}°", TrailDifficulty.ShortName(PitchLevel), BandToDegrees)
-                    : string.Format(CultureInfo.InvariantCulture, "{0}: {1:0}–{2:0}°", TrailDifficulty.ShortName(PitchLevel), BandFromDegrees, BandToDegrees);
-            if (Factor == DifficultyFactor.NarrowCorridor)
-                return string.Format(CultureInfo.InvariantCulture, "narrow: {0:0} m wide (under {1:0} m) raises {2} ({3}) to {4}",
-                    WidthMeters, NarrowWidthMeters, TrailDifficulty.ShortName(PitchLevel), pitch, TrailDifficulty.ShortName(Level));
-            return pitch + " (" + band + ")";
+                    ? string.Format(CultureInfo.InvariantCulture, "(under {0:0}°)", BandToDegrees)
+                    : string.Format(CultureInfo.InvariantCulture, "({0:0}–{1:0}°)", BandFromDegrees, BandToDegrees);
+            string narrow = Factor == DifficultyFactor.NarrowCorridor
+                ? string.Format(CultureInfo.InvariantCulture, ", raised to {0}: only {1:0} m wide (under {2:0} m)", TrailDifficulty.ShortName(Level), WidthMeters, NarrowWidthMeters)
+                : "";
+            return most + band + narrow + string.Format(CultureInfo.InvariantCulture, ", average {0:0.0}°, steepest {1:0.0}°", AverageDegrees, SteepestDegrees);
         }
     }
 
     /// <summary>
-    /// Rates a trail (Step 3.8) from its steepest sustained pitch (<see cref="TrailMetrics"/>, rolling 30 m;
-    /// short runs over their length) in the design's provisional bands — under 10°, 10–20°, 20–30°, 30° or
-    /// more — then applies explicit adjustments (a narrow corridor raises blue and harder by one level).
+    /// Rates a trail (Step 3.8). Every piece of it (<see cref="TrailMetrics.Pitches"/>) falls in one of the design's
+    /// provisional bands — under 10°, 10–20°, 20–30°, 30° or more — and the band with the largest share of the
+    /// length, all its stretches added up, gives the level; the harder one of two that are equal. Where the trail climbs it counts as green. Then
+    /// explicit adjustments apply (a narrow corridor raises blue and harder by one level). This is the owner's rule
+    /// (D122): one short steep stretch does not make a black run, and a gentle start does not make a blue one of a
+    /// run that is mostly black, as the average pitch did (D118). Average and steepest pitch are told beside the rating.
     /// Obstacles join as an adjustment when the game has them. Ice and poor coverage are conditions, kept
     /// apart from the rating.
     /// </summary>
@@ -124,8 +133,7 @@ namespace ChairliftCo.Core.Trails
         {
             settings ??= new DifficultySettings();
             settings.Validate();
-            double pitch = Math.Max(0.0, profile.SteepestSustainedDegrees); // a run that only climbs rates by its (zero) descent
-            var pitchLevel = LevelForPitch(pitch, settings);
+            var pitchLevel = LevelWithTheLargestShare(profile, settings, out double share);
             var level = pitchLevel;
             var factor = DifficultyFactor.Pitch;
             if (widthMeters < settings.NarrowWidthMeters && pitchLevel >= DifficultyLevel.Blue && pitchLevel < DifficultyLevel.DoubleBlack)
@@ -148,7 +156,30 @@ namespace ChairliftCo.Core.Trails
                 DifficultyLevel.Black => settings.DoubleBlackFromDegrees,
                 _ => double.PositiveInfinity,
             };
-            return new DifficultyRating(level, pitchLevel, factor, pitch, profile.WindowMeters, widthMeters, from, to, settings.NarrowWidthMeters);
+            return new DifficultyRating(level, pitchLevel, factor, Math.Max(0.0, profile.AverageAngleDegrees), Math.Max(0.0, profile.SteepestSustainedDegrees), widthMeters, from, to, settings.NarrowWidthMeters, share);
+        }
+
+        /// <summary>The level with the most meters of the trail in its band, and its share of the length.</summary>
+        static DifficultyLevel LevelWithTheLargestShare(TrailProfile profile, DifficultySettings settings, out double share)
+        {
+            double green = 0.0, blue = 0.0, black = 0.0, doubleBlack = 0.0;
+            foreach (var piece in profile.Pitches ?? Array.Empty<TrailPitch>())
+                switch (LevelForPitch(piece.Degrees, settings))
+                {
+                    case DifficultyLevel.Green: green += piece.LengthMeters; break;
+                    case DifficultyLevel.Blue: blue += piece.LengthMeters; break;
+                    case DifficultyLevel.Black: black += piece.LengthMeters; break;
+                    default: doubleBlack += piece.LengthMeters; break;
+                }
+
+            var level = DifficultyLevel.Green;
+            double most = green;
+            if (blue >= most && blue > 0.0) (level, most) = (DifficultyLevel.Blue, blue);
+            if (black >= most && black > 0.0) (level, most) = (DifficultyLevel.Black, black);
+            if (doubleBlack >= most && doubleBlack > 0.0) (level, most) = (DifficultyLevel.DoubleBlack, doubleBlack);
+            double all = green + blue + black + doubleBlack;
+            share = all > 0.0 ? most / all : 1.0;
+            return level;
         }
 
         public static string Name(DifficultyLevel level) => level switch

@@ -216,7 +216,7 @@ namespace ChairliftCo.Runtime.Interface
             {
                 bool good = used.Contains(lift);
                 _colored.Add((_ui.Places.Of(lift), good ? Fine : Trouble, true));
-                string why = good ? lift.Operation.State == LiftState.WindHold ? "On wind hold" : null : !lift.Operation.IsOpen ? "Not open" : LiftLoops.Find(lift, _ui.Trails.Network) == null ? "No run back down" : "Guests cannot get to it";
+                string why = good ? lift.Operation.State == LiftState.WindHold ? "On wind hold" : null : !lift.Operation.IsOpen ? "Not open" : LiftLoops.Find(lift, _ui.Trails.Network, _ui.Traffic.Graph) == null ? "No run back down" : "Guests cannot get to it";
                 _signs.Add(new Sign { At = _ui.Places.StationOf(lift, true).center, Icon = "lift", Color = !good ? Trouble : why != null ? Careful : Palette.Hex(0xFFCF5A), Text = lift.Name, Small = why, Always = why != null });
             }
         }

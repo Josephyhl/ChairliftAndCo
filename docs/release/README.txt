@@ -1,5 +1,5 @@
 CHAIRLIFT & CO.
-Version 0.2.0-alpha
+Version 0.3.0-alpha
 
 Run a small ski hill you have inherited: one old double chair, three
 runs, a lodge, a parking lot and, on Normal, $50,000. Build lifts,
@@ -8,9 +8,15 @@ trails and buildings, look after your guests and make the winter pay.
 This is an early alpha. It is playable from the first day to the end of
 the winter and beyond, but unfinished.
 
-New since 0.1.0: saved games, a title with several companies and four
-levels of difficulty, snow that falls, wears and melts, snow guns and
-snowcats, and a preseason in which you get the mountain ready.
+New since 0.2.0: a short tour for new players; music and sounds, with
+their volumes under Settings > Sound; snow guns that are off until you
+turn them on; a smoother picture with many guests; a day of skiing in
+a minute, and days you can skip or wait out; getting ready before the
+season costs far less; the first great snowfall comes at the end of
+November; a trail has the color that the largest share of its length
+has, so one short steep stretch no longer makes it a black run; mogul
+runs have softer mounds in groups, with smooth snow between them; and
+lifts and trails that end near each other join by themselves.
 
 
 STARTING THE GAME
@@ -33,14 +39,21 @@ The game starts in full screen. Settings > Graphics switches to a window.
 
 HOW IT IS PLAYED
 
-1. It begins on November 1, before the winter. Snow guns make snow by
-   themselves when it is cold enough. "Wait a day" lets a day and its
-   night pass; "Open for Season" starts the winter as soon as a trail
-   has enough snow.
+New to it? The welcome offers a tour, "Show me around". You find it
+again under Menu > How to Play.
+
+1. It begins on November 1, before the winter. The snow guns are off:
+   turn them on under Snow > Snowmaking by choosing how deep the snow
+   of a trail should get. They work when it is cold enough. "Wait a
+   day" lets a day and its night pass, also later in the winter when
+   the snow has gone. "Open for Season" starts the winter as soon as a
+   trail has enough snow.
 2. Time stands still while you plan. Look at the forecast, set prices,
    build, and decide how many meals the kitchens prepare.
 3. Open the resort. A day runs from 9:00 to 16:00; at the fastest speed
-   it takes about four minutes. You can pause and build at any time.
+   it takes about a minute. "To the evening" and "To the morning" skip
+   what is left of it; everything comes out as if you had watched. You
+   can pause and build at any time.
 4. Watch what comes up at the left: long lines, sold-out kitchens, no
    rental gear, full parking. Click a message to go to what it is about.
 5. In the evening a report shows what the day earned and what went wrong.
@@ -54,8 +67,10 @@ close the resort.
 
 Building a lift: click where guests get on, then where they get off.
 Drawing a trail: click from the top of a lift down to a lift, point by
-point. Lift stations and other trails are magnets. A trail only connects
-where it starts or ends; trails that merely cross do not join.
+point. Lift stations and other trails are magnets, and a new lift joins
+the trails that start or end within 40 m of it; the words at the pointer
+say what will be joined. A trail only connects where it starts or ends;
+trails that merely cross do not join.
 
 
 SAVED GAMES
@@ -68,7 +83,10 @@ Export writes a save to a file that you can take to another computer.
 
 A tool you have in your hand, such as a trail you are still drawing, is
 not saved. Later versions are meant to open your saves, but this is an
-alpha: there is no promise. The files are in the folder Saves inside
+alpha: there is no promise. Games from 0.2.0 go on with the new weather
+and costs, some of their trails may be rated easier than before, and
+trails that end near a lift are joined to it.
+The files are in the folder Saves inside
   macOS    ~/Library/Application Support/Josephyhl/
   Windows  %USERPROFILE%\AppData\LocalLow\Josephyhl\
 
@@ -99,7 +117,8 @@ lists them under Settings > Keys.
   Pause          Space
   Speed          1 2 3 4
   Open the day   N
-  Skip the night P
+  To the evening 5
+  To the morning P (in the morning: wait a day)
 
   Lifts, trails, buildings     L  T  B
   Guests, resort, money        G  O  M
@@ -117,12 +136,9 @@ lists them under Settings > Keys.
 
 KNOWN LIMITATIONS
 
-- There is no sound or music.
 - One mountain and one starting resort.
 - Lifts and trails can be removed but bring no money back; buildings
   sell for half of what they are worth.
-- A lift built again in the same place does not take its old trails
-  back. Draw them to it again.
 - Prices, costs and demand are still being balanced.
 - Guests on foot, and those who sit in lifts, are drawn simply.
 - English only; mouse and keyboard only, no controller.

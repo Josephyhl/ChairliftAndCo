@@ -13,8 +13,8 @@ float4 _WinterTable;    // x: segments a row holds, y: rows, z: strength of the 
 float4 _WinterDepthTop; // x: depth (cm) at the end of the ramp
 
 TEXTURE2D(_WinterDepth);    // natural snow: r depth (cm), g how much of the ground it covers (0-1)
-TEXTURE2D(_WinterTrails);   // r: row of the trail (0 none), g: segment coordinate / 256, b: meters right of its centerline / 128 + 0.5
-TEXTURE2D(_WinterSegments); // three rows a trail: (depth cm, segment m, groomed, hardpack), (icy, slush, thin, moguls), map view color
+TEXTURE2D(_WinterTrails);   // r: row of the trail (0 none), g: segment coordinate / 256, b: meters right of its centerline / 128 + 0.5, a: meters to its nearer end / 64
+TEXTURE2D(_WinterSegments); // four rows a trail: (depth cm, segment m, groomed, hardpack), (icy, slush, thin, moguls), map view color, (half its width m, 0, 0, 0)
 TEXTURE2D(_WinterTrace);    // 1 where a groomer has just been
 TEXTURE2D(_WinterRamp);     // colors of the depth view
 Texture2D<float> _LampCells; // which lamps reach a cell of the ground, one bit each

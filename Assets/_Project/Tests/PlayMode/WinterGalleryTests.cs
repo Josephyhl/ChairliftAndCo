@@ -86,6 +86,10 @@ namespace ChairliftCo.Tests.PlayMode
                 yield return new Shot { Name = "condition-" + (int)condition + "-" + condition.ToString().ToLowerInvariant() + "-close", Scenario = "seven-conditions", View = On(9, share, 130, 20, 24), Small = true };
             }
 
+            var bumps = Enumerable.Range(0, trails.Count).First(i => trails[i].WidthMeters < 17.0 && trails[i].Id % 2 == 0); // under moguls in midwinter
+            yield return new Shot { Name = "mogul-run", Scenario = "midwinter", View = On(bumps, 0.45, 165, 34, 150) };
+            yield return new Shot { Name = "mogul-run-low", Scenario = "midwinter", View = On(bumps, 0.45, 170, 16, 45) };
+
             yield return new Shot { Name = "map-conditions", Scenario = "seven-conditions", View = Home, Map = SnowMapView.Condition };
             yield return new Shot { Name = "map-depth", Scenario = "spring", View = Home, Map = SnowMapView.Depth };
 

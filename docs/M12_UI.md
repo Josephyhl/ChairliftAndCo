@@ -154,12 +154,12 @@ matters. Invariant culture always, whatever the computer is set to.
 
 ### Settings (12B.8)
 
-- One window for the title and the game: *General*, *Graphics*, *Controls*, *Keys*. What belongs to a running resort is shown only there. Everything is kept in `PlayerPrefs`, nothing in a save, but for *The next day opens by itself*, which belongs to the game that is played;
+- One window for the title and the game: *General*, *Graphics*, *Sound*, *Controls*, *Keys*. What belongs to a running resort is shown only there. Everything is kept in `PlayerPrefs`, nothing in a save, but for *The next day opens by itself*, which belongs to the game that is played;
   automatic saves are `ICampaign.Autosave` and `AutosaveMinutes`.
 - **`GraphicsOptions`**: *High* is the game as it is shipped. Lower settings go on a copy of the render pipeline asset; the asset itself never changes. VSync is on unless the player says otherwise
   (before M12 the frame rate had no limit at all).
 - **`CameraOptions`**: speed and zoom from 40 to 200 %, both directions can be turned around. Dragging the map is not affected, the ground stays under the pointer.
-- **No sound settings**: the game has no sound yet, so there is nothing to set.
+- **`SoundOptions`** (since Step 14.6): how loud everything, the music and the sounds are; see [SOUND.md](SOUND.md).
 
 ### Loading and transitions (12B.9)
 
@@ -247,7 +247,6 @@ On an Apple silicon Mac with 16 GB, in a window of 1920 × 1080, VSync on, best 
   money window 11 each time it opens). It hardly grows while a day runs, and it ends with the program. Drawing gradients another way was not worth the change.
 - **The picture of a save is what is on the screen.** After a night that was skipped the new snow comes in over two seconds, so the morning's automatic save shows the evening's snow; a tool's preview can be in it too. The game in the save is right.
 - *From a file* shows what lies in the game's own folder; there is no file dialog of the system.
-- No sound settings, because there is no sound.
 - Not tried: Windows, full screen on a second display, and settings of the graphics on a slower computer.
 
 ## Progress

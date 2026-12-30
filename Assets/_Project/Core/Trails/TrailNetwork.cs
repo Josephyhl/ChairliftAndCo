@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
 
 namespace ChairliftCo.Core.Trails
@@ -7,7 +8,8 @@ namespace ChairliftCo.Core.Trails
     /// <summary>
     /// The resort's built trails (Step 3.9): ids, names, where trails join one another, and which ones can
     /// be removed. Trails connect only at junctions the player made deliberately — a trail that starts or
-    /// ends on another's centerline. A trail that merely crosses another stays unconnected.
+    /// ends on another's centerline. A trail that merely crosses another stays unconnected. With lifts they join wherever an end
+    /// lies near a station (D121).
     /// </summary>
     public sealed partial class TrailNetwork
     {
@@ -21,7 +23,7 @@ namespace ChairliftCo.Core.Trails
         /// <summary>The id the next trail receives.</summary>
         public int NextId { get; private set; } = 1;
 
-        /// <summary>Raised after a trail is added, removed or renamed, or has lost the lift at one of its ends.</summary>
+        /// <summary>Raised after a trail is added, removed or renamed, or has gained or lost the lift at one of its ends.</summary>
         public event Action<TrailNetwork> Changed;
 
         /// <summary>Reserves the next id.</summary>
@@ -96,12 +98,32 @@ namespace ChairliftCo.Core.Trails
             return true;
         }
 
-        /// <summary>A lift was taken down: the trail ends at its stations are in the open from now on.</summary>
-        public void LiftRemoved(int liftId)
+        /// <summary>
+        /// A lift was taken down: the trail ends at its stations are in the open from now on, or at the station site they lie in
+        /// (<paramref name="siteOf"/> names it for a trail's start and end).
+        /// </summary>
+        public void LiftRemoved(int liftId, Func<BuiltTrail, (string Start, string End)> siteOf = null)
         {
             bool any = false;
-            foreach (var t in _trails) any |= t.LeaveLift(liftId);
+            foreach (var t in _trails)
+            {
+                var (start, end) = siteOf?.Invoke(t) ?? default;
+                any |= t.LeaveLift(liftId, start, end);
+            }
+
             if (any) Changed?.Invoke(this);
+        }
+
+        /// <summary>
+        /// Joins every trail end that lies near a lift's station and is not joined to anything yet (D121), so it makes no difference whether the lift or
+        /// the trail was built first. Ends on other trails keep them; the resort's graph links those to the station besides. True when something changed.
+        /// </summary>
+        public bool JoinLifts(LiftNetwork lifts)
+        {
+            bool any = false;
+            foreach (var t in _trails) any |= t.JoinLifts(lifts);
+            if (any) Changed?.Invoke(this);
+            return any;
         }
 
         /// <summary>Why <paramref name="name"/> cannot name a trail (other than <paramref name="exceptId"/>), or null.</summary>

@@ -272,8 +272,8 @@ namespace ChairliftCo.Tests.EditMode
         {
             var clock = new SimulationClock(0.1, SimulationClock.MaxSpeed);
 
-            Assert.AreEqual(86_400_000L, clock.Advance(SimulationClock.MaxDeltaSeconds));
-            Assert.AreEqual(8_640_000.0, clock.ElapsedSeconds);
+            Assert.AreEqual(864_000_000L, clock.Advance(SimulationClock.MaxDeltaSeconds));
+            Assert.AreEqual(86_400_000.0, clock.ElapsedSeconds, "a day at 1,000×");
         }
     }
 }

@@ -73,6 +73,26 @@ namespace ChairliftCo.Core.Lifts
             return Math.Sqrt(along * along + across * across);
         }
 
+        /// <summary>The point of the footprint nearest to <paramref name="p"/> (itself when inside).</summary>
+        public MapPoint Nearest(MapPoint p)
+        {
+            double de = p.East - Center.East, dn = p.North - Center.North;
+            double along = Math.Clamp(de * DirectionEast + dn * DirectionNorth, -LengthMeters / 2, LengthMeters / 2);
+            double across = Math.Clamp(de * DirectionNorth - dn * DirectionEast, -WidthMeters / 2, WidthMeters / 2);
+            return new MapPoint(Center.East + DirectionEast * along + DirectionNorth * across, Center.North + DirectionNorth * along - DirectionEast * across);
+        }
+
+        /// <summary>
+        /// Where a trail that comes from <paramref name="p"/> meets the station: <paramref name="apronMeters"/> in front of the footprint, on the straight
+        /// line to it. A point nearer than that stays where it is.
+        /// </summary>
+        public MapPoint ApronToward(MapPoint p, double apronMeters)
+        {
+            var edge = Nearest(p);
+            double de = p.East - edge.East, dn = p.North - edge.North, away = Math.Sqrt(de * de + dn * dn);
+            return away <= apronMeters ? p : new MapPoint(edge.East + de / away * apronMeters, edge.North + dn / away * apronMeters);
+        }
+
         public bool InsideMap(MapFrame frame)
         {
             for (int i = 0; i < 4; i++) if (!frame.Contains(Corner(i))) return false;

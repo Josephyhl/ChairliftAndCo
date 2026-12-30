@@ -39,7 +39,8 @@ namespace ChairliftCo.Core.Snow
         /// <summary>The level of the snow gun at each stretch from the top, 0 for none.</summary>
         public int[] Guns = Array.Empty<int>();
 
-        public SnowTarget Target = SnowTarget.Standard;
+        /// <summary>At first what <see cref="SnowmakingSettings.AtFirst"/> says.</summary>
+        public SnowTarget Target = SnowTarget.Off;
         public double CustomCm = 50.0;
         public CarePriority Snowmaking = CarePriority.Normal;
         public GroomingPolicy Grooming = GroomingPolicy.Automatic;
@@ -57,6 +58,9 @@ namespace ChairliftCo.Core.Snow
             copy.Guns = (int[])Guns.Clone();
             return copy;
         }
+
+        /// <summary>Guns stand here and the player has left them off.</summary>
+        public bool GunsAreOff => Target == SnowTarget.Off && HasGuns;
 
         public bool HasGuns
         {

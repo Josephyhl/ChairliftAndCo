@@ -61,7 +61,7 @@ namespace ChairliftCo.Core.Snow
 
     /// <summary>
     /// Snow guns and the reservoir that feeds them (Steps 10.5 and 10.6). The player chooses where guns stand, how deep each trail shall be and who comes
-    /// first; everything else runs by itself, hour by hour: where it freezes and snow is missing the guns run, as far as the water, the daily limit
+    /// first; until then the guns are off. Everything else runs by itself, hour by hour: where it freezes and snow is missing the guns run, as far as the water, the daily limit
     /// and the cash go. What is used comes out of the reservoir, what lies on the trail is what was paid for.
     /// </summary>
     public sealed class Snowmaking

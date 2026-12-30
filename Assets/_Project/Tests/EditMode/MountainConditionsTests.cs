@@ -98,6 +98,7 @@ namespace ChairliftCo.Tests.EditMode
             Assert.AreEqual((1, 1, 1.0, 0.0), (seen.Id, seen.Size, seen.Level, seen.FacingDegrees), "uphill is north");
             var trail = lab.Trail();
             Assert.IsTrue(lab.Mountain.Snowmaking.Install(lab.Snow.Of(trail.Id), Enumerable.Range(0, 12).ToList(), 3, lab.Funds));
+            lab.Snow.Of(trail.Id).Care.Target = SnowTarget.Standard;
             lab.Days(2);
             Assert.AreEqual(lab.Mountain.Snowmaking.WaterCubicMeters / lab.Mountain.Snowmaking.Size.CubicMeters, lab.Mountain.Reservoirs.Single().Level, 1e-9);
             Assert.Less(lab.Mountain.Reservoirs.Single().Level, 1.0);

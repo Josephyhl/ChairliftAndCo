@@ -25,7 +25,7 @@ namespace ChairliftCo.Runtime.Winter
         [Tooltip("Mounds are real within this distance of the camera.")]
         [SerializeField, Range(50f, 600f)] float reachMeters = 300f;
 
-        const float CellAcross = 3.6f, CellAlong = 4.4f;
+        const float CellAcross = 5.0f, CellAlong = 6.2f;
         const int TileCells = 12, Finer = 5; // terrain cells along a sheet's side, and sheet cells along a terrain cell's
 
         sealed class Sheet
@@ -201,6 +201,7 @@ namespace ChairliftCo.Runtime.Winter
             renderer.sharedMaterial = terrain.Material;
             renderer.shadowCastingMode = ShadowCastingMode.Off; // the shading has the mounds' dark sides already
             _block ??= new MaterialPropertyBlock();
+            terrain.RefreshSurface(); // on the first frame the ground is not painted yet, and a sheet keeps what it is given here
             terrain.ChunkObjects[0].GetComponent<MeshRenderer>().GetPropertyBlock(_block);
             _block.SetVector("_ChunkGrid", new Vector4(column, row, (float)spacing, frame.IntervalsPerSide));
             renderer.SetPropertyBlock(_block);
@@ -213,13 +214,15 @@ namespace ChairliftCo.Runtime.Winter
             if (slot < 0) return 0f;
             var line = cover.Trails[slot];
             double away = line.Nearest(at, out double along, out double across);
-            float edge = Mathf.SmoothStep(0f, 1f, ((float)(line.WidthMeters / 2.0 - away) - 0.4f) / 1.8f) * Mathf.SmoothStep(0f, 1f, 2f * owned - 1f);
+            float edge = Mathf.SmoothStep(0f, 1f, ((float)(line.WidthMeters / 2.0 - away) - 0.4f) / 1.8f) * Mathf.SmoothStep(0f, 1f, 2f * owned - 1f) * Step(1f, 9f, (float)System.Math.Min(along, line.LengthMeters - along));
             if (edge <= 0f) return 0f;
             float coordinate = (float)line.Coordinate(along), east = (float)at.East, north = (float)at.North;
             float stray = 0.42f * SnowNoise.Value(east / 21f + 1.7f, north / 21f + 1.7f) + 0.20f * SnowNoise.Value(east / 7f + 6.1f, north / 7f + 6.1f);
             float q = coordinate + stray - 0.5f, whole = Mathf.Floor(q), share = Mathf.SmoothStep(0f, 1f, (q - whole - 0.32f) / 0.36f);
             float grown = edge * Mathf.Lerp(cover.MogulsOf(slot, (int)whole), cover.MogulsOf(slot, (int)whole + 1), share);
-            return grown <= 0f ? 0f : 0.02f + grown * HeightOf((float)across, coordinate * (float)line.SegmentMeters);
+            if (grown <= 0f) return 0f;
+            float height = grown * HeightOf((float)across, coordinate * (float)line.SegmentMeters, (float)line.WidthMeters / 2f);
+            return height + Mathf.Min(0.02f, height); // clear of the ground, and down to it at the foot
         }
 
         static Vector3 NormalAt(HeightField field, int column, int row, float x, float y)
@@ -231,26 +234,41 @@ namespace ChairliftCo.Runtime.Winter
                 : (At(1, 1) * (x + y - 1f) + At(1, 0) * (1f - y) + At(0, 1) * (1f - x)).normalized;
         }
 
-        /// <summary>Height of the mounds, meters, <paramref name="across"/> to the right of the centerline and <paramref name="along"/> it: MogulHeight of the shader.</summary>
-        public static float HeightOf(float across, float along)
+        /// <summary>
+        /// Height of the mounds, meters, <paramref name="across"/> to the right of the centerline and <paramref name="along"/> it, on a
+        /// run <paramref name="half"/> meters wide to each side: MogulHeight of the shader. Most of a run is smooth (0).
+        /// </summary>
+        public static float HeightOf(float across, float along, float half)
         {
-            float x = across / CellAcross, y = along / CellAlong, row = Mathf.Floor(y), best = 0f;
+            float px = across / CellAcross, py = along / CellAlong, row = Mathf.Floor(py), total = 0f;
             for (int j = -1; j <= 1; j++)
             {
-                float r = row + j, shift = SnowNoise.Frac(0.5f * r) > 0.25f ? 0.5f : 0f, column = Mathf.Floor(x - shift);
+                float r = row + j, shift = SnowNoise.Frac(0.5f * r) > 0.25f ? 0.5f : 0f, column = Mathf.Floor(px - shift);
                 for (int i = -1; i <= 1; i++)
                 {
                     int cx = (int)(column + i), cy = (int)r;
                     var stray = SnowNoise.Hash2(cx, cy);
-                    var size = SnowNoise.Hash2(cx + 57, cy + 131);
-                    float dx = (x - (column + i + 0.5f + shift + 0.50f * (stray.x - 0.5f))) * CellAcross, dy = (y - (r + 0.5f + 0.46f * (stray.y - 0.5f))) * CellAlong;
-                    float wide = 0.86f + 0.30f * size.x, qx = dx / (2.35f * wide), qy = dy / (2.95f * wide);
-                    best = Mathf.Max(best, (0.46f + 0.26f * size.y) * (1f - qx * qx - qy * qy));
+                    float centerX = (column + i + 0.5f + shift + 0.60f * (stray.x - 0.5f)) * CellAcross, centerY = (r + 0.5f + 0.60f * (stray.y - 0.5f)) * CellAlong;
+                    float dx = across - centerX, dy = along - centerY;
+                    if (dx * dx + dy * dy > 30f) continue;
+                    Vector2 size = SnowNoise.Hash2(cx + 57, cy + 131), form = SnowNoise.Hash2(cx + 211, cy + 17);
+
+                    // Turned a little, bent, and steeper on the side down the run.
+                    float wide = 0.70f + 0.55f * size.y, co = Mathf.Cos(form.x - 0.5f), si = Mathf.Sin(form.x - 0.5f);
+                    float x = dx * co + dy * si, y = dy * co - dx * si - 0.05f * (form.y - 0.15f) / wide * x * x;
+                    float qx = x / (3.1f * wide * (1.12f - 0.30f * form.y)), qy = y / (wide * (y > 0f ? 2.7f : 3.6f)), left = 1f - qx * qx - qy * qy;
+                    if (left <= 0f) continue;
+
+                    float group = SnowNoise.Value(centerX / 15f + 3.3f, centerY / 27f + 8.1f) + 0.22f + 0.50f * (size.x - 0.5f);
+                    float free = Mathf.Abs(centerX - 0.9f * half * SnowNoise.Value(centerY / 31f + 0.4f, 0.5f));
+                    total += (0.20f + 0.26f * size.y) * Step(0f, 0.25f, group) * Mathf.Lerp(1f, Step(2.0f, 3.4f, free), Step(8f, 13f, half)) * Step(1.2f, 2.6f, half - Mathf.Abs(centerX)) * left * left;
                 }
             }
 
-            return best;
+            return total;
         }
+
+        static float Step(float from, float to, float value) => Mathf.SmoothStep(0f, 1f, (value - from) / (to - from));
 
         // Sheets too far away, or on squares without mounds.
         void Sweep(Vector3 eye, float reach)

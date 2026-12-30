@@ -1,3 +1,4 @@
+using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -18,6 +19,7 @@ namespace ChairliftCo.Runtime.Interface
             foreach (var child in Children())
                 if (child.userData as string == text)
                     return;
+            this.Sound(kind == ToastKind.Good ? Cue.Good : kind == ToastKind.Bad ? Cue.Bad : Cue.Info);
             var plate = new Plate(PlateLook.Night, 18f, false, text.Length).Class("toast pop");
             plate.pickingMode = PickingMode.Ignore;
             plate.userData = text;

@@ -94,11 +94,12 @@ namespace ChairliftCo.Core.Guests
         public double DriftWeight { get; }
         public double EaseMeters { get; }
 
+        static readonly GuestTurnSettings Usual = new GuestTurnSettings(); // every guest asks every tick
+
         /// <summary>Largest swing allowed on a trail of <paramref name="widthMeters"/>: half the width less the margin.</summary>
         public static double MaxOffsetMeters(double widthMeters, GuestTurnSettings settings = null)
         {
-            settings ??= new GuestTurnSettings();
-            return Math.Max(0.0, 0.5 * widthMeters - settings.EdgeMarginMeters);
+            return Math.Max(0.0, 0.5 * widthMeters - (settings ?? Usual).EdgeMarginMeters);
         }
 
         /// <summary>Wavelength factor by skill: beginners traverse longer, experts turn shorter.</summary>
@@ -163,13 +164,18 @@ namespace ChairliftCo.Core.Guests
         public double StretchOn(GuestRoute route, double s)
         {
             if (route == null) throw new ArgumentNullException(nameof(route));
-            if (AmplitudeMeters == 0.0 && LaneMeters == 0.0) return 1.0;
+            return StretchOn(route, s, ref route.Near);
+        }
+
+        internal double StretchOn(GuestRoute route, double s, ref int near)
+        {
+            if (_straight) return 1.0;
             const double half = 0.5;
             double from = Math.Max(0.0, s - half), to = Math.Min(route.LengthMeters, s + half);
             if (to - from < half) { from = Math.Max(0.0, to - 2.0 * half); to = Math.Min(route.LengthMeters, from + 2.0 * half); }
             if (to - from <= 1e-9) return 1.0;
-            Along(route, from, out double ae, out double an);
-            Along(route, to, out double be, out double bn);
+            Along(route, from, ref near, out double ae, out double an);
+            Along(route, to, ref near, out double be, out double bn);
             double ground = Math.Sqrt((be - ae) * (be - ae) + (bn - an) * (bn - an));
             return Math.Max(0.05, ground / (to - from));
         }
@@ -178,16 +184,16 @@ namespace ChairliftCo.Core.Guests
         public MapPoint PointOn(GuestRoute route, double s)
         {
             if (route == null) throw new ArgumentNullException(nameof(route));
-            Along(route, s, out double east, out double north);
+            Along(route, s, ref route.Near, out double east, out double north);
             return new MapPoint(east, north);
         }
 
-        void Along(GuestRoute route, double s, out double east, out double north)
+        void Along(GuestRoute route, double s, ref int near, out double east, out double north)
         {
-            route.Along(s, out east, out north);
+            route.Along(s, ref near, out east, out north);
             double offset = OffsetAt(s, route.LengthMeters);
             if (offset == 0.0) return;
-            route.SmoothDirection(s, out double de, out double dn);
+            route.SmoothDirection(s, ref near, out double de, out double dn);
             east += dn * offset; // right of travel = (dn, −de)
             north -= de * offset;
         }
@@ -198,21 +204,47 @@ namespace ChairliftCo.Core.Guests
         /// </summary>
         public MapPoint PointOn(GuestRoute route, double s, double shiftMeters)
         {
-            if (shiftMeters == 0.0) return PointOn(route, s);
             if (route == null) throw new ArgumentNullException(nameof(route));
-            var c = route.PointAt(s);
+            Along(route, s, shiftMeters, ref route.Near, out double east, out double north);
+            return new MapPoint(east, north);
+        }
+
+        internal void Along(GuestRoute route, double s, double shiftMeters, ref int near, out double east, out double north)
+        {
+            if (shiftMeters == 0.0)
+            {
+                Along(route, s, ref near, out east, out north);
+                return;
+            }
+
+            route.Along(s, ref near, out east, out north);
             double free = MaxOffsetMeters(route.WidthMeters);
             double offset = Math.Max(-free, Math.Min(free, OffsetAt(s, route.LengthMeters) + shiftMeters));
-            if (offset == 0.0) return c;
-            route.SmoothDirection(s, out double de, out double dn);
-            return new MapPoint(c.East + dn * offset, c.North - de * offset);
+            if (offset == 0.0) return;
+            route.SmoothDirection(s, ref near, out double de, out double dn);
+            east += dn * offset;
+            north -= de * offset;
         }
 
         /// <summary>Heading of the guest's own line (degrees clockwise from north) at <paramref name="s"/>.</summary>
         public double HeadingOn(GuestRoute route, double s, double halfWindowMeters = 1.0)
         {
-            Chord(route, s, halfWindowMeters, out var a, out var b);
-            double h = Math.Atan2(b.East - a.East, b.North - a.North) * 180.0 / Math.PI;
+            if (route == null) throw new ArgumentNullException(nameof(route));
+            return HeadingOn(route, s, halfWindowMeters, ref route.Near);
+        }
+
+        internal double HeadingOn(GuestRoute route, double s, double halfWindowMeters, ref int near)
+        {
+            double from = Math.Max(0.0, s - halfWindowMeters), to = Math.Min(route.LengthMeters, s + halfWindowMeters);
+            if (to - from < 1e-6)
+            {
+                from = Math.Max(0.0, to - 2.0 * halfWindowMeters);
+                to = Math.Min(route.LengthMeters, from + 2.0 * halfWindowMeters);
+            }
+
+            Along(route, from, ref near, out double ae, out double an);
+            Along(route, to, ref near, out double be, out double bn);
+            double h = Math.Atan2(be - ae, bn - an) * 180.0 / Math.PI;
             return h < 0.0 ? h + 360.0 : h;
         }
 
@@ -231,19 +263,6 @@ namespace ChairliftCo.Core.Guests
             double cx = b.East - a.East, cy = b.North - a.North, ca = Math.Sqrt(cx * cx + cy * cy);
             if (Math.Abs(cross) < 1e-12) return double.PositiveInfinity;
             return ab * bc * ca / (2.0 * cross);
-        }
-
-        void Chord(GuestRoute route, double s, double half, out MapPoint a, out MapPoint b)
-        {
-            double from = Math.Max(0.0, s - half), to = Math.Min(route.LengthMeters, s + half);
-            if (to - from < 1e-6)
-            {
-                from = Math.Max(0.0, to - 2.0 * half);
-                to = Math.Min(route.LengthMeters, from + 2.0 * half);
-            }
-
-            a = PointOn(route, from);
-            b = PointOn(route, to);
         }
 
         double Wave(double s) => _mainWeight * Math.Sin(_k1 * s + _phase1) + DriftWeight * Math.Sin(_k2 * s + _phase2);

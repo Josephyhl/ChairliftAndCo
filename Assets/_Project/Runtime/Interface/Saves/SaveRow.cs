@@ -1,5 +1,6 @@
 using System;
 using ChairliftCo.Core.Saves;
+using ChairliftCo.Runtime.Audio;
 using UnityEngine.UIElements;
 
 namespace ChairliftCo.Runtime.Interface
@@ -20,8 +21,14 @@ namespace ChairliftCo.Runtime.Interface
             hierarchy.Add(Picture);
             hierarchy.Add(Kit.Column(Kit.Text(save.Name, "bold save__name"), Kit.Text(string.IsNullOrWhiteSpace(save.ResortName) ? "Nothing more is known of it" : save.ResortName + (at.Length > 0 ? " · " + at : ""), "soft small save__name")).Class("save__what"));
             hierarchy.Add(Kit.Column(mark != null ? new Tag(mark, save.Condition == SaveCondition.Damaged ? Palette.Red : Palette.Amber) : kind, Kit.Text(SaveWords.Ago(save.SavedAtUtc, DateTime.UtcNow), "soft small").Margin(top: 3f)).Class("save__when"));
-            clicked += choose;
-            RegisterCallback<FocusInEvent>(e => choose()); // the keys choose as they walk
+            void Choose()
+            {
+                this.Sound(Cue.Choose);
+                choose();
+            }
+
+            clicked += Choose;
+            RegisterCallback<FocusInEvent>(e => Choose()); // the keys choose as they walk
             if (twice == null) return;
             RegisterCallback<ClickEvent>(e =>
             {

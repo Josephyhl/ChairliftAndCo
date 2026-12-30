@@ -99,7 +99,7 @@ namespace ChairliftCo.Runtime.Winter
     /// <summary>
     /// Which trail and which of its segments every spot of the map belongs to, painted once when the trails change (M10 art). Four
     /// 16-bit values a texel: the trail's place in the list plus one (0 off the trails), the segment coordinate ÷ 256, meters to the
-    /// right of the centerline ÷ 128 + ½, and nothing. What the segments look like is kept apart in a small table, so a change of the
+    /// right of the centerline ÷ 128 + ½, and meters to the nearer end ÷ 64 (1: farther). What the segments look like is kept apart in a small table, so a change of the
     /// snow never paints the map again. Where trails overlap,
     /// the one a spot lies deepest inside has it, as in <see cref="GroomedSurfaceMap"/>.
     /// </summary>
@@ -159,11 +159,14 @@ namespace ChairliftCo.Runtime.Winter
                     int i = y * Size + x;
                     // Toward its ends a trail gives way: where it joins another, that one keeps its snow.
                     double inside = Math.Min(half - away, 0.35 * Math.Max(0.0, Math.Min(start + on, trail.LengthMeters - start - on) - JoinMeters));
-                    if (away > reach || inside <= _inside[i]) continue;
+                    // Along one trail the nearest stretch counts, or the round end of the stretch before would lie over the next one.
+                    bool own = Texels[Channels * i] == slot;
+                    if (away > reach || (own ? away >= Math.Abs(Texels[Channels * i + 2] / 65535.0 - 0.5) * 128.0 : inside <= _inside[i])) continue;
                     _inside[i] = (float)inside;
                     Texels[Channels * i] = slot;
                     Texels[Channels * i + 1] = (ushort)Math.Round(trail.Coordinate(start + on) / 256.0 * 65535.0);
                     Texels[Channels * i + 2] = (ushort)Math.Round(Math.Max(0.0, Math.Min(1.0, (side < 0.0 ? -away : away) / 128.0 + 0.5)) * 65535.0);
+                    Texels[Channels * i + 3] = (ushort)Math.Round(Math.Max(0.0, Math.Min(1.0, Math.Min(start + on, trail.LengthMeters - start - on) / 64.0)) * 65535.0);
                 }
 
                 start += length;

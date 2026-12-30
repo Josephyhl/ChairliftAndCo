@@ -21,7 +21,9 @@ and the inherited scenario are unchanged.
 - Guests then arrive at the base, choose a lift (Step 6.5), walk — and ski a connector
   for the lifts too far to walk to (Step 6.5a) — queue, ride, unload and choose runs back to a lift. A board
   behind each lift's bottom station shows its current wait (Step 6.5b). The Summit Express is busiest; guests
-  who like variety go round the other lifts, and only beginners ride the Schoolhouse and Meadow Doubles.
+  who like variety go round the other lifts. Only beginners would ride the Schoolhouse and Meadow Doubles, and
+  since the long runs from the summit and the west shoulder are green (D118, D122) they prefer those: the two short
+  beginner lifts stand empty while lines are short.
 
 ## Reference
 
@@ -36,7 +38,7 @@ own names.
 | Base | about 1,050 ft (320 m) | 320.0 m (base pad) |
 | Vertical | about 1,000 ft (305 m) | 310 m |
 | Lifts | 5: detachable quad (The Rocket), fixed-grip quad, triple, double, surface lift | 5: gondola, fixed quad, three doubles |
-| Trails | 25: 28 % beginner, 40 % intermediate, 32 % expert (by count) | 21 runs: 33 % green, 38 % blue, 29 % black by count; plus 3 green connectors; 17 % black by length |
+| Trails | 25: 28 % beginner, 40 % intermediate, 32 % expert (by count) | 21 runs: 52 % green, 33 % blue, 14 % black by count; plus 3 green connectors; 8 % black by length |
 | Longest run | about 1.2 mi (1.9 km) | 2.2 km (Ridgeline) |
 | Skiable area | 100+ acres, 80 of them glades | no glades (not in the game yet) |
 
@@ -77,24 +79,25 @@ appear in the builder's report.
 
 ## Trails
 
-Blues carry the mountain; blacks are short, steeper shortcuts that leave a blue (or the summit) and rejoin
-one lower down, as the owner asked: no black runs unbroken from summit to base. Every trail leads to a
+A trail has the level with the largest share of its length (D122): the long runs are green or blue even where a stretch is steep.
+Blacks are short shortcuts that leave another run (or the summit) and rejoin one lower down, as the owner asked:
+no black runs unbroken from summit to base. Every trail leads to a
 lift bottom and can be reached from a lift top; every lift has a run from its top.
 
 | # | Trail | Rating | Width | Length | Drop | From → to |
 |---|---|---|---|---|---|---|
 | 1 | Birch Run | ■ blue | 24 m | 650 m | 120 m | Lift 1 top → Lift 1 bottom (its last stretch ends east of the Base Lodge, Step 7.3) |
 | 2 | Pine Hollow | ■ blue | 20 m | 628 m | 119 m | Lift 1 top → Lift 1 bottom |
-| 3 | Ridgeline | ■ blue | 20 m | 2,155 m | 294 m | summit → Pine Hollow (long eastern route) |
-| 4 | Westward | ■ blue | 16 m | 2,043 m | 307 m | summit → Lift 3 bottom (western route) |
+| 3 | Ridgeline | ● green | 20 m | 2,155 m | 294 m | summit → Pine Hollow (long eastern route) |
+| 4 | Westward | ● green | 16 m | 2,043 m | 307 m | summit → Lift 3 bottom (western route) |
 | 5 | Upper Traverse | ● green | 16 m | 718 m | 34 m | Lift 3 top → Birch Run (mid-mountain bench) |
 | 6 | Headwall | ◆ black | 18 m | 472 m | 168 m | summit → Upper Traverse |
 | 7 | Chimney | ◆ black | 18 m | 561 m | 171 m | summit → Upper Traverse |
 | 8 | Sidewinder | ◆ black | 16 m | 394 m | 125 m | Ridgeline → Upper Traverse |
-| 9 | Ledges | ◆ black | 16 m | 396 m | 104 m | Westward → Upper Traverse |
+| 9 | Ledges | ■ blue | 16 m | 396 m | 104 m | Westward → Upper Traverse |
 | 10 | Main Street | ■ blue | 30 m | 789 m | 138 m | Upper Traverse → Lift 2 bottom |
-| 11 | Tamarack | ■ blue | 24 m | 889 m | 135 m | Lift 3 top → Lift 3 bottom |
-| 12 | Hemlock | ■ blue | 20 m | 855 m | 138 m | Lift 3 top → Lift 3 bottom |
+| 11 | Tamarack | ● green | 24 m | 889 m | 135 m | Lift 3 top → Lift 3 bottom |
+| 12 | Hemlock | ● green | 20 m | 855 m | 138 m | Lift 3 top → Lift 3 bottom |
 | 13 | Cascade | ■ blue | 20 m | 531 m | 114 m | Ridgeline → Pine Hollow |
 | 14 | Steeple | ◆ black | 10 m | 265 m | 55 m | Main Street → Main Street (narrow shortcut) |
 | 15 | Gunbarrel | ◆ black | 10 m | 397 m | 91 m | Upper Traverse → Birch Run (narrow) |
@@ -118,7 +121,7 @@ on the uphill side of one bottom station and glides down to the next.
 From the base: walk to Lift 4, ski Express Link to the Summit Express, and on along Ridge Link to the West
 Ridge Quad. Back: Lodge Link to Lift 4, then walk.
 
-Totals: 14,326 m of trails; 8 blue, 10 green (7 runs, 3 connectors), 6 black, no double black. Construction
+Totals: 14,326 m of trails; 5 blue, 14 green (11 runs, 3 connectors), 5 black, no double black. Construction
 worth $690,368 (sandbox money; the starter double alone is $48,669). The Base Lodge stands on its reserved place on the
 base pad from the start (Step 7.3); no trail or lift runs into it. Since Step 7.7 the Base Lot (200 spaces open of 400, more with Step 8.7's upgrades) stands on
 its reserved place below the pad too, and every arriving guest parks there.
@@ -127,8 +130,8 @@ its reserved place below the pad too, and every arriving guest parks there.
 
 - 21 runs instead of 25, and no glades or terrain park (the game has neither yet). The base-area
   connectors stand in for the real area's short links between lift bases.
-- More blue and fewer black than the real map (owner's request): several beginner trails became blues
-  and the blacks are shortcuts between blues.
+- Fewer black than the real map (owner's request), and more green: the map was drawn with more blue than the real one,
+  but five runs are one level easier since the steepest stretch no longer decides (D118, D122). The blacks are shortcuts.
 - Doubles stand in for the triple and the surface lift.
 - Trail positions are approximate (drawn to the rated pitches on this terrain), not surveyed.
 
@@ -137,5 +140,5 @@ its reserved place below the pad too, and every arriving guest parks there.
 The lift and trail tables in `DemoResortPlan.cs` are the source; they were laid out once with a scratch
 route planner (not kept) and are edited by hand now. `DemoResortTests` fails if a lift or trail stops
 building, gets a different rating or end, or leaves a run unconnected, and prints the tool's reason.
-Trail ends that join a lift must stay within 15 m of its terminal footprint (D50); ends on another trail
+Trail ends that join a lift must stay within 40 m of its terminal footprint (D50, D121); ends on another trail
 snap to it (D38).

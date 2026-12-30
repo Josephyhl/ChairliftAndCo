@@ -92,6 +92,14 @@ namespace ChairliftCo.Runtime.Interface
             });
         }
 
+        /// <summary>Why a trail is as hard as it is: the color with the largest share of its length decides (D122), and a narrow one is harder.</summary>
+        public static string Why(DifficultyRating rating)
+        {
+            string color = TrailDifficulty.ShortName(rating.PitchLevel);
+            string part = rating.Share >= 0.995 ? "All of it is " + color : Kit.Of("{0:0}% of it is {1}, the largest share", 100.0 * rating.Share, color);
+            return part + (rating.Factor == DifficultyFactor.NarrowCorridor ? ", and it is narrow." : ".");
+        }
+
         /// <summary>What a day costs: without snow a trail that is open is groomed for its area; with it the snowcats are paid by the night, whatever the trail.</summary>
         public static long DayCost(UiContext ui, BuiltTrail trail, bool open) => trail.Quote.DailyMaintenance + (open && ui.Operations == null ? trail.Quote.NightlyGrooming : 0);
 
@@ -103,10 +111,10 @@ namespace ChairliftCo.Runtime.Interface
             Name("trail", Palette.Blue, t.Name, null);
             _mark.Set(rating.Level);
             _rating.text = DifficultyMark.NameOf(rating.Level);
-            _why.text = rating.Factor == DifficultyFactor.NarrowCorridor ? Kit.Of("Its steepest stretch is {0:0}°, and it is narrow.", rating.PitchDegrees) : Kit.Of("Its steepest stretch is {0:0}°.", rating.PitchDegrees);
+            _why.text = Why(rating);
             if (!ReferenceEquals(_drawn, t))
             {
-                _chart.Trail(t.Centerline, Ui.Terrain.Query);
+                _chart.Trail(t.Centerline, t.Profile.Pitches, Ui.Terrain.Query);
                 _drawn = t;
             }
 

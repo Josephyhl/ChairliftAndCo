@@ -28,6 +28,9 @@ commit).
 | A12 | Buildings for the five facilities, in the game's style but finer; a very large parking lot by the base lodge | 2026-12-27 | Built | Built (D75), committed on the owner's word after seeing the pictures |
 | A13 | One interface for every function, laid out like Two Point Hospital, in the game's own style | 2026-12-28 | Built | Built (D96), committed on the owner's word |
 | A14 | A pointer in the style of the interface | 2026-12-28 | Built | Built (D110), committed on the owner's word after seeing the pictures, not yet tried in the hand |
+| A17 | Mogul runs that are not covered in mounds from edge to edge | 2026-12-29 | Done | Fewer, softer mounds in groups with smooth snow between; approved by the owner from pictures |
+| A18 | Buttons to skip a day, in the style of the interface | 2026-12-29 | Built | Two buttons under the sun's track, built (D120); not yet seen by the owner |
+| A19 | A character of its own for every region: buildings, weather, plants, landforms | 2026-12-29 | Open, to be discussed later | Belongs to M15–M17 (D123); what affects play is decided, the rest is open; nothing built |
 
 ## A1 · Overall style
 
@@ -245,7 +248,8 @@ commit).
     connections, difficulty and steepness with a legend, and marks for what is being drawn.
 - Lettering: Avenir Next, which comes with macOS (other systems fall back to what they have). A rounded typeface under an open
   license would look the same everywhere; none is added without the owner's word, since it is an outside file.
-- Still open: sounds for buttons and events (14.x); remappable keys and a reduced-motion option (design §5); the look of the
+- Sounds for buttons and events came with A16.
+- Still open: remappable keys and a reduced-motion option (design §5); the look of the
   boards at the lifts; whatever the owner finds once they have played with it.
 
 ## A14 · The pointer — Built
@@ -278,3 +282,62 @@ blue shadows, natural colors, readable from the management camera; only original
   and icons for map, legend, signs and cards (the shades of `SnowStyle`).
 - Still open: the owner's own look at it; guns out of use and the wind's direction, which the simulation does not have; guests riding on the mounds of a mogul field instead
   of the ground under them.
+
+## A16 · Music and sounds — Done
+
+> 为整个游戏加入bgm， chill一点的那种简单bgm 你可以参考潜水者戴夫和grand mountain adventure， 然后为那些按键啊 建造啊 升级啊 都配套一些bgm，都是同一风格的 休闲风。
+
+- What it means here: quiet, simple music under the whole game, and a sound for buttons, building, upgrading and what happens at the resort, all in one easy-going style. The two
+  games are named for their mood only; no melody, sound or recording is taken from them.
+- Delivered (D119, [SOUND.md](SOUND.md)):
+  - **Nine pieces**, each a little over two minutes: one for the title, two for planning, four for the day, two for the night. They follow the time of day, with a few quiet seconds in between.
+  - **44 sounds** played by the same band on five notes that belong to every piece: buttons, panels, points on the mountain; a tune of its own for a lift, a trail, a building, an upgrade and
+    new machines; the day's beginning and end, morning, goal, bankruptcy, a new winter.
+  - **Settings → Sound**: volume, music and sounds, each down to *Off*.
+- Everything is made for this game by `tools/audio`; nothing is taken from elsewhere.
+- Accepted by the owner on 2026-12-29. Every piece and every sound can still be changed or left out on its own.
+- Not part of it: nothing on the mountain itself is heard yet, no lifts, skiers, wind or snow guns.
+
+## A17 · Mogul runs — Done
+
+> 对于蘑菇道的美术啊，现在的太丑了，甚至让人觉得密集恐惧症，不应该是完完全全堆满蘑菇
+
+- What it means here: a mogul run is a run with mounds on it, not a carpet of them. Packed edge to edge with sharp creases between, they looked like scales or eggs,
+  worst from the height the game is played at.
+- Delivered: soft mounds in loose groups, each its own size and shape, with smooth snow and ski tracks between them; on wide runs a winding line stays free. About a quarter of the run
+  is raised. Less contrast: the light no longer burns out on the mounds.
+- Put right with it: where two runs meet, mounds broke into shards; the first patch of mounds after loading could look like snow beside the run.
+- Approved by the owner from pictures on 2026-12-29; not yet looked at in a game in play.
+- Not changed: when moguls form, what guests think of them and what grooming does. Guests still ski on the ground under the mounds (A15).
+
+## A18 · Buttons to skip a day — Built, waiting for the owner's look
+
+> 然后 玩家可以选择是否跳过营业这一天。 也为这个功能 设计一个 符合整体设计的按钮
+
+- What it means here: while the resort is open the player can skip the rest of the day, with buttons that belong to the rest of the interface (D120).
+- Delivered: two buttons in a row under the sun's track of the status panel, the dark puffed plates of the speed buttons with white symbols drawn for this game:
+  **To the evening** (two arrows against a bar) and **To the morning** (a sun coming up over the horizon). The one at work turns green, as the chosen speed does,
+  and the line above the clock says "Skipping ahead". They are there only while the day runs.
+- In the morning the moon that was there before the season's opening stays beside **Open the resort**: wait a day. One picture for one thing, on to the next morning with the resort closed.
+- The sources: `Assets/_Project/Interface/Icons/skip.svg`, `sunrise.svg`; nothing is taken from elsewhere.
+
+## A19 · A character of its own for every region — Open, to be discussed later
+
+> 还有确实可以加一下地区特色的东西， 比如地方特色建筑，特色气候，特色的植物建模？ 甚至特色地形。 这些都可以后面再议
+
+- What it means here: with the regions of the final goal (D123, `Chairlift_and_Co.md` §1), one look at the mountain should tell which part of the world it is in.
+- The owner leaves the details for later. The table is a first collection of ideas by Claude to talk about, not the owner's choice and not a list of work:
+
+| Region | Buildings | Weather | Plants | Landforms |
+|---|---|---|---|---|
+| Northeast China | Log and brick houses, red lanterns at New Year | Dry, bitter cold; rime on the trees | White birch, larch | Low, rounded, wooded hills |
+| New England | Red barns, a white church steeple, a covered bridge | Thaws, rain, ice, then cold again | Bare maples and birches among spruce | Old, worn ridges |
+| California and the American West | Large lodges of timber and stone | A few enormous storms, much sun | Very tall pines | Pale granite, a lake in the distance |
+| Japan | Steep roofs, a hot spring with steam | Snow almost every day | Birches wide apart, firs buried in snow | A lone volcano on the horizon |
+| Colorado | Wooden fronts of an old mining town | Dry cold, light powder, strong sun | Aspens | High open bowls above the trees |
+| The Alps | Chalets on stone, a village with a church in each valley | Warm wind that melts the snow, fog in the valley | Larch, stone pine | Rock needles, a glacier, deep valleys |
+
+- Stays true for every region: one art direction (A1), models of the game's own, and no packed, repeating round shapes (A17), which matters for snow-covered trees and rime.
+- Decided (owner, 2026-12-29, on Claude's suggestion): a region's weather and landforms change how it plays; its plants are only seen; one or two of its buildings have a real effect (for example a hot
+  spring that guests enjoy), the others are only seen. Which buildings, and what they do, is still open.
+- To be discussed later: how many models of its own each region gets, and how much the regions share.

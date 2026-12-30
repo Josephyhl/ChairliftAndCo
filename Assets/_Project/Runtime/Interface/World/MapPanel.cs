@@ -2,6 +2,7 @@ using System;
 using ChairliftCo.Core.Overview;
 using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Trails;
+using ChairliftCo.Runtime.Audio;
 using ChairliftCo.Runtime.Terrain;
 using ChairliftCo.Runtime.Winter;
 using UnityEngine;
@@ -68,6 +69,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             if (IsOpen == open) return;
             IsOpen = open;
+            this.Sound(open ? Cue.Open : Cue.Close);
             this.Show(open);
             if (open)
             {

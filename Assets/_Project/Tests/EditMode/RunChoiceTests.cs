@@ -219,9 +219,10 @@ namespace ChairliftCo.Tests.EditMode
                     TestContext.WriteLine($"  {pair.Key}: {pair.Value.forced} forced; hardest run taken " + string.Join(", ", pair.Value.hardest.OrderBy(p => p.Key).Select(p => $"{p.Key} ×{p.Value}")));
             }
 
-            // Beginners find green ways down only from the two beginner lifts.
-            foreach (int id in new[] { 4, 5 }) Assert.AreEqual(DifficultyLevel.Green, traffic.OptionsFromTop(id).Min(o => o.Hardest));
-            foreach (int id in new[] { 1, 2, 3 }) Assert.Greater(traffic.OptionsFromTop(id).Min(o => o.Hardest), DifficultyLevel.Green);
+            // Beginners find green ways down from the two beginner lifts and, on the long gentle runs, from the summit
+            // and the west shoulder (rated by the largest share of their length, D122); the starter double has only blue ones.
+            foreach (int id in new[] { 2, 3, 4, 5 }) Assert.AreEqual(DifficultyLevel.Green, traffic.OptionsFromTop(id).Min(o => o.Hardest));
+            Assert.AreEqual(DifficultyLevel.Blue, traffic.OptionsFromTop(1).Min(o => o.Hardest));
 
             // At the summit, experts mostly take a way down with black on it; intermediates never.
             var summit = traffic.OptionsFromTop(2);

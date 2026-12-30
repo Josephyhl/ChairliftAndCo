@@ -12,6 +12,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace ChairliftCo.Tests.PlayMode
@@ -120,7 +121,7 @@ namespace ChairliftCo.Tests.PlayMode
             Business.FixedWeather = _ => new DayWeather(-9, -4, snowCm: 14);
             for (int day = 0; day < 20 && !Business.CanOpenSeason; day++) Business.WaitADay();
             Assert.IsTrue(Business.OpenSeason(), string.Join(", ", Business.OpeningChecks().Where(c => c.Missing != null).Select(c => c.Missing)) + (Business.IsNight ? " night" : "") + " day " + Business.Day);
-            Business.Clock.SetSpeed(100.0);
+            Business.Clock.SetSpeed(420.0);
             yield return Wait.Until(() => Business.Traffic.ServiceSeconds >= 2 * 3600, 120f);
             Object.FindAnyObjectByType<OrbitCameraController>().Look(new Core.Viewing.CameraPose(new Core.Spatial.Vector3d(120, 0, -300), 33, 41, 777));
             var trails = Business.Traffic.TrailTool.Network;
@@ -142,7 +143,7 @@ namespace ChairliftCo.Tests.PlayMode
             yield return Standing(campaign);
             Assert.IsTrue(load.Succeeded, load.Message);
             Assert.AreEqual((save.Save.CompanyId, save.Save.CashCents, save.Save.Day, save.Save.GameTime), (now.CompanyId, now.CashCents, now.Day, now.GameTime));
-            Assert.AreEqual((DayPhase.Open, 100.0, false), (Business.Phase, Business.Clock.Speed, Business.Clock.IsPaused));
+            Assert.AreEqual((DayPhase.Open, 420.0, false), (Business.Phase, Business.Clock.Speed, Business.Clock.IsPaused));
             Assert.IsTrue(Business.AutoContinue);
             Assert.AreEqual("Renamed", Business.Traffic.TrailTool.Network.Trails[0].Name);
             var pose = Object.FindAnyObjectByType<OrbitCameraController>().Rig.Pose;
@@ -162,7 +163,54 @@ namespace ChairliftCo.Tests.PlayMode
                 yield return Good(save);
                 yield return Good(campaign.Load(save.Save.Id));
                 yield return Standing(campaign);
-                Assert.AreEqual((held, 100.0), (Business.TimePasses, Business.Clock.Speed));
+                Assert.AreEqual((held, 420.0), (Business.TimePasses, Business.Clock.Speed));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheFirstSteps_GoOnWhereTheyWere_WhenTheirCompanyIsLoaded()
+        {
+            static IEnumerator Shown()
+            {
+                yield return Wait.Until(() => Object.FindAnyObjectByType<Runtime.Interface.ResortUi>()?.Guide != null);
+            }
+
+            static Runtime.Interface.GuideCard Guide() => Object.FindAnyObjectByType<Runtime.Interface.ResortUi>().Guide;
+
+            yield return Started();
+            yield return Shown();
+            string key = "guide.step." + Campaign.Current.CompanyId;
+            try
+            {
+                Assert.IsFalse(Guide().IsOpen, "nobody is led who has not asked for it");
+                var campaign = Campaign;
+                var before = campaign.Save("Before the tour");
+                yield return Good(before);
+                Object.FindAnyObjectByType<Runtime.Interface.ResortUi>().BeginGuide();
+                var pass = Guide().Q<UnityEngine.UIElements.Button>("guide-pass");
+                using (var submit = UnityEngine.UIElements.NavigationSubmitEvent.GetPooled())
+                {
+                    submit.target = pass;
+                    pass.SendEvent(submit);
+                }
+
+                yield return Wait.Until(() => PlayerPrefs.HasKey(key));
+                Assert.IsFalse(campaign.HasUnsavedProgress, "the tour is no part of the game that is saved");
+                yield return Good(campaign.Load(before.Save.Id));
+                yield return Standing(campaign);
+                yield return Shown();
+                Assert.IsTrue(Guide().IsOpen, "it goes on");
+                Assert.AreEqual(Core.Overview.FirstStep.MeetTheLift, Guide().Steps.Current, "where it was");
+                Guide().End(false);
+                campaign = Campaign;
+                yield return Good(campaign.Load(before.Save.Id));
+                yield return Standing(campaign);
+                yield return Shown();
+                Assert.IsFalse(Guide().IsOpen, "who has left it is not asked again");
+            }
+            finally
+            {
+                PlayerPrefs.DeleteKey(key);
             }
         }
 
