@@ -1,5 +1,6 @@
 using System;
 using ChairliftCo.Core.Economy;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Lifts
 {
@@ -182,9 +183,9 @@ namespace ChairliftCo.Core.Lifts
         /// <summary>The first reason the proposal cannot be built, or null when it can.</summary>
         public static LiftBlocker? FirstBlocker(bool lowerPlaced, bool upperPlaced, LiftPlacementReport report, LiftQuote? quote, Funds funds)
         {
-            if (!lowerPlaced) return new LiftBlocker("place-lower", "place the lower terminal");
-            if (!upperPlaced) return new LiftBlocker("place-upper", "place the upper terminal");
-            if (report == null) return new LiftBlocker("no-terrain", "no terrain");
+            if (!lowerPlaced) return new LiftBlocker("place-lower", T("place the lower terminal"));
+            if (!upperPlaced) return new LiftBlocker("place-upper", T("place the upper terminal"));
+            if (report == null) return new LiftBlocker("no-terrain", T("no terrain"));
             LiftIssue? best = null;
             int bestRank = int.MaxValue;
             foreach (var issue in report.Issues)
@@ -195,9 +196,9 @@ namespace ChairliftCo.Core.Lifts
             }
 
             if (best.HasValue) return new LiftBlocker(best.Value.Code, best.Value.Message);
-            if (!quote.HasValue) return new LiftBlocker("no-cable", "the line has no cable loop yet");
+            if (!quote.HasValue) return new LiftBlocker("no-cable", T("the line has no cable loop yet"));
             if (funds != null && !funds.CanAfford(quote.Value.Total))
-                return new LiftBlocker("funds", "needs " + Funds.Format(quote.Value.Total) + ", have " + Funds.Format(funds.Balance));
+                return new LiftBlocker("funds", T("needs {0}, have {1}", Funds.Format(quote.Value.Total), Funds.Format(funds.Balance)));
             return null;
         }
     }

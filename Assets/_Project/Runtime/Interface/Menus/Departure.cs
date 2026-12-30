@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using ChairliftCo.Core.Saves;
 using ChairliftCo.Runtime.Audio;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -22,18 +23,18 @@ namespace ChairliftCo.Runtime.Interface
 
         ICampaign Campaign => _ui.Campaign;
 
-        public void ToTitle() => Ask("Return to the main menu?", "Save and exit", "Exit without saving", () => _curtain.Close("Back to the main menu", then: Campaign.ReturnToTitle));
+        public void ToTitle() => Ask(T("Return to the main menu?"), T("Save and exit"), T("Exit without saving"), () => _curtain.Close(T("Back to the main menu"), then: Campaign.ReturnToTitle));
 
         /// <param name="failed">The save on leaving that did not work, when the window is being closed.</param>
-        public void Quit(SaveTask failed = null) => Ask("Quit the game?", "Save and exit", "Exit without saving", Campaign.Quit, failed);
+        public void Quit(SaveTask failed = null) => Ask(T("Quit the game?"), T("Save and exit"), T("Exit without saving"), Campaign.Quit, failed);
 
-        public void Load(SaveSummary save) => Ask("Load “" + save.Name + "”?", "Save and load", "Load without saving",
+        public void Load(SaveSummary save) => Ask(T("Load “{0}”?", SaveWords.NameOf(save)), T("Save and load"), T("Load without saving"),
             () => Open(save), keep: Spares(save) ? Campaign.SaveAutomatically : () => Campaign.Save("Before loading"));
 
         void Open(SaveSummary save)
         {
             _curtain.Sound(Cue.Start);
-            _curtain.Follow("Opening " + save.ResortName, () => Campaign.Load(save.Id), Told);
+            _curtain.Follow(T("Opening {0}", save.ResortName), () => Campaign.Load(save.Id), Told);
         }
 
         /// <summary>Only the latest automatic saves of a company are kept: one more could push out the very one that is to be loaded.</summary>
@@ -50,9 +51,9 @@ namespace ChairliftCo.Runtime.Interface
 
             _ui.Ask(new Question
             {
-                Icon = "save", Tone = Palette.Green, Title = title, Text = (failed?.Message != null ? "The game could not be saved: " + failed.Message + " " : "") + Since(),
-                Yes = saveFirst, No = "Cancel", Other = without, DoOther = go,
-                Do = () => _curtain.Follow("Saving " + Campaign.Current.ResortName, keep ?? Campaign.SaveAutomatically, t =>
+                Icon = "save", Tone = Palette.Green, Title = title, Text = (failed?.Message != null ? T("The game could not be saved: {0} ", failed.Message) : "") + Since(),
+                Yes = saveFirst, No = T("Cancel"), Other = without, DoOther = go,
+                Do = () => _curtain.Follow(T("Saving {0}", Campaign.Current.ResortName), keep ?? Campaign.SaveAutomatically, t =>
                 {
                     Told(t);
                     if (t.Succeeded) go();
@@ -66,8 +67,8 @@ namespace ChairliftCo.Runtime.Interface
         }
 
         string Since() => LastOf(Campaign) is SaveSummary last
-            ? "The last save was made " + SaveWords.Ago(last.SavedAtUtc, DateTime.UtcNow) + ". What happened since then would be lost."
-            : "This game has not been saved yet. Everything would be lost.";
+            ? T("The last save was made {0}. What happened since then would be lost.", SaveWords.Ago(last.SavedAtUtc, DateTime.UtcNow))
+            : T("This game has not been saved yet. Everything would be lost.");
 
         /// <summary>The latest save of the company that is played, or null.</summary>
         public static SaveSummary LastOf(ICampaign campaign)

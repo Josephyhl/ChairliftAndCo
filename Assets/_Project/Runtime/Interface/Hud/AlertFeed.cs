@@ -4,6 +4,7 @@ using ChairliftCo.Core.Overview;
 using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -16,7 +17,7 @@ namespace ChairliftCo.Runtime.Interface
         const double NewsAgain = 60.0;
 
         readonly UiContext _ui;
-        readonly AlertBoard _board = new AlertBoard();
+        readonly AlertBoard _board;
         readonly List<Alert> _found = new List<Alert>();
         readonly Action<Alert> _show;
         readonly List<Pill> _pills = new List<Pill>();
@@ -24,9 +25,11 @@ namespace ChairliftCo.Runtime.Interface
         readonly Label _more;
         bool _tight, _looked;
 
-        public AlertFeed(UiContext ui, Action<Alert> show)
+        /// <param name="board">What was known before the interface was put up anew: what was put away stays away.</param>
+        public AlertFeed(UiContext ui, Action<Alert> show, AlertBoard board = null)
         {
             _ui = ui;
+            _board = board ?? new AlertBoard();
             _show = show;
             this.Class("alerts");
             for (int i = 0; i < Most; i++)
@@ -84,7 +87,7 @@ namespace ChairliftCo.Runtime.Interface
             for (int i = 0; i < _pills.Count; i++) _pills[i].Set(i < room && i < _board.Shown.Count ? _board.Shown[i] : null);
             int more = _board.Shown.Count - room;
             _more.Show(more > 0);
-            _more.text = "and " + more + " more";
+            _more.text = T("and {0} more", more);
         }
 
         sealed class Pill : VisualElement

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ChairliftCo.Core.Companies;
 using ChairliftCo.Core.Saves;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -99,10 +100,10 @@ namespace ChairliftCo.Runtime.Interface
             var save = Chosen;
             _ui.Ask(new Question
             {
-                Icon = "pencil", Tone = Palette.Blue, Title = "Rename this save", Write = save.Name, Yes = "Rename", No = "Cancel",
+                Icon = "pencil", Tone = Palette.Blue, Title = T("Rename this save"), Write = SaveWords.NameOf(save), Yes = T("Rename"), No = T("Cancel"),
                 Wrong = name => NewCompany.ProblemWithName(name, "save"), DoWith = name =>
                 {
-                    if (name != save.Name) Follow(Campaign.Rename(save.Id, name));
+                    if (name != SaveWords.NameOf(save)) Follow(Campaign.Rename(save.Id, name));
                 },
             });
         }
@@ -112,9 +113,9 @@ namespace ChairliftCo.Runtime.Interface
             var save = Chosen;
             _ui.Ask(new Question
             {
-                Icon = "trash", Title = "Delete “" + save.Name + "”?",
-                Text = SaveWords.Company(save) + ", saved " + SaveWords.When(save.SavedAtUtc) + ". A deleted save cannot be brought back.",
-                Yes = "Delete it", Do = () => Follow(Campaign.Delete(save.Id)),
+                Icon = "trash", Title = T("Delete “{0}”?", SaveWords.NameOf(save)),
+                Text = T("{0}, saved {1}. A deleted save cannot be brought back.", SaveWords.Company(save), SaveWords.When(save.SavedAtUtc)),
+                Yes = T("Delete it"), Do = () => Follow(Campaign.Delete(save.Id)),
             });
         }
 

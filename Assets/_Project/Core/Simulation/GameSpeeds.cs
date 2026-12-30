@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Simulation
 {
@@ -18,10 +18,10 @@ namespace ChairliftCo.Core.Simulation
 
         public static string Name(int index) => index switch
         {
-            0 => "Real time",
-            1 => "Easy pace",
-            2 => "Fast",
-            _ => "Very fast",
+            0 => T("Real time"),
+            1 => T("Easy pace"),
+            2 => T("Fast"),
+            _ => T("Very fast"),
         };
 
         /// <summary>The choice nearest to a clock's speed.</summary>
@@ -38,10 +38,9 @@ namespace ChairliftCo.Core.Simulation
         public static string Describe(int index, double daySeconds)
         {
             double minutes = daySeconds / All[index] / 60.0;
-            string length = minutes < 90.0
-                ? minutes.ToString("0", CultureInfo.InvariantCulture) + " min"
-                : (minutes / 60.0).ToString("0.#", CultureInfo.InvariantCulture) + " hours";
-            return All[index].ToString("0", CultureInfo.InvariantCulture) + "× · a day of skiing takes about " + length;
+            return minutes < 90.0
+                ? T("{0:0}× · a day of skiing takes about {1:0} min", All[index], minutes)
+                : T("{0:0}× · a day of skiing takes about {1:0.#} hours", All[index], minutes / 60.0);
         }
     }
 }

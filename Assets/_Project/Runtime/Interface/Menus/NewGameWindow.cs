@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using ChairliftCo.Core.Companies;
+using ChairliftCo.Core.Languages;
 using ChairliftCo.Core.Trails;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -21,18 +23,19 @@ namespace ChairliftCo.Runtime.Interface
         readonly Action<NewCompany> _start;
         readonly Action _close;
 
-        public NewGameWindow(UiContext ui, Action<NewCompany> start, Action close) : this(ui, new NewCompany(), start, close)
+        /// <param name="choice">What was chosen already, when the window is put up anew.</param>
+        public NewGameWindow(UiContext ui, Action<NewCompany> start, Action close, NewCompany choice = null) : this(ui, choice ?? new NewCompany(), start, close)
         {
         }
 
         NewGameWindow(UiContext ui, NewCompany choice, Action<NewCompany> start, Action close)
-            : base("resort", "New Game", Palette.Teal, 1080f, 740f, close, ("Your company", new CompanyPage(ui, choice)), ("Difficulty", new LevelPage(ui, choice)))
+            : base("resort", T("New Game"), Palette.Teal, 1080f, 740f, close, (T("Your company"), new CompanyPage(ui, choice)), (T("Difficulty"), new LevelPage(ui, choice)))
         {
             _choice = choice;
             _start = start;
             _close = close;
-            _back = Kit.Push(Palette.Snow, "left", "Back", Back, 54f).Class("menu__foot");
-            _next = Kit.Push(Palette.Green, "right", "Choose the difficulty", Next, 54f).Class("menu__foot");
+            _back = Kit.Push(Palette.Snow, "left", T("Back"), Back, 54f).Class("menu__foot");
+            _next = Kit.Push(Palette.Green, "right", T("Choose the difficulty"), Next, 54f).Class("menu__foot");
             _summary = Kit.Text("", "soft wrap menu__summary");
             ui.Tips.On(_next, () => (null, null)); // only why it cannot be used
             Body.Add(Kit.Row(_back, _summary, _next).Class("menu__footrow"));
@@ -66,11 +69,14 @@ namespace ChairliftCo.Runtime.Interface
         {
             base.Refresh();
             bool last = Current == Level;
-            _next.Say(last ? "Start the game" : "Choose the difficulty");
+            _next.Say(last ? T("Start the game") : T("Choose the difficulty"));
             _next.Blocked = _choice.Problem();
-            string resort = string.IsNullOrWhiteSpace(_choice.ResortName) ? "Your resort" : _choice.ResortName.Trim();
-            _summary.text = _next.Blocked ?? Kit.Of("{0}, {1}. The first winter begins on November 1, {2}{3}.", resort, WorldRegion.Find(_choice.RegionId).Name, _choice.Year,
-                last ? ", " + (DifficultyPreset.Of(_choice.Difficulty).UnlimitedCash ? "with all the money you need" : "with " + Kit.Dollars(100 * DifficultyPreset.Of(_choice.Difficulty).StartingCashDollars)) : "");
+            string resort = string.IsNullOrWhiteSpace(_choice.ResortName) ? T("Your resort") : _choice.ResortName.Trim();
+            string region = T(WorldRegion.Find(_choice.RegionId).Name), begins = Dates.LongDayAndYear(new DateTime(_choice.Year, 11, 1));
+            var preset = DifficultyPreset.Of(_choice.Difficulty);
+            _summary.text = _next.Blocked ?? (!last ? T("{0}, {1}. The first winter begins on {2}.", resort, region, begins)
+                : preset.UnlimitedCash ? T("{0}, {1}. The first winter begins on {2}, with all the money you need.", resort, region, begins)
+                : T("{0}, {1}. The first winter begins on {2}, with {3}.", resort, region, begins, Kit.Dollars(100 * preset.StartingCashDollars)));
         }
 
         /// <summary>Names, year and region.</summary>
@@ -88,25 +94,25 @@ namespace ChairliftCo.Runtime.Interface
             {
                 _choice = choice;
                 _company = Name(choice.CompanyName, "", text => choice.CompanyName = text);
-                _resort = Name(choice.ResortName, "For example Birch Hill", text => choice.ResortName = text);
+                _resort = Name(choice.ResortName, T("For example Birch Hill"), text => choice.ResortName = text);
                 _year = new Stepper(d =>
                 {
                     choice.Year = Mathf.Clamp(choice.Year + d, NewCompany.FirstYear, NewCompany.LastYear);
                     Refresh();
                 }, 122f, 42f);
-                var left = Kit.Column(Heading("COMPANY"), _company, Heading("FIRST RESORT").Margin(top: 24f), _resort, Heading("FIRST WINTER").Margin(top: 24f), _year,
-                    Kit.Text("A company can own more than one resort one day. It begins with this one.", "soft small wrap").Margin(top: 26f)).Wide(360f);
+                var left = Kit.Column(Heading(T("COMPANY")), _company, Heading(T("FIRST RESORT")).Margin(top: 24f), _resort, Heading(T("FIRST WINTER")).Margin(top: 24f), _year,
+                    Kit.Text(T("A company can own more than one resort one day. It begins with this one."), "soft small wrap").Margin(top: 26f)).Wide(360f);
 
                 _picture = Kit.Box("region__picture");
                 _region = Kit.Text("", "bold region__name");
                 _about = Kit.Text("", "wrap region__about");
                 _starts = Kit.Box("region__starts");
                 var names = new List<string>();
-                foreach (var region in WorldRegion.All) names.Add(region.Name);
+                foreach (var region in WorldRegion.All) names.Add(T(region.Name));
                 _regions = new Pills(i => choice.RegionId = WorldRegion.All[i].Id, names.ToArray());
                 _regions.Show(names.Count > 1);
-                var card = new Plate(PlateLook.Card, 16f).Class("region").With(_picture, _region, _about, Heading("WHAT IS THERE ALREADY").Margin(top: 12f, bottom: 4f), _starts);
-                var row = Kit.Row(left, Kit.Column(Kit.Row(Heading("REGION"), Kit.Spring(), _regions), card).Grow().Margin(left: 34f));
+                var card = new Plate(PlateLook.Card, 16f).Class("region").With(_picture, _region, _about, Heading(T("WHAT IS THERE ALREADY")).Margin(top: 12f, bottom: 4f), _starts);
+                var row = Kit.Row(left, Kit.Column(Kit.Row(Heading(T("REGION")), Kit.Spring(), _regions), card).Grow().Margin(left: 34f));
                 row.style.alignItems = Align.FlexStart;
                 Add(row);
             }
@@ -130,17 +136,17 @@ namespace ChairliftCo.Runtime.Interface
             public override void Refresh()
             {
                 _year.Set(Kit.Of("{0}–{1:00}", _choice.Year, (_choice.Year + 1) % 100));
-                _year.Less.Blocked = _choice.Year <= NewCompany.FirstYear ? "Nobody had chairlifts like these before." : null;
-                _year.More.Blocked = _choice.Year >= NewCompany.LastYear ? "The calendar ends here." : null;
+                _year.Less.Blocked = _choice.Year <= NewCompany.FirstYear ? T("Nobody had chairlifts like these before.") : null;
+                _year.More.Blocked = _choice.Year >= NewCompany.LastYear ? T("The calendar ends here.") : null;
                 if (_shown == _choice.RegionId) return;
                 if (_shown != null) _picture.RemoveFromClassList("region__picture--" + _shown);
                 _shown = _choice.RegionId;
                 var region = WorldRegion.Find(_shown);
                 _picture.AddToClassList("region__picture--" + _shown); // Menus.uss has a picture for each region
-                _region.text = region.Name + ", " + region.WorldName;
-                _about.text = region.About;
+                _region.text = T("{0}, {1}|a place in the world", T(region.Name), T(region.WorldName));
+                _about.text = T(region.About);
                 _starts.Clear();
-                foreach (string line in region.StartsWith) _starts.Add(Kit.Box("note region__start", new Icon("check", 20f, Palette.Good), Kit.Text(line, "wrap note__text")));
+                foreach (string line in region.StartsWith) _starts.Add(Kit.Box("note region__start", new Icon("check", 20f, Palette.Good), Kit.Text(T(line), "wrap note__text")));
                 for (int i = 0; i < WorldRegion.All.Count; i++) if (WorldRegion.All[i].Id == _shown) _regions.Set(i);
             }
         }
@@ -170,10 +176,10 @@ namespace ChairliftCo.Runtime.Interface
                 _guests = new Stepper(d => Set(o => o.Demand = Stepped(o.Demand, d, SandboxOptions.LeastDemand, SandboxOptions.MostDemand)), 84f);
                 _storms = new Switch(on => Set(o => o.StormsClose = on));
                 _sandbox = Kit.Row(
-                    Setting("Running costs", _costs), Setting("Guests", _guests), Setting("Storms close the resort", _storms)).Class("levels__sandbox");
+                    Setting(T("Running costs"), _costs), Setting(T("Guests"), _guests), Setting(T("Storms close the resort"), _storms)).Class("levels__sandbox");
                 _bills = Kit.Text("", "wrap");
                 this.With(row, new Plate(PlateLook.Ice, 15f).Class("levels__more").With(
-                    Kit.Row(new Icon("info", 28f, Palette.Blue.Main), Kit.Column(_bills, Kit.Text("The weather and the snow are the same at every level. A company keeps its level.", "soft small wrap").Margin(top: 3f)).Grow().Margin(left: 14f)),
+                    Kit.Row(new Icon("info", 28f, Palette.Blue.Main), Kit.Column(_bills, Kit.Text(T("The weather and the snow are the same at every level. A company keeps its level."), "soft small wrap").Margin(top: 3f)).Grow().Margin(left: 14f)),
                     _sandbox));
             }
 
@@ -199,19 +205,19 @@ namespace ChairliftCo.Runtime.Interface
             BuildCard Card(DifficultyPreset preset, Action choose)
             {
                 bool own = preset.Adjustable;
-                var facts = Kit.Column(Kit.Text(preset.About, "soft wrap levels__about"),
-                    new Line("Starting cash", preset.UnlimitedCash ? "no limit" : Kit.Dollars(100 * preset.StartingCashDollars)),
-                    Fact("Building", Share(preset.ConstructionCost, "free"), 1.0 - preset.ConstructionCost),
-                    Fact("Running costs", own ? "you choose" : Share(preset.OperatingCost, "none"), own ? 0.0 : 1.0 - preset.OperatingCost),
-                    Fact("Guests", own ? "you choose" : Share(preset.Demand, "none"), own ? 0.0 : preset.Demand - 1.0),
-                    new Line("Unpaid bills", Bills(preset))).Class("levels__facts");
-                var card = new BuildCard(ToneOf(preset.Difficulty), preset.Name, facts, () =>
+                var facts = Kit.Column(Kit.Text(T(preset.About), "soft wrap levels__about"),
+                    new Line(T("Starting cash"), preset.UnlimitedCash ? T("no limit") : Kit.Dollars(100 * preset.StartingCashDollars)),
+                    Fact(T("Building|what it costs"), Share(preset.ConstructionCost, T("free")), 1.0 - preset.ConstructionCost),
+                    Fact(T("Running costs"), own ? T("you choose") : Share(preset.OperatingCost, T("none")), own ? 0.0 : 1.0 - preset.OperatingCost),
+                    Fact(T("Guests"), own ? T("you choose") : Share(preset.Demand, T("none")), own ? 0.0 : preset.Demand - 1.0),
+                    new Line(T("Unpaid bills"), Bills(preset))).Class("levels__facts");
+                var card = new BuildCard(ToneOf(preset.Difficulty), T(preset.Name), facts, () =>
                 {
                     choose();
                     Refresh();
                 }).Class("levels__card");
                 card.Picture.Class("center").Add(own ? new Badge("sandbox", Palette.Purple, 70f, 19f) : (VisualElement)new DifficultyMark(70f, MarkOf(preset.Difficulty)));
-                if (preset.Difficulty == new NewCompany().Difficulty) card.hierarchy.Add(Kit.Box("levels__best", Kit.Text("Recommended", "bold small night")));
+                if (preset.Difficulty == new NewCompany().Difficulty) card.hierarchy.Add(Kit.Box("levels__best", Kit.Text(T("Recommended"), "bold small night")));
                 return card;
             }
 
@@ -221,10 +227,10 @@ namespace ChairliftCo.Runtime.Interface
             static string Share(double share, string nothing)
             {
                 int change = (int)Math.Round(100.0 * (share - 1.0));
-                return share <= 0.0 ? nothing : change == 0 ? "as usual" : (change > 0 ? "+" : "−") + Math.Abs(change) + "%";
+                return share <= 0.0 ? nothing : change == 0 ? T("as usual|a level") : (change > 0 ? "+" : "−") + Math.Abs(change) + "%";
             }
 
-            static string Bills(DifficultyPreset preset) => preset.Bankruptcy == BankruptcyRule.None ? "never matter" : preset.GraceDays == 0 ? "due at once" : Kit.Count(preset.GraceDays, "day") + " to pay";
+            static string Bills(DifficultyPreset preset) => preset.Bankruptcy == BankruptcyRule.None ? T("never matter") : preset.GraceDays == 0 ? T("due at once") : T("{0} to pay", Kit.Count(preset.GraceDays, "day"));
 
             static Tone ToneOf(GameDifficulty level) => level == GameDifficulty.Easy ? Palette.Green : level == GameDifficulty.Normal ? Palette.Blue : level == GameDifficulty.Hard ? Palette.Slate : Palette.Purple;
 
@@ -235,16 +241,16 @@ namespace ChairliftCo.Runtime.Interface
                 foreach (var (level, card) in _cards) card.Selected = level == _choice.Difficulty;
                 var preset = DifficultyPreset.Of(_choice.Difficulty);
                 _sandbox.Show(preset.Adjustable);
-                _bills.text = preset.Adjustable ? "Lifts, trails, buildings and machines cost nothing, the money never runs out and nothing can close the company. You set the rest:"
-                    : preset.GraceDays == 0 ? "When a day ends below zero, the bills must be paid before the next day opens."
-                    : Kit.Of("The company may close {0} below zero. After that the bills must be paid before the next day opens.", Kit.Count(preset.GraceDays, "day"));
+                _bills.text = preset.Adjustable ? T("Lifts, trails, buildings and machines cost nothing, the money never runs out and nothing can close the company. You set the rest:")
+                    : preset.GraceDays == 0 ? T("When a day ends below zero, the bills must be paid before the next day opens.")
+                    : T("The company may close {0} below zero. After that the bills must be paid before the next day opens.", Kit.Count(preset.GraceDays, "day"));
                 var o = _choice.Sandbox;
                 _costs.Set(Kit.Percent(o.OperatingCost));
                 _guests.Set(Kit.Percent(o.Demand));
-                _costs.Less.Blocked = o.OperatingCost <= SandboxOptions.LeastCost ? "A day costs nothing already." : null;
-                _costs.More.Blocked = o.OperatingCost >= SandboxOptions.MostCost ? "This is as dear as it gets." : null;
-                _guests.Less.Blocked = o.Demand <= SandboxOptions.LeastDemand ? "Fewer would leave the lifts empty." : null;
-                _guests.More.Blocked = o.Demand >= SandboxOptions.MostDemand ? "More would not fit on the mountain." : null;
+                _costs.Less.Blocked = o.OperatingCost <= SandboxOptions.LeastCost ? T("A day costs nothing already.") : null;
+                _costs.More.Blocked = o.OperatingCost >= SandboxOptions.MostCost ? T("This is as dear as it gets.") : null;
+                _guests.Less.Blocked = o.Demand <= SandboxOptions.LeastDemand ? T("Fewer would leave the lifts empty.") : null;
+                _guests.More.Blocked = o.Demand >= SandboxOptions.MostDemand ? T("More would not fit on the mountain.") : null;
                 _storms.Set(o.StormsClose);
             }
         }

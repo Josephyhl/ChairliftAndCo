@@ -41,6 +41,7 @@ been tried on a PC.
 - **Saves at any moment**, by hand and automatic, that can be sent to another computer as a file.
 - **Music and sounds** made for the game: nine pieces and 44 effects.
 - **Real time or a day in a minute**, and buttons to skip to the evening or the next morning.
+- **English or Simplified Chinese (简体中文)**, changed at any moment.
 
 ![The tour asks the player to turn on the snow guns and points at the right buttons](docs/images/first-steps.jpg)
 

@@ -11,6 +11,7 @@ using ChairliftCo.Runtime.Terrain;
 using ChairliftCo.Runtime.Vegetation;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Construction
 {
@@ -186,7 +187,7 @@ namespace ChairliftCo.Runtime.Construction
         public string MealsBlocker(Restaurant restaurant, int more = MealsStep)
         {
             long dollars = FoodDollars + (restaurant.Site.OpensNext ? more : restaurant.MealsPerDay + more) * Funds.Settings.IngredientDollars;
-            return Funds.CanAfford(dollars) ? null : "the food of the next day would cost " + Funds.Format(dollars) + ", and you have " + Funds.Format(Funds.Balance);
+            return Funds.CanAfford(dollars) ? null : T("the food of the next day would cost {0}, and you have {1}", Funds.Format(dollars), Funds.Format(Funds.Balance));
         }
 
         /// <summary>
@@ -200,7 +201,7 @@ namespace ChairliftCo.Runtime.Construction
                 if (Funds.CanAfford(FoodDollars)) return null;
                 foreach (var r in Restaurants.All)
                     if (r.Site.OpensNext && r.MealsPerDay > r.UsualMeals)
-                        return "the meals ordered cost " + Funds.Format(FoodDollars) + ", and you have " + Funds.Format(Funds.Balance) + ": prepare fewer at " + r.Name;
+                        return T("the meals ordered cost {0}, and you have {1}: prepare fewer at {2}", Funds.Format(FoodDollars), Funds.Format(Funds.Balance), Named(r.Name));
                 return null;
             }
         }
@@ -214,12 +215,12 @@ namespace ChairliftCo.Runtime.Construction
             if (restaurant == null) return 0;
             if (delta > 0 && MealsBlocker(restaurant, delta) is string blocker)
             {
-                LastMessage = restaurant.Name + " can't prepare more: " + blocker;
+                LastMessage = T("{0} can't prepare more: {1}", Named(restaurant.Name), blocker);
                 return restaurant.MealsPerDay;
             }
 
             restaurant.MealsPerDay = System.Math.Max(0, restaurant.MealsPerDay + delta);
-            LastMessage = string.Format(CultureInfo.InvariantCulture, "{0} prepares {1} meals a day from the next opening", restaurant.Name, restaurant.MealsPerDay);
+            LastMessage = T("{0} prepares {1} meals a day from the next opening", Named(restaurant.Name), restaurant.MealsPerDay);
             return restaurant.MealsPerDay;
         }
 
@@ -232,11 +233,11 @@ namespace ChairliftCo.Runtime.Construction
             if (site == null) return false;
             if (!Plan.SetOpen(site, open))
             {
-                LastMessage = site.Name + " can't close: " + Plan.ClosingBlocker(site);
+                LastMessage = T("{0} can't close: {1}", Named(site.Name), Plan.ClosingBlocker(site));
                 return false;
             }
 
-            LastMessage = site.Name + (open ? " opens" : " stays closed") + " from the next opening";
+            LastMessage = open ? T("{0} opens from the next opening", Named(site.Name)) : T("{0} stays closed from the next opening", Named(site.Name));
             return true;
         }
 
@@ -272,17 +273,17 @@ namespace ChairliftCo.Runtime.Construction
             var quote = UpgradeOf(site);
             if (quote == null)
             {
-                LastMessage = site == null ? "Nothing to enlarge" : site.Name + " is as large as it gets";
+                LastMessage = site == null ? T("Nothing to enlarge") : T("{0} is as large as it gets", Named(site.Name));
                 return false;
             }
 
             if (!FacilityUpgrades.TryUpgrade(Plan, site, Funds))
             {
-                LastMessage = site.Name + " can't be enlarged: needs " + Funds.Format(quote.CostDollars) + ", have " + Funds.Format(Funds.Balance);
+                LastMessage = T("{0} can't be enlarged: {1}", Named(site.Name), T("needs {0}, have {1}", Funds.Format(quote.CostDollars), Funds.Format(Funds.Balance)));
                 return false;
             }
 
-            LastMessage = site.Name + " is now " + quote.Next.Name.ToLowerInvariant() + " for " + Funds.Format(quote.CostDollars);
+            LastMessage = T("{0} is now {1} for {2}", Named(site.Name), T(quote.Next.Name + "|a building").ToLowerInvariant(), Funds.Format(quote.CostDollars));
             FacilityEnlarged?.Invoke(this, site);
             return true;
         }
@@ -570,7 +571,7 @@ namespace ChairliftCo.Runtime.Construction
             SyncTerrain();
             if (_query == null)
             {
-                LastMessage = "No terrain to place on";
+                LastMessage = T("No terrain to place on");
                 return null;
             }
 
@@ -578,7 +579,7 @@ namespace ChairliftCo.Runtime.Construction
             var report = Check(footprint);
             if (report.HasErrors)
             {
-                LastMessage = footprint.Spec.Name + " can't go here: " + report.FirstError;
+                LastMessage = T("{0} can't go here: {1}", T(footprint.Spec.Name), report.FirstError);
                 return null;
             }
 
@@ -604,12 +605,13 @@ namespace ChairliftCo.Runtime.Construction
                 });
             if (site == null)
             {
-                LastMessage = footprint.Spec.Name + " can't be built: needs " + Funds.Format(cost) + ", have " + Funds.Format(Funds.Balance);
+                LastMessage = T("{0} can't be built: {1}", T(footprint.Spec.Name), T("needs {0}, have {1}", Funds.Format(cost), Funds.Format(Funds.Balance)));
                 return null;
             }
 
-            LastMessage = string.Format(CultureInfo.InvariantCulture, "Built {0} facing {1} ({2:0}°) for {3}{4}", site.Name, footprint.FacingCompass, footprint.FacingDegrees,
-                Funds.Format(cost), cleared > 0 ? string.Format(CultureInfo.InvariantCulture, ", {0} tree{1} cleared", cleared, cleared == 1 ? "" : "s") : "");
+            LastMessage = cleared == 0 ? T("Built {0} facing {1} ({2:0}°) for {3}", Named(site.Name), T(footprint.FacingCompass + "|a direction"), footprint.FacingDegrees, Funds.Format(cost))
+                : cleared == 1 ? T("Built {0} facing {1} ({2:0}°) for {3}, {4} tree cleared", Named(site.Name), T(footprint.FacingCompass + "|a direction"), footprint.FacingDegrees, Funds.Format(cost), cleared)
+                : T("Built {0} facing {1} ({2:0}°) for {3}, {4} trees cleared", Named(site.Name), T(footprint.FacingCompass + "|a direction"), footprint.FacingDegrees, Funds.Format(cost), cleared);
             FacilityBuilt?.Invoke(this, site);
             return site;
         }
@@ -618,7 +620,7 @@ namespace ChairliftCo.Runtime.Construction
         public long SaleDollars(FacilitySite site) => Bank.SaleDollars(Funds.Ledger.BookOf(LedgerSource.Of(site)), Funds.Settings.Financing);
 
         /// <summary>Why a building cannot be sold, or null.</summary>
-        public string SaleBlocker(FacilitySite site) => site == null || site.Starter ? "it came with the resort and stays" : Plan.ClosingBlocker(site);
+        public string SaleBlocker(FacilitySite site) => site == null || site.Starter ? T("it came with the resort and stays") : Plan.ClosingBlocker(site);
 
         /// <summary>
         /// Sells a building for its <see cref="SaleDollars"/> and gives its ground back to the forest: together, or not at all. False,
@@ -629,7 +631,7 @@ namespace ChairliftCo.Runtime.Construction
             string blocker = SaleBlocker(site);
             if (blocker != null)
             {
-                LastMessage = (site != null ? site.Name : "That building") + " can't be sold: " + blocker;
+                LastMessage = T("{0} can't be sold: {1}", site != null ? Named(site.Name) : T("That building"), blocker);
                 return false;
             }
 
@@ -637,7 +639,7 @@ namespace ChairliftCo.Runtime.Construction
             if (!Plan.Remove(site.Id)) return false;
             _forest?.RemoveClearing(site.Clearing.Name);
             if (price > 0) Funds.Receive(LedgerCategory.AssetSales, price, LedgerSource.Of(site), site.Name + ": sold", "sell:facility:" + site.Id.ToString(CultureInfo.InvariantCulture));
-            LastMessage = "Sold " + site.Name + " for " + Funds.Format(price);
+            LastMessage = T("Sold {0} for {1}", Named(site.Name), Funds.Format(price));
             FacilitySold?.Invoke(this, site);
             return true;
         }
@@ -658,7 +660,7 @@ namespace ChairliftCo.Runtime.Construction
             var last = Plan.Count > 0 ? Plan.Sites[Plan.Count - 1] : null;
             if (last == null || last.Starter)
             {
-                LastMessage = last != null ? Plan.Sites[0].Name + " came with the resort and stays" : "Nothing to sell";
+                LastMessage = last != null ? T("{0} came with the resort and stays", Named(Plan.Sites[0].Name)) : T("Nothing to sell");
                 return null;
             }
 

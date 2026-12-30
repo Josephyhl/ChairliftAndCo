@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -47,18 +48,18 @@ namespace ChairliftCo.Runtime.Interface
             }
 
             plate.With(
-                Tile(MainPanel.Lifts, Palette.Amber, "lift", "Lifts", "L", "Build chairlifts and gondolas: they bring guests up."),
-                Tile(MainPanel.Trails, Palette.Blue, "trail", "Trails", "T", "Draw the runs that bring guests back down."),
-                Tile(MainPanel.Buildings, Palette.Coral, "building", "Buildings", "B", "Tickets, rentals, food and parking."),
+                Tile(MainPanel.Lifts, Palette.Amber, "lift", T("Lifts"), "L", T("Build chairlifts and gondolas: they bring guests up.")),
+                Tile(MainPanel.Trails, Palette.Blue, "trail", T("Trails"), "T", T("Draw the runs that bring guests back down.")),
+                Tile(MainPanel.Buildings, Palette.Coral, "building", T("Buildings"), "B", T("Tickets, rentals, food and parking.")),
                 Divider(),
-                Tile(MainPanel.Guests, Palette.Green, "guests", "Guests", "G", "Who is here, how they feel and what bothers them."),
-                Tile(MainPanel.Resort, Palette.Teal, "resort", "Resort", "O", "Every lift, trail and building in one list."),
-                Tile(MainPanel.Snow, Palette.Ice, "snow", "Snow", "J", "Make snow, look after the water and send the snowcats out."),
-                Tile(MainPanel.Money, Palette.Gold, "money", "Money", "M", "Prices, accounts and the bank."),
-                Tile(MainPanel.MapViews, Palette.Purple, "map", "Map", "V", "See slopes, difficulty and waiting times on the mountain."),
-                Tile(MainPanel.Season, Palette.Blue, "calendar", "Winter", "K", "How the winter has gone and what lies ahead."),
+                Tile(MainPanel.Guests, Palette.Green, "guests", T("Guests"), "G", T("Who is here, how they feel and what bothers them.")),
+                Tile(MainPanel.Resort, Palette.Teal, "resort", T("Resort"), "O", T("Every lift, trail and building in one list.")),
+                Tile(MainPanel.Snow, Palette.Ice, "snow", T("Snow"), "J", T("Make snow, look after the water and send the snowcats out.")),
+                Tile(MainPanel.Money, Palette.Gold, "money", T("Money"), "M", T("Prices, accounts and the bank.")),
+                Tile(MainPanel.MapViews, Palette.Purple, "map", T("Map"), "V", T("See slopes, difficulty and waiting times on the mountain.")),
+                Tile(MainPanel.Season, Palette.Blue, "calendar", T("Winter"), "K", T("How the winter has gone and what lies ahead.")),
                 Divider(),
-                Tile(MainPanel.Menu, Palette.Slate, "menu", "Menu", "Esc", "Save, load, settings and leaving."));
+                Tile(MainPanel.Menu, Palette.Slate, "menu", T("Menu"), T("Esc"), T("Save, load, settings and leaving.")));
         }
 
         public PuffButton this[MainPanel panel] => _buttons[(int)panel];

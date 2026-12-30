@@ -12,7 +12,7 @@ Not published yet. Copy the parts into the page's form.
 | Uploads | `ChairliftAndCo-0.3.0-alpha-macOS.zip` (macOS) and `ChairliftAndCo-0.3.0-alpha-Windows-x64.zip` (Windows). Try the Windows one on a PC first |
 | Genre | Simulation |
 | Tags | management, tycoon, ski, winter, snow, building, singleplayer, 3d, low-poly, alpha |
-| Inputs, languages | Keyboard, mouse; English |
+| Inputs, languages | Keyboard, mouse; English (and Simplified Chinese from the next packages on, D128) |
 | Average session | About an hour |
 | Community | Comments on, for feedback |
 | Visibility | Draft |

@@ -1,5 +1,6 @@
 using System;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -14,11 +15,11 @@ namespace ChairliftCo.Runtime.Interface
             _ui = ui;
             this.Class("camera-place row");
             this.With(
-                Held("turn-left", "Turn left", "Q", -1f, 0f), Kit.Gap(6f),
-                Held("turn-right", "Turn right", "E", 1f, 0f), Kit.Gap(14f),
-                Held("minus", "Farther away", "X", 0f, 1f), Kit.Gap(6f),
-                Held("plus", "Closer", "Z", 0f, -1f), Kit.Gap(14f),
-                ui.Tips.On(Round("home", () => _ui.Moves.Home()), "Back to the whole mountain", "Drag to move, right-drag to turn, scroll to zoom.", "H"));
+                Held("turn-left", T("Turn left"), "Q", -1f, 0f), Kit.Gap(6f),
+                Held("turn-right", T("Turn right"), "E", 1f, 0f), Kit.Gap(14f),
+                Held("minus", T("Farther away"), "X", 0f, 1f), Kit.Gap(6f),
+                Held("plus", T("Closer"), "Z", 0f, -1f), Kit.Gap(14f),
+                ui.Tips.On(Round("home", () => _ui.Moves.Home()), T("Back to the whole mountain"), T("Drag to move, right-drag to turn, scroll to zoom."), "H"));
         }
 
         static PuffButton Round(string icon, Action click) => new PuffButton(Palette.Night, click, 22f, 4f).Size(44f, 46f).Holding(new Icon(icon, 24f));

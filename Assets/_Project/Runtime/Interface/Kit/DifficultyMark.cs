@@ -1,6 +1,7 @@
 using ChairliftCo.Core.Trails;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -27,7 +28,7 @@ namespace ChairliftCo.Runtime.Interface
 
         public static Color ColorOf(DifficultyLevel level) => level == DifficultyLevel.Green ? Palette.Hex(0x2FB36B) : level == DifficultyLevel.Blue ? Palette.Hex(0x2B86EA) : Palette.Hex(0x1C2430);
 
-        public static string NameOf(DifficultyLevel level) => level == DifficultyLevel.Green ? "Green · easy" : level == DifficultyLevel.Blue ? "Blue · medium" : level == DifficultyLevel.Black ? "Black · hard" : "Double black · experts";
+        public static string NameOf(DifficultyLevel level) => level == DifficultyLevel.Green ? T("Green · easy") : level == DifficultyLevel.Blue ? T("Blue · medium") : level == DifficultyLevel.Black ? T("Black · hard") : T("Double black · experts");
 
         void Draw(MeshGenerationContext c)
         {

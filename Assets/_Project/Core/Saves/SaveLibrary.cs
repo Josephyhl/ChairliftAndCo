@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Saves
 {
@@ -68,7 +69,7 @@ namespace ChairliftCo.Core.Saves
         }
 
         /// <summary>Does <paramref name="work"/> on the worker when all before it is done, then one of the others on the main thread.</summary>
-        void Begin<T>(Func<T> work, Action<T> then, Action<SaveProblem, string> failed)
+        void Begin<TResult>(Func<TResult> work, Action<TResult> then, Action<SaveProblem, string> failed)
         {
             _open++;
             _last = _last.ContinueWith(_ =>
@@ -76,7 +77,7 @@ namespace ChairliftCo.Core.Saves
                 Action tell;
                 try
                 {
-                    T result = work();
+                    TResult result = work();
                     tell = () => then(result);
                 }
                 catch (SaveException e)
@@ -85,7 +86,7 @@ namespace ChairliftCo.Core.Saves
                 }
                 catch (Exception e)
                 {
-                    tell = () => failed(SaveProblem.Failed, "Something went wrong in the game itself (" + e.Message + ").");
+                    tell = () => failed(SaveProblem.Failed, T("Something went wrong in the game itself ({0}).", e.Message));
                 }
 
                 _told.Enqueue(() =>

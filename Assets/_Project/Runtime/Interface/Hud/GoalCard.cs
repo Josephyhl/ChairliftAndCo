@@ -2,6 +2,7 @@ using System;
 using ChairliftCo.Core.Economy;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -34,10 +35,10 @@ namespace ChairliftCo.Runtime.Interface
             _note = Kit.Text("", "wrap soft goal__note");
             _body = Kit.Box("goal__body", _days, _profit, _cash, _mood, _note);
             _plate.With(head, _body);
-            ui.Tips.On(_days, "Days", "Finished days counted; the latest seven matter.");
-            ui.Tips.On(_profit, "Profit", "What skiing, meals and rentals earned in those days, less the running costs.");
-            ui.Tips.On(_cash, "Your own cash", "Cash less what you owe the bank.");
-            ui.Tips.On(_mood, "Happy guests", "How satisfied the guests of those days went home, of 100.");
+            ui.Tips.On(_days, T("Days"), T("Finished days counted; the latest seven matter."));
+            ui.Tips.On(_profit, T("Profit"), T("What skiing, meals and rentals earned in those days, less the running costs."));
+            ui.Tips.On(_cash, T("Your own cash"), T("Cash less what you owe the bank."));
+            ui.Tips.On(_mood, T("Happy guests"), T("How satisfied the guests of those days went home, of 100."));
         }
 
         public void Fold(bool folded)
@@ -61,26 +62,26 @@ namespace ChairliftCo.Runtime.Interface
             _note.Show(!counts || reached);
             if (reached)
             {
-                _title.text = "Goal reached!";
-                _note.text = "You did it on " + _ui.DateName(business.GoalMetOnDay) + ". The mountain is yours: play on as long as you like.";
+                _title.text = T("Goal reached!");
+                _note.text = T("You did it on {0}. The mountain is yours: play on as long as you like.", _ui.DateName(business.GoalMetOnDay));
                 return;
             }
 
             if (!counts)
             {
-                _title.text = "Sandbox";
-                _note.text = "Build whatever you dream of. Money is no object here, and there is nothing to win.";
+                _title.text = T("Sandbox");
+                _note.text = T("Build whatever you dream of. Money is no object here, and there is nothing to win.");
                 return;
             }
 
-            _title.text = "A good week";
+            _title.text = T("A good week");
             var goal = business.Goal;
             var s = goal.Settings;
-            _days.Set("Run the resort for " + s.Days + " days", goal.Days + " / " + s.Days, goal.Days / (double)s.Days, goal.EnoughDays);
+            _days.Set(T("Run the resort for {0} days", s.Days), goal.Days + " / " + s.Days, goal.Days / (double)s.Days, goal.EnoughDays);
             long wanted = Money.Cents(s.ProfitDollars);
-            _profit.Set(s.ProfitDollars == 0 ? "Make a profit" : "Earn " + Funds.Format(s.ProfitDollars), goal.Days == 0 ? "—" : Kit.Change(goal.ProfitCents), goal.Days == 0 ? 0.0 : goal.ProfitMet ? 1.0 : wanted > 0 ? goal.ProfitCents / (double)wanted : 0.0, goal.ProfitMet && goal.Days > 0);
-            _cash.Set("Own " + Funds.Format(s.CashDollars), Kit.Brief(goal.OwnCashCents), goal.OwnCashCents / (double)Money.Cents(s.CashDollars), goal.CashMet);
-            _mood.Set("Send guests home happy", double.IsNaN(goal.Satisfaction) ? "— / " + Kit.Number(s.Satisfaction) : Kit.Number(goal.Satisfaction) + " / " + Kit.Number(s.Satisfaction), double.IsNaN(goal.Satisfaction) ? 0.0 : goal.Satisfaction / s.Satisfaction, goal.SatisfactionMet);
+            _profit.Set(s.ProfitDollars == 0 ? T("Make a profit") : T("Earn {0}", Funds.Format(s.ProfitDollars)), goal.Days == 0 ? "—" : Kit.Change(goal.ProfitCents), goal.Days == 0 ? 0.0 : goal.ProfitMet ? 1.0 : wanted > 0 ? goal.ProfitCents / (double)wanted : 0.0, goal.ProfitMet && goal.Days > 0);
+            _cash.Set(T("Own {0}", Funds.Format(s.CashDollars)), Kit.Brief(goal.OwnCashCents), goal.OwnCashCents / (double)Money.Cents(s.CashDollars), goal.CashMet);
+            _mood.Set(T("Send guests home happy"), double.IsNaN(goal.Satisfaction) ? "— / " + Kit.Number(s.Satisfaction) : Kit.Number(goal.Satisfaction) + " / " + Kit.Number(s.Satisfaction), double.IsNaN(goal.Satisfaction) ? 0.0 : goal.Satisfaction / s.Satisfaction, goal.SatisfactionMet);
         }
 
         sealed class Part : VisualElement

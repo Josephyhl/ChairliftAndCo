@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Buildings
 {
@@ -141,7 +142,7 @@ namespace ChairliftCo.Core.Buildings
         /// </summary>
         public string ClosingBlocker(FacilitySite site)
         {
-            if (site == null || !ReferenceEquals(Find(site.Id), site)) return "it is not in the resort";
+            if (site == null || !ReferenceEquals(Find(site.Id), site)) return T("it is not in the resort");
             bool tickets = TicketWindows.SellsTickets(site.Spec), parking = site.Kind == FacilityKind.ParkingLot;
             foreach (var s in _sites)
             {
@@ -150,7 +151,7 @@ namespace ChairliftCo.Core.Buildings
                 parking &= s.Kind != FacilityKind.ParkingLot;
             }
 
-            return tickets ? "it is the only place that sells tickets" : parking ? "it is the only parking lot" : null;
+            return tickets ? T("it is the only place that sells tickets") : parking ? T("it is the only parking lot") : null;
         }
 
         /// <summary>The owner opens or closes a facility from the next opening on; false when that is not possible.</summary>

@@ -84,6 +84,10 @@ namespace ChairliftCo.Core.Spatial
         }
 
         public string Name { get; }
+
+        /// <summary>The name in the player's language.</summary>
+        public string Said => Languages.Speech.T(Name + "|a place");
+
         public ExclusionKind Kind { get; }
         public bool IsCorridor => _isCorridor;
         public bool IsPath => _path != null;

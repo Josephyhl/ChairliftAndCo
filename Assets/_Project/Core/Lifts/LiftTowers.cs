@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Lifts
 {
@@ -206,7 +206,6 @@ namespace ChairliftCo.Core.Lifts
             if (profile == null) throw new ArgumentNullException(nameof(profile));
             if (query == null) throw new ArgumentNullException(nameof(query));
             settings ??= new LiftTowerSettings();
-            var c = CultureInfo.InvariantCulture;
             const double tolerance = 0.01; // same as the profile: heights are stored as floats
             var s = profile.Samples;
             int last = s.Count - 1;
@@ -263,7 +262,7 @@ namespace ChairliftCo.Core.Lifts
                 }
 
                 failure = d0;
-                reason = string.Format(c, "no tower of {0:0}–{1:0} m within {2:0} m after {3:0} m along the line keeps {4:0} m clearance",
+                reason = T("no tower of {0:0}–{1:0} m within {2:0} m after {3:0} m along the line keeps {4:0} m clearance",
                     settings.MinTowerHeightMeters, settings.MaxTowerHeightMeters, settings.MaxSpanMeters, d0, profile.Settings.MinimumClearanceMeters);
                 break;
             }

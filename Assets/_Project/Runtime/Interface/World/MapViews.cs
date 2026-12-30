@@ -8,6 +8,7 @@ using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Winter;
 using UnityEngine;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -87,10 +88,10 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>What is wrong with where a trail leads; null when guests ski it and get on from its end.</summary>
         public static string Problem(UiContext ui, BuiltTrail trail, HashSet<int> skied)
         {
-            if (trail.End.Kind == TrailEndKind.Open) return "ends in the open";
+            if (trail.End.Kind == TrailEndKind.Open) return T("ends in the open");
             var snow = ui.Operations?.Snow.Of(trail.Id);
-            if (snow != null && !snow.IsOpen) return snow.Care.Closed ? "you keep it closed" : "too little snow";
-            if (!skied.Contains(trail.Id)) return "nobody gets here";
+            if (snow != null && !snow.IsOpen) return snow.Care.Closed ? T("you keep it closed") : T("too little snow");
+            if (!skied.Contains(trail.Id)) return T("nobody gets here");
             return null;
         }
 
@@ -108,7 +109,7 @@ namespace ChairliftCo.Runtime.Interface
                 case MapView.Crowding: Crowding(); break;
                 case MapView.Waits: Waits(); break;
                 case MapView.Snow: Snow(s => ColorOf(s.Condition), t => (Words.Condition(Main(t)), ColorOf(Main(t))), t => SnowStyle.IconOf(Main(t))); break;
-                case MapView.SnowDepth: Snow(s => ColorOfDepth(s.DepthCm, _ui.Operations.Snow.Of(s.TrailId).Need), t => (Kit.Of("{0:0} cm at its thinnest", t.ThinnestCm), ColorOfDepth(t.ThinnestCm, t.Need)), _ => "snow-depth"); break;
+                case MapView.SnowDepth: Snow(s => ColorOfDepth(s.DepthCm, _ui.Operations.Snow.Of(s.TrailId).Need), t => (T("{0:0} cm at its thinnest", t.ThinnestCm), ColorOfDepth(t.ThinnestCm, t.Need)), _ => "snow-depth"); break;
                 case MapView.Snowmaking: Snowmaking(); break;
                 case MapView.Grooming: Grooming(); break;
             }
@@ -153,11 +154,11 @@ namespace ChairliftCo.Runtime.Interface
             string idle = SnowGunsPage.Why(mountain.Snowmaking.Limit);
             Snow(s => ColorOfGun(mountain.Snow.Of(s.TrailId).Care.Guns[s.Index]), t =>
             {
-                if (!t.Care.HasGuns) return ("No snow guns", Nothing);
+                if (!t.Care.HasGuns) return (T("No snow guns"), Nothing);
                 if (running.TryGetValue(t.Trail.Id, out int n)) return (Kit.Count(n, "gun runs", "guns run"), Fine);
-                if (t.Care.Target == SnowTarget.Off) return ("Snow guns switched off", Nothing);
+                if (t.Care.Target == SnowTarget.Off) return (T("Snow guns switched off"), Nothing);
                 bool deep = t.ThinnestCm >= mountain.Snowmaking.Settings.TargetCm(t.Care);
-                return (deep ? "Deep enough" : idle != null ? "Standing still: " + idle : "Standing still", deep || idle == null ? ColorOfGun(1) : Careful);
+                return (deep ? T("Deep enough") : idle != null ? T("Standing still: {0}", idle) : T("Standing still"), deep || idle == null ? ColorOfGun(1) : Careful);
             }, _ => "snowgun");
         }
 
@@ -177,9 +178,9 @@ namespace ChairliftCo.Runtime.Interface
             {
                 int fresh = 0;
                 for (int i = 0; i < t.Segments.Count; i++) if (Fresh(t, i)) fresh++;
-                if (fresh == t.Segments.Count) return ("Groomed", Fine);
-                return fresh > 0 ? (Kit.Percent(fresh / (double)t.Segments.Count) + " groomed", Fine)
-                    : Due(t) == Trouble ? ("No time for it next night", Trouble) : Due(t) == Careful ? ("Due next night", Careful) : (t.Care.Grooming == GroomingPolicy.Never ? "Never groomed" : "Not due", Nothing);
+                if (fresh == t.Segments.Count) return (T("Groomed"), Fine);
+                return fresh > 0 ? (T("{0} groomed", Kit.Percent(fresh / (double)t.Segments.Count)), Fine)
+                    : Due(t) == Trouble ? (T("No time for it next night"), Trouble) : Due(t) == Careful ? (T("Due next night"), Careful) : (t.Care.Grooming == GroomingPolicy.Never ? T("Never groomed") : T("Not due"), Nothing);
             }, _ => "snowcat");
         }
 
@@ -216,8 +217,8 @@ namespace ChairliftCo.Runtime.Interface
             {
                 bool good = used.Contains(lift);
                 _colored.Add((_ui.Places.Of(lift), good ? Fine : Trouble, true));
-                string why = good ? lift.Operation.State == LiftState.WindHold ? "On wind hold" : null : !lift.Operation.IsOpen ? "Not open" : LiftLoops.Find(lift, _ui.Trails.Network, _ui.Traffic.Graph) == null ? "No run back down" : "Guests cannot get to it";
-                _signs.Add(new Sign { At = _ui.Places.StationOf(lift, true).center, Icon = "lift", Color = !good ? Trouble : why != null ? Careful : Palette.Hex(0xFFCF5A), Text = lift.Name, Small = why, Always = why != null });
+                string why = good ? lift.Operation.State == LiftState.WindHold ? T("On wind hold") : null : !lift.Operation.IsOpen ? T("Not open") : LiftLoops.Find(lift, _ui.Trails.Network, _ui.Traffic.Graph) == null ? T("No run back down") : T("Guests cannot get to it");
+                _signs.Add(new Sign { At = _ui.Places.StationOf(lift, true).center, Icon = "lift", Color = !good ? Trouble : why != null ? Careful : Palette.Hex(0xFFCF5A), Text = Named(lift.Name), Small = why, Always = why != null });
             }
         }
 
@@ -231,7 +232,7 @@ namespace ChairliftCo.Runtime.Interface
                 var level = TrailCrowds.Level(n, hectares);
                 var shape = _ui.Places.Of(trail);
                 _colored.Add((shape, ColorOf(level).Fade(level == CrowdLevel.Empty ? 0.4f : 0.7f), false));
-                if (n > 0) _signs.Add(new Sign { At = shape.Middle, Icon = "guests", Color = ColorOf(level), Text = Kit.Count(n, "guest"), Small = Kit.Of("{0:0} per hectare", TrailCrowds.PerHectare(n, hectares)), Always = level == CrowdLevel.Crowded });
+                if (n > 0) _signs.Add(new Sign { At = shape.Middle, Icon = "guests", Color = ColorOf(level), Text = Kit.Count(n, "guest"), Small = T("{0:0} per hectare", TrailCrowds.PerHectare(n, hectares)), Always = level == CrowdLevel.Crowded });
             }
         }
 
@@ -247,8 +248,8 @@ namespace ChairliftCo.Runtime.Interface
                 _signs.Add(new Sign
                 {
                     At = _ui.Places.StationOf(lift, false).max, Icon = open ? "wait" : op.State == LiftState.WindHold ? "wind" : "pause", Color = color, Always = open && wait >= LongWaitSeconds,
-                    Text = op.State == LiftState.WindHold ? lift.Name + " is on wind hold" : !open ? lift.Name + " is not running" : lift.Name + ": " + Kit.Wait(wait),
-                    Small = op.Queue.TotalBoarded > 0 ? Kit.Number(op.Queue.Count) + " in line · measured today " + Kit.Span(op.Queue.MeanWaitSeconds) : Kit.Number(op.Queue.Count) + " in line",
+                    Text = op.State == LiftState.WindHold ? T("{0} is on wind hold", Named(lift.Name)) : !open ? T("{0} is not running", Named(lift.Name)) : T("{0}: {1}", Named(lift.Name), Kit.Wait(wait)),
+                    Small = op.Queue.TotalBoarded > 0 ? T("{0} in line · measured today {1}", Kit.Number(op.Queue.Count), Kit.Span(op.Queue.MeanWaitSeconds)) : T("{0} in line", Kit.Number(op.Queue.Count)),
                 });
             }
 
@@ -258,7 +259,7 @@ namespace ChairliftCo.Runtime.Interface
                 _signs.Add(new Sign
                 {
                     At = center + Vector3.up * size.y * 0.5f, Icon = icon, Color = ColorOfWait(wait), Always = wait >= LongWaitSeconds,
-                    Text = site.Name + ": " + Kit.Wait(wait), Small = Kit.Number(waiting) + " in line" + (any ? " · measured today " + Kit.Span(measured) : ""),
+                    Text = T("{0}: {1}", Named(site.Name), Kit.Wait(wait)), Small = any ? T("{0} in line · measured today {1}", Kit.Number(waiting), Kit.Span(measured)) : T("{0} in line", Kit.Number(waiting)),
                 });
             }
 

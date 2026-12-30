@@ -4,6 +4,7 @@ using ChairliftCo.Core.Saves;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -28,7 +29,8 @@ namespace ChairliftCo.Runtime.Interface
         SaveTask _loading;
         int _frames;
 
-        public GameMenus(UiContext ui, VisualElement root, Action<MainPanel> open, Action<MainPanel> shut, Action help, Func<VisualElement> ahead)
+        /// <param name="again">The interface is put up anew in the middle of a game, so no curtain hides it.</param>
+        public GameMenus(UiContext ui, VisualElement root, Action<MainPanel> open, Action<MainPanel> shut, Action help, Func<VisualElement> ahead, bool again = false)
         {
             _ui = ui;
             Curtain = new Curtain();
@@ -49,8 +51,9 @@ namespace ChairliftCo.Runtime.Interface
             ui.Campaign.SaveStarted += Saving;
             ui.Campaign.SavesChanged += _menu.AskAgain;
             ui.Campaign.QuitAsked += _departure.Quit;
+            if (again) return;
             _loading = ui.Campaign.Loading;
-            Curtain.Close("Opening " + ui.Campaign.Current?.ResortName, () => _loading?.Progress ?? double.NaN, true);
+            Curtain.Close(T("Opening {0}", ui.Campaign.Current?.ResortName), () => _loading?.Progress ?? double.NaN, true);
         }
 
         public IReadOnlyDictionary<MainPanel, Window> Windows => _windows;

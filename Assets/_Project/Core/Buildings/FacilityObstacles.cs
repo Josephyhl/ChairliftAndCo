@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Buildings
 {
@@ -27,14 +28,14 @@ namespace ChairliftCo.Core.Buildings
                 var body = site.Footprint.Body;
                 if (centerline.Count == 1)
                 {
-                    if (body.DistanceTo(centerline[0]) < reach) return "runs into " + site.Name;
+                    if (body.DistanceTo(centerline[0]) < reach) return T("runs into {0}", Named(site.Name));
                     continue;
                 }
 
                 for (int i = 0; i + 1 < centerline.Count; i++)
                     foreach (var p in Samples(centerline[i], centerline[i + 1]))
                         if (body.DistanceTo(p) < reach)
-                            return "runs into " + site.Name;
+                            return T("runs into {0}", Named(site.Name));
             }
 
             return null;
@@ -52,7 +53,7 @@ namespace ChairliftCo.Core.Buildings
                 {
                     var t = end == TerminalEnd.Lower ? report.Lower : report.Upper;
                     if (!t.HasValue || !body.Overlaps(Rect(t.Value))) continue;
-                    report.Add(LiftIssueSeverity.Error, end, "facility", "the " + (end == TerminalEnd.Lower ? "lower" : "upper") + " terminal would stand on " + site.Name);
+                    report.Add(LiftIssueSeverity.Error, end, "facility", end == TerminalEnd.Lower ? T("the lower terminal would stand on {0}", Named(site.Name)) : T("the upper terminal would stand on {0}", Named(site.Name)));
                     onTerminal = true;
                 }
 
@@ -64,7 +65,7 @@ namespace ChairliftCo.Core.Buildings
                     if (a.Contains(p) || b.Contains(p)) continue;
                     if (body.DistanceTo(p) <= LineReachMeters)
                     {
-                        report.Add(LiftIssueSeverity.Error, null, "facility-line", "the line would pass over " + site.Name);
+                        report.Add(LiftIssueSeverity.Error, null, "facility-line", T("the line would pass over {0}", Named(site.Name)));
                         break;
                     }
                 }

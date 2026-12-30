@@ -4,14 +4,15 @@ using ChairliftCo.Core.Guests;
 using ChairliftCo.Core.Overview;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
     /// <summary>The guests: how they feel and why, every one of them by name, and who comes to this mountain.</summary>
     public sealed class GuestsWindow : Window
     {
-        public GuestsWindow(UiContext ui, Action close) : base("guests", "Guests", Palette.Green, 1080f, 700f, close,
-            ("How they feel", new MoodPage(ui)), ("Everyone", new EveryonePage(ui)), ("Who comes", new CrowdPage(ui)))
+        public GuestsWindow(UiContext ui, Action close) : base("guests", T("Guests"), Palette.Green, 1080f, 700f, close,
+            (T("How they feel"), new MoodPage(ui)), (T("Everyone"), new EveryonePage(ui)), (T("Who comes"), new CrowdPage(ui)))
         {
         }
     }
@@ -38,13 +39,13 @@ namespace ChairliftCo.Runtime.Interface
             _word = Kit.Text("", "bold middle mood__word");
             Color happy = MoodFace.ColorOf(0.9f), content = MoodFace.ColorOf(0.55f), unhappy = MoodFace.ColorOf(0.25f);
             _split = new SplitBar(12f, happy, content, unhappy).Margin(top: 18f, bottom: 10f);
-            _happy = new Share(0.92, "Happy");
-            _content = new Share(0.55, "Content");
-            _unhappy = new Share(0.2, "Unhappy");
+            _happy = new Share(0.92, T("Happy"));
+            _content = new Share(0.55, T("Content"));
+            _unhappy = new Share(0.2, T("Unhappy"));
             _needs = Kit.Text("", "wrap soft middle small").Margin(top: 12f);
             var left = new Plate(PlateLook.Card, 18f).Class("mood__card").With(_whose, Kit.Box("center", _face).Margin(top: 12f), _score, _word, _split, _happy, _content, _unhappy, _needs);
             _note = Kit.Text("", "wrap soft").Margin(bottom: 8f);
-            var right = Kit.Column(Heading("WHAT PLEASES THEM AND WHAT BOTHERS THEM"), _note).Grow().Margin(left: 26f);
+            var right = Kit.Column(Heading(T("WHAT PLEASES THEM AND WHAT BOTHERS THEM")), _note).Grow().Margin(left: 26f);
             for (int i = 0; i < Most; i++)
             {
                 var row = new DriverRow(ui);
@@ -59,7 +60,7 @@ namespace ChairliftCo.Runtime.Interface
             right.With(Kit.Spring(), _adviceBox);
             _page = Kit.Row(left, right).Grow();
             _page.style.alignItems = Align.Stretch;
-            _empty = new EmptyNote("guests", Palette.Green, "Nobody has been here yet", "Open the resort, and your guests will tell you what they think of it.");
+            _empty = new EmptyNote("guests", Palette.Green, T("Nobody has been here yet"), T("Open the resort, and your guests will tell you what they think of it."));
             this.With(_page, _empty);
         }
 
@@ -88,23 +89,23 @@ namespace ChairliftCo.Runtime.Interface
             _empty.Show(here == 0);
             if (here == 0)
             {
-                if (!planning) _empty.Say("Nobody is here right now", Ui.Now < Ui.Traffic.Day.CloseSeconds * 0.5 ? "The first cars are on their way." : "Everybody has gone home.");
-                else if (last != null) _empty.Say("Nobody stayed on " + Ui.DateName(last.Day), "Look at the day's report to see why.");
+                if (!planning) _empty.Say(T("Nobody is here right now"), Ui.Now < Ui.Traffic.Day.CloseSeconds * 0.5 ? T("The first cars are on their way.") : T("Everybody has gone home."));
+                else if (last != null) _empty.Say(T("Nobody stayed on {0}", Ui.DateName(last.Day)), T("Look at the day's report to see why."));
                 return;
             }
 
             double mood = sum / here;
-            _whose.text = planning ? "How the guests of " + Ui.DateName(last?.Day ?? Ui.Business.Day) + " went home" : Kit.Count(here, "guest") + " here now";
+            _whose.text = planning ? T("How the guests of {0} went home", Ui.DateName(last?.Day ?? Ui.Business.Day)) : T("{0} here now", Kit.Count(here, "guest"));
             _face.Set(mood / 100.0);
             _score.text = Kit.Number(mood);
-            _word.text = mood >= 85.0 ? "Delighted" : mood >= MoodSummary.HappyFrom ? "Happy" : mood >= 62.0 ? "Content" : mood >= MoodSummary.UnhappyBelow ? "So-so" : "Unhappy";
+            _word.text = mood >= 85.0 ? T("Delighted") : mood >= MoodSummary.HappyFrom ? T("Happy") : mood >= 62.0 ? T("Content") : mood >= MoodSummary.UnhappyBelow ? T("So-so") : T("Unhappy");
             _split.Set(happy, here - happy - unhappy, unhappy);
             _happy.Set(happy, here);
             _content.Set(here - happy - unhappy, here);
             _unhappy.Set(unhappy, here);
-            _needs.text = planning ? "" : hungry + tired == 0 ? "Nobody is hungry or tired." : Kit.Number(hungry) + " hungry · " + Kit.Number(tired) + " tired";
+            _needs.text = planning ? "" : hungry + tired == 0 ? T("Nobody is hungry or tired.") : T("{0} hungry · {1} tired", Kit.Number(hungry), Kit.Number(tired));
             _needs.Show(_needs.text.Length > 0);
-            _note.text = Kit.Of("Guests arrive with a mood of {0:0}. Since then every guest gained or lost, on average:", Ui.Guests.Settings.Satisfaction.Start);
+            _note.text = T("Guests arrive with a mood of {0:0}. Since then every guest gained or lost, on average:", Ui.Guests.Settings.Satisfaction.Start);
 
             var drivers = MoodDrivers.Of(guests, Stayed).FindAll(d => Math.Abs(d.Points) >= 0.05);
             double most = 5.0;
@@ -132,7 +133,7 @@ namespace ChairliftCo.Runtime.Interface
                 _act = act;
             }
 
-            void Map(string advice, string why, MapView view) => Say(advice, why, "Show on the map", () =>
+            void Map(string advice, string why, MapView view) => Say(advice, why, T("Show on the map"), () =>
             {
                 Ui.Open(MainPanel.MapViews);
                 Ui.Views.Show(view);
@@ -141,19 +142,19 @@ namespace ChairliftCo.Runtime.Interface
             switch (driver)
             {
                 case SatisfactionDriver.Waits:
-                case SatisfactionDriver.Impatience: Map("Shorten the lines", "Another lift nearby or a faster kind moves more guests.", MapView.Waits); break;
-                case SatisfactionDriver.ForcedRuns: Map("Give them an easier way down", "From somewhere a run is too hard for those who end up there.", MapView.Difficulty); break;
+                case SatisfactionDriver.Impatience: Map(T("Shorten the lines"), T("Another lift nearby or a faster kind moves more guests."), MapView.Waits); break;
+                case SatisfactionDriver.ForcedRuns: Map(T("Give them an easier way down"), T("From somewhere a run is too hard for those who end up there."), MapView.Difficulty); break;
                 case SatisfactionDriver.NoWayDown:
-                case SatisfactionDriver.Recovery: Map("Connect every top station", "Guests are stuck where no trail leads back to a lift.", MapView.Connections); break;
-                case SatisfactionDriver.Snow: Map("Look after the snow", "See where it is thin, hard or icy.", MapView.Snow); break;
-                case SatisfactionDriver.Walks: Map("Spare them the walking", "Let trails end at a lift, and put buildings close to one.", MapView.Connections); break;
+                case SatisfactionDriver.Recovery: Map(T("Connect every top station"), T("Guests are stuck where no trail leads back to a lift."), MapView.Connections); break;
+                case SatisfactionDriver.Snow: Map(T("Look after the snow"), T("See where it is thin, hard or icy."), MapView.Snow); break;
+                case SatisfactionDriver.Walks: Map(T("Spare them the walking"), T("Let trails end at a lift, and put buildings close to one."), MapView.Connections); break;
                 case SatisfactionDriver.Hunger:
-                case SatisfactionDriver.Fatigue: Say("Give them a warm meal and a seat", "A restaurant, a larger lodge or more meals a day.", "Build", () => Ui.Open(MainPanel.Buildings)); break;
-                case SatisfactionDriver.Service: Say("Serve everyone", "More meals, more rental sets, or another building for them.", "Buildings", () => Ui.OpenAt(MainPanel.Resort, ResortWindow.Buildings)); break;
-                case SatisfactionDriver.OverBudget: Say("Look at your prices", "Some guests cannot pay for what they want.", "Prices", () => Ui.OpenAt(MainPanel.Money, MoneyWindow.Prices)); break;
-                case SatisfactionDriver.Parking: Say("Build more parking", "Cars turn around when no space is left.", "Build", () => Ui.Open(MainPanel.Buildings)); break;
-                case SatisfactionDriver.Closures: Say("Keep the lifts running", "A lift that closes sends its line away.", "Lifts", () => Ui.OpenAt(MainPanel.Resort, ResortWindow.Lifts)); break;
-                default: Say("Give them more to ski", "New runs, and lifts that bring them there.", "Draw a trail", () => Ui.Open(MainPanel.Trails)); break;
+                case SatisfactionDriver.Fatigue: Say(T("Give them a warm meal and a seat"), T("A restaurant, a larger lodge or more meals a day."), T("Build"), () => Ui.Open(MainPanel.Buildings)); break;
+                case SatisfactionDriver.Service: Say(T("Serve everyone"), T("More meals, more rental sets, or another building for them."), T("Buildings"), () => Ui.OpenAt(MainPanel.Resort, ResortWindow.Buildings)); break;
+                case SatisfactionDriver.OverBudget: Say(T("Look at your prices"), T("Some guests cannot pay for what they want."), T("Prices"), () => Ui.OpenAt(MainPanel.Money, MoneyWindow.Prices)); break;
+                case SatisfactionDriver.Parking: Say(T("Build more parking"), T("Cars turn around when no space is left."), T("Build"), () => Ui.Open(MainPanel.Buildings)); break;
+                case SatisfactionDriver.Closures: Say(T("Keep the lifts running"), T("A lift that closes sends its line away."), T("Lifts"), () => Ui.OpenAt(MainPanel.Resort, ResortWindow.Lifts)); break;
+                default: Say(T("Give them more to ski"), T("New runs, and lifts that bring them there."), T("Draw a trail"), () => Ui.Open(MainPanel.Trails)); break;
             }
         }
 
@@ -203,7 +204,7 @@ namespace ChairliftCo.Runtime.Interface
                 _bar.Set(d.Points / most);
                 _points.text = GuestSatisfaction.Points(d.Points);
                 _points.style.color = d.Points >= 0.0 ? Palette.Good : Palette.Bad;
-                _guests.text = d.Guests >= here ? "everyone" : Kit.Count(d.Guests, "guest");
+                _guests.text = d.Guests >= here ? T("everyone") : Kit.Count(d.Guests, "guest");
             }
         }
     }
@@ -213,15 +214,15 @@ namespace ChairliftCo.Runtime.Interface
     {
         const double SortSeconds = 2.0;
 
-        static readonly (string Name, Func<Guest, bool> Takes)[] Filters =
+        static (string Name, Func<Guest, bool> Takes)[] Filters => new (string, Func<Guest, bool>)[]
         {
-            ("Everyone", g => true),
-            ("Unhappy", g => g.Satisfaction.Score < MoodSummary.UnhappyBelow),
-            ("Skiing", g => g.State == GuestState.Skiing),
-            ("In line", g => g.State == GuestState.Queueing),
-            ("On a lift", g => g.State == GuestState.Riding),
-            ("Indoors", g => g.State == GuestState.InService),
-            ("On foot", g => g.State == GuestState.Walking),
+            (T("Everyone"), g => true),
+            (T("Unhappy"), g => g.Satisfaction.Score < MoodSummary.UnhappyBelow),
+            (T("Skiing"), g => g.State == GuestState.Skiing),
+            (T("In line"), g => g.State == GuestState.Queueing),
+            (T("On a lift"), g => g.State == GuestState.Riding),
+            (T("Indoors"), g => g.State == GuestState.InService),
+            (T("On foot"), g => g.State == GuestState.Walking),
         };
 
         readonly List<Guest> _guests = new List<Guest>();
@@ -237,7 +238,7 @@ namespace ChairliftCo.Runtime.Interface
             var names = new string[Filters.Length];
             for (int i = 0; i < names.Length; i++) names[i] = Filters[i].Name;
             _filter = new Pills(i => Sort(), names).Set(0);
-            _order = new Pills(i => Sort(), "Saddest", "Happiest", "By name").Set(0);
+            _order = new Pills(i => Sort(), T("Saddest"), T("Happiest"), T("By name")).Set(0);
             _count = Kit.Text("", "soft small").Margin(top: 10f, bottom: 6f, left: 4f);
             _list = new ListView(_guests, 62f, () => new GuestRow(ui), (e, i) => ((GuestRow)e).Set(_guests[i]))
             {
@@ -280,11 +281,11 @@ namespace ChairliftCo.Runtime.Interface
             _list.RefreshItems();
             _list.Show(_guests.Count > 0);
             _count.Show(_guests.Count > 0);
-            _count.text = _filter.Current <= 0 ? Kit.Count(here, "guest") + " at the resort" : Kit.Number(_guests.Count) + " of " + Kit.Count(here, "guest");
+            _count.text = _filter.Current <= 0 ? T("{0} at the resort", Kit.Count(here, "guest")) : T("{0} of {1}", Kit.Number(_guests.Count), Kit.Count(here, "guest"));
             _empty.Show(_guests.Count == 0);
             if (_guests.Count > 0) return;
-            if (here == 0) _empty.Say("Nobody is here right now", Ui.Planning ? "Open the resort, and they will come." : "Guests arrive through the morning.");
-            else _empty.Say("Nobody", _filter.Current == 1 ? "Not one unhappy guest. Well done!" : "At this moment there is no guest like that.");
+            if (here == 0) _empty.Say(T("Nobody is here right now"), Ui.Planning ? T("Open the resort, and they will come.") : T("Guests arrive through the morning."));
+            else _empty.Say(T("Nobody|in the list"), _filter.Current == 1 ? T("Not one unhappy guest. Well done!") : T("At this moment there is no guest like that."));
         }
 
         sealed class GuestRow : VisualElement
@@ -314,14 +315,14 @@ namespace ChairliftCo.Runtime.Interface
                 {
                     _guest = g;
                     _name.text = _ui.NameOf(g);
-                    _kind.text = Words.Profile(g.Profile) + " · " + g.Skill.ToString().ToLowerInvariant();
+                    _kind.text = Words.Profile(g.Profile) + " · " + Words.Skill(g.Skill);
                     var picture = _ui.Pictures.Of(g);
                     if (picture != null) _portrait.style.backgroundImage = new StyleBackground(picture);
                 }
 
                 _doing.Show(GuestCard.IconOf(g.State));
                 _now.text = Words.Short(Words.Doing(_ui, g).Now);
-                _runs.text = Kit.Count(g.History.Descents, "run");
+                _runs.text = Kit.Count(g.History.Descents, "run|skied");
                 _money.text = Core.Economy.Funds.Format(g.Needs.BudgetLeft);
                 _face.Set(g.Satisfaction.Score / 100.0);
                 _mood.text = Kit.Number(g.Satisfaction.Score);
@@ -333,7 +334,7 @@ namespace ChairliftCo.Runtime.Interface
     public sealed class CrowdPage : Page
     {
         static readonly float[] Widths = { 0f, 108f, 96f, 108f, 118f, 124f, 78f, 96f };
-        static readonly string[] Heads = { "", "On their way", "Here", "Gone home", "Turned away", "Brought down", "All", "Mood" };
+        static string[] Heads => new[] { "", T("On their way"), T("Here"), T("Gone home"), T("Turned away"), T("Brought down"), T("All|together"), T("Mood") };
 
         readonly SegmentRow _all;
         readonly List<(SegmentRow Row, Func<GuestSegments, GuestSegment> Of)> _rows = new List<(SegmentRow, Func<GuestSegments, GuestSegment>)>();
@@ -343,10 +344,10 @@ namespace ChairliftCo.Runtime.Interface
 
         public CrowdPage(UiContext ui) : base(ui)
         {
-            _expected = new Tile("car", Palette.Green, "Guests today");
-            _passes = new Tile("pass", Palette.Blue, "With a season pass");
-            _renting = new Tile("rental", Palette.Coral, "Rent their gear");
-            _boards = new Tile("snowboard", Palette.Purple, "On a snowboard");
+            _expected = new Tile("car", Palette.Green, T("Guests today"));
+            _passes = new Tile("pass", Palette.Blue, T("With a season pass"));
+            _renting = new Tile("rental", Palette.Coral, T("Rent their gear"));
+            _boards = new Tile("snowboard", Palette.Purple, T("On a snowboard"));
             var table = new Plate(PlateLook.Card, 16f).Class("table");
             var head = Kit.Row().Class("table__head");
             for (int i = 0; i < Heads.Length; i++) head.Add(i == 0 ? Kit.Text(Heads[i], "soft small").Grow() : Kit.Text(Heads[i], "soft small right").Wide(Widths[i]));
@@ -368,17 +369,17 @@ namespace ChairliftCo.Runtime.Interface
             for (int k = 0; k < GuestMix.SkillCount; k++)
             {
                 var skill = (GuestSkill)k;
-                Row("ski", skill == GuestSkill.Advanced ? "Advanced skiers" : skill + "s", s => s[skill]);
+                Row("ski", Words.Skiers(skill), s => s[skill]);
             }
 
             table.Add(Kit.Box("table__divider"));
-            _all = new SegmentRow("guests", "Everyone", "table__row--total");
+            _all = new SegmentRow("guests", T("Everyone"), "table__row--total");
             table.Add(_all);
-            _lostHeading = Heading("WHY GUESTS DID NOT STAY").Margin(top: 15f);
-            _noneLost = Kit.Text("Everyone who came could be let in.", "soft");
+            _lostHeading = Heading(T("WHY GUESTS DID NOT STAY")).Margin(top: 15f);
+            _noneLost = Kit.Text(T("Everyone who came could be let in."), "soft");
             this.With(Kit.Row(_expected.Grow(), Kit.Gap(12f), _passes.Grow(), Kit.Gap(12f), _renting.Grow(), Kit.Gap(12f), _boards.Grow()).Margin(bottom: 14f), table, _lostHeading, _lost, _noneLost);
-            ui.Tips.On(_passes, "Season passes", "They paid once and come as often as they like.");
-            ui.Tips.On(_renting, "Rental gear", "They need a set from a lodge or a rental shop before they can ski.");
+            ui.Tips.On(_passes, T("Season passes"), T("They paid once and come as often as they like."));
+            ui.Tips.On(_renting, T("Rental gear"), T("They need a set from a lodge or a rental shop before they can ski."));
         }
 
         public override void Refresh()
@@ -387,8 +388,8 @@ namespace ChairliftCo.Runtime.Interface
             var guests = Ui.Planning && Ui.Business.LastDay == null ? Array.Empty<Guest>() : Ui.Guests.Roster.Guests;
             var mix = GuestMix.Of(guests);
             var segments = GuestSegments.Of(guests, Ui.Traffic.Departures);
-            _expected.Named(Ui.Planning && Ui.Business.LastDay != null ? "Guests on " + Ui.DateName(Ui.Business.LastDay.Day) : "Guests today").Set(Kit.Number(mix.Count));
-            void Part(Tile tile, int n) => tile.Set(Kit.Number(n), mix.Count > 0 ? Kit.Percent(n / (double)mix.Count) + " of them" : null);
+            _expected.Named(Ui.Planning && Ui.Business.LastDay != null ? T("Guests on {0}", Ui.DateName(Ui.Business.LastDay.Day)) : T("Guests today")).Set(Kit.Number(mix.Count));
+            void Part(Tile tile, int n) => tile.Set(Kit.Number(n), mix.Count > 0 ? T("{0} of them", Kit.Percent(n / (double)mix.Count)) : null);
             Part(_passes, mix.SeasonPasses);
             Part(_renting, mix.Renting);
             Part(_boards, mix.Snowboarders);
@@ -397,12 +398,12 @@ namespace ChairliftCo.Runtime.Interface
             _lost.Begin();
             int reasons = 0;
             foreach (var pair in Ui.Traffic.Visitors().Lost)
-                if (reasons++ < 3) _lost.Say(NoteKind.Warning, Kit.Count(pair.Value, "guest") + ": " + pair.Key + ".");
+                if (reasons++ < 3) _lost.Say(NoteKind.Warning, T("{0}: {1}.", Kit.Count(pair.Value, "guest"), Retell(pair.Key)));
             _lost.End();
             _noneLost.Show(reasons == 0);
             _lostHeading.Show(mix.Count > 0);
-            if (mix.Count == 0) _noneLost.text = "Nobody has come yet.";
-            else _noneLost.text = "Everyone who came could be let in.";
+            if (mix.Count == 0) _noneLost.text = T("Nobody has come yet.");
+            else _noneLost.text = T("Everyone who came could be let in.");
         }
 
         sealed class SegmentRow : VisualElement

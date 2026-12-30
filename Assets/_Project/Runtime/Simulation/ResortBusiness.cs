@@ -14,6 +14,7 @@ using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Guests;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Simulation
 {
@@ -258,7 +259,9 @@ namespace ChairliftCo.Runtime.Simulation
             string warning = _solvency.Describe(Funds.BalanceCents, WithinReach, Economy.Financing);
             if (warning != null || LastDay == null || Phase == DayPhase.Open) return warning;
             long bills = LastDay.Report.CashOutCents - LastDay.Report.CapitalCents - LastDay.Report.Of(LedgerCategory.LoanRepaid);
-            return Funds.BalanceCents < bills ? "Cash is less than the last day's bills (" + Money.Format(bills) + "): " + (Preparing ? "another day like it, and there is nothing left." : "the next day has to earn them.") : null;
+            return Funds.BalanceCents >= bills ? null
+                : Preparing ? T("Cash is less than the last day's bills ({0}): another day like it, and there is nothing left.", Money.Format(bills))
+                : T("Cash is less than the last day's bills ({0}): the next day has to earn them.", Money.Format(bills));
         }
 
         /// <summary>Where the resort stands against its first objective (Step 8.10), with the cash of this moment.</summary>
@@ -469,10 +472,10 @@ namespace ChairliftCo.Runtime.Simulation
             bool tickets = sites.Any(s => s.OpensNext && TicketWindows.SellsTickets(s.Spec)), parking = sites.Any(s => s.OpensNext && s.Kind == FacilityKind.ParkingLot);
             return new List<OpeningCheck>
             {
-                new OpeningCheck("A lift that runs", lift ? null : "No lift runs"),
-                new OpeningCheck("A trail from it back to the base", way ? null : NoTrailOpen ? "No trail is open yet" : "No trail leads back to the base"),
-                new OpeningCheck("Tickets and parking", tickets && parking ? null : tickets ? "No parking lot is open" : "Nobody sells tickets"),
-                new OpeningCheck("Weather to open in", ImpactOn(Day).Closed ? "Too much snow or rain today" : null),
+                new OpeningCheck(T("A lift that runs"), lift ? null : T("No lift runs")),
+                new OpeningCheck(T("A trail from it back to the base"), way ? null : NoTrailOpen ? T("No trail is open yet") : T("No trail leads back to the base")),
+                new OpeningCheck(T("Tickets and parking"), tickets && parking ? null : tickets ? T("No parking lot is open") : T("Nobody sells tickets")),
+                new OpeningCheck(T("Weather to open in"), ImpactOn(Day).Closed ? T("Too much snow or rain today") : null),
             };
         }
 

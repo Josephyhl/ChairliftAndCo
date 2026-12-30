@@ -56,8 +56,8 @@ A tone has light, main, dark, a lip and its lettering. Each means one thing ever
 ### Lettering
 
 Avenir Next Demi Bold, and Heavy for bold (`UiFonts`; Segoe UI on Windows), from the player's computer. Text 18, buttons 19, small 15 and never
-less, window titles 28, a question 28, large figures 26 and 34, small headings 13 in spaced capitals. Letters not in the font (中文, 日本語, emoji)
-come from the system's own fonts.
+less, window titles 28, a question 28, large figures 26 and 34, small headings 13 in spaced capitals. Letters not in the font (日本語, emoji)
+come from the system's own fonts. Chinese signs have two cuts too, one for reading and one for bold (D128): Heiti and Hiragino on macOS, Microsoft YaHei on Windows, always from the computer.
 
 ### Shapes, sizes, motion
 

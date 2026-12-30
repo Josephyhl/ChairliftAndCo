@@ -2,6 +2,7 @@ using ChairliftCo.Core.Companies;
 using ChairliftCo.Core.Saves;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -31,18 +32,18 @@ namespace ChairliftCo.Runtime.Interface
             _when = Kit.Text("", "soft save__name");
             _saved = Kit.Text("", "soft small save__saved");
             _facts = Kit.Row(
-                Kit.Column(_cash = new Line("Cash"), _loans = new Line("Loans"), _mood = new Line("Guests' mood")).Class("save__facts"),
-                Kit.Column(_level = new Line("Difficulty"), _winters = new Line("Winters finished"), _played = new Line("Played")).Class("save__facts save__facts--right"));
+                Kit.Column(_cash = new Line(T("Cash")), _loans = new Line(T("Loans")), _mood = new Line(T("Guests' mood"))).Class("save__facts"),
+                Kit.Column(_level = new Line(T("Difficulty")), _winters = new Line(T("Winters finished")), _played = new Line(T("Played"))).Class("save__facts save__facts--right"));
             _trouble = Kit.Text("", "wrap note__text");
             _note = Kit.Box("note save__trouble", new Icon("warning", 24f, Palette.Amber.Dark), _trouble);
             this.With(_picture, Kit.Column(_name, _company, _when, _facts, _note, _saved).Class("save__text"), Kit.Spring());
             if (shelf == null) return;
-            _rename = Kit.Push(Palette.Snow, "pencil", "Rename", shelf.Rename).Grow();
-            _export = Kit.Push(Palette.Snow, "door", "Export", shelf.Export).Grow();
-            _delete = Kit.Push(Palette.Snow, "trash", "Delete", shelf.Delete).Grow();
-            ui.Tips.On(_rename, "Rename");
-            ui.Tips.On(_export, () => ("Export", _export.Blocked == null ? "Writes this save to a file you can take to another computer." : null));
-            ui.Tips.On(_delete, "Delete");
+            _rename = Kit.Push(Palette.Snow, "pencil", T("Rename"), shelf.Rename).Grow();
+            _export = Kit.Push(Palette.Snow, "door", T("Export"), shelf.Export).Grow();
+            _delete = Kit.Push(Palette.Snow, "trash", T("Delete"), shelf.Delete).Grow();
+            ui.Tips.On(_rename, T("Rename"));
+            ui.Tips.On(_export, () => (T("Export"), _export.Blocked == null ? T("Writes this save to a file you can take to another computer.") : null));
+            ui.Tips.On(_delete, T("Delete"));
             Add(Kit.Row(_rename, Kit.Gap(9f), _export, Kit.Gap(9f), _delete));
         }
 
@@ -54,7 +55,7 @@ namespace ChairliftCo.Runtime.Interface
             _picture.Key = null;
             _picture.Show(picture);
             _kind.Show(false);
-            _saved.text = "This is how it is now.";
+            _saved.text = T("This is how it is now.");
         }
 
         public void Show(SaveSummary save)
@@ -68,24 +69,24 @@ namespace ChairliftCo.Runtime.Interface
         void Tell(SaveSummary save)
         {
             _kind.Set(SaveWords.Kind(save.Kind), SaveWords.ToneOf(save.Kind));
-            _name.text = save.Name;
+            _name.text = SaveWords.NameOf(save);
             bool known = !string.IsNullOrWhiteSpace(save.ResortName);
-            _company.text = known ? SaveWords.Company(save) + ", " + save.ResortName : SaveWords.Company(save);
-            _when.text = known && !string.IsNullOrWhiteSpace(save.RegionName) ? save.RegionName + ", " + save.WorldName + " · " + SaveWords.GameTime(save) : "";
+            _company.text = known ? T("{0}, {1}|names", SaveWords.Company(save), save.ResortName) : SaveWords.Company(save);
+            _when.text = known && !string.IsNullOrWhiteSpace(save.RegionName) ? T("{0}, {1} · {2}|a place in the world, a date", T(save.RegionName), T(save.WorldName), SaveWords.GameTime(save)) : "";
             _facts.Show(known && save.Condition != SaveCondition.Damaged);
             _cash.Set(SaveWords.Cash(save), save.CashCents < 0 && !save.UnlimitedCash ? Palette.Bad : Palette.Ink);
             _loans.Set(SaveWords.Loans(save));
             _mood.Set(SaveWords.Mood(save), double.IsNaN(save.Satisfaction) ? Palette.SoftInk : Palette.Mood((float)save.Satisfaction / 100f));
-            _level.Set(DifficultyPreset.Of(save.Difficulty).Name);
+            _level.Set(T(DifficultyPreset.Of(save.Difficulty).Name));
             _winters.Set(Kit.Number(save.SeasonsCompleted));
             _played.Set(SaveWords.Played(save.PlaytimeSeconds));
             string trouble = SaveWords.Trouble(save);
             _note.Show(trouble != null);
             _trouble.text = trouble ?? "";
-            _saved.text = "Saved " + SaveWords.When(save.SavedAtUtc) + (string.IsNullOrEmpty(save.GameVersion) ? "" : " · version " + save.GameVersion);
+            _saved.text = string.IsNullOrEmpty(save.GameVersion) ? T("Saved {0}", SaveWords.When(save.SavedAtUtc)) : T("Saved {0} · version {1}", SaveWords.When(save.SavedAtUtc), save.GameVersion);
             if (_shelf == null) return;
-            _rename.Blocked = _shelf.Doing ?? (save.Condition == SaveCondition.Good ? null : "Only a save that can be loaded can be renamed.");
-            _export.Blocked = _shelf.Doing ?? (save.Condition == SaveCondition.Good ? null : "Only a save that can be loaded can be exported.");
+            _rename.Blocked = _shelf.Doing ?? (save.Condition == SaveCondition.Good ? null : T("Only a save that can be loaded can be renamed."));
+            _export.Blocked = _shelf.Doing ?? (save.Condition == SaveCondition.Good ? null : T("Only a save that can be loaded can be exported."));
             _delete.Blocked = _shelf.Doing;
         }
     }

@@ -5,6 +5,7 @@ using ChairliftCo.Runtime.Audio;
 using ChairliftCo.Runtime.Simulation;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -66,14 +67,14 @@ namespace ChairliftCo.Runtime.Interface
             var away = new Button(() => End(false)) { focusable = false, name = "guide-end" };
             away.ClearClassList();
             away.Class("guide__away").Add(new Icon("cross", 16f, Color.white));
-            ui.Tips.On(away, "End the tour", "You find it again in the menu, under How to Play.");
-            plate.Add(Kit.Box("guide__head", new Icon("goal", 26f, Color.white), Kit.Text("First steps", "guide__name"), Kit.Spring(), _count, away));
+            ui.Tips.On(away, T("End the tour"), T("You find it again in the menu, under How to Play."));
+            plate.Add(Kit.Box("guide__head", new Icon("goal", 26f, Color.white), Kit.Text(T("First steps"), "guide__name"), Kit.Spring(), _count, away));
             _badge = new Badge("info", Palette.Teal, 46f, 15f);
             _title = Kit.Text("", "bold wrap guide__title");
             _text = Kit.Text("", "wrap soft guide__text");
-            _show = Kit.Push(Palette.Teal, "eye", "Show me", Help, 38f);
-            _pass = Kit.Push(Palette.Snow, null, "Skip this", Pass, 38f);
-            _read = Kit.Push(Palette.Green, "check", "Got it", Read, 38f);
+            _show = Kit.Push(Palette.Teal, "eye", T("Show me"), Help, 38f);
+            _pass = Kit.Push(Palette.Snow, null, T("Skip this"), Pass, 38f);
+            _read = Kit.Push(Palette.Green, "check", T("Got it"), Read, 38f);
             _pass.name = "guide-pass";
             _show.name = "guide-show";
             _read.name = "guide-read";
@@ -218,7 +219,7 @@ namespace ChairliftCo.Runtime.Interface
             _badge.Show(icon, tone);
             _title.text = title;
             _text.text = _there && FirstSteps.IsPlace(step) ? About(step) : text;
-            _count.text = _steps.Number + " of " + FirstSteps.Count;
+            _count.text = T("{0} of {1}", _steps.Number, FirstSteps.Count);
             _way.Set((_steps.Number - 1.0) / FirstSteps.Count, Palette.Teal.Main);
             bool place = FirstSteps.IsPlace(step);
             _show.Show(!_there && (FirstSteps.IsInWindow(step) || step == FirstStep.MeetTheLift || step == FirstStep.MeetAGuest));
@@ -232,37 +233,37 @@ namespace ChairliftCo.Runtime.Interface
 
         (string icon, Tone tone, string title, string text) Words(FirstStep step) => step switch
         {
-            FirstStep.LookAround => ("eye", Palette.Blue, "Look around", "Drag the mountain to move it and scroll to come closer. The round buttons above the clock do it too."),
-            FirstStep.MeetTheLift => ("lift", Palette.Amber, "Say hello to your lift", "Click the chairlift. Its card shows how it is doing, and the same goes for every trail, building and guest."),
-            FirstStep.LookAtLifts => ("lift", Palette.Amber, "Building a lift", "Open Lifts at the bottom left. We only look: nothing is built yet."),
-            FirstStep.LookAtTrails => ("trail", Palette.Blue, "Drawing a trail", "Now open Trails. A lift is no use without a way down."),
-            FirstStep.LookAtBuildings => ("building", Palette.Coral, "Placing a building", "Open Buildings, next to it."),
-            FirstStep.LookAtMoney => ("money", Palette.Gold, "Where the money goes", "Open Money to see what comes in and what goes out."),
-            FirstStep.LookAtTheTrailsSnow => ("snow", Palette.Ice, "No snow, no guests", "Open Snow to see how your trails are."),
-            FirstStep.LookAtSnowGuns => ("snowgun", Palette.Ice, "Snow guns", "Turn to Snowmaking, the second page of Snow."),
-            FirstStep.TurnOnTheSnowGuns => ("snowgun", Palette.Green, "Turn them on", "On the Snowmaking page pick a trail that has guns and click how deep its snow should get. 50 cm is a good start."),
-            FirstStep.LookAtSnowcats => ("snowcat", Palette.Ice, "Snowcats", "Turn to Snowcats, the third page."),
-            FirstStep.LookAtTheReservoir => ("water", Palette.Blue, "The reservoir", "Turn to Reservoir, the last page."),
-            FirstStep.WaitForSnow => ("moon", Palette.Slate, "Let the snow guns work", "They run when it freezes. Go on to the next morning with the large blue button until a trail is white enough. Waiting costs a little every day."),
-            FirstStep.OpenTheSeason => ("sun", Palette.Green, "Open for the season!", "There is enough snow on a trail. Press the large green button when you like: the guests are waiting."),
-            FirstStep.SetThePace => ("fast3", Palette.Blue, "Set the pace", "Time is yours. Pause to plan in peace, or let the day run faster with the arrows."),
-            FirstStep.MeetAGuest => ("guests", Palette.Teal, "Meet a guest", "Click somebody on the snow. You see their mood, what they think and where they are off to."),
-            FirstStep.ReadTheEvening => ("money", Palette.Gold, "Read the evening", "When the last guest has gone, a report tells what the day earned and what went wrong. Read it and close it. In a hurry? Skip to the evening."),
-            FirstStep.MakeItBetter => ("wrench", Palette.Amber, "Make one thing better", "The notes on the left say what guests missed. Enlarge a building, add a snow gun or draw a trail: whatever you think helps most."),
+            FirstStep.LookAround => ("eye", Palette.Blue, T("Look around"), T("Drag the mountain to move it and scroll to come closer. The round buttons above the clock do it too.")),
+            FirstStep.MeetTheLift => ("lift", Palette.Amber, T("Say hello to your lift"), T("Click the chairlift. Its card shows how it is doing, and the same goes for every trail, building and guest.")),
+            FirstStep.LookAtLifts => ("lift", Palette.Amber, T("Building a lift"), T("Open Lifts at the bottom left. We only look: nothing is built yet.")),
+            FirstStep.LookAtTrails => ("trail", Palette.Blue, T("Drawing a trail"), T("Now open Trails. A lift is no use without a way down.")),
+            FirstStep.LookAtBuildings => ("building", Palette.Coral, T("Placing a building"), T("Open Buildings, next to it.")),
+            FirstStep.LookAtMoney => ("money", Palette.Gold, T("Where the money goes"), T("Open Money to see what comes in and what goes out.")),
+            FirstStep.LookAtTheTrailsSnow => ("snow", Palette.Ice, T("No snow, no guests"), T("Open Snow to see how your trails are.")),
+            FirstStep.LookAtSnowGuns => ("snowgun", Palette.Ice, T("Snow guns"), T("Turn to Snowmaking, the second page of Snow.")),
+            FirstStep.TurnOnTheSnowGuns => ("snowgun", Palette.Green, T("Turn them on"), T("On the Snowmaking page pick a trail that has guns and click how deep its snow should get. 50 cm is a good start.")),
+            FirstStep.LookAtSnowcats => ("snowcat", Palette.Ice, T("Snowcats"), T("Turn to Snowcats, the third page.")),
+            FirstStep.LookAtTheReservoir => ("water", Palette.Blue, T("The reservoir"), T("Turn to Reservoir, the last page.")),
+            FirstStep.WaitForSnow => ("moon", Palette.Slate, T("Let the snow guns work"), T("They run when it freezes. Go on to the next morning with the large blue button until a trail is white enough. Waiting costs a little every day.")),
+            FirstStep.OpenTheSeason => ("sun", Palette.Green, T("Open for the season!"), T("There is enough snow on a trail. Press the large green button when you like: the guests are waiting.")),
+            FirstStep.SetThePace => ("fast3", Palette.Blue, T("Set the pace"), T("Time is yours. Pause to plan in peace, or let the day run faster with the arrows.")),
+            FirstStep.MeetAGuest => ("guests", Palette.Teal, T("Meet a guest"), T("Click somebody on the snow. You see their mood, what they think and where they are off to.")),
+            FirstStep.ReadTheEvening => ("money", Palette.Gold, T("Read the evening"), T("When the last guest has gone, a report tells what the day earned and what went wrong. Read it and close it. In a hurry? Skip to the evening.")),
+            FirstStep.MakeItBetter => ("wrench", Palette.Amber, T("Make one thing better"), T("The notes on the left say what guests missed. Enlarge a building, add a snow gun or draw a trail: whatever you think helps most.")),
             _ => ("check", Palette.Green, "", ""),
         };
 
         /// <summary>What a place is for, told while it is open.</summary>
         static string About(FirstStep step) => step switch
         {
-            FirstStep.LookAtLifts => "Pick a kind, click where guests get on and then, higher up, where they get off. The card on the right tells the price. Nothing is paid until you press Build.",
-            FirstStep.LookAtTrails => "Pick a width, start at the top of a lift and click your way down to its bottom. The card tells how hard it will be: green is easy, blue is steeper, black is steep. Then press Build.",
-            FirstStep.LookAtBuildings => "Guests need tickets, gear, a meal and a place to park. Pick a building and click level ground near the base. Careful: that click builds it.",
-            FirstStep.LookAtMoney => "Overview tells how your days went. Set tickets and meals under Prices, see every cost under Accounts, and borrow from the Bank when you are short.",
-            FirstStep.LookAtTheTrailsSnow => "A trail opens when its snow is deep enough. The list tells what each one has and what it still needs. Guests mind a thin cover, so aim for more than the least.",
-            FirstStep.LookAtSnowGuns => "They make snow when it freezes, but only where you have switched them on. Here you say how deep each trail should get and which comes first. You can put up more guns as well.",
-            FirstStep.LookAtSnowcats => "They smooth the trails at night, for a smoother ride in the morning. Choose how often each trail is groomed, and buy more snowcats when the night gets too short.",
-            FirstStep.LookAtTheReservoir => "All snow guns share this water. When it is empty they stand still, however cold it is. A larger reservoir keeps them going.",
+            FirstStep.LookAtLifts => T("Pick a kind, click where guests get on and then, higher up, where they get off. The card on the right tells the price. Nothing is paid until you press Build."),
+            FirstStep.LookAtTrails => T("Pick a width, start at the top of a lift and click your way down to its bottom. The card tells how hard it will be: green is easy, blue is steeper, black is steep. Then press Build."),
+            FirstStep.LookAtBuildings => T("Guests need tickets, gear, a meal and a place to park. Pick a building and click level ground near the base. Careful: that click builds it."),
+            FirstStep.LookAtMoney => T("Overview tells how your days went. Set tickets and meals under Prices, see every cost under Accounts, and borrow from the Bank when you are short."),
+            FirstStep.LookAtTheTrailsSnow => T("A trail opens when its snow is deep enough. The list tells what each one has and what it still needs. Guests mind a thin cover, so aim for more than the least."),
+            FirstStep.LookAtSnowGuns => T("They make snow when it freezes, but only where you have switched them on. Here you say how deep each trail should get and which comes first. You can put up more guns as well."),
+            FirstStep.LookAtSnowcats => T("They smooth the trails at night, for a smoother ride in the morning. Choose how often each trail is groomed, and buy more snowcats when the night gets too short."),
+            FirstStep.LookAtTheReservoir => T("All snow guns share this water. When it is empty they stand still, however cold it is. A larger reservoir keeps them going."),
             _ => "",
         };
 
@@ -286,7 +287,7 @@ namespace ChairliftCo.Runtime.Interface
                 return;
             }
 
-            _ui.Say("Nobody is on the snow yet. The first guests come at nine and need a ticket before they ski.", ToastKind.Info);
+            _ui.Say(T("Nobody is on the snow yet. The first guests come at nine and need a ticket before they ski."), ToastKind.Info);
         }
     }
 

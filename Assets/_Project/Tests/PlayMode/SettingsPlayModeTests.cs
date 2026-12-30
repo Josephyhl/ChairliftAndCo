@@ -26,6 +26,8 @@ namespace ChairliftCo.Tests.PlayMode
         {
             var before = Kept.ToDictionary(k => k, k => PlayerPrefs.HasKey(k) ? PlayerPrefs.GetInt(k) : (int?)null);
             foreach (string key in Kept) PlayerPrefs.DeleteKey(key);
+            string language = PlayerPrefs.GetString(UiOptions.LanguageKey, null);
+            PlayerPrefs.SetString(UiOptions.LanguageKey, "zh-Hans");
             var shipped = (UniversalRenderPipelineAsset)QualitySettings.renderPipeline;
             var (sync, distance, scale) = (QualitySettings.vSyncCount, shipped.shadowDistance, shipped.renderScale);
             try
@@ -85,6 +87,7 @@ namespace ChairliftCo.Tests.PlayMode
                 Click(Push("Reset all"));
                 Assert.AreEqual((1f, 1f, false, true, 100), (camera.ZoomSpeed, camera.Speed, camera.TiltTurned, _ui.Context.Options.Graphics.Weather, _ui.Context.Options.Size));
                 Assert.AreEqual((scale, distance), (own.renderScale, own.shadowDistance));
+                Assert.AreEqual("zh-Hans", PlayerPrefs.GetString(UiOptions.LanguageKey), "whoever resets the settings still reads the same language");
                 Assert.AreEqual((SoundOptions.UsualMusic / 100f, SoundOptions.UsualCues / 100f), (sound.MusicVolume, sound.CueVolume));
                 yield return Leave();
                 Assert.AreSame(shipped, QualitySettings.renderPipeline);
@@ -95,6 +98,8 @@ namespace ChairliftCo.Tests.PlayMode
                 foreach (var pair in before)
                     if (pair.Value.HasValue) PlayerPrefs.SetInt(pair.Key, pair.Value.Value);
                     else PlayerPrefs.DeleteKey(pair.Key);
+                if (string.IsNullOrEmpty(language)) PlayerPrefs.DeleteKey(UiOptions.LanguageKey);
+                else PlayerPrefs.SetString(UiOptions.LanguageKey, language);
                 GraphicsOptions.Restore();
             }
         }

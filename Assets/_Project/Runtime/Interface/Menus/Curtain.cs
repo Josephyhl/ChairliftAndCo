@@ -2,6 +2,7 @@ using System;
 using ChairliftCo.Core.Saves;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -15,18 +16,18 @@ namespace ChairliftCo.Runtime.Interface
         const float FadeSeconds = 0.35f;
 
         /// <summary>True of the game as it is; the numbers behind them are in Core.</summary>
-        public static readonly string[] Tips =
+        public static string[] Tips => new[]
         {
-            "Snow guns need frost. On a day that stays below freezing they make the most.",
-            "A groomed trail is right for everybody. Bumps are for those who ask for them.",
-            "Long lines cost smiles. A faster chair or a second lift carries more guests up.",
-            "Click a guest to see what they think of your resort, and why.",
-            "The forecast for tomorrow is good. The one for next week is a guess, and says how sure it is.",
-            "Borrowed money costs interest every day. Build what brings guests first.",
-            "The winter begins on November 1. Get the trails white first, and open when you are ready.",
-            "A guest who finds no meal is a guest less happy. Look at the lodge around noon.",
-            "Fresh snow brings guests, and so does a holiday. Be ready for both.",
-            "In the evening the report shows where the money came from, and where it went.",
+            T("Snow guns need frost. On a day that stays below freezing they make the most."),
+            T("A groomed trail is right for everybody. Bumps are for those who ask for them."),
+            T("Long lines cost smiles. A faster chair or a second lift carries more guests up."),
+            T("Click a guest to see what they think of your resort, and why."),
+            T("The forecast for tomorrow is good. The one for next week is a guess, and says how sure it is."),
+            T("Borrowed money costs interest every day. Build what brings guests first."),
+            T("The winter begins on November 1. Get the trails white first, and open when you are ready."),
+            T("A guest who finds no meal is a guest less happy. Look at the lodge around noon."),
+            T("Fresh snow brings guests, and so does a holiday. Be ready for both."),
+            T("In the evening the report shows where the money came from, and where it went."),
         };
 
         readonly VisualElement _picture;
@@ -76,7 +77,11 @@ namespace ChairliftCo.Runtime.Interface
             _progress = progress;
             _then = then;
             Stays = then != null;
-            if (!IsClosed) _tip.text = Tips[(int)((uint)Environment.TickCount % Tips.Length)];
+            if (!IsClosed)
+            {
+                var tips = Tips;
+                _tip.text = tips[(int)((uint)Environment.TickCount % tips.Length)];
+            }
             IsClosed = true;
             if (atOnce || Calm) _shade = 1f;
             pickingMode = PickingMode.Position;

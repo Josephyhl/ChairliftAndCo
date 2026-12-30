@@ -1,8 +1,8 @@
 using System;
-using System.Globalization;
 using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Languages;
 using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Saves;
@@ -83,8 +83,8 @@ namespace ChairliftCo.Runtime.Interface
         public string DateRange(int from, int to)
         {
             var calendar = Business.Calendar;
-            string format = calendar.SeasonOf(from) == calendar.SeasonOf(to) ? "MMM d" : "MMM d, yyyy";
-            return calendar.DateOf(from).ToString(format, CultureInfo.InvariantCulture) + " – " + calendar.DateOf(to).ToString(format, CultureInfo.InvariantCulture);
+            DateTime first = calendar.DateOf(from), last = calendar.DateOf(to);
+            return calendar.SeasonOf(from) == calendar.SeasonOf(to) ? Dates.Day(first) + " – " + Dates.Day(last) : Dates.DayAndYear(first) + " – " + Dates.DayAndYear(last);
         }
 
         public string NameOf(Guest guest) => GuestNames.Of(Guests.Seed, guest.Id);

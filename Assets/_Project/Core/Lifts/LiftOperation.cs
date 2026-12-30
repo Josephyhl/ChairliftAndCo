@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Lifts
 {
@@ -203,7 +204,7 @@ namespace ChairliftCo.Core.Lifts
 
         /// <summary>Why the lift cannot be removed now, or null.</summary>
         public string RemoveBlocker => RidersAboard > 0
-            ? RidersAboard + (RidersAboard == 1 ? " rider" : " riders") + " aboard — close it and let it drain"
+            ? RidersAboard == 1 ? T("{0} rider aboard — close it and let it drain", RidersAboard) : T("{0} riders aboard — close it and let it drain", RidersAboard)
             : null;
 
         public bool CanRemove => RemoveBlocker == null;
@@ -213,11 +214,11 @@ namespace ChairliftCo.Core.Lifts
         {
             switch (State)
             {
-                case LiftState.Open: return "open";
-                case LiftState.Closing: return "closing — draining " + RidersAboard + (RidersAboard == 1 ? " rider" : " riders");
-                case LiftState.Closed: return "closed";
-                case LiftState.WindHold: return RidersAboard > 0 ? "on wind hold — bringing up " + RidersAboard + (RidersAboard == 1 ? " rider" : " riders") : "on wind hold";
-                default: return "stopped (rope held, " + RidersAboard + " aboard)";
+                case LiftState.Open: return T("open|a lift");
+                case LiftState.Closing: return RidersAboard == 1 ? T("closing — draining {0} rider", RidersAboard) : T("closing — draining {0} riders", RidersAboard);
+                case LiftState.Closed: return T("closed|a lift");
+                case LiftState.WindHold: return RidersAboard == 0 ? T("on wind hold") : RidersAboard == 1 ? T("on wind hold — bringing up {0} rider", RidersAboard) : T("on wind hold — bringing up {0} riders", RidersAboard);
+                default: return T("stopped (rope held, {0} aboard)", RidersAboard);
             }
         }
 

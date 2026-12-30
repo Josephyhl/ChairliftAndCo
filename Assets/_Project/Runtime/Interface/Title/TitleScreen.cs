@@ -1,6 +1,6 @@
 using System;
-using System.Globalization;
 using ChairliftCo.Core.Companies;
+using ChairliftCo.Core.Languages;
 using ChairliftCo.Core.Saves;
 using ChairliftCo.Runtime.Audio;
 using ChairliftCo.Runtime.Construction;
@@ -9,6 +9,7 @@ using ChairliftCo.Runtime.Showcase;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -49,6 +50,7 @@ namespace ChairliftCo.Runtime.Interface
         PuffButton _opener;
         Func<Vector2, bool> _covers;
         SaveTask _failed;
+        Language _spoken;
         float _sinceRefresh = float.PositiveInfinity;
 
         public MountainShowcase Showcase { get => showcase; set => showcase = value; }
@@ -67,11 +69,15 @@ namespace ChairliftCo.Runtime.Interface
 
         public Curtain Curtain => _curtain;
 
+        /// <summary>The languages at the top right.</summary>
+        public LanguageSwitch LanguageSwitch { get; private set; }
+
         void OnDisable() => TakeDown();
 
         void Update()
         {
             if (_ui == null && !Build()) return;
+            if (_spoken != Speech.Spoken) SayAgain();
             float seconds = Time.unscaledDeltaTime;
             _ui.Options.Step(showcase.View.pixelWidth, showcase.View.pixelHeight);
             _root.EnableInClassList("ui--still", _curtain.Calm = _ui.Options.ReducedMotion);
@@ -91,7 +97,8 @@ namespace ChairliftCo.Runtime.Interface
             Refresh();
         }
 
-        bool Build()
+        /// <param name="again">The title is put up anew while it shows: no curtain, and what was typed for a new company stays.</param>
+        bool Build(NewCompany again = null)
         {
             _document = GetComponent<UIDocument>();
             if (showcase == null || _document.rootVisualElement?.panel == null) return false;
@@ -116,27 +123,45 @@ namespace ChairliftCo.Runtime.Interface
 
             _latest = Kit.Text("", "puff__text status__opentext title__latest");
             _continue = new PuffButton(Palette.Green, Continue, 18f, 6f).Tall(78f).Class("title__button title__button--first")
-                .Holding(new Icon("play", 40f), Kit.Column(Kit.Text("Continue", "puff__text status__open"), _latest).Margin(left: 14f));
-            _company = new NewGameWindow(_ui, Begin, Shut);
-            _new = Choice("resort", "New Game", () => Turn(_company, _new));
+                .Holding(new Icon("play", 40f), Kit.Column(Kit.Text(T("Continue"), "puff__text status__open"), _latest).Margin(left: 14f));
+            _company = new NewGameWindow(_ui, Begin, Shut, again);
+            _new = Choice("resort", T("New Game"), () => Turn(_company, _new));
             _saves = new SavesWindow(_ui, Load, Shut);
-            _load = Choice("history", "Load Game", () => Turn(_saves, _load));
+            _load = Choice("history", T("Load Game"), () => Turn(_saves, _load));
             _preferences = new SettingsWindow(_ui, Shut);
-            _settings = Choice("settings", "Settings", () => Turn(_preferences, _settings));
-            _menu = Kit.Column(_continue, _new, _load, _settings, Choice("power", "Quit", Campaign.Quit)).Class("title__menu");
-            _front = Kit.Box("layer", new TitleSign(), _menu, new Plate(PlateLook.Night, 13f, false, 3).Class("title__version").With(Kit.Text("Version " + Application.version, "night-soft small")));
+            _settings = Choice("settings", T("Settings"), () => Turn(_preferences, _settings));
+            _menu = Kit.Column(_continue, _new, _load, _settings, Choice("power", T("Quit"), Campaign.Quit)).Class("title__menu");
+            _front = Kit.Box("layer", new TitleSign(), _menu, LanguageSwitch = new LanguageSwitch(_ui.Options), new Plate(PlateLook.Night, 13f, false, 3).Class("title__version").With(Kit.Text(T("Version {0}", Application.version), "night-soft small")));
             _curtain = new Curtain();
             _root.With(_veil, _front, windows.With(_company, _saves, _preferences, toasts, _question), tips, _curtain);
             _root.RegisterCallback<GeometryChangedEvent>(e => Arrange());
             _pointer = new GamePointer(_ui, _root, null);
             _walk = new KeyWalk(_root, Scope);
             UiFocus.Covers = _covers = at => true;
-            Campaign.SavesChanged += Refresh;
-            if (Campaign.Loading is { IsDone: false } load) _curtain.Close("Loading", () => load.Progress, true);
-            else _curtain.Close("Waking the mountain", () => showcase.Progress, true);
+            Campaign.SavesChanged += Read;
+            _spoken = Speech.Spoken;
+            if (again != null)
+            {
+                Read();
+                return true;
+            }
+
+            if (Campaign.Loading is { IsDone: false } load) _curtain.Close(T("Loading"), () => load.Progress, true);
+            else _curtain.Close(T("Waking the mountain"), () => showcase.Progress, true);
             _failed = Campaign.Loading is { IsDone: true, Succeeded: false } failed ? failed : null; // when the old game was gone already
-            Refresh();
+            Read();
             return true;
+        }
+
+        /// <summary>Another language was chosen: the title is put up anew in it, with the window that was open and its page. The mountain behind it goes on.</summary>
+        void SayAgain()
+        {
+            int open = _open == null ? -1 : _open == _company ? 0 : _open == _saves ? 1 : 2, page = _open?.Current ?? 0;
+            var choice = _company.Choice;
+            TakeDown();
+            if (!Build(choice) || open < 0) return;
+            Show(open);
+            _open.Turn(Mathf.Max(0, page));
         }
 
         /// <summary>The mountain stands. Why a game could not be loaded is said now, when it can be read.</summary>
@@ -152,7 +177,7 @@ namespace ChairliftCo.Runtime.Interface
             if (_ui == null) return;
             if (UiFocus.Covers == _covers) UiFocus.Covers = null;
             UiFocus.IsTyping = UiFocus.IsAsking = false;
-            Campaign.SavesChanged -= Refresh;
+            Campaign.SavesChanged -= Read;
             _open?.Close();
             _pointer.Dispose();
             _root?.Clear();
@@ -166,6 +191,13 @@ namespace ChairliftCo.Runtime.Interface
         static PuffButton Choice(string icon, string text, Action click) => new PuffButton(Palette.Night, click, 16f, 5f).Tall(62f).Class("title__button")
             .Holding(new Icon(icon, 32f), Kit.Text(text, "puff__text title__choice").Margin(left: 16f));
 
+        /// <summary>The saves are other ones now.</summary>
+        void Read()
+        {
+            UiFonts.Learn(_root, SaveWords.Names(Campaign.Saves));
+            Refresh();
+        }
+
         /// <summary>The first thing to do is green: going on where there is something to go on with, else a new company.</summary>
         void Refresh()
         {
@@ -173,8 +205,8 @@ namespace ChairliftCo.Runtime.Interface
             var latest = Campaign.Latest;
             bool reading = latest == null && Campaign.ReadingSaves;
             _continue.Show(latest != null || reading);
-            _continue.Blocked = reading ? "Your saves are still being read." : null;
-            _latest.text = latest != null ? latest.ResortName + " · " + latest.GameTime.ToString("MMM d, yyyy", CultureInfo.InvariantCulture) : "Reading your saves…";
+            _continue.Blocked = reading ? T("Your saves are still being read.") : null;
+            _latest.text = latest != null ? latest.ResortName + " · " + Dates.DayAndYear(latest.GameTime) : T("Reading your saves…");
             _new.Tone = latest != null || reading ? Palette.Night : Palette.Green;
             if (_open != null) _open.Refresh();
             _ui.Tips.Refresh();
@@ -189,7 +221,7 @@ namespace ChairliftCo.Runtime.Interface
         public void Load(SaveSummary save)
         {
             _root.Sound(Cue.Start);
-            _curtain.Follow("Opening " + save.ResortName, () => Campaign.Load(save.Id), t =>
+            _curtain.Follow(T("Opening {0}", save.ResortName), () => Campaign.Load(save.Id), t =>
             {
                 if (!t.Succeeded) _ui?.Say(SaveWords.Done(t), ToastKind.Bad);
             });
@@ -201,7 +233,7 @@ namespace ChairliftCo.Runtime.Interface
             company.CompanyName = company.CompanyName.Trim();
             company.ResortName = company.ResortName.Trim();
             _root.Sound(Cue.Start);
-            _curtain.Close("Opening " + company.ResortName, then: () => Campaign.StartNew(company));
+            _curtain.Close(T("Opening {0}", company.ResortName), then: () => Campaign.StartNew(company));
         }
 
         // ---- Windows ----
@@ -261,7 +293,7 @@ namespace ChairliftCo.Runtime.Interface
         void Keys()
         {
             var keyboard = Keyboard.current;
-            if (keyboard == null || !Application.isFocused || _curtain.IsClosed) return;
+            if (keyboard == null || !Application.isFocused || _curtain.IsClosed || Typing.Composes) return;
             if (_question.IsOpen && !_walk.OnButton && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame)) _question.Enter();
             if (!keyboard.escapeKey.wasPressedThisFrame) return;
             if (_question.IsOpen) _question.Close();

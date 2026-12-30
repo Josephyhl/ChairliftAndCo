@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Trails
 {
@@ -42,8 +43,8 @@ namespace ChairliftCo.Core.Trails
         public static string Problem(string name)
         {
             string n = Normalize(name);
-            if (n.Length == 0) return "the name is empty";
-            if (n.Length > MaxLength) return "the name is longer than " + MaxLength + " characters";
+            if (n.Length == 0) return T("the name is empty");
+            if (n.Length > MaxLength) return T("the name is longer than {0} characters", MaxLength);
             return null;
         }
 

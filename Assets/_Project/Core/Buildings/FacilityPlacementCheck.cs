@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Buildings
 {
@@ -151,14 +151,13 @@ namespace ChairliftCo.Core.Buildings
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             settings ??= new FacilityPlacementSettings();
-            var c = CultureInfo.InvariantCulture;
             var report = new FacilityPlacementReport(footprint);
             var frame = query.Field.Frame;
             var body = footprint.Body;
             var approach = footprint.Approach;
             report.Access = FacilityAccess.For(footprint, query, baseTarget);
 
-            if (!footprint.InsideMap(frame)) report.Add(FacilityIssueSeverity.Error, "edge", "it would leave the map");
+            if (!footprint.InsideMap(frame)) report.Add(FacilityIssueSeverity.Error, "edge", T("it would leave the map"));
 
             // Ground under the body.
             Ground(body, query, frame, settings.SampleSpacingMeters, out double min, out double max);
@@ -166,28 +165,28 @@ namespace ChairliftCo.Core.Buildings
             report.GroundMaxMeters = max;
             double range = max - min;
             if (range > settings.GroundErrorMeters)
-                report.Add(FacilityIssueSeverity.Error, "uneven", string.Format(c, "the ground under it varies by {0:0.0} m (at most {1:0.#} m)", range, settings.GroundErrorMeters));
+                report.Add(FacilityIssueSeverity.Error, "uneven", T("the ground under it varies by {0:0.0} m (at most {1:0.#} m)", range, settings.GroundErrorMeters));
             else if (range > settings.GroundWarningMeters)
-                report.Add(FacilityIssueSeverity.Warning, "grading", string.Format(c, "the ground under it varies by {0:0.0} m; it will need grading", range));
+                report.Add(FacilityIssueSeverity.Warning, "grading", T("the ground under it varies by {0:0.0} m; it will need grading", range));
 
             // The entrance's approach.
             double grade = Math.Abs(report.Access.ApproachGrade);
             if (grade > settings.ApproachErrorGrade)
-                report.Add(FacilityIssueSeverity.Error, "steep-entrance", string.Format(c, "its entrance is too steep: the approach runs at {0:0} % (at most {1:0} %)", 100 * grade, 100 * settings.ApproachErrorGrade));
+                report.Add(FacilityIssueSeverity.Error, "steep-entrance", T("its entrance is too steep: the approach runs at {0:0} % (at most {1:0} %)", 100 * grade, 100 * settings.ApproachErrorGrade));
             else if (grade > settings.ApproachWarningGrade)
-                report.Add(FacilityIssueSeverity.Warning, "sloping-entrance", string.Format(c, "its approach runs at {0:0} % (comfortable up to {1:0} %)", 100 * grade, 100 * settings.ApproachWarningGrade));
+                report.Add(FacilityIssueSeverity.Warning, "sloping-entrance", T("its approach runs at {0:0} % (comfortable up to {1:0} %)", 100 * grade, 100 * settings.ApproachWarningGrade));
 
             if (plan != null) CheckFacilities(report, body, approach, plan);
             if (lifts != null) CheckLifts(report, body, approach, lifts, settings);
             if (trails != null) CheckTrails(report, body, approach, trails, settings);
             if (mask != null) CheckProtected(report, body, mask, settings);
             if (starter != null && body.Overlaps(starter.Base.LowerStation) && !report.Has("lift"))
-                report.Add(FacilityIssueSeverity.Error, "reserved", "it overlaps the place reserved for the starter lift's lower station");
+                report.Add(FacilityIssueSeverity.Error, "reserved", T("it overlaps the place reserved for the starter lift's lower station"));
             if (starter != null)
             {
                 report.Paths = FacilityPaths.For(footprint, starter.Base.Pad, lifts, settings);
                 if (report.Paths.Count == 0)
-                    report.Add(FacilityIssueSeverity.Warning, "no-path", string.Format(c, "too far to walk: more than {0:0} m from the base and {1:0} m from any lift station",
+                    report.Add(FacilityIssueSeverity.Warning, "no-path", T("too far to walk: more than {0:0} m from the base and {1:0} m from any lift station",
                         settings.BaseWalkMeters, settings.StationWalkMeters));
             }
 
@@ -201,12 +200,12 @@ namespace ChairliftCo.Core.Buildings
                 var other = site.Footprint;
                 if (body.Overlaps(other.Body))
                 {
-                    report.Add(FacilityIssueSeverity.Error, "overlap", "it overlaps " + site.Name);
+                    report.Add(FacilityIssueSeverity.Error, "overlap", T("it overlaps {0}", Named(site.Name)));
                     continue;
                 }
 
-                if (body.Overlaps(other.Approach)) report.Add(FacilityIssueSeverity.Error, "blocks-entrance", "it would block " + site.Name + "'s entrance");
-                if (approach.Overlaps(other.Body)) report.Add(FacilityIssueSeverity.Error, "entrance-blocked", "its entrance would open into " + site.Name);
+                if (body.Overlaps(other.Approach)) report.Add(FacilityIssueSeverity.Error, "blocks-entrance", T("it would block {0}'s entrance", Named(site.Name)));
+                if (approach.Overlaps(other.Body)) report.Add(FacilityIssueSeverity.Error, "entrance-blocked", T("its entrance would open into {0}", Named(site.Name)));
             }
         }
 
@@ -218,12 +217,12 @@ namespace ChairliftCo.Core.Buildings
                 var upper = Rect(lift.Upper);
                 if (body.Overlaps(lower) || body.Overlaps(upper))
                 {
-                    report.Add(FacilityIssueSeverity.Error, "lift", "it overlaps " + lift.Name + "'s " + (body.Overlaps(lower) ? "lower" : "upper") + " terminal");
+                    report.Add(FacilityIssueSeverity.Error, "lift", body.Overlaps(lower) ? T("it overlaps {0}'s lower terminal", Named(lift.Name)) : T("it overlaps {0}'s upper terminal", Named(lift.Name)));
                     continue;
                 }
 
                 if (approach.Overlaps(lower) || approach.Overlaps(upper))
-                    report.Add(FacilityIssueSeverity.Error, "entrance-blocked", "its entrance would open into " + lift.Name + "'s " + (approach.Overlaps(lower) ? "lower" : "upper") + " terminal");
+                    report.Add(FacilityIssueSeverity.Error, "entrance-blocked", approach.Overlaps(lower) ? T("its entrance would open into {0}'s lower terminal", Named(lift.Name)) : T("its entrance would open into {0}'s upper terminal", Named(lift.Name)));
 
                 var a = lift.Lower.Center;
                 var b = lift.Upper.Center;
@@ -232,7 +231,7 @@ namespace ChairliftCo.Core.Buildings
                     if (lift.Lower.Contains(p) || lift.Upper.Contains(p)) continue;
                     if (body.DistanceTo(p) <= s.LiftLineReachMeters)
                     {
-                        report.Add(FacilityIssueSeverity.Error, "lift-line", "it would stand under " + lift.Name + "'s line");
+                        report.Add(FacilityIssueSeverity.Error, "lift-line", T("it would stand under {0}'s line", Named(lift.Name)));
                         break;
                     }
                 }
@@ -260,8 +259,8 @@ namespace ChairliftCo.Core.Buildings
                     }
                 }
 
-                if (onBody) report.Add(FacilityIssueSeverity.Error, "trail", "it would sit on " + trail.Name + " (a built trail)");
-                else if (onApproach) report.Add(FacilityIssueSeverity.Warning, "entrance-trail", "its entrance opens onto " + trail.Name + " (skiers pass there)");
+                if (onBody) report.Add(FacilityIssueSeverity.Error, "trail", T("it would sit on {0} (a built trail)", trail.Name));
+                else if (onApproach) report.Add(FacilityIssueSeverity.Warning, "entrance-trail", T("its entrance opens onto {0} (skiers pass there)", trail.Name));
             }
         }
 
@@ -272,7 +271,7 @@ namespace ChairliftCo.Core.Buildings
                 if (zone.Kind != ExclusionKind.Protected) continue;
                 if (zone.IsCorridor || zone.IsPath)
                 {
-                    if (TouchesLine(body, zone, s.SampleSpacingMeters)) report.Add(FacilityIssueSeverity.Error, "protected", "it would block the " + zone.Name);
+                    if (TouchesLine(body, zone, s.SampleSpacingMeters)) report.Add(FacilityIssueSeverity.Error, "protected", T("it would block the {0}", zone.Said));
                     continue;
                 }
 
@@ -280,11 +279,11 @@ namespace ChairliftCo.Core.Buildings
                 if (zone.Name == StarterSites.BasePadZone)
                 {
                     report.OnBasePad = true;
-                    report.Add(FacilityIssueSeverity.Info, "base-pad", "on the base pad (level ground)");
+                    report.Add(FacilityIssueSeverity.Info, "base-pad", T("on the base pad (level ground)"));
                 }
                 else
                 {
-                    report.Add(FacilityIssueSeverity.Error, "protected", "it overlaps protected land (" + zone.Name + ")");
+                    report.Add(FacilityIssueSeverity.Error, "protected", T("it overlaps protected land ({0})", zone.Said));
                 }
             }
         }

@@ -6,6 +6,7 @@ using ChairliftCo.Runtime.Inspection;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -80,7 +81,7 @@ namespace ChairliftCo.Runtime.Interface
         static string Joins(LiftPlacementTool tool, TerminalEnd end)
         {
             var trails = tool.TrailsAt(end);
-            return trails.Count == 0 ? "" : " · joins " + (trails.Count == 1 ? trails[0].Name : trails.Count + " trails");
+            return trails.Count == 0 ? "" : T(" · joins {0}", trails.Count == 1 ? trails[0].Name : T("{0} trails", trails.Count));
         }
 
         (string Price, string Note, bool Bad) Words()
@@ -91,9 +92,9 @@ namespace ChairliftCo.Runtime.Interface
                 if (!tool.Hover.IsValid && !tool.IsDragging || tool.Proposal == null) return default;
                 var report = tool.Report;
                 string error = report?.FirstError?.Message;
-                if (tool.Proposal.IsEmpty) return (null, "Lower station here" + Joins(tool, TerminalEnd.Lower), false);
+                if (tool.Proposal.IsEmpty) return (null, T("Lower station here") + Joins(tool, TerminalEnd.Lower), false);
                 var quote = tool.Quote;
-                return (quote.HasValue ? Funds.Format(quote.Value.Total) : null, error != null ? Interface.Words.Sentence(error) : tool.Proposal.IsComplete ? null : "Upper station here" + Joins(tool, TerminalEnd.Upper),
+                return (quote.HasValue ? Funds.Format(quote.Value.Total) : null, error != null ? Interface.Words.Sentence(error) : tool.Proposal.IsComplete ? null : T("Upper station here") + Joins(tool, TerminalEnd.Upper),
                     error != null || quote.HasValue && !_ui.Funds.CanAfford(quote.Value.Total));
             }
 
@@ -103,13 +104,13 @@ namespace ChairliftCo.Runtime.Interface
                 if (!tool.Hover.IsValid || tool.Draft == null) return default;
                 var quote = tool.Quote;
                 string joins = tool.HoveredPoint < 0 ? tool.JoinsAt(tool.Hover.Point, tool.Draft.IsEmpty) : null;
-                return (quote.HasValue ? Funds.Format(quote.Value.Total) : null, joins != null ? (tool.Draft.IsEmpty ? "Starts at " : "Joins ") + joins : tool.Draft.IsEmpty ? "Start here" : null, quote.HasValue && !_ui.Funds.CanAfford(quote.Value.Total));
+                return (quote.HasValue ? Funds.Format(quote.Value.Total) : null, joins != null ? tool.Draft.IsEmpty ? T("Starts at {0}", joins) : T("Joins {0}", joins) : tool.Draft.IsEmpty ? T("Start here") : null, quote.HasValue && !_ui.Funds.CanAfford(quote.Value.Total));
             }
 
             var site = _ui.Buildings;
             if (!site.Candidate.HasValue) return default;
             string problem = site.Report?.FirstError;
-            return (Funds.Format(site.BuildDollars(site.Draft.Kind)), problem != null ? Interface.Words.Sentence(problem) : site.DraftAffordable ? null : "Not enough cash", problem != null || !site.DraftAffordable);
+            return (Funds.Format(site.BuildDollars(site.Draft.Kind)), problem != null ? Interface.Words.Sentence(problem) : site.DraftAffordable ? null : T("Not enough cash"), problem != null || !site.DraftAffordable);
         }
     }
 }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -10,7 +11,9 @@ namespace ChairliftCo.Runtime.Interface
     /// </summary>
     public sealed class GraphicsOptions
     {
-        public static readonly string[] Qualities = { "Low", "Medium", "High" }, ShadowQualities = { "Off", "Low", "Medium", "High" };
+        public static string[] Qualities => new[] { T("Low"), T("Medium"), T("High") };
+
+        public static string[] ShadowQualities => new[] { T("Off"), T("Low"), T("Medium"), T("High") };
 
         /// <summary>Pictures a second; 0 for as many as there can be.</summary>
         public static readonly int[] Limits = { 30, 60, 120, 0 };

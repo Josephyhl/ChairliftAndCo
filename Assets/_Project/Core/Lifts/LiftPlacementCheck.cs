@@ -4,6 +4,7 @@ using System.Globalization;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
 using ChairliftCo.Core.Trails;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Lifts
 {
@@ -234,20 +235,27 @@ namespace ChairliftCo.Core.Lifts
         static double HeightAt(TerrainQuery query, MapFrame frame, MapPoint p) =>
             query.HeightAt(new MapPoint(Math.Max(0.0, Math.Min(frame.SizeMeters, p.East)), Math.Max(0.0, Math.Min(frame.SizeMeters, p.North))));
 
-        static string Name(TerminalEnd end) => end == TerminalEnd.Lower ? "lower terminal" : "upper terminal";
+        static string Name(TerminalEnd end) => end == TerminalEnd.Lower ? T("lower terminal") : T("upper terminal");
+
+        static string NameOf(StationAnchorKind kind, TerminalEnd end) => kind switch
+        {
+            StationAnchorKind.Entry => T("{0}'s entry", Name(end)),
+            StationAnchorKind.Load => T("{0}'s load", Name(end)),
+            StationAnchorKind.Unload => T("{0}'s unload", Name(end)),
+            _ => T("{0}'s exit", Name(end)),
+        };
 
         static void CheckTerminal(LiftPlacementReport report, TerminalEnd end, TerminalFootprint foot, TerrainQuery query, MapFrame frame, ExclusionMask mask,
             StarterSites starter, TrailNetwork trails, LiftPlacementSettings settings, LiftNetwork lifts)
         {
-            var c = CultureInfo.InvariantCulture;
             string name = Name(end);
             if (!frame.Contains(foot.Center))
             {
-                report.Add(LiftIssueSeverity.Error, end, "off-map", "the " + name + " is off the map");
+                report.Add(LiftIssueSeverity.Error, end, "off-map", T("the {0} is off the map", name));
                 return;
             }
 
-            if (!foot.InsideMap(frame)) report.Add(LiftIssueSeverity.Error, end, "edge", "the " + name + "'s footprint runs past the map edge");
+            if (!foot.InsideMap(frame)) report.Add(LiftIssueSeverity.Error, end, "edge", T("the {0}'s footprint runs past the map edge", name));
 
             // Protected land: starter reservations for their purpose, nothing else.
             bool onDesignated = false;
@@ -267,7 +275,7 @@ namespace ChairliftCo.Core.Lifts
                         }
                         else
                         {
-                            report.Add(LiftIssueSeverity.Error, end, "reserved", "the base pad is reserved for lower terminals");
+                            report.Add(LiftIssueSeverity.Error, end, "reserved", T("the base pad is reserved for lower terminals"));
                         }
                     }
                     else if (zone.Name == StarterSites.TopStationZone)
@@ -280,12 +288,12 @@ namespace ChairliftCo.Core.Lifts
                         }
                         else
                         {
-                            report.Add(LiftIssueSeverity.Error, end, "reserved", "the starter top station site is reserved for an upper terminal");
+                            report.Add(LiftIssueSeverity.Error, end, "reserved", T("the starter top station site is reserved for an upper terminal"));
                         }
                     }
                     else
                     {
-                        report.Add(LiftIssueSeverity.Error, end, "protected", "the " + name + " overlaps protected land (" + zone.Name + ")");
+                        report.Add(LiftIssueSeverity.Error, end, "protected", T("the {0} overlaps protected land ({1})", name, zone.Said));
                     }
                 }
 
@@ -294,14 +302,14 @@ namespace ChairliftCo.Core.Lifts
                     if (zone.Kind != ExclusionKind.Protected || !zone.IsCorridor) continue;
                     if (!FootprintTouchesCorridor(foot, zone)) continue;
                     if (onDesignated) continue; // a starter terminal stands at the end of its own lift line
-                    report.Add(LiftIssueSeverity.Error, end, "blocks-corridor", "the " + name + " would block the " + zone.Name);
+                    report.Add(LiftIssueSeverity.Error, end, "blocks-corridor", T("the {0} would block the {1}", name, zone.Said));
                 }
             }
 
             if (starter != null && end == TerminalEnd.Lower)
             {
-                if (foot.Overlaps(starter.Base.Lodge)) report.Add(LiftIssueSeverity.Error, end, "lodge", "the lower terminal overlaps the base lodge");
-                if (foot.Overlaps(starter.Base.ParkingLot)) report.Add(LiftIssueSeverity.Error, end, "lot", "the lower terminal overlaps the parking lot");
+                if (foot.Overlaps(starter.Base.Lodge)) report.Add(LiftIssueSeverity.Error, end, "lodge", T("the lower terminal overlaps the base lodge"));
+                if (foot.Overlaps(starter.Base.ParkingLot)) report.Add(LiftIssueSeverity.Error, end, "lot", T("the lower terminal overlaps the parking lot"));
             }
 
             // Uneven ground: allowed now (no grading yet), shown as a warning.
@@ -314,7 +322,7 @@ namespace ChairliftCo.Core.Lifts
             }
 
             if (max - min > settings.GroundVariationWarningMeters)
-                report.Add(LiftIssueSeverity.Warning, end, "uneven", string.Format(c, "the ground under the {0} varies by {1:0.0} m (grading comes later)", name, max - min));
+                report.Add(LiftIssueSeverity.Warning, end, "uneven", T("the ground under the {0} varies by {1:0.0} m (grading comes later)", name, max - min));
 
             if (trails != null) CheckTrails(report, end, foot, trails);
             if (lifts != null) CheckLifts(report, end, foot, lifts);
@@ -331,8 +339,7 @@ namespace ChairliftCo.Core.Lifts
             {
                 if (foot.Overlaps(lift.Lower) || foot.Overlaps(lift.Upper))
                 {
-                    string which = foot.Overlaps(lift.Lower) ? "lower" : "upper";
-                    report.Add(LiftIssueSeverity.Error, end, "lift", "the " + Name(end) + " overlaps " + lift.Name + "'s " + which + " terminal");
+                    report.Add(LiftIssueSeverity.Error, end, "lift", foot.Overlaps(lift.Lower) ? T("the {0} overlaps {1}'s lower terminal", Name(end), Named(lift.Name)) : T("the {0} overlaps {1}'s upper terminal", Name(end), Named(lift.Name)));
                     continue;
                 }
 
@@ -347,7 +354,7 @@ namespace ChairliftCo.Core.Lifts
                     if (lift.Lower.Contains(p) || lift.Upper.Contains(p)) continue;
                     if (foot.DistanceTo(p) <= lineReach)
                     {
-                        report.Add(LiftIssueSeverity.Error, end, "lift-line", "the " + Name(end) + " would stand under " + lift.Name + "'s line");
+                        report.Add(LiftIssueSeverity.Error, end, "lift-line", T("the {0} would stand under {1}'s line", Name(end), Named(lift.Name)));
                         break;
                     }
                 }
@@ -362,7 +369,7 @@ namespace ChairliftCo.Core.Lifts
             foreach (var lift in lifts.Lifts)
             {
                 if (Cross(p, q, lift.Lower.Center, lift.Upper.Center))
-                    report.Add(LiftIssueSeverity.Warning, null, "crosses-lift", "the line crosses " + lift.Name + "'s line (one must pass well above the other)");
+                    report.Add(LiftIssueSeverity.Warning, null, "crosses-lift", T("the line crosses {0}'s line (one must pass well above the other)", Named(lift.Name)));
             }
         }
 
@@ -403,7 +410,7 @@ namespace ChairliftCo.Core.Lifts
                 bool atEnd = !middle && lastOut < n - 1;
                 if (middle || atStart && atEnd)
                 {
-                    report.Add(LiftIssueSeverity.Error, end, "trail", "the " + Name(end) + " would sit on " + trail.Name + " (a built trail)");
+                    report.Add(LiftIssueSeverity.Error, end, "trail", T("the {0} would sit on {1} (a built trail)", Name(end), trail.Name));
                     continue;
                 }
 
@@ -414,26 +421,25 @@ namespace ChairliftCo.Core.Lifts
 
         static void CheckLine(LiftPlacementReport report, LiftAlignment a, TerminalFootprint lower, TerminalFootprint upper, ExclusionMask mask, LiftPlacementSettings s)
         {
-            var c = CultureInfo.InvariantCulture;
             if (a.IsDegenerate)
             {
-                report.Add(LiftIssueSeverity.Error, null, "same-spot", "both terminals are at the same spot");
+                report.Add(LiftIssueSeverity.Error, null, "same-spot", T("both terminals are at the same spot"));
                 return;
             }
 
             if (a.RiseMeters <= 0.0)
-                report.Add(LiftIssueSeverity.Error, null, "reversed", string.Format(c, "the upper terminal is {0:0.0} m lower than the lower one — place the lower terminal first, at the bottom", -a.RiseMeters));
+                report.Add(LiftIssueSeverity.Error, null, "reversed", T("the upper terminal is {0:0.0} m lower than the lower one — place the lower terminal first, at the bottom", -a.RiseMeters));
             if (a.HorizontalMeters < s.MinimumHorizontalMeters)
-                report.Add(LiftIssueSeverity.Error, null, "too-close", string.Format(c, "the terminals are {0:0} m apart (at least {1:0} m)", a.HorizontalMeters, s.MinimumHorizontalMeters));
+                report.Add(LiftIssueSeverity.Error, null, "too-close", T("the terminals are {0:0} m apart (at least {1:0} m)", a.HorizontalMeters, s.MinimumHorizontalMeters));
             if (lower.Overlaps(upper))
-                report.Add(LiftIssueSeverity.Error, null, "overlap", "the terminal footprints overlap");
+                report.Add(LiftIssueSeverity.Error, null, "overlap", T("the terminal footprints overlap"));
 
             if (a.RiseMeters > 0.0 && a.RiseMeters < s.LowRiseWarningMeters)
-                report.Add(LiftIssueSeverity.Warning, null, "low-rise", string.Format(c, "it rises only {0:0.0} m", a.RiseMeters));
+                report.Add(LiftIssueSeverity.Warning, null, "low-rise", T("it rises only {0:0.0} m", a.RiseMeters));
             if (a.InclinationDegrees > s.SteepWarningDegrees)
-                report.Add(LiftIssueSeverity.Warning, null, "steep", string.Format(c, "average incline {0:0.0}° is steep for a chairlift (over {1:0}°)", a.InclinationDegrees, s.SteepWarningDegrees));
+                report.Add(LiftIssueSeverity.Warning, null, "steep", T("average incline {0:0.0}° is steep for a chairlift (over {1:0}°)", a.InclinationDegrees, s.SteepWarningDegrees));
             if (a.HorizontalMeters > s.LongWarningMeters)
-                report.Add(LiftIssueSeverity.Warning, null, "long", string.Format(c, "{0:0} m is a very long line (over {1:0} m)", a.HorizontalMeters, s.LongWarningMeters));
+                report.Add(LiftIssueSeverity.Warning, null, "long", T("{0:0} m is a very long line (over {1:0} m)", a.HorizontalMeters, s.LongWarningMeters));
 
             if (mask != null && !(report.UsesStarterLowerSite && report.UsesStarterUpperSite))
             {
@@ -447,7 +453,7 @@ namespace ChairliftCo.Core.Lifts
                         if (lower.Contains(p) || upper.Contains(p)) continue;
                         if (zone.DistanceTo(p) <= 0.0)
                         {
-                            report.Add(LiftIssueSeverity.Warning, null, "crosses-corridor", "the line crosses the " + zone.Name + "");
+                            report.Add(LiftIssueSeverity.Warning, null, "crosses-corridor", T("the line crosses the {0}", zone.Said));
                             break;
                         }
                     }
@@ -460,16 +466,15 @@ namespace ChairliftCo.Core.Lifts
         /// </summary>
         static void CheckStations(LiftPlacementReport report, TerrainQuery query, LiftPlacementSettings s)
         {
-            var c = CultureInfo.InvariantCulture;
             foreach (var station in new[] { report.LowerStation, report.UpperStation })
             {
                 if (!station.HasValue) continue;
                 foreach (var anchor in station.Value.Anchors)
                 {
-                    string name = Name(station.Value.End) + "'s " + anchor.Kind.ToString().ToLowerInvariant();
+                    string name = NameOf(anchor.Kind, station.Value.End);
                     if (!anchor.OnMap)
                     {
-                        report.Add(LiftIssueSeverity.Error, station.Value.End, "anchor-off-map", "the " + name + " is off the map");
+                        report.Add(LiftIssueSeverity.Error, station.Value.End, "anchor-off-map", T("the {0} is off the map", name));
                         continue;
                     }
 
@@ -477,7 +482,7 @@ namespace ChairliftCo.Core.Lifts
                     {
                         double slope = query.SlopeAt(anchor.Point).InclinationDegrees;
                         if (slope > s.Stations.SteepExitWarningDegrees)
-                            report.Add(LiftIssueSeverity.Warning, station.Value.End, "steep-exit", string.Format(c, "the ground at the {0} is steep ({1:0}°)", name, slope));
+                            report.Add(LiftIssueSeverity.Warning, station.Value.End, "steep-exit", T("the ground at the {0} is steep ({1:0}°)", name, slope));
                     }
                 }
             }
@@ -495,7 +500,7 @@ namespace ChairliftCo.Core.Lifts
                 report.Add(LiftIssueSeverity.Info, null, "towers", string.Format(c, "{0} tower{1} · longest span {2:0} m (max {3:0}) · tallest {4:0.0} m ({5:0}–{6:0} m)",
                     plan.Towers.Count, plan.Towers.Count == 1 ? "" : "s", plan.LongestSpanMeters, t.MaxSpanMeters, plan.TallestTowerMeters, t.MinTowerHeightMeters, t.MaxTowerHeightMeters));
             else
-                report.Add(LiftIssueSeverity.Error, null, "towers-fail", "towers cannot carry the line: " + plan.FailureReason);
+                report.Add(LiftIssueSeverity.Error, null, "towers-fail", T("towers cannot carry the line: {0}", plan.FailureReason));
         }
 
         /// <summary>
@@ -505,7 +510,6 @@ namespace ChairliftCo.Core.Lifts
         /// </summary>
         static void CheckClearance(LiftPlacementReport report, LiftProfile profile, LiftTowerPlan towers, LiftPlacementSettings s)
         {
-            var c = CultureInfo.InvariantCulture;
             bool carried = towers != null && towers.IsComplete;
             var severity = carried ? LiftIssueSeverity.Info : LiftIssueSeverity.Warning;
             int shown = 0;
@@ -514,17 +518,17 @@ namespace ChairliftCo.Core.Lifts
                 if (shown == Math.Max(0, s.MaxClearanceIssues)) break;
                 shown++;
                 string where = p.LengthMeters < 1.0
-                    ? string.Format(c, "at {0:0} m", p.CrestMeters)
-                    : string.Format(c, "{0:0}–{1:0} m along the line (crest at {2:0} m)", p.StartMeters, p.EndMeters, p.CrestMeters);
-                string fix = carried ? " — the towers carry the line over it" : " — towers must carry the line over it";
+                    ? T("at {0:0} m", p.CrestMeters)
+                    : T("{0:0}–{1:0} m along the line (crest at {2:0} m)", p.StartMeters, p.EndMeters, p.CrestMeters);
+                string fix = carried ? T("the towers carry the line over it") : T("towers must carry the line over it");
                 if (p.GroundAboveLine)
-                    report.Add(severity, null, "ridge", string.Format(c, "ridge: the ground rises {0:0.0} m above the straight line {1}{2}", -p.LowestClearanceMeters, where, fix));
+                    report.Add(severity, null, "ridge", T("ridge: the ground rises {0:0.0} m above the straight line {1} — {2}", -p.LowestClearanceMeters, where, fix));
                 else
-                    report.Add(severity, null, "low-clearance", string.Format(c, "low clearance: {0:0.0} m above the ground {1} (needs {2:0.0} m){3}", p.LowestClearanceMeters, where, p.RequiredAtCrestMeters, fix));
+                    report.Add(severity, null, "low-clearance", T("low clearance: {0:0.0} m above the ground {1} (needs {2:0.0} m) — {3}", p.LowestClearanceMeters, where, p.RequiredAtCrestMeters, fix));
             }
 
             int more = profile.Problems.Count - shown;
-            if (more > 0) report.Add(severity, null, "clearance-more", string.Format(c, "{0} more stretch{1} without clearance", more, more == 1 ? "" : "es"));
+            if (more > 0) report.Add(severity, null, "clearance-more", more == 1 ? T("{0} more stretch without clearance", more) : T("{0} more stretches without clearance", more));
         }
 
         static bool FootprintTouchesCorridor(TerminalFootprint foot, ExclusionZone corridor)

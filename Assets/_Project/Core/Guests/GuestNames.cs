@@ -1,3 +1,6 @@
+using ChairliftCo.Core.Languages;
+using static ChairliftCo.Core.Languages.Speech;
+
 namespace ChairliftCo.Core.Guests
 {
     /// <summary>
@@ -31,7 +34,8 @@ namespace ChairliftCo.Core.Guests
                 h = (h ^ (h >> 30)) * 0xBF58476D1CE4E5B9UL;
                 h = (h ^ (h >> 27)) * 0x94D049BB133111EBUL;
                 h ^= h >> 31;
-                return First[(int)(h % (ulong)First.Length)] + " " + Last[(int)((h >> 32) % (ulong)Last.Length)];
+                int first = (int)(h % (ulong)First.Length), last = (int)((h >> 32) % (ulong)Last.Length);
+                return IsChinese ? ChineseNames.First[first] + "·" + ChineseNames.Last[last] : First[first] + " " + Last[last];
             }
         }
     }

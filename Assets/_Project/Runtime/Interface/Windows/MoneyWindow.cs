@@ -2,10 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using ChairliftCo.Core.Economy;
+using ChairliftCo.Core.Languages;
+using ChairliftCo.Core.Snow;
 using ChairliftCo.Runtime.Audio;
 using ChairliftCo.Runtime.Simulation;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -20,8 +23,8 @@ namespace ChairliftCo.Runtime.Interface
         {
         }
 
-        MoneyWindow(UiContext ui, Action close, AccountsPage accounts) : base("money", "Money", Palette.Gold, 1080f, 700f, close,
-            ("Overview", new OverviewPage(ui, accounts)), ("Prices", new PricesPage(ui)), ("Accounts", accounts), ("Bank", new BankPage(ui)))
+        MoneyWindow(UiContext ui, Action close, AccountsPage accounts) : base("money", T("Money"), Palette.Gold, 1080f, 700f, close,
+            (T("Overview"), new OverviewPage(ui, accounts)), (T("Prices"), new PricesPage(ui)), (T("Accounts"), accounts), (T("Bank"), new BankPage(ui)))
         {
             _accounts = accounts;
             accounts.Turn = () => Turn(Accounts);
@@ -64,13 +67,13 @@ namespace ChairliftCo.Runtime.Interface
 
         static string Dollars(double dollars) => Kit.Brief((long)Math.Round(dollars * 100.0));
 
-        static readonly Measure[] Measures =
+        static Measure[] Measures => new[]
         {
-            new Measure("Profit", "What each day earned, less what running the resort cost", true, d => d.Report.OperatingProfitCents / 100.0, Dollars),
-            new Measure("Income", "What each day earned from tickets, passes, meals, gear and parking", true, d => d.Report.RevenueCents / 100.0, Dollars),
-            new Measure("Cash", "Cash at the end of each day", false, d => d.Report.ClosingCashCents / 100.0, Dollars),
-            new Measure("Guests", "Guests who came in each day", true, d => d.Visitors.Admitted, Kit.Number),
-            new Measure("Mood", "How happy the guests went home, of 100", false, d => d.Visitors.AverageSatisfaction, Kit.Number),
+            new Measure(T("Profit"), T("What each day earned, less what running the resort cost"), true, d => d.Report.OperatingProfitCents / 100.0, Dollars),
+            new Measure(T("Income"), T("What each day earned from tickets, passes, meals, gear and parking"), true, d => d.Report.RevenueCents / 100.0, Dollars),
+            new Measure(T("Cash"), T("Cash at the end of each day"), false, d => d.Report.ClosingCashCents / 100.0, Dollars),
+            new Measure(T("Guests"), T("Guests who came in each day"), true, d => d.Visitors.Admitted, Kit.Number),
+            new Measure(T("Mood"), T("How happy the guests went home, of 100"), false, d => d.Visitors.AverageSatisfaction, Kit.Number),
         };
 
         readonly AccountsPage _accounts;
@@ -87,25 +90,25 @@ namespace ChairliftCo.Runtime.Interface
         public OverviewPage(UiContext ui, AccountsPage accounts) : base(ui)
         {
             _accounts = accounts;
-            _cash = new Tile("wallet", Palette.Gold, "Cash");
-            _today = new Tile("trend-up", Palette.Green, "Today so far");
-            _worth = new Tile("building", Palette.Coral, "What you built is worth");
-            _debt = new Tile("bank", Palette.Blue, "Owed to the bank");
-            ui.Tips.On(_worth, "Worth", "What it cost to build, less the wear of every day since. The bank lends more on it.");
+            _cash = new Tile("wallet", Palette.Gold, T("Cash"));
+            _today = new Tile("trend-up", Palette.Green, T("Today so far"));
+            _worth = new Tile("building", Palette.Coral, T("What you built is worth"));
+            _debt = new Tile("bank", Palette.Blue, T("Owed to the bank"));
+            ui.Tips.On(_worth, T("Worth"), T("What it cost to build, less the wear of every day since. The bank lends more on it."));
             _measure = new Pills(i => Draw(), Names()).Set(0);
-            _form = new Pills(i => Draw(), "Chart", "Table").Set(0);
+            _form = new Pills(i => Draw(), T("Chart"), T("Table")).Set(0);
             _about = Kit.Text("", "soft");
-            _chart = new DayChart(Tell, (day, roomy) => roomy ? ui.Business.Calendar.Describe(day) : ui.Business.Calendar.DateOf(day).ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture), Go).Grow();
+            _chart = new DayChart(Tell, (day, roomy) => roomy ? ui.Business.Calendar.Describe(day) : Dates.Day(ui.Business.Calendar.DateOf(day)), Go).Grow();
             _chartCard = new Plate(PlateLook.Card, 16f).Class("chartcard").With(_about, _chart).Grow();
             var head = Kit.Row().Class("table__head").Margin(left: 14f, bottom: 2f);
             for (int i = 0; i < Heads.Length; i++) head.Add(Kit.Text(Heads[i], i == 0 ? "soft small" : "soft small right").Wide(HeadWidths[i]));
             _table = new Plate(PlateLook.Card, 16f).Class("table").With(head, _rows).Grow();
-            _empty = new EmptyNote("chart", Palette.Gold, "The first day has not ended yet", "Every evening the day's figures are added here.");
+            _empty = new EmptyNote("chart", Palette.Gold, T("The first day has not ended yet"), T("Every evening the day's figures are added here."));
             this.With(Kit.Row(_cash.Grow(), Kit.Gap(12f), _today.Grow(), Kit.Gap(12f), _worth.Grow(), Kit.Gap(12f), _debt.Grow()).Margin(bottom: 16f),
                 Kit.Row(_measure, Kit.Spring(), _form).Margin(bottom: 10f), _chartCard, _table, _empty);
         }
 
-        static readonly string[] Heads = { "Day", "Guests", "Mood", "Income", "Costs", "Profit", "Invested", "Cash", "" };
+        static string[] Heads => new[] { T("Day"), T("Guests"), T("Mood"), T("Income"), T("Costs"), T("Profit"), T("Invested"), T("Cash"), "" };
         static readonly float[] HeadWidths = { 140f, 78f, 70f, 118f, 118f, 118f, 118f, 138f, 60f };
 
         static string[] Names()
@@ -131,8 +134,9 @@ namespace ChairliftCo.Runtime.Interface
         {
             var d = Find(day);
             if (d == null) return (Ui.DateName(day), "");
-            return (Ui.DateName(day), "Profit  " + Kit.Change(d.Report.OperatingProfitCents) + "\nIncome  " + Kit.Dollars(d.Report.RevenueCents) + "\nCosts  " + Kit.Dollars(d.Report.ExpenseCents) + "\nCash  " + Kit.Dollars(d.Report.ClosingCashCents)
-                + "\nGuests  " + Kit.Number(d.Visitors.Admitted) + (double.IsNaN(d.Visitors.AverageSatisfaction) ? "" : ", mood " + Kit.Number(d.Visitors.AverageSatisfaction)) + "\nClick for the accounts");
+            string guests = Kit.Number(d.Visitors.Admitted);
+            if (!double.IsNaN(d.Visitors.AverageSatisfaction)) guests = T("{0}, mood {1}", guests, Kit.Number(d.Visitors.AverageSatisfaction));
+            return (Ui.DateName(day), T("Profit  {0}\nIncome  {1}\nCosts  {2}\nCash  {3}\nGuests  {4}\nClick for the accounts", Kit.Change(d.Report.OperatingProfitCents), Kit.Dollars(d.Report.RevenueCents), Kit.Dollars(d.Report.ExpenseCents), Kit.Dollars(d.Report.ClosingCashCents), guests));
         }
 
         public override void Refresh()
@@ -140,13 +144,13 @@ namespace ChairliftCo.Runtime.Interface
             var funds = Ui.Funds;
             var today = Ui.Business.Report(ReportPeriod.Today);
             var last = Ui.Business.LastDay;
-            _cash.Set(Kit.Dollars(funds.BalanceCents), funds.Unlimited ? "sandbox: no limit" : null, funds.BalanceCents < 0 && !funds.Unlimited ? Palette.Bad : (Color?)null);
+            _cash.Set(Kit.Dollars(funds.BalanceCents), funds.Unlimited ? T("sandbox: no limit") : null, funds.BalanceCents < 0 && !funds.Unlimited ? Palette.Bad : (Color?)null);
             bool planning = Ui.Planning && last != null;
             long result = planning ? last.Report.OperatingProfitCents : today?.OperatingProfitCents ?? 0;
-            _today.Named(planning ? "Profit of " + Ui.DateName(last.Day) : "Profit today, so far").Badged(result < 0 ? "trend-down" : "trend-up", result < 0 ? Palette.Red : Palette.Green);
+            _today.Named(planning ? T("Profit of {0}", Ui.DateName(last.Day)) : T("Profit today, so far")).Badged(result < 0 ? "trend-down" : "trend-up", result < 0 ? Palette.Red : Palette.Green);
             _today.Set(Kit.Change(result), null, result < 0 ? Palette.Bad : result > 0 ? Palette.Good : (Color?)null);
             _worth.Set(Kit.Dollars(funds.Ledger.AssetsCents));
-            _debt.Set(Kit.Dollars(funds.Ledger.DebtCents), funds.Ledger.DebtCents > 0 ? Money.Format(Ui.Business.Bank.InterestCents) + " interest a day" : null);
+            _debt.Set(Kit.Dollars(funds.Ledger.DebtCents), funds.Ledger.DebtCents > 0 ? T("{0} interest a day", Money.Format(Ui.Business.Bank.InterestCents)) : null);
             Draw();
         }
 
@@ -167,7 +171,7 @@ namespace ChairliftCo.Runtime.Interface
             }
 
             var m = Measures[Math.Max(0, _measure.Current)];
-            _about.text = m.About + (days.Count > DayChart.MostDays ? ", the last " + DayChart.MostDays + " days" : "") + ".";
+            _about.text = days.Count > DayChart.MostDays ? T("{0}, the last {1} days.", m.About, DayChart.MostDays) : T("{0}.", m.About);
             _points.Clear();
             foreach (var day in days) _points.Add((day.Day, m.Of(day)));
             bool profit = _measure.Current == 0;
@@ -221,18 +225,18 @@ namespace ChairliftCo.Runtime.Interface
                 left.Add(card);
             }
 
-            Card("ticket", "Day ticket", "One guest, one day on every lift.", 5, p => p.TicketDollars, d => b.SetTicketPrice(d));
-            Card("pass", "Season pass", "Paid once, then free admission until the season ends.", 25, p => p.PassDollars, d => b.SetPassPrice(d));
-            Card("meal", "Meal", "The same at every restaurant.", 1, p => p.MealDollars, d => b.SetMealPrice(d));
-            Card("rental", "Rental gear", "Skis or a board with boots, for a day.", 5, p => p.RentalDollars, d => b.SetRentalPrice(d));
-            Card("parking", "Parking", "For every car. Nobody likes to pay for it.", 1, p => p.ParkingDollars, d => b.SetParkingFee(d));
+            Card("ticket", T("Day ticket"), T("One guest, one day on every lift."), 5, p => p.TicketDollars, d => b.SetTicketPrice(d));
+            Card("pass", T("Season pass"), T("Paid once, then free admission until the season ends."), 25, p => p.PassDollars, d => b.SetPassPrice(d));
+            Card("meal", T("Meal"), T("The same at every restaurant."), 1, p => p.MealDollars, d => b.SetMealPrice(d));
+            Card("rental", T("Rental gear"), T("Skis or a board with boots, for a day."), 5, p => p.RentalDollars, d => b.SetRentalPrice(d));
+            Card("parking", T("Parking"), T("For every car. Nobody likes to pay for it."), 1, p => p.ParkingDollars, d => b.SetParkingFee(d));
 
             _guests = Kit.Text("", "forecast__guests");
             _holders = Kit.Text("", "soft wrap");
             _offer = Kit.Text("", "wrap soft small").Margin(top: 2f);
-            _draw = new Line("On an ordinary day");
-            _priced = new Line("Prices");
-            _put = new Line("Reputation");
+            _draw = new Line(T("On an ordinary day"));
+            _priced = new Line(T("Prices"));
+            _put = new Line(T("Reputation"));
             _date = new Line("");
             _weather = new Line("");
             _income = Kit.Text("", "bold");
@@ -240,15 +244,15 @@ namespace ChairliftCo.Runtime.Interface
             var forecast = new Plate(PlateLook.Card, 18f).Class("forecast").With(
                 Kit.Row(new Badge("guests", Palette.Green, 58f, 18f), Kit.Column(_guests, _holders).Grow().Margin(left: 15f)),
                 Kit.Box("table__divider").Margin(top: 14f, bottom: 10f), _draw, _offer, _priced.Margin(top: 8f), _put, _date, _weather,
-                Kit.Row(Kit.Text("Tickets will bring", "bold"), Kit.Spring(), _income).Class("line--total line"), _pay);
-            _sales = new Tile("pass", Palette.Blue, "Season passes");
-            _owed = new Tile("clock", Palette.Slate, "Still to be earned");
-            ui.Tips.On(_owed, "Passes still to be earned", "Paid already, and earned a part each day until the season ends.");
-            ui.Tips.On(_draw, "What draws guests", "Lifts they can use, what those carry, the runs and how many difficulties there are. More under Winter, Market.");
-            ui.Tips.On(_priced, "Prices", "The dearer it is against what guests are used to, the fewer come. Cheaper brings more.");
-            ui.Tips.On(_put, "Reputation", "What people say about the resort after every day.");
-            ui.Tips.On(_date, "The day", "Weekends and holidays are busy, the middle of the week is quiet. The calendar under Winter shows every day.");
-            var right = Kit.Column(Heading("WHAT TO EXPECT"), forecast, Kit.Row(_sales.Grow(), Kit.Gap(12f), _owed.Grow()).Margin(top: 14f), _notes.Margin(top: 14f)).Grow().Margin(left: 26f);
+                Kit.Row(Kit.Text(T("Tickets will bring"), "bold"), Kit.Spring(), _income).Class("line--total line"), _pay);
+            _sales = new Tile("pass", Palette.Blue, T("Season passes"));
+            _owed = new Tile("clock", Palette.Slate, T("Still to be earned"));
+            ui.Tips.On(_owed, T("Passes still to be earned"), T("Paid already, and earned a part each day until the season ends."));
+            ui.Tips.On(_draw, T("What draws guests"), T("Lifts they can use, what those carry, the runs and how many difficulties there are. More under Winter, Market."));
+            ui.Tips.On(_priced, T("Prices"), T("The dearer it is against what guests are used to, the fewer come. Cheaper brings more."));
+            ui.Tips.On(_put, T("Reputation"), T("What people say about the resort after every day."));
+            ui.Tips.On(_date, T("The day"), T("Weekends and holidays are busy, the middle of the week is quiet. The calendar under Winter shows every day."));
+            var right = Kit.Column(Heading(T("WHAT TO EXPECT")), forecast, Kit.Row(_sales.Grow(), Kit.Gap(12f), _owed.Grow()).Margin(top: 14f), _notes.Margin(top: 14f)).Grow().Margin(left: 26f);
             var row = Kit.Row(left, right).Grow();
             row.style.alignItems = Align.FlexStart;
             Add(row);
@@ -258,28 +262,28 @@ namespace ChairliftCo.Runtime.Interface
         {
             var b = Ui.Business;
             bool planning = Ui.Planning;
-            _when.text = planning ? "These prices are posted when you open on " + Ui.DateName(b.Day) + ". The mark on each bar is what guests are used to." : "Today's prices stay as they are. What you set here counts from tomorrow. The mark on each bar is what guests are used to.";
+            _when.text = planning ? T("These prices are posted when you open on {0}. The mark on each bar is what guests are used to.", Ui.DateName(b.Day)) : T("Today's prices stay as they are. What you set here counts from tomorrow. The mark on each bar is what guests are used to.");
             foreach (var card in _cards) card.Refresh();
             var f = b.Forecast();
             var p = b.PassForecast();
-            _guests.text = "About " + Kit.Count((long)Math.Round(f.Total), "guest");
-            _holders.text = f.Offer.Skiable ? planning ? "on " + Ui.DateName(b.Day) + ", with what is open now" : "tomorrow, with what is open now" : "Nobody comes before there is something to ski.";
+            _guests.text = T("About {0}", Kit.Count((long)Math.Round(f.Total), "guest"));
+            _holders.text = f.Offer.Skiable ? planning ? T("on {0}, with what is open now", Ui.DateName(b.Day)) : T("tomorrow, with what is open now") : T("Nobody comes before there is something to ski.");
             _draw.Set(Kit.Number(f.Baseline));
-            _offer.text = Kit.Number(f.PassBaseline) + " of them with a pass. " + Kit.Count(f.Offer.Lifts, "lift") + ", " + Kit.Count(f.Offer.Runs, "run") + " of " + Kit.Count(f.Offer.Difficulties, "difficulty", "difficulties");
+            _offer.text = T("{0} of them with a pass. {1}, {2} of {3}", Kit.Number(f.PassBaseline), Kit.Count(f.Offer.Lifts, "lift"), Kit.Count(f.Offer.Runs, "run"), Kit.Count(f.Offer.Difficulties, "difficulty", "difficulties"));
             _priced.Set(MarketPage.Signed(f.ByPrices), MarketPage.Tint(f.ByPrices));
             _put.Set(MarketPage.Signed(f.ByReputation), MarketPage.Tint(f.ByReputation));
             _date.Set(MarketPage.DayLine(b.BusyDay(b.PlannedDay)), MarketPage.Signed(f.ByCalendar), MarketPage.Tint(f.ByCalendar));
             _weather.Set(WindWords.DayLine(b, b.PlannedDay), MarketPage.Signed(f.ByWeather), MarketPage.Tint(f.ByWeather));
-            _income.text = "about " + Kit.Dollars((long)Math.Round(f.Expected) * Money.Cents(b.Prices.TicketDollars));
-            _pay.text = "from day tickets if everybody gets in; passholders have paid already.";
-            _sales.Set(Kit.Number(p.Holders), "about " + Kit.Number(p.Sales) + " more a day");
+            _income.text = T("about {0}", Kit.Dollars((long)Math.Round(f.Expected) * Money.Cents(b.Prices.TicketDollars)));
+            _pay.text = T("from day tickets if everybody gets in; passholders have paid already.");
+            _sales.Set(Kit.Number(p.Holders), T("about {0} more a day", Kit.Number(p.Sales)));
             long owed = Ui.Funds.Ledger.DeferredPassCents;
-            _owed.Set(Kit.Dollars(owed), "day " + p.DayOfSeason + " of " + p.SeasonDays);
+            _owed.Set(Kit.Dollars(owed), T("day {0} of {1}", p.DayOfSeason, p.SeasonDays));
             _notes.Begin();
-            if (b.Prices.MealDollars <= b.Economy.IngredientDollars) _notes.Say(NoteKind.Warning, "A meal costs " + Funds.Format(b.Economy.IngredientDollars) + " to make: at this price you give it away.");
-            if (!double.IsInfinity(p.DaysToPayBack) && b.Prices.PassDollars > 0) _notes.Say(NoteKind.Info, "A season pass pays off for a guest after " + Kit.Of("{0:0.#}", p.DaysToPayBack) + " days of skiing.");
+            if (b.Prices.MealDollars <= b.Economy.IngredientDollars) _notes.Say(NoteKind.Warning, T("A meal costs {0} to make: at this price you give it away.", Funds.Format(b.Economy.IngredientDollars)));
+            if (!double.IsInfinity(p.DaysToPayBack) && b.Prices.PassDollars > 0) _notes.Say(NoteKind.Info, T("A season pass pays off for a guest after {0} days of skiing.", Kit.Of("{0:0.#}", p.DaysToPayBack)));
             var last = b.LastDay?.Visitors;
-            if (last != null && last.MealsTooDear > 0) _notes.Say(NoteKind.Warning, Kit.Count(last.MealsTooDear, "guest") + " found the meals too dear on the last day.");
+            if (last != null && last.MealsTooDear > 0) _notes.Say(NoteKind.Warning, T("{0} found the meals too dear on the last day.", Kit.Count(last.MealsTooDear, "guest")));
             _notes.End();
         }
 
@@ -310,15 +314,15 @@ namespace ChairliftCo.Runtime.Interface
             {
                 var b = _ui.Business;
                 long price = _of(b.Prices), usual = _of(b.Economy.ReferencePrices), most = _of(b.Economy.HighestPrices);
-                _stepper.Set(price == 0 ? "Free" : Funds.Format(price));
-                _stepper.Less.Blocked = price <= 0 ? "Free is as cheap as it gets." : null;
-                _stepper.More.Blocked = price >= most ? "No guest would ever pay more." : null;
+                _stepper.Set(price == 0 ? T("Free") : Funds.Format(price));
+                _stepper.Less.Blocked = price <= 0 ? T("Free is as cheap as it gets.") : null;
+                _stepper.More.Blocked = price >= most ? T("No guest would ever pay more.") : null;
                 double high = usual > 0 ? usual * 2.4 : most * 0.6;
                 _scale.Set(price / high, usual > 0 ? usual / high : 0.0);
                 double ratio = usual > 0 ? price / (double)usual : price == 0 ? 1.0 : 1.0 + price / 10.0;
-                string judged = price == 0 ? usual == 0 ? "free, as usual" : "free!" : ratio < 0.75 ? "a bargain" : ratio < 0.95 ? "cheap" : ratio <= 1.06 ? "the usual price" : ratio <= 1.35 ? "dear" : ratio <= 1.8 ? "very dear" : "outrageous";
+                string judged = price == 0 ? usual == 0 ? T("free, as usual") : T("free!") : ratio < 0.75 ? T("a bargain") : ratio < 0.95 ? T("cheap") : ratio <= 1.06 ? T("the usual price") : ratio <= 1.35 ? T("dear") : ratio <= 1.8 ? T("very dear") : T("outrageous");
                 var posted = b.Posted;
-                if (!_ui.Planning && posted != null && _of(posted) != price) judged += " · today " + (_of(posted) == 0 ? "free" : Funds.Format(_of(posted)));
+                if (!_ui.Planning && posted != null && _of(posted) != price) judged = T("{0} · today {1}", judged, _of(posted) == 0 ? T("free") : Funds.Format(_of(posted)));
                 _judged.text = judged;
             }
         }
@@ -368,7 +372,7 @@ namespace ChairliftCo.Runtime.Interface
     /// </summary>
     public sealed class AccountsPage : Page
     {
-        static readonly string[] Names = { "Today", "Last day", "7 days", "Month", "Season", "All" };
+        static string[] Names => new[] { T("Today"), T("Last day"), T("7 days"), T("Month"), T("Season"), T("All") };
 
         readonly Pills _period;
         readonly Label _title, _profit, _verdict;
@@ -412,7 +416,7 @@ namespace ChairliftCo.Runtime.Interface
             var statement = Kit.Column(_left.Grow()).Wide(500f);
             _page = Kit.Row(statement, new Plate(PlateLook.Card, 18f).Class("accounts__side").With(_side, _postings).Grow().Margin(left: 24f)).Grow();
             _page.style.alignItems = Align.Stretch;
-            _empty = new EmptyNote("book", Palette.Gold, "No day is finished yet", "Today's figures are under “Today”.");
+            _empty = new EmptyNote("book", Palette.Gold, T("No day is finished yet"), T("Today's figures are under “Today”."));
             this.With(Kit.Row(_period, Kit.Spring(), Kit.Column(_title, _verdict).Class("right"), _profit.Margin(left: 16f)).Margin(bottom: 12f), _page, _empty);
             _postings.Show(false);
         }
@@ -459,8 +463,8 @@ namespace ChairliftCo.Runtime.Interface
             _verdict.Show(report != null);
             if (report == null) return;
             long profit = report.OperatingProfitCents;
-            _title.text = report.FromDay == report.ToDay ? Ui.DateName(report.FromDay) + (report.FromDay == Ui.Business.Day ? ", so far" : "") : Ui.DateRange(report.FromDay, report.ToDay);
-            _verdict.text = profit < 0 ? "Loss" : "Profit";
+            _title.text = report.FromDay != report.ToDay ? Ui.DateRange(report.FromDay, report.ToDay) : report.FromDay == Ui.Business.Day ? T("{0}, so far", Ui.DateName(report.FromDay)) : Ui.DateName(report.FromDay);
+            _verdict.text = profit < 0 ? T("Loss") : T("Profit");
             _profit.text = Kit.Dollars(Math.Abs(profit));
             _profit.style.color = profit < 0 ? Palette.Bad : Palette.Good;
             // A running day books several times a second. A row replaced under the pointer can be neither clicked nor asked about, so
@@ -523,31 +527,31 @@ namespace ChairliftCo.Runtime.Interface
                     });
                 }
 
-                if (rows.Count == 0) _statement.Add(Kit.Text("Nothing yet.", "soft"));
+                if (rows.Count == 0) _statement.Add(Kit.Text(T("Nothing yet."), "soft"));
             }
 
             Line Result(string name, Func<FinancialReport, long> of)
             {
                 var line = new Line("", "", "line--total").Margin(right: 33f);
                 _statement.Add(line);
-                _figures.Add(now => line.Set(name ?? (of(now) < 0 ? "Loss" : "Profit"), Kit.Dollars(of(now)), of(now) < 0 ? Palette.Bad : Palette.Good));
+                _figures.Add(now => line.Set(name ?? (of(now) < 0 ? T("Loss") : T("Profit")), Kit.Dollars(of(now)), of(now) < 0 ? Palette.Bad : Palette.Good));
                 return line;
             }
 
-            Block(LedgerSection.Revenue, "What came in", now => now.RevenueCents, Palette.Blue.Dark);
-            Block(LedgerSection.OperatingExpense, "What it cost", now => now.ExpenseCents, Palette.Amber.Dark);
+            Block(LedgerSection.Revenue, T("What came in"), now => now.RevenueCents, Palette.Blue.Dark);
+            Block(LedgerSection.OperatingExpense, T("What it cost"), now => now.ExpenseCents, Palette.Amber.Dark);
             Result(null, now => now.OperatingProfitCents).Margin(top: 12f, right: 33f);
             if (r.InterestCents == 0) return;
-            var interest = new Line("Loan interest").Margin(right: 33f);
+            var interest = new Line(T("Loan interest")).Margin(right: 33f);
             _statement.Add(interest);
             _figures.Add(now => interest.Set(Kit.Dollars(-now.InterestCents)));
-            Result("Left after interest", now => now.NetResultCents);
+            Result(T("Left after interest"), now => now.NetResultCents);
         }
 
         void Parts(FinancialReport r)
         {
             _parts.Clear();
-            _parts.Add(Heading("WHAT EACH PART MADE OF IT"));
+            _parts.Add(Heading(T("WHAT EACH PART MADE OF IT")));
             long most = 1;
             var made = new List<SegmentResult>();
             _figures.Add(now =>
@@ -565,14 +569,20 @@ namespace ChairliftCo.Runtime.Interface
             {
                 if (!Did(part)) continue;
                 int at = count++;
-                string name = part.Name == FinancialReport.SkiingName ? "Skiing" : part.Name == FinancialReport.OverheadName ? "The resort itself" : part.Name;
+                string name = part.Name == FinancialReport.SkiingName ? T("Skiing|the books") : part.Name == FinancialReport.OverheadName ? T("The resort itself") : Named(part.Name);
                 bool skiing = part.Name == FinancialReport.SkiingName;
                 var facility = part.Facility;
                 var bar = new SwayBar(16f).Grow();
                 var amount = Kit.Text("", "bold right").Wide(98f);
                 var row = new ListRow(facility.HasValue ? () => Show(facility.Value) : (Action)null, Kit.Text(name, "bold").Wide(150f), bar, amount, facility.HasValue ? new Icon("right", 18f, Palette.FaintInk).Margin(left: 8f) : Kit.Gap(26f)).Class("listrow--account");
                 if (!facility.HasValue) row.pickingMode = PickingMode.Position;
-                Ui.Tips.On(row, () => (name, (skiing ? "Tickets and passes, less lifts and trails.\n" : "") + "Earned " + Kit.Dollars(made[at].RevenueCents) + ", cost " + Kit.Dollars(made[at].ExpenseCents) + "." + (made[at].TicketCents > 0 ? "\nIt also sold " + Kit.Dollars(made[at].TicketCents) + " of day tickets, which count as skiing." : "")));
+                Ui.Tips.On(row, () =>
+                {
+                    string about = T("Earned {0}, cost {1}.", Kit.Dollars(made[at].RevenueCents), Kit.Dollars(made[at].ExpenseCents));
+                    if (skiing) about = T("Tickets and passes, less lifts and trails.") + "\n" + about;
+                    if (made[at].TicketCents > 0) about += "\n" + T("It also sold {0} of day tickets, which count as skiing.", Kit.Dollars(made[at].TicketCents));
+                    return (name, about);
+                });
                 _parts.Add(row);
                 _figures.Add(now =>
                 {
@@ -583,7 +593,7 @@ namespace ChairliftCo.Runtime.Interface
                 });
             }
 
-            _parts.Add(Heading("FROM PROFIT TO CASH").Margin(top: 18f, bottom: 4f));
+            _parts.Add(Heading(T("FROM PROFIT TO CASH")).Margin(top: 18f, bottom: 4f));
             var cash = r.CashRows();
             _figures.Add(now => cash = now.CashRows());
             for (int i = 0; i < cash.Count; i++)
@@ -591,12 +601,12 @@ namespace ChairliftCo.Runtime.Interface
                 if (cash[i].Kind == ReportRowKind.Heading) continue;
                 int at = i;
                 bool total = cash[i].Kind == ReportRowKind.Total, profit = cash[i].Label == "Operating profit";
-                var line = new Line(cash[i].Label, "", total ? "line--total" : null);
+                var line = new Line(T(cash[i].Label), "", total ? "line--total" : null);
                 _parts.Add(line);
                 _figures.Add(now => line.Set(profit ? Kit.Dollars(cash[at].Cents) : Kit.Change(cash[at].Cents), total ? cash[at].Cents < 0 ? Palette.Bad : Palette.Good : (Color?)null));
             }
 
-            Line before = new Line("Cash before").Margin(top: 8f), after = new Line("Cash after");
+            Line before = new Line(T("Cash before")).Margin(top: 8f), after = new Line(T("Cash after"));
             _parts.With(before, after);
             _figures.Add(now =>
             {
@@ -645,7 +655,7 @@ namespace ChairliftCo.Runtime.Interface
                 sum += _category.HasValue ? e.Cents : e.ProfitCents;
             }
 
-            _postingsTitle.text = (_category.HasValue ? NameOf(_category.Value) : _source.Value.Name) + " · " + Kit.Count(_found.Count, "entry", "entries");
+            _postingsTitle.text = (_category.HasValue ? NameOf(_category.Value) : Named(_source.Value.Name)) + " · " + Kit.Count(_found.Count, "entry", "entries");
             _postingsSum.text = _category.HasValue ? Kit.Dollars(sum) : Kit.Change(sum);
             _entries.RefreshItems();
             _postings.Show(true);
@@ -654,16 +664,16 @@ namespace ChairliftCo.Runtime.Interface
 
         public static string NameOf(LedgerCategory c) => c switch
         {
-            LedgerCategory.PassRevenue => "Season passes, today's part",
-            LedgerCategory.Food => "Meals",
-            LedgerCategory.Rentals => "Rental gear",
-            LedgerCategory.FacilityOperations => "Running the buildings, wages included",
-            LedgerCategory.Overhead => "Insurance, office, access road",
-            LedgerCategory.Depreciation => "Wear of what you built",
-            LedgerCategory.LiftEnergy => "Lift power",
-            LedgerCategory.LiftMaintenance => "Lift upkeep",
-            LedgerCategory.TrailMaintenance => "Trail upkeep",
-            _ => LedgerCategories.Name(c),
+            LedgerCategory.PassRevenue => T("Season passes, today's part"),
+            LedgerCategory.Food => T("Meals"),
+            LedgerCategory.Rentals => T("Rental gear"),
+            LedgerCategory.FacilityOperations => T("Running the buildings, wages included"),
+            LedgerCategory.Overhead => T("Insurance, office, access road"),
+            LedgerCategory.Depreciation => T("Wear of what you built"),
+            LedgerCategory.LiftEnergy => T("Lift power"),
+            LedgerCategory.LiftMaintenance => T("Lift upkeep"),
+            LedgerCategory.TrailMaintenance => T("Trail upkeep"),
+            _ => T(LedgerCategories.Name(c)),
         };
 
         static string IconOf(LedgerCategory c) => c switch
@@ -708,12 +718,12 @@ namespace ChairliftCo.Runtime.Interface
 
             public void Set(LedgerEntry e)
             {
-                _time.text = _ui.DateName(e.Day) + ", " + _ui.Traffic.Day.TimeOfDay(e.Seconds);
+                _time.text = T("{0}, {1}|a date, a time", _ui.DateName(e.Day), _ui.Traffic.Day.TimeOfDay(e.Seconds));
                 // "Ticket: Base Lodge" over "Base Lodge" would say it twice.
                 string what = e.Description, who = e.Source.Name;
                 if (who.Length > 0 && what.EndsWith(": " + who, StringComparison.Ordinal)) what = what.Substring(0, what.Length - who.Length - 2);
-                _what.text = Words.Sentence(what);
-                _who.text = who;
+                _what.text = Words.Sentence(Retell(what));
+                _who.text = e.Source.Kind == LedgerSourceKind.Trail && who != Snowmaking.GivenUp ? who : Retell(who);
                 _who.Show(e.Source.Name.Length > 0 && e.Source.Kind != LedgerSourceKind.Resort);
                 long cents = e.ProfitCents != 0 ? e.ProfitCents : e.CashCents;
                 _amount.text = (cents < 0 ? "−" : "+") + Money.Format(Math.Abs(cents));
@@ -740,7 +750,7 @@ namespace ChairliftCo.Runtime.Interface
             _debt = Kit.Text("", "accounts__profit");
             _limit = Kit.Text("", "soft");
             _interest = Kit.Text("", "soft wrap");
-            _amount = Kit.Text("How much?", "bold");
+            _amount = Kit.Text(T("How much?"), "bold");
             _stepper = new Stepper(d =>
             {
                 _dollars = Math.Clamp(_dollars + d * Step, Step, 500_000);
@@ -750,28 +760,28 @@ namespace ChairliftCo.Runtime.Interface
             {
                 long drawn = Ui.Business.Bank.Borrow(_dollars);
                 this.Sound(Cue.Money);
-                Ui.Say(Funds.Format(drawn) + " borrowed.", ToastKind.Good);
+                Ui.Say(T("{0} borrowed.", Funds.Format(drawn)), ToastKind.Good);
                 Refresh();
             }, 54f);
             _repay = Kit.Push(Palette.Blue, "check", "", () =>
             {
                 long repaid = Ui.Business.Bank.Repay(_dollars);
                 this.Sound(Cue.Money);
-                Ui.Say(Funds.Format(repaid) + " paid back.", ToastKind.Good);
+                Ui.Say(T("{0} paid back.", Funds.Format(repaid)), ToastKind.Good);
                 Refresh();
             }, 54f);
             var left = new Plate(PlateLook.Card, 18f).Class("bank__card").With(
-                Kit.Row(new Badge("bank", Palette.Gold, 66f, 20f), Kit.Column(Kit.Text("You owe the bank", "soft"), _debt).Margin(left: 18f)),
+                Kit.Row(new Badge("bank", Palette.Gold, 66f, 20f), Kit.Column(Kit.Text(T("You owe the bank"), "soft"), _debt).Margin(left: 18f)),
                 _used.Margin(top: 22f), Kit.Row(_limit).Margin(top: 7f),
                 Kit.Box("table__divider").Margin(top: 20f, bottom: 18f),
                 Kit.Row(_amount, Kit.Spring(), _stepper),
                 Kit.Row(_borrow.Grow(), Kit.Gap(14f), _repay.Grow()).Margin(top: 20f), _notes.Margin(top: 18f)).Wide(560f);
-            _free = new Line("You can still borrow");
-            _daily = new Line("Interest a day");
-            _rate = new Line("Rate a day");
-            _over = new Line("Rate for cash below zero");
-            var right = Kit.Column(Heading("HOW IT WORKS"),
-                Kit.Text("A loan is not income: it buys you time. You pay it back when you like, and until then its interest comes off the result every evening.", "wrap"),
+            _free = new Line(T("You can still borrow"));
+            _daily = new Line(T("Interest a day"));
+            _rate = new Line(T("Rate a day"));
+            _over = new Line(T("Rate for cash below zero"));
+            var right = Kit.Column(Heading(T("HOW IT WORKS")),
+                Kit.Text(T("A loan is not income: it buys you time. You pay it back when you like, and until then its interest comes off the result every evening."), "wrap"),
                 Kit.Box("table__divider").Margin(top: 16f, bottom: 12f), _free, _daily, _rate, _over,
                 Kit.Box("table__divider").Margin(top: 12f, bottom: 16f), _interest).Grow().Margin(left: 30f);
             var row = Kit.Row(left, right);
@@ -789,23 +799,23 @@ namespace ChairliftCo.Runtime.Interface
             _debt.style.color = debt > 0 ? Palette.Ink : Palette.Good;
             double used = debt / (double)Math.Max(1L, limit);
             _used.Set(used, used > 0.85 ? Palette.Red.Main : used > 0.6 ? Palette.Amber.Main : Palette.Blue.Main);
-            _limit.text = Kit.Percent(used) + " of the " + Funds.Format(limit) + " it lends you";
+            _limit.text = T("{0} of the {1} it lends you", Kit.Percent(used), Funds.Format(limit));
             _stepper.Set(Funds.Format(_dollars));
-            _stepper.Less.Blocked = _dollars <= Step ? "The bank does not bother with less." : null;
+            _stepper.Less.Blocked = _dollars <= Step ? T("The bank does not bother with less.") : null;
             long draw = Math.Min(_dollars, free), pay = Math.Min(Math.Min(_dollars, debt), Ui.Funds.Unlimited ? long.MaxValue : Math.Max(0L, Ui.Funds.Balance));
-            _borrow.Say("Borrow " + Funds.Format(Math.Max(draw, 0L)));
-            _borrow.Blocked = b.Bankrupt ? "The resort is bankrupt." : free <= 0 ? "The bank lends you nothing more. Build something it can lend on." : null;
-            _repay.Say("Pay back " + Funds.Format(Math.Max(pay, 0L)));
-            _repay.Blocked = debt <= 0 ? "You owe nothing." : pay <= 0 ? "There is no cash to pay with." : null;
+            _borrow.Say(T("Borrow {0}", Funds.Format(Math.Max(draw, 0L))));
+            _borrow.Blocked = b.Bankrupt ? T("The resort is bankrupt.") : free <= 0 ? T("The bank lends you nothing more. Build something it can lend on.") : null;
+            _repay.Say(T("Pay back {0}", Funds.Format(Math.Max(pay, 0L))));
+            _repay.Blocked = debt <= 0 ? T("You owe nothing.") : pay <= 0 ? T("There is no cash to pay with.") : null;
             _free.Set(Funds.Format(free));
             _daily.Set(Money.Format(bank.InterestCents));
-            _rate.Set(Kit.Of("{0:0.##} %", s.DailyInterest * 100.0));
-            _over.Set(Kit.Of("{0:0.##} %", s.OverdraftInterest * 100.0));
-            _interest.text = "The more your lifts, trails and buildings are worth, the more the bank lends.";
+            _rate.Set(T("{0:0.##} %", s.DailyInterest * 100.0));
+            _over.Set(T("{0:0.##} %", s.OverdraftInterest * 100.0));
+            _interest.text = T("The more your lifts, trails and buildings are worth, the more the bank lends.");
             _notes.Begin();
             string warning = b.CashWarning();
             if (warning != null) _notes.Say(Ui.Funds.BalanceCents < 0 ? NoteKind.Error : NoteKind.Warning, warning);
-            else if (debt == 0) _notes.Say(NoteKind.Good, "No debts. Sleep well.");
+            else if (debt == 0) _notes.Say(NoteKind.Good, T("No debts. Sleep well."));
             _notes.End();
         }
     }

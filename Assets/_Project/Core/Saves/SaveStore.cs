@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ChairliftCo.Core.Companies;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Saves
 {
@@ -14,6 +15,9 @@ namespace ChairliftCo.Core.Saves
     public sealed class SaveStore
     {
         public const string Extension = ".chairlift", BackupExtension = ".backup", TempExtension = ".tmp";
+
+        /// <summary>What a save is called whose own name cannot be read, or cannot be a name.</summary>
+        public const string UnreadableName = "Unreadable save", ImportedName = "Imported";
 
         /// <summary>Automatic saves kept of a company; season ends are kept apart from them.</summary>
         public const int AutomaticKept = 5;
@@ -33,7 +37,7 @@ namespace ChairliftCo.Core.Saves
 
         string PathOf(string id)
         {
-            if (!IsId(id)) throw new SaveException(SaveProblem.Missing, "This save is not there any more.");
+            if (!IsId(id)) throw new SaveException(SaveProblem.Missing, T("This save is not there any more."));
             return Path.Combine(_folder, id + Extension);
         }
 
@@ -85,7 +89,7 @@ namespace ChairliftCo.Core.Saves
 
             summary.Id = id;
             summary.SizeBytes = file.Length;
-            if (string.IsNullOrEmpty(summary.Name)) summary.Name = "Unreadable save";
+            if (string.IsNullOrEmpty(summary.Name)) summary.Name = UnreadableName;
             if (summary.SavedAtUtc == default) summary.SavedAtUtc = file.LastWriteTimeUtc;
             _checked[id] = (file.Length, file.LastWriteTimeUtc, summary);
             return summary;
@@ -228,7 +232,7 @@ namespace ChairliftCo.Core.Saves
             }
             catch (SaveFormatException) when (IsGood(BackupOf(path)))
             {
-                throw new SaveException(SaveProblem.Damaged, "This save is damaged. The one it replaced is still good and can be brought back.");
+                throw new SaveException(SaveProblem.Damaged, T("This save is damaged. The one it replaced is still good and can be brought back."));
             }
         });
 
@@ -279,7 +283,7 @@ namespace ChairliftCo.Core.Saves
         public SaveSummary Recover(string id) => Guard(() =>
         {
             string path = PathOf(id), backup = BackupOf(path);
-            if (!IsGood(backup)) throw new SaveException(SaveProblem.Damaged, "There is no good save to bring back.");
+            if (!IsGood(backup)) throw new SaveException(SaveProblem.Damaged, T("There is no good save to bring back."));
             if (!IsGood(path))
             {
                 File.Delete(path);
@@ -333,7 +337,7 @@ namespace ChairliftCo.Core.Saves
         /// </summary>
         public SaveSummary Import(string path) => Guard(() =>
         {
-            if (string.IsNullOrEmpty(path) || !File.Exists(path)) throw new SaveException(SaveProblem.Missing, "The file is not there.");
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) throw new SaveException(SaveProblem.Missing, T("The file is not there."));
             SaveFile.Front front;
             byte[] game;
             try
@@ -342,13 +346,13 @@ namespace ChairliftCo.Core.Saves
             }
             catch (SaveFormatException e)
             {
-                throw new SaveException(SaveProblem.NotASave, "This file cannot be brought in. " + e.Message, e);
+                throw new SaveException(SaveProblem.NotASave, T("This file cannot be brought in. {0}", Retell(e.Message)), e);
             }
 
             string problem = _problem?.Invoke(game, front.SchemaVersion);
-            if (problem != null) throw new SaveException(SaveProblem.NotASave, "This file cannot be brought in. " + problem);
+            if (problem != null) throw new SaveException(SaveProblem.NotASave, T("This file cannot be brought in. {0}", problem));
             var summary = front.Summary;
-            summary.Name = NewCompany.ProblemWithName(summary.Name, "save") == null ? summary.Name : "Imported";
+            summary.Name = NewCompany.ProblemWithName(summary.Name, "save") == null ? summary.Name : ImportedName;
             summary.Kind = SaveKind.Manual;
             if (!IsId(summary.CompanyId) || List().Any(s => s.CompanyId == summary.CompanyId)) summary.CompanyId = NewId();
             string id = NewId();
@@ -356,10 +360,10 @@ namespace ChairliftCo.Core.Saves
             return Look(id, PathOf(id));
         });
 
-        static SaveException Missing() => new SaveException(SaveProblem.Missing, "This save is not there any more.");
+        static SaveException Missing() => new SaveException(SaveProblem.Missing, T("This save is not there any more."));
 
         /// <summary>Turns whatever goes wrong with a file into a problem and a sentence for the player.</summary>
-        static T Guard<T>(Func<T> act)
+        static TResult Guard<TResult>(Func<TResult> act)
         {
             try
             {
@@ -367,23 +371,23 @@ namespace ChairliftCo.Core.Saves
             }
             catch (SaveFormatException e)
             {
-                throw new SaveException(SaveProblem.Damaged, "This save is damaged and cannot be read.", e);
+                throw new SaveException(SaveProblem.Damaged, T("This save is damaged and cannot be read."), e);
             }
             catch (NewerSaveException e)
             {
-                throw new SaveException(SaveProblem.NewerVersion, "This save comes from a later version of the game. Update the game to play it.", e);
+                throw new SaveException(SaveProblem.NewerVersion, T("This save comes from a later version of the game. Update the game to play it."), e);
             }
             catch (UnauthorizedAccessException e)
             {
-                throw new SaveException(SaveProblem.Disk, "The game may not write there. Look at the permissions of the folder.", e);
+                throw new SaveException(SaveProblem.Disk, T("The game may not write there. Look at the permissions of the folder."), e);
             }
             catch (FileNotFoundException e)
             {
-                throw new SaveException(SaveProblem.Missing, "This save is not there any more.", e);
+                throw new SaveException(SaveProblem.Missing, T("This save is not there any more."), e);
             }
             catch (IOException e)
             {
-                throw new SaveException(SaveProblem.Disk, "The disk could not be read or written. Is there enough space?", e);
+                throw new SaveException(SaveProblem.Disk, T("The disk could not be read or written. Is there enough space?"), e);
             }
         }
     }

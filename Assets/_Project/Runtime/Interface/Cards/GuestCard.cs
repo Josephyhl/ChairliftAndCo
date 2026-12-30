@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using ChairliftCo.Core.Guests;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -32,14 +33,14 @@ namespace ChairliftCo.Runtime.Interface
             _now = Kit.Text("", "wrap bold");
             _heading = Kit.Text("", "wrap soft small");
             var now = new Plate(PlateLook.Ice, 13f).Class("row now").With(_doing, Kit.Column(_now, _heading).Grow().Margin(left: 12f, right: 8f),
-                ui.Tips.On(_follow, "Stay with them", "The camera goes along until you move it."));
-            _mood = new Gauge(null, "Mood");
-            _energy = new Gauge("energy", "Energy");
-            _food = new Gauge("meal", "Food");
+                ui.Tips.On(_follow, T("Stay with them"), T("The camera goes along until you move it.")));
+            _mood = new Gauge(null, T("Mood"));
+            _energy = new Gauge("energy", T("Energy"));
+            _food = new Gauge("meal", T("Food|a need"));
             var grid = Kit.Box("facts",
-                _runs = new Fact("ski", "Runs today"), _waited = new Fact("wait", "Time in lines"),
-                _money = new Fact("wallet", "Money left"), _since = new Fact("clock", "Here since")).Margin(top: 14f);
-            Body.With(thought, now, _mood, _energy, _food, grid, Heading("WHAT MADE THEIR DAY"));
+                _runs = new Fact("ski", T("Runs today")), _waited = new Fact("wait", T("Time in lines")),
+                _money = new Fact("wallet", T("Money left")), _since = new Fact("clock", T("Here since"))).Margin(top: 14f);
+            Body.With(thought, now, _mood, _energy, _food, grid, Heading(T("WHAT MADE THEIR DAY")));
             for (int i = 0; i < Memories; i++)
             {
                 var memory = new Memory();
@@ -47,13 +48,13 @@ namespace ChairliftCo.Runtime.Interface
                 Body.Add(memory);
             }
 
-            _noMemories = Kit.Text("Nothing yet. The day is young.", "soft");
+            _noMemories = Kit.Text(T("Nothing yet. The day is young."), "soft");
             _why = Kit.Text("", "wrap soft small");
-            Body.With(_noMemories, Heading("LAST DECISION"), _why);
+            Body.With(_noMemories, Heading(T("LAST DECISION")), _why);
             Footer.With(
-                ui.Tips.On(Kit.Push(Palette.Snow, "left", "Last", () => Turn(-1), 42f), "The guest before"), Kit.Spring(),
-                ui.Tips.On(Kit.Push(Palette.Snow, "guests", "All guests", () => ui.Open(MainPanel.Guests), 42f), "Everybody at the resort"), Kit.Spring(),
-                ui.Tips.On(Kit.Push(Palette.Snow, "right", "Next", () => Turn(1), 42f), "The guest after"));
+                ui.Tips.On(Kit.Push(Palette.Snow, "left", T("Last|a guest"), () => Turn(-1), 42f), T("The guest before")), Kit.Spring(),
+                ui.Tips.On(Kit.Push(Palette.Snow, "guests", T("All guests"), () => ui.Open(MainPanel.Guests), 42f), T("Everybody at the resort")), Kit.Spring(),
+                ui.Tips.On(Kit.Push(Palette.Snow, "right", T("Next|a guest"), () => Turn(1), 42f), T("The guest after")));
         }
 
         protected override object Subject => _guest;
@@ -102,7 +103,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             if (_guest == null) return;
             var g = _guest;
-            Name("guests", Palette.Green, Ui.NameOf(g), Words.Profile(g.Profile) + " · " + g.Skill.ToString().ToLowerInvariant());
+            Name("guests", Palette.Green, Ui.NameOf(g), Words.Profile(g.Profile) + " · " + Words.Skill(g.Skill));
             var picture = Ui.Pictures.Of(g);
             if (picture != null && _portrait.style.backgroundImage.value.texture != picture) _portrait.style.backgroundImage = new StyleBackground(picture);
             double mood = g.Satisfaction.Score / 100.0;
@@ -112,15 +113,15 @@ namespace ChairliftCo.Runtime.Interface
             _doing.Show(IconOf(g.State));
             _now.text = now;
             string leaving = g.State == GuestState.Departed ? null : Ui.Traffic.LeavingReason(g.Id);
-            _heading.text = leaving != null ? "Going home: " + leaving : heading.Length == 0 ? "" : "Next: " + heading;
+            _heading.text = leaving != null ? T("Going home: {0}", Retell(leaving)) : heading.Length == 0 ? "" : T("Next: {0}", heading);
             _heading.Show(_heading.text.Length > 0);
             _mood.Set(mood, Kit.Number(g.Satisfaction.Score), MoodFace.ColorOf((float)mood));
             _energy.Set(g.Needs.Energy, Kit.Percent(g.Needs.Energy), Level(g.Needs.Energy, g.Needs.Tired));
-            _food.Set(1.0 - g.Needs.Hunger, g.Needs.Hungry ? "Hungry" : Kit.Percent(1.0 - g.Needs.Hunger), Level(1.0 - g.Needs.Hunger, g.Needs.Hungry));
+            _food.Set(1.0 - g.Needs.Hunger, g.Needs.Hungry ? T("Hungry") : Kit.Percent(1.0 - g.Needs.Hunger), Level(1.0 - g.Needs.Hunger, g.Needs.Hungry));
             _runs.Set(Kit.Number(g.History.Descents));
             _waited.Set(Kit.Span(g.History.WaitedSeconds));
             _money.Set(Funds(g.Needs.BudgetLeft));
-            _since.Set(g.Needs.Arrived ? Ui.Traffic.Day.TimeOfDay(g.Needs.ArrivedSeconds) : "Not here yet");
+            _since.Set(g.Needs.Arrived ? Ui.Traffic.Day.TimeOfDay(g.Needs.ArrivedSeconds) : T("Not here yet"));
             bool following = Ui.Moves.Following;
             _follow.Tone = following ? Palette.Green : Palette.Snow;
             _follow.Q<Icon>().Tint(following ? Color.white : Palette.Ink);
@@ -141,9 +142,9 @@ namespace ChairliftCo.Runtime.Interface
         string Decision(Guest g)
         {
             var history = g.History;
-            if (history.LastDecision == GuestDecision.Run && history.LastChoice != null) return "Chose " + history.LastChoice.Describe(Ui.Trails.Network) + ".";
-            if (history.LastLiftChoice != null) return (history.LastLiftChoice.Chosen != null ? "Chose " : "") + history.LastLiftChoice.Describe() + ".";
-            return history.LastChoice != null ? "Chose " + history.LastChoice.Describe(Ui.Trails.Network) + "." : "None yet.";
+            if (history.LastDecision == GuestDecision.Run && history.LastChoice != null) return T("Chose {0}.", Retell(history.LastChoice.Describe(Ui.Trails.Network)));
+            if (history.LastLiftChoice != null) return history.LastLiftChoice.Chosen != null ? T("Chose {0}.", Retell(history.LastLiftChoice.Describe())) : T("{0}.", Retell(history.LastLiftChoice.Describe()));
+            return history.LastChoice != null ? T("Chose {0}.", Retell(history.LastChoice.Describe(Ui.Trails.Network))) : T("None yet.");
         }
 
         public static string IconOf(GuestState state) => state switch

@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -13,7 +14,7 @@ namespace ChairliftCo.Runtime.Interface
             pickingMode = PickingMode.Ignore;
             this.Class("title__sign");
             generateVisualContent += Draw;
-            Add(Kit.Text("Chairlift & Co.", "sign__name title__name").At(left: 0f, right: 0f, top: Rope).Tall(Board));
+            Add(Kit.Text(T("Chairlift & Co."), "sign__name title__name").At(left: 0f, right: 0f, top: Rope).Tall(Board));
         }
 
         void Draw(MeshGenerationContext c)

@@ -32,6 +32,7 @@
 .icon--hunger { background-image: url("Icons/hunger.svg"); }
 .icon--info { background-image: url("Icons/info.svg"); }
 .icon--keyboard { background-image: url("Icons/keyboard.svg"); }
+.icon--language { background-image: url("Icons/language.svg"); }
 .icon--left { background-image: url("Icons/left.svg"); }
 .icon--length { background-image: url("Icons/length.svg"); }
 .icon--lift { background-image: url("Icons/lift.svg"); }

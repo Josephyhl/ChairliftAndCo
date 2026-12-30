@@ -17,6 +17,7 @@ using ChairliftCo.Runtime.Vegetation;
 using ChairliftCo.Runtime.Viewing;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Construction
 {
@@ -213,8 +214,8 @@ namespace ChairliftCo.Runtime.Construction
         {
             get
             {
-                if (!IsActive) return new LiftBlocker("off", "the lift tool is off");
-                if (Proposal == null) return new LiftBlocker("no-terrain", "no terrain");
+                if (!IsActive) return new LiftBlocker("off", T("the lift tool is off"));
+                if (Proposal == null) return new LiftBlocker("no-terrain", T("no terrain"));
                 return LiftBuildCheck.FirstBlocker(Proposal.HasLower, Proposal.HasUpper, Report, Quote, Funds);
             }
         }
@@ -229,7 +230,7 @@ namespace ChairliftCo.Runtime.Construction
             var blocker = Blocker;
             if (blocker.HasValue)
             {
-                LastBuildMessage = "can't build: " + blocker.Value.Message;
+                LastBuildMessage = T("can't build: {0}", blocker.Value.Message);
                 return null;
             }
 
@@ -260,7 +261,7 @@ namespace ChairliftCo.Runtime.Construction
                 });
             if (lift == null)
             {
-                LastBuildMessage = "can't build: needs " + Funds.Format(quote.Total) + ", have " + Funds.Format(Funds.Balance);
+                LastBuildMessage = T("can't build: {0}", T("needs {0}, have {1}", Funds.Format(quote.Total), Funds.Format(Funds.Balance)));
                 return null;
             }
 
@@ -730,26 +731,27 @@ namespace ChairliftCo.Runtime.Construction
         /// <summary>Raised after a lift is removed.</summary>
         public event Action<LiftPlacementTool, BuiltLift> LiftRemoved;
 
-        string Control(int id, Func<LiftOperation, bool> act, string failed)
+        string Control(int id, Func<LiftOperation, bool> act, Func<string, string, string> failed)
         {
             var lift = _lifts.Find(id);
-            if (lift == null) return LastControlMessage = "no lift " + id;
+            if (lift == null) return LastControlMessage = T("no lift {0}", id);
             AdvanceLifts(); // act at the current time
             bool done = act(lift.Operation);
-            return LastControlMessage = done ? lift.Name + " " + lift.Operation.Describe() : lift.Name + " " + failed + " (" + lift.Operation.Describe() + ")";
+            string name = Named(lift.Name), state = lift.Operation.Describe();
+            return LastControlMessage = done ? T("{0} {1}|a lift, its state", name, state) : failed(name, state);
         }
 
         /// <summary>Stops boarding; the lift drains and closes.</summary>
-        public string CloseLift(int id) => Control(id, op => op.Close(), "is not open");
+        public string CloseLift(int id) => Control(id, op => op.Close(), (lift, state) => T("{0} is not open ({1})", lift, state));
 
         /// <summary>Opens a closing or closed lift for boarding.</summary>
-        public string OpenLift(int id) => Control(id, op => op.Open(), "is already open");
+        public string OpenLift(int id) => Control(id, op => op.Open(), (lift, state) => T("{0} is already open ({1})", lift, state));
 
         /// <summary>Holds the rope where it is, riders aboard.</summary>
-        public string StopLift(int id) => Control(id, op => op.Stop(), "is not running");
+        public string StopLift(int id) => Control(id, op => op.Stop(), (lift, state) => T("{0} is not running ({1})", lift, state));
 
         /// <summary>Restarts a stopped rope.</summary>
-        public string ResumeLift(int id) => Control(id, op => op.Resume(), "is not stopped");
+        public string ResumeLift(int id) => Control(id, op => op.Resume(), (lift, state) => T("{0} is not stopped ({1})", lift, state));
 
         /// <summary>
         /// Removes a built lift if nobody is aboard: its stations, towers, cable and chairs go and its
@@ -758,10 +760,10 @@ namespace ChairliftCo.Runtime.Construction
         public string RemoveLift(int id)
         {
             var lift = _lifts.Find(id);
-            if (lift == null) return LastControlMessage = "no lift " + id;
+            if (lift == null) return LastControlMessage = T("no lift {0}", id);
             AdvanceLifts();
             string blocker = lift.Operation.RemoveBlocker;
-            if (blocker != null) return LastControlMessage = "can't remove " + lift.Name + ": " + blocker;
+            if (blocker != null) return LastControlMessage = T("can't remove {0}: {1}", Named(lift.Name), blocker);
             int index = IndexOf(lift);
             _lifts.Remove(id);
             LeaveTrails(id);
@@ -773,7 +775,7 @@ namespace ChairliftCo.Runtime.Construction
             }
 
             LiftRemoved?.Invoke(this, lift);
-            return LastControlMessage = lift.Name + " removed (its line stays cleared)";
+            return LastControlMessage = T("{0} removed (its line stays cleared)", Named(lift.Name));
         }
 
         /// <summary>Trail ends at a lift that is gone are free again, unless another lift is in reach of them.</summary>

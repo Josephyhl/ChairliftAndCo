@@ -8,6 +8,7 @@ using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Saves;
 using ChairliftCo.Core.Snow;
 using ChairliftCo.Core.Trails;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Companies
 {
@@ -47,11 +48,11 @@ namespace ChairliftCo.Core.Companies
             }
             catch (SaveFormatException e)
             {
-                throw new SaveException(SaveProblem.NotASave, "This is no game of Chairlift & Co. (" + e.Message + ")", e);
+                throw new SaveException(SaveProblem.NotASave, T("This is no game of Chairlift & Co. ({0})", Retell(e.Message)), e);
             }
 
             string problem = ProblemWith(company);
-            if (problem != null) throw new SaveException(SaveProblem.NotASave, "This game cannot be played: " + problem);
+            if (problem != null) throw new SaveException(SaveProblem.NotASave, T("This game cannot be played: {0}", Retell(problem)));
             return company;
         }
 

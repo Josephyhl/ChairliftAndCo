@@ -1,5 +1,6 @@
 using System;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -9,7 +10,7 @@ namespace ChairliftCo.Runtime.Interface
         protected InspectorCard(UiContext ui, Tone tone) : base(tone, () => ui.Selection.Clear())
         {
             Ui = ui;
-            Tools.Add(ui.Tips.On(Small("eye", () => ui.Visit(Subject)), "Show me", "Takes the camera there."));
+            Tools.Add(ui.Tips.On(Small("eye", () => ui.Visit(Subject)), T("Show me"), T("Takes the camera there.")));
         }
 
         protected UiContext Ui { get; }

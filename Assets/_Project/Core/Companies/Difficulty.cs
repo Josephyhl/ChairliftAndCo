@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Companies
 {
@@ -117,8 +118,8 @@ namespace ChairliftCo.Core.Companies
 
         /// <summary>Why these cannot be used, or null.</summary>
         public string Problem() =>
-            !(OperatingCost >= LeastCost && OperatingCost <= MostCost) ? "The operating cost is between 0 and 200 %."
-            : !(Demand >= LeastDemand && Demand <= MostDemand) ? "The demand is between 50 and 300 %."
+            !(OperatingCost >= LeastCost && OperatingCost <= MostCost) ? T("The operating cost is between 0 and 200 %.")
+            : !(Demand >= LeastDemand && Demand <= MostDemand) ? T("The demand is between 50 and 300 %.")
             : null;
 
         public bool Equals(SandboxOptions other) => OperatingCost.Equals(other.OperatingCost) && Demand.Equals(other.Demand) && StormsClose == other.StormsClose;

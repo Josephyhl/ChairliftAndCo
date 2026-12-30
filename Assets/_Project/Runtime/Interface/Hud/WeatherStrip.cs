@@ -2,6 +2,7 @@ using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Weather;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -14,21 +15,21 @@ namespace ChairliftCo.Runtime.Interface
         readonly Chip _fall = new Chip("snow"), _wind = new Chip("wind");
         readonly VisualElement _details;
         readonly Label _title = Kit.Text("", "night weather__title");
-        readonly Detail _low = new Detail("Lowest"), _high = new Detail("Highest"), _snow = new Detail("Snow"), _rain = new Detail("Rain"), _steady = new Detail("Wind now"), _gust = new Detail("Strongest gust"), _guests = new Detail("Guests"), _lifts = new Detail("Lifts");
+        readonly Detail _low = new Detail(T("Lowest")), _high = new Detail(T("Highest")), _snow = new Detail(T("Snow|fallen")), _rain = new Detail(T("Rain|fallen")), _steady = new Detail(T("Wind now")), _gust = new Detail(T("Strongest gust")), _guests = new Detail(T("Guests")), _lifts = new Detail(T("Lifts"));
 
         public WeatherStrip(UiContext ui)
         {
             _ui = ui;
             var row = new Plate(PlateLook.Well, 14f).Class("row weather").With(_icon, _now.Margin(left: 9f), _range.Margin(left: 7f), Kit.Spring(), _fall.Margin(right: 9f), _wind.Margin(right: 8f), _more);
-            var ahead = ui.Tips.On(new PuffButton(Palette.Blue, () => ui.OpenAt(MainPanel.Season, SeasonWindow.Weather), 11f, 4f).Size(44f, 42f).Holding(new Icon("forecast", 25f)), "The next seven days", "The weather forecast, with what it may mean for guests and lifts.");
+            var ahead = ui.Tips.On(new PuffButton(Palette.Blue, () => ui.OpenAt(MainPanel.Season, SeasonWindow.Weather), 11f, 4f).Size(44f, 42f).Holding(new Icon("forecast", 25f)), T("The next seven days"), T("The weather forecast, with what it may mean for guests and lifts."));
             ahead.name = "forecast";
             ui.Tips.On(row, () => (Words.Weather(Weather.Kind), Tip()));
             row.OnClick(e => Unfold(!Unfolded));
             _details = new Plate(PlateLook.Well, 14f).Class("weather__details").With(_title,
                 Kit.Row(Kit.Column(_low, _snow, _steady).Grow(), Kit.Gap(22f), Kit.Column(_high, _rain, _gust).Grow()).Margin(top: 5f),
                 Kit.Box("weather__divider"), _guests, _lifts);
-            ui.Tips.On(_guests, () => ("What the weather does to the guests", WindWords.Parts(_ui.Business.ImpactOn(Shown), Weather)));
-            ui.Tips.On(_lifts, () => ("The lifts in this wind", LiftsTip()));
+            ui.Tips.On(_guests, () => (T("What the weather does to the guests"), WindWords.Parts(_ui.Business.ImpactOn(Shown), Weather)));
+            ui.Tips.On(_lifts, () => (T("The lifts in this wind"), LiftsTip()));
             _guests.OnClick(e => ui.OpenAt(MainPanel.Season, SeasonWindow.Market));
             _lifts.OnClick(e => ui.OpenAt(MainPanel.Resort, ResortWindow.Lifts));
             this.With(_details, Kit.Row(row.Grow(), ahead.Margin(left: 7f)));
@@ -58,17 +59,17 @@ namespace ChairliftCo.Runtime.Interface
             _range.text = Words.Degrees(w.MinC).TrimEnd('°') + "/" + Words.Degrees(w.MaxC);
             bool rain = w.RainMm > 0 && w.RainMm > w.SnowCm;
             _fall.Show(w.SnowCm > 0 || w.RainMm > 0);
-            _fall.Set(rain ? "rain" : "snow", rain ? Kit.Number(w.RainMm) + " mm" : Kit.Number(w.SnowCm) + " cm", rain && w.RainMm >= 5 ? Palette.WarnOnNight : Color.white);
+            _fall.Set(rain ? "rain" : "snow", rain ? T("{0} mm", Kit.Number(w.RainMm)) : T("{0} cm", Kit.Number(w.SnowCm)), rain && w.RainMm >= 5 ? Palette.WarnOnNight : Color.white);
             _wind.Set("wind", Kit.Number(w.WindKmh) + "/" + Kit.Number(w.GustKmh), w.GustKmh >= DayWeather.StrongGustKmh ? Palette.BadOnNight : w.GustKmh >= 45 ? Palette.WarnOnNight : Color.white);
             if (!Unfolded) return;
             var impact = _ui.Business.ImpactOn(Shown);
-            _title.text = (impact.PowderDay && !impact.Closed ? "Powder day! " : "") + Words.Weather(w.Kind) + (w.Spell == WeatherSpell.Cold ? ", colder than usual" : w.Spell == WeatherSpell.Warm ? ", warmer than usual" : "");
+            _title.text = (impact.PowderDay && !impact.Closed ? T("Powder day! ") : "") + Words.Weather(w.Kind) + (w.Spell == WeatherSpell.Cold ? T(", colder than usual") : w.Spell == WeatherSpell.Warm ? T(", warmer than usual") : "");
             _low.Set(Words.Degrees(w.MinC) + "C");
             _high.Set(Words.Degrees(w.MaxC) + "C");
-            _snow.Set(Kit.Number(w.SnowCm) + " cm");
-            _rain.Set(Kit.Number(w.RainMm) + " mm");
-            _steady.Set(Kit.Number(_ui.Business.WeatherNow.WindAt(hour)) + " km/h");
-            _gust.Set(Kit.Number(w.GustKmh) + " km/h");
+            _snow.Set(T("{0} cm", Kit.Number(w.SnowCm)));
+            _rain.Set(T("{0} mm", Kit.Number(w.RainMm)));
+            _steady.Set(T("{0} km/h", Kit.Number(_ui.Business.WeatherNow.WindAt(hour))));
+            _gust.Set(T("{0} km/h", Kit.Number(w.GustKmh)));
             _guests.Set(WindWords.Effect(impact), impact.Factor < 0.995 ? Palette.WarnOnNight : impact.Factor > 1.005 ? Palette.GoodOnNight : Color.white);
             var (lifts, color) = Lifts(impact.Closed);
             _lifts.Set(lifts, color);
@@ -77,39 +78,40 @@ namespace ChairliftCo.Runtime.Interface
         /// <summary>What the wind does to the lifts: now while they run, else what it will do today.</summary>
         (string Text, Color Color) Lifts(bool closed)
         {
-            if (closed || _ui.Business.SeasonEnded != null) return ("closed", closed ? Palette.BadOnNight : Color.white);
+            if (closed || _ui.Business.SeasonEnded != null) return (T("closed"), closed ? Palette.BadOnNight : Color.white);
             int held = 0, slow = 0;
             if (_ui.Planning)
             {
                 foreach (var (_, wind) in WindWords.Ahead(_ui))
                     if (wind.Worst == LiftWindState.Hold) held++;
                     else slow++;
-                if (held > 0) return (Kit.Count(held, "lift") + " will stand still", Palette.BadOnNight);
-                return slow > 0 ? (Kit.Count(slow, "lift") + " will run slower", Palette.WarnOnNight) : ("no trouble expected", Color.white);
+                if (held > 0) return (T("{0} will stand still", Kit.Count(held, "lift")), Palette.BadOnNight);
+                return slow > 0 ? (T("{0} will run slower", Kit.Count(slow, "lift")), Palette.WarnOnNight) : (T("no trouble expected"), Color.white);
             }
 
             foreach (var lift in _ui.Lifts.Lifts.Lifts)
                 if (lift.Operation.State == LiftState.WindHold) held++;
                 else if (lift.Operation.State == LiftState.Open && lift.Operation.Wind == LiftWindState.Reduced) slow++;
-            if (held > 0) return (Kit.Number(held) + " on wind hold", Palette.BadOnNight);
-            return slow > 0 ? (Kit.Number(slow) + " at reduced speed", Palette.WarnOnNight) : ("not held back", Color.white);
+            if (held > 0) return (T("{0} on wind hold", Kit.Number(held)), Palette.BadOnNight);
+            return slow > 0 ? (T("{0} at reduced speed", Kit.Number(slow)), Palette.WarnOnNight) : (T("not held back"), Color.white);
         }
 
         string LiftsTip()
         {
-            string text = "Every kind of lift stands a different wind. The Resort panel shows them all.";
+            string text = T("Every kind of lift stands a different wind. The Resort panel shows them all.");
             var ahead = WindWords.Ahead(_ui);
-            for (int i = 0; i < ahead.Count && i < 4; i++) text += "\n" + ahead[i].Lift.Name + ": " + (ahead[i].Wind.Worst == LiftWindState.Hold ? "wind hold " : "slower ") + WindWords.Hours(_ui, ahead[i].Wind) + ".";
-            return ahead.Count > 4 ? text + "\nAnd " + Kit.Number(ahead.Count - 4) + " more." : text;
+            for (int i = 0; i < ahead.Count && i < 4; i++) text += "\n" + (ahead[i].Wind.Worst == LiftWindState.Hold ? T("{0}: wind hold {1}.", Named(ahead[i].Lift.Name), WindWords.Hours(_ui, ahead[i].Wind)) : T("{0}: slower {1}.", Named(ahead[i].Lift.Name), WindWords.Hours(_ui, ahead[i].Wind)));
+            return ahead.Count > 4 ? text + "\n" + T("And {0} more.", Kit.Number(ahead.Count - 4)) : text;
         }
 
         string Tip()
         {
             var w = Weather;
-            string text = "Now " + Words.Degrees(_ui.Business.WeatherNow.TemperatureAt(_ui.Business.Hour)) + "C; " + Words.Degrees(w.MinC) + " to " + Words.Degrees(w.MaxC) + (_ui.Business.IsNight && !_ui.Business.Preparing ? " on the day to come." : " today.");
-            if (w.SnowCm > 0) text += "\n" + Kit.Number(w.SnowCm) + " cm of snow.";
-            if (w.RainMm > 0) text += "\n" + Kit.Number(w.RainMm) + " mm of rain.";
-            return text + "\nWind " + Kit.Number(w.WindKmh) + " km/h on average, gusts up to " + Kit.Number(w.GustKmh) + " km/h.\n" + WindWords.Parts(_ui.Business.ImpactOn(Shown), w);
+            string now = Words.Degrees(_ui.Business.WeatherNow.TemperatureAt(_ui.Business.Hour)), least = Words.Degrees(w.MinC), most = Words.Degrees(w.MaxC);
+            string text = _ui.Business.IsNight && !_ui.Business.Preparing ? T("Now {0}C; {1} to {2} on the day to come.", now, least, most) : T("Now {0}C; {1} to {2} today.", now, least, most);
+            if (w.SnowCm > 0) text += "\n" + T("{0} cm of snow.", Kit.Number(w.SnowCm));
+            if (w.RainMm > 0) text += "\n" + T("{0} mm of rain.", Kit.Number(w.RainMm));
+            return text + "\n" + T("Wind {0} km/h on average, gusts up to {1} km/h.", Kit.Number(w.WindKmh), Kit.Number(w.GustKmh)) + "\n" + WindWords.Parts(_ui.Business.ImpactOn(Shown), w);
         }
 
         public static Color TintOf(WeatherKind kind) => kind switch

@@ -2,6 +2,7 @@ using System;
 using ChairliftCo.Core.Saves;
 using ChairliftCo.Runtime.Audio;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -19,7 +20,7 @@ namespace ChairliftCo.Runtime.Interface
             string mark = SaveWords.Mark(save.Condition);
             var kind = Kit.Row(new Icon(SaveWords.IconOf(save.Kind), 17f, Palette.SoftInk).Margin(right: 6f), Kit.Text(SaveWords.Kind(save.Kind), "soft small"));
             hierarchy.Add(Picture);
-            hierarchy.Add(Kit.Column(Kit.Text(save.Name, "bold save__name"), Kit.Text(string.IsNullOrWhiteSpace(save.ResortName) ? "Nothing more is known of it" : save.ResortName + (at.Length > 0 ? " · " + at : ""), "soft small save__name")).Class("save__what"));
+            hierarchy.Add(Kit.Column(Kit.Text(SaveWords.NameOf(save), "bold save__name"), Kit.Text(string.IsNullOrWhiteSpace(save.ResortName) ? T("Nothing more is known of it") : save.ResortName + (at.Length > 0 ? " · " + at : ""), "soft small save__name")).Class("save__what"));
             hierarchy.Add(Kit.Column(mark != null ? new Tag(mark, save.Condition == SaveCondition.Damaged ? Palette.Red : Palette.Amber) : kind, Kit.Text(SaveWords.Ago(save.SavedAtUtc, DateTime.UtcNow), "soft small").Margin(top: 3f)).Class("save__when"));
             void Choose()
             {

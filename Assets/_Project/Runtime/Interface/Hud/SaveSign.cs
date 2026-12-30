@@ -1,5 +1,6 @@
 using ChairliftCo.Core.Saves;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -36,7 +37,7 @@ namespace ChairliftCo.Runtime.Interface
                     return;
                 }
 
-                Say("check", "Saved");
+                Say("check", T("Saved"));
                 schedule.Execute(() =>
                 {
                     if (_task == t) Hide();

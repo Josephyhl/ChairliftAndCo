@@ -4,6 +4,7 @@ using ChairliftCo.Core.Economy;
 using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -184,14 +185,23 @@ namespace ChairliftCo.Runtime.Interface
             return cents >= 50 ? "+" + text : text;
         }
 
-        /// <summary>Short enough for an axis or a pill: "$950", "$12.4k", "$1.35M".</summary>
+        /// <summary>Short enough for an axis or a pill: "$950", "$12.4k", "$1.35M"; in Chinese "$1.24万", "$135万".</summary>
         public static string Brief(long cents)
         {
             double dollars = cents / 100.0, size = Math.Abs(dollars);
             string sign = dollars <= -0.5 ? "−$" : "$";
             if (size < 9999.5) return sign + size.ToString("N0", CultureInfo.InvariantCulture);
+            if (IsChinese) return sign + InTenThousands(size);
             if (size < 999500.0) return sign + (size / 1000.0).ToString(size < 99950.0 ? "0.#" : "0", CultureInfo.InvariantCulture) + "k";
             return sign + (size / 1000000.0).ToString("0.##", CultureInfo.InvariantCulture) + "M";
+        }
+
+        /// <summary>Large sums are counted in ten thousands and hundred millions in Chinese.</summary>
+        static string InTenThousands(double size)
+        {
+            double wan = size / 10000.0;
+            if (wan < 9999.5) return wan.ToString(wan < 9.995 ? "0.##" : wan < 99.95 ? "0.#" : "N0", CultureInfo.InvariantCulture) + "万";
+            return (wan / 10000.0).ToString("0.##", CultureInfo.InvariantCulture) + "亿";
         }
 
         public static string Number(double value) => value.ToString("N0", CultureInfo.InvariantCulture);
@@ -201,16 +211,16 @@ namespace ChairliftCo.Runtime.Interface
         public static string Of(string format, params object[] args) => string.Format(CultureInfo.InvariantCulture, format, args);
 
         /// <summary>"1 guest", "3 guests".</summary>
-        public static string Count(long n, string one, string many = null) => Number(n) + " " + (n == 1 ? one : many ?? one + "s");
+        public static string Count(long n, string one, string many = null) => Counted(n, Number(n), one, many);
 
         /// <summary>A length of time as people say it: "no wait", "40 s", "3 min", "1 h 20 min".</summary>
         public static string Span(double seconds)
         {
             if (double.IsNaN(seconds) || double.IsInfinity(seconds)) return "—";
-            if (seconds < 5.0) return "0 s";
-            if (seconds < 90.0) return Number(Math.Round(seconds / 5.0) * 5.0) + " s";
+            if (seconds < 5.0) return T("{0} s", 0);
+            if (seconds < 90.0) return T("{0} s", Number(Math.Round(seconds / 5.0) * 5.0));
             long minutes = (long)Math.Round(seconds / 60.0);
-            return minutes < 60 ? minutes + " min" : minutes / 60 + " h " + minutes % 60 + " min";
+            return minutes < 60 ? T("{0} min", minutes) : T("{0} h {1} min", minutes / 60, minutes % 60);
         }
 
         /// <summary>"06:40", from hours since midnight.</summary>
@@ -221,8 +231,8 @@ namespace ChairliftCo.Runtime.Interface
         }
 
         /// <summary>How long a line takes, in words.</summary>
-        public static string Wait(double seconds) => seconds < 5.0 ? "no wait" : "about " + Span(seconds);
+        public static string Wait(double seconds) => seconds < 5.0 ? T("no wait") : T("about {0}", Span(seconds));
 
-        public static string Meters(double m) => m >= 1000.0 ? (m / 1000.0).ToString("0.00", CultureInfo.InvariantCulture) + " km" : Number(m) + " m";
+        public static string Meters(double m) => m >= 1000.0 ? T("{0:0.00} km", m / 1000.0) : T("{0} m", Number(m));
     }
 }

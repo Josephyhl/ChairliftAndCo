@@ -1,0 +1,80 @@
+namespace ChairliftCo.Core.Languages
+{
+    /// <summary>The winter as a whole: getting ready, opening, its end.</summary>
+    static class ChineseWinter
+    {
+        internal static readonly string[] Pairs =
+        {
+            // The winter so far
+            "So far", "进展",
+            "Calendar", "日历",
+            "Market", "市场",
+            "Appeal", "吸引力",
+            "Weather", "天气",
+            "The winter has only just begun", "雪季才刚刚开始",
+            "Every evening the day is added here.", "每天晚上，当天的数据会添加到这里。",
+            "Most resorts here open around {0}: {1}, in {2}.", "本地雪场大多在{0}前后开板：{1}，还有{2}。",
+            "Most resorts here open around {0}: {1}, today.", "本地雪场大多在{0}前后开板：{1}，就是今天。",
+            "Most resorts here open around {0}: {1}, {2} ago.", "本地雪场大多在{0}前后开板：{1}，已经过去{2}。",
+            "{0} to {1}", "{0}至{1}",
+            "Over", "已结束",
+            "Day {0} of {1}, the last one", "第{0}天，共{1}天，最后一天",
+            "Day {0} of {1}, {2} after it", "第{0}天，共{1}天，之后还有{2}",
+            "A day of getting ready", "筹备期每天",
+            "Snow guns and snowcats, next 24 hours", "造雪机和压雪车（未来 24 小时）",
+            "Once open, a day with every trail closed", "开板后雪道全关，每天",
+            "Spent on it so far", "筹备至今花费",
+            "Lasts for", "现金够撑",
+            "TO OPEN FOR THE SEASON", "开板条件",
+            "WHAT IT COSTS", "需要多少钱",
+            "You choose the day. Whoever opens on the first few centimeters may have to close again soon.", "哪天开板由你定。刚有几厘米雪就开，可能很快又得关。",
+            "ever", "永远",
+            "{0} like this", "照这样{0}",
+            "{0} more day", "还有{0}天",
+            "A lift that runs", "有运行的缆车",
+            "No lift runs", "没有缆车在运行",
+            "A trail from it back to the base", "有雪道回到山脚",
+            "No trail leads back to the base", "没有雪道回到山脚",
+            "Tickets and parking", "有售票处和停车场",
+            "No parking lot is open", "没有停车场开放",
+            "Nobody sells tickets", "没有地方卖票",
+            "Weather to open in", "天气适合开门",
+            "Too much snow or rain today", "今天雪或雨太大",
+
+            // A winter in figures
+            "A day", "日均",
+            "Busiest day", "最热闹的一天",
+            "What the winter's days earned, less what running the resort cost. Building and interest come on top.", "整个雪季的收入减去运营成本，建设投入和利息另算。",
+            "{0} earned, {1} interest", "收入{0}，利息{1}",
+            "{0} earned", "收入{0}",
+            "{0} a day, {1} did not get in", "每天{0}人，{1}人没能进来",
+            "reputation {0}", "口碑 {0}",
+            "{0} owed to the bank", "欠银行{0}",
+            "no debt", "没有欠债",
+            "{0} holder", "{0}名会员",
+            "{0} cm of snow and {1} mm of rain", "降雪{0}厘米，降雨{1}毫米",
+            "{0} powder day", "{0}个粉雪日",
+            "Open since {0}", "{0}开板",
+            "Never open", "从未开板",
+            "{0} closed", "停业{0}",
+            "{0} of wind holds", "大风停运{0}",
+            "The weather changed little.", "天气影响不大。",
+            "The weather kept about {0} guests away.", "约{0}名游客因为天气没来。",
+            "The weather brought about {0} guests more.", "天公作美，多来了约{0}名游客。",
+            "The winter", "整个雪季",
+
+            // The look back
+            "Go on to the next winter", "进入下一个雪季",
+            "The resort, its money, its loans and its name stay as they are. The summer costs nothing.", "雪场、资金、贷款和口碑都原样保留，夏天不花一分钱。",
+            "Look around first", "先四处看看",
+            "Build and plan as long as you like.", "建造和规划，想多久都行。",
+            "On to winter {0}", "进入 {0} 雪季",
+            "The next winter begins on {0}, and you open when you are ready.", "下一个雪季从{0}开始，准备好了再开板。",
+            "The next winter opens on {0}.", "下一个雪季{0}开板。",
+            "Nothing is charged over the summer, and loans cost no interest until then.", "夏天不收任何费用，贷款也不计利息。",
+            "The passes of {0} have run out. About {1} will be bought on the opening day.", "{0}的季卡已经到期，开板当天预计卖出约{1}张。",
+            "Snow|falls", "降雪",
+            "Month|of a list", "月份",
+        };
+    }
+}

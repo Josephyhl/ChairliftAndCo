@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Spatial;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Trails
 {
@@ -81,12 +82,12 @@ namespace ChairliftCo.Core.Trails
         /// <summary>Why the trail cannot be removed now, or null.</summary>
         public string RemovalBlocker(int id)
         {
-            if (Find(id) == null) return "no such trail";
+            if (Find(id) == null) return T("no such trail");
             var dependents = Dependents(id);
             if (dependents.Count == 0) return null;
             var names = new List<string>();
             foreach (var d in dependents) names.Add(d.Name);
-            return string.Join(", ", names) + (dependents.Count == 1 ? " joins it" : " join it") + " — remove " + (dependents.Count == 1 ? "that" : "those") + " first";
+            return dependents.Count == 1 ? T("{0} joins it — remove that first", names[0]) : T("{0} join it — remove those first", InARow(names));
         }
 
         /// <summary>Removes a trail unless another joins it; false (nothing changed) otherwise.</summary>
@@ -132,7 +133,7 @@ namespace ChairliftCo.Core.Trails
             string problem = TrailNames.Problem(name);
             if (problem != null) return problem;
             var other = FindByName(name);
-            if (other != null && other.Id != exceptId) return "another trail is already called " + other.Name;
+            if (other != null && other.Id != exceptId) return T("another trail is already called {0}", other.Name);
             return null;
         }
 
@@ -140,7 +141,7 @@ namespace ChairliftCo.Core.Trails
         public string Rename(int id, string name)
         {
             var trail = Find(id);
-            if (trail == null) return "no such trail";
+            if (trail == null) return T("no such trail");
             string problem = NameProblem(name, id);
             if (problem != null) return problem;
             string normalized = TrailNames.Normalize(name);

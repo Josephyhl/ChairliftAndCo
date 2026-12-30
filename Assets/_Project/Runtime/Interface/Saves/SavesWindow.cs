@@ -4,6 +4,7 @@ using System.IO;
 using ChairliftCo.Core.Saves;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -33,16 +34,16 @@ namespace ChairliftCo.Runtime.Interface
         }
 
         SavesWindow(UiContext ui, SaveShelf shelf, SavePictures pictures, FilesPage files, Action<SaveSummary> load, Action close)
-            : base("history", "Load Game", Palette.Blue, 1180f, 780f, close, ("Your saves", new ShelfPage(ui, shelf, pictures, load)), ("From a file", files))
+            : base("history", T("Load Game"), Palette.Blue, 1180f, 780f, close, (T("Your saves"), new ShelfPage(ui, shelf, pictures, load)), (T("From a file"), files))
         {
             _ui = ui;
             _shelf = shelf;
             _pictures = pictures;
             _load = load;
-            _main = Kit.Push(Palette.Green, "play", "Load this game", Act, 54f).Class("menu__foot");
+            _main = Kit.Push(Palette.Green, "play", T("Load this game"), Act, 54f).Class("menu__foot");
             ui.Tips.On(_main, () => (null, null)); // only why it cannot be used
             _state = Kit.Text("", "soft wrap menu__summary");
-            Body.Add(Kit.Row(Kit.Push(Palette.Snow, "left", "Back", close, 54f).Class("menu__foot"), _state, _main).Class("menu__footrow"));
+            Body.Add(Kit.Row(Kit.Push(Palette.Snow, "left", T("Back"), close, 54f).Class("menu__foot"), _state, _main).Class("menu__footrow"));
             shelf.Changed += Refresh;
             files.Done = () => Turn(Shelf);
             _reading = schedule.Execute(_pictures.Step).Every(0);
@@ -85,11 +86,11 @@ namespace ChairliftCo.Runtime.Interface
             var save = _shelf.Chosen;
             bool recover = save?.Condition == SaveCondition.Recoverable;
             _main.Show(Current == Shelf);
-            _main.Say(recover ? "Recover the backup" : "Load this game");
+            _main.Say(recover ? T("Recover the backup") : T("Load this game"));
             _main.Tone = recover ? Palette.Amber : Palette.Green;
-            _main.Blocked = _shelf.Doing != null ? _shelf.Doing : save == null ? "Choose a save first." : save.Condition == SaveCondition.Damaged || save.Condition == SaveCondition.Newer ? SaveWords.Trouble(save) : null;
+            _main.Blocked = _shelf.Doing != null ? _shelf.Doing : save == null ? T("Choose a save first.") : save.Condition == SaveCondition.Damaged || save.Condition == SaveCondition.Newer ? SaveWords.Trouble(save) : null;
             int all = _ui.Campaign.Saves.Count;
-            _state.text = _shelf.Doing ?? (_ui.Campaign.ReadingSaves ? "Reading your saves…" : all == 0 ? "" : Kit.Count(all, "save"));
+            _state.text = _shelf.Doing ?? (_ui.Campaign.ReadingSaves ? T("Reading your saves…") : all == 0 ? "" : Kit.Count(all, "save"));
         }
 
         /// <summary>The list and the chosen save.</summary>
@@ -109,14 +110,14 @@ namespace ChairliftCo.Runtime.Interface
             {
                 _shelf = shelf;
                 _load = load;
-                _kinds = new Pills(i => shelf.Kind = i == 0 ? (SaveKind?)null : (SaveKind)(i - 1), "All", "Manual", "Automatic", "Season end").Set(0);
-                _orders = new Pills(i => shelf.Order = (SaveOrder)i, "Latest", "Name", "Progress").Set(0);
+                _kinds = new Pills(i => shelf.Kind = i == 0 ? (SaveKind?)null : (SaveKind)(i - 1), T("All"), T("Manual"), T("Automatic"), T("Season end")).Set(0);
+                _orders = new Pills(i => shelf.Order = (SaveOrder)i, T("Latest"), T("Name"), T("Progress")).Set(0);
                 _list = new SaveList(pictures);
                 _empty = new EmptyNote("history", Palette.Blue, "");
                 _card = new SaveCard(ui, shelf, pictures);
                 _both = Kit.Row(_list, _card).Class("stretch").Grow();
                 _both.style.flexBasis = 0f;
-                this.With(Kit.Row(_kinds, Kit.Spring(), Kit.Text("Sort by", "soft small").Margin(right: 10f), _orders).Margin(bottom: 14f), _both, _empty);
+                this.With(Kit.Row(_kinds, Kit.Spring(), Kit.Text(T("Sort by"), "soft small").Margin(right: 10f), _orders).Margin(bottom: 14f), _both, _empty);
             }
 
             public override void Opened() => _list.schedule.Execute(_list.ShowPictures);
@@ -131,9 +132,9 @@ namespace ChairliftCo.Runtime.Interface
                 _empty.Show(!any);
                 if (!any)
                 {
-                    if (reading) _empty.Say("Reading your saves…", "This takes a moment.");
-                    else if (saves.Count == 0) _empty.Say("No saves yet", "A game is saved by itself every morning and evening, and whenever you want in the menu of the game.");
-                    else _empty.Say("None of this kind", "There are other saves under “All”.");
+                    if (reading) _empty.Say(T("Reading your saves…"), T("This takes a moment."));
+                    else if (saves.Count == 0) _empty.Say(T("No saves yet"), T("A game is saved by itself every morning and evening, and whenever you want in the menu of the game."));
+                    else _empty.Say(T("None of this kind"), T("There are other saves under “All”."));
                 }
 
                 _list.Mark(_shelf.Chosen?.Id);
@@ -187,10 +188,10 @@ namespace ChairliftCo.Runtime.Interface
             {
                 _shelf = shelf;
                 _list = List();
-                _empty = new EmptyNote("folder", Palette.Blue, "No game files here", "Put a .chairlift file into this folder and it shows up. An exported save lands here too.");
+                _empty = new EmptyNote("folder", Palette.Blue, T("No game files here"), T("Put a .chairlift file into this folder and it shows up. An exported save lands here too."));
                 this.With(new Plate(PlateLook.Ice, 15f).Class("row save__folder").With(new Icon("info", 28f, Palette.Blue.Main),
-                    Kit.Column(Kit.Text("A game from another computer comes as a .chairlift file. It becomes a save of its own and replaces nothing.", "wrap"), Kit.Text(ui.Campaign.SharedFolder, "soft small wrap")).Grow().Margin(left: 14f, right: 14f),
-                    Kit.Push(Palette.Snow, "folder", "Open the folder", OpenFolder)), _list, _empty);
+                    Kit.Column(Kit.Text(T("A game from another computer comes as a .chairlift file. It becomes a save of its own and replaces nothing."), "wrap"), Kit.Text(ui.Campaign.SharedFolder, "soft small wrap")).Grow().Margin(left: 14f, right: 14f),
+                    Kit.Push(Palette.Snow, "folder", T("Open the folder"), OpenFolder)), _list, _empty);
             }
 
             public Action Done { get; set; }
@@ -205,7 +206,7 @@ namespace ChairliftCo.Runtime.Interface
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
-                    Ui.Say("The folder could not be opened.", ToastKind.Bad);
+                    Ui.Say(T("The folder could not be opened."), ToastKind.Bad);
                 }
             }
 
@@ -222,7 +223,7 @@ namespace ChairliftCo.Runtime.Interface
                 _list.Clear();
                 foreach (string file in files)
                     _list.Add(new ListRow(() => _shelf.Import(file, Done), new Badge("folder", Palette.Blue, 42f, 13f).Class("save__file"), Kit.Column(Kit.Text(Path.GetFileNameWithoutExtension(file), "bold save__name"), Kit.Text(About(file), "soft small")).Class("save__what"),
-                        Kit.Text("Import", "bold").Ink(Palette.Blue.Dark), new Icon("right", 24f, Palette.Blue.Dark)));
+                        Kit.Text(T("Import"), "bold").Ink(Palette.Blue.Dark), new Icon("right", 24f, Palette.Blue.Dark)));
                 _list.Show(files.Count > 0);
                 _empty.Show(files.Count == 0);
             }
@@ -230,7 +231,7 @@ namespace ChairliftCo.Runtime.Interface
             static string About(string path)
             {
                 var file = new FileInfo(path);
-                return file.Exists ? "From " + SaveWords.When(file.LastWriteTimeUtc) + " · " + Kit.Of("{0:0.0} MB", file.Length / 1e6) : "";
+                return file.Exists ? T("From {0} · {1}", SaveWords.When(file.LastWriteTimeUtc), T("{0:0.0} MB", file.Length / 1e6)) : "";
             }
         }
     }

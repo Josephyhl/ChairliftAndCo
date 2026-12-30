@@ -17,6 +17,7 @@ using ChairliftCo.Runtime.Vegetation;
 using ChairliftCo.Runtime.Viewing;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Construction
 {
@@ -256,6 +257,11 @@ namespace ChairliftCo.Runtime.Construction
 
         /// <summary>Message about the last build attempt (built, or why not); empty before the first.</summary>
         public string LastConfirmMessage { get; private set; } = "";
+
+        /// <summary>Whether <see cref="LastConfirmMessage"/> says why a trail could not be built.</summary>
+        public bool WasRefused { get; private set; }
+
+        void Refuse(string blocker) => (LastConfirmMessage, WasRefused) = (T("can't build: {0}", blocker), true);
 
         /// <summary>Raised after a trail is built and its trees cleared.</summary>
         public event Action<TrailDrawingTool, BuiltTrail> TrailBuilt;
@@ -525,32 +531,32 @@ namespace ChairliftCo.Runtime.Construction
         /// <summary>Why the draft cannot be built now, or null if it can.</summary>
         public string ConfirmBlocker()
         {
-            if (!IsActive || Draft == null) return "no trail being drawn";
+            if (!IsActive || Draft == null) return T("no trail being drawn");
             var path = Path;
-            if (Draft.Count < 2 || path == null || path.Points.Count < 2) return "add at least two points";
+            if (Draft.Count < 2 || path == null || path.Points.Count < 2) return T("add at least two points");
             var corridor = Corridor;
-            if (path.CrossesItself || corridor.SelfIntersects) return "fix the shape first" + ShapeNote(path, corridor);
-            if (corridor.EdgeLeavesMap) return "keep the trail on the map";
-            if (path.LengthMeters < MinimumLengthMeters) return string.Format(CultureInfo.InvariantCulture, "make it at least {0:0} m long", MinimumLengthMeters);
+            if (path.CrossesItself || corridor.SelfIntersects) return T("fix the shape first") + ShapeNote(path, corridor);
+            if (corridor.EdgeLeavesMap) return T("keep the trail on the map");
+            if (path.LengthMeters < MinimumLengthMeters) return T("make it at least {0:0} m long", MinimumLengthMeters);
             var metrics = Metrics;
-            if (metrics == null || !metrics.IsValid) return "add at least two points";
-            if (metrics.VerticalDropMeters <= 0.0) return "it ends higher than it starts — draw it downhill";
+            if (metrics == null || !metrics.IsValid) return T("add at least two points");
+            if (metrics.VerticalDropMeters <= 0.0) return T("it ends higher than it starts — draw it downhill");
             var site = TrailSiteCheck.Check(path.Points, _forest != null ? _forest.Exclusions : null);
-            if (site.Blocker != null) return "it " + site.Blocker;
+            if (site.Blocker != null) return T("it {0}", site.Blocker);
             var facilities = GetComponent<FacilityPlacementTool>();
             string building = FacilityObstacles.TrailBlocker(path.Points, Draft.WidthMeters, facilities != null ? facilities.Plan : null);
-            if (building != null) return "it " + building; // Step 7.3: buildings stand in the way
+            if (building != null) return T("it {0}", building); // Step 7.3: buildings stand in the way
             var from = DraftEnd(true);
             var to = DraftEnd(false);
             if (from.HasValue && to.HasValue && from.Value.Kind == TrailEndKind.Lift && !from.Value.IsUpperStation
                 && to.Value.Kind == TrailEndKind.Lift && to.Value.LiftId == from.Value.LiftId)
-                return "a connector leads to another lift — end it at a different lift's bottom station";
+                return T("a connector leads to another lift — end it at a different lift's bottom station");
             string name = _network.NameProblem(EffectiveDraftName);
             if (name != null) return name;
             var quote = Quote;
             var funds = Funds;
             if (quote.HasValue && !funds.CanAfford(quote.Value.Total))
-                return "needs " + Funds.Format(quote.Value.Total) + ", have " + Funds.Format(funds.Balance);
+                return T("needs {0}, have {1}", Funds.Format(quote.Value.Total), Funds.Format(funds.Balance));
             return null;
         }
 
@@ -641,7 +647,7 @@ namespace ChairliftCo.Runtime.Construction
             string blocker = ConfirmBlocker();
             if (blocker != null)
             {
-                LastConfirmMessage = "can't build: " + blocker;
+                Refuse(blocker);
                 return null;
             }
 
@@ -672,13 +678,14 @@ namespace ChairliftCo.Runtime.Construction
                 });
             if (trail == null)
             {
-                LastConfirmMessage = "can't build: needs " + Funds.Format(quote.Total) + ", have " + Funds.Format(Funds.Balance);
+                Refuse(T("needs {0}, have {1}", Funds.Format(quote.Total), Funds.Format(Funds.Balance)));
                 return null;
             }
 
             _builtQuery = _query;
             AddBuiltMesh(trail);
             AddBuiltSign(trail, path.Points, _corridor.Left, _corridor.Right);
+            WasRefused = false;
             LastConfirmMessage = string.Format(CultureInfo.InvariantCulture, "{0} built for {1}: {2} {3}, {4:0} m, drop {5:0} m, {6:0} m wide, {7} tree{8} cleared",
                 trail.Name, Funds.Format(quote.Total), rating.Symbol, rating.Name, trail.Profile.SurfaceLengthMeters, trail.Profile.VerticalDropMeters, trail.WidthMeters, cleared, cleared == 1 ? "" : "s");
             DraftName = "";
@@ -882,14 +889,14 @@ namespace ChairliftCo.Runtime.Construction
         {
             if (!IsActive) return "Trail     tool off  [T]";
             if (Draft == null) return "Trail     no terrain";
-            if (Draft.IsEmpty && LastConfirmMessage.Length > 0 && !LastConfirmMessage.StartsWith("can't", StringComparison.Ordinal)) return "Trail     " + LastConfirmMessage + " · click to start the next";
+            if (Draft.IsEmpty && LastConfirmMessage.Length > 0 && !WasRefused) return "Trail     " + LastConfirmMessage + " · click to start the next";
             string last = LastAddResult == DraftEditResult.TooClose ? "  (too close to the last point)"
                 : LastAddResult == DraftEditResult.OutsideMap ? "  (outside the map)" : "";
             var path = Path;
             var corridor = Corridor;
             int clears = Draft.Count >= 2 ? ClearingPreview.Count : 0;
             string clearing = Draft.Count >= 2 && _forest != null ? string.Format(CultureInfo.InvariantCulture, ", clears {0} tree{1}", clears, clears == 1 ? "" : "s") : "";
-            string refused = LastConfirmMessage.StartsWith("can't", StringComparison.Ordinal) ? "  (" + LastConfirmMessage + ")" : "";
+            string refused = WasRefused ? "  (" + LastConfirmMessage + ")" : "";
             return string.Format(CultureInfo.InvariantCulture, "Trail     {0} point{1}, {2:0} m, {3:0} m wide{4}{5}{6}{7}{8}",
                 Draft.Count, Draft.Count == 1 ? "" : "s", path != null ? path.LengthMeters : 0.0, Draft.WidthMeters, clearing,
                 IsDragging ? "  · moving point " + (_dragIndex + 1) : "", ShapeNote(path, corridor), last, refused);
@@ -982,11 +989,11 @@ namespace ChairliftCo.Runtime.Construction
         public static string ShapeNote(TrailPath path, TrailCorridor corridor)
         {
             if (path == null || corridor == null || path.Points.Count < 2) return "";
-            if (path.CrossesItself || corridor.Overlaps) return "  · overlaps itself";
-            if (corridor.TooTight) return string.Format(CultureInfo.InvariantCulture, "  · turn too tight for this width (radius {0:0} m)", corridor.MinTurnRadiusMeters);
-            if (corridor.EdgesCross) return "  · edges cross";
-            if (corridor.EdgeLeavesMap) return "  · edge leaves the map";
-            if (path.StraightenedSpans > 0) return "  · tight turn eased";
+            if (path.CrossesItself || corridor.Overlaps) return "  · " + T("overlaps itself");
+            if (corridor.TooTight) return "  · " + T("turn too tight for this width (radius {0:0} m)", corridor.MinTurnRadiusMeters);
+            if (corridor.EdgesCross) return "  · " + T("edges cross");
+            if (corridor.EdgeLeavesMap) return "  · " + T("edge leaves the map");
+            if (path.StraightenedSpans > 0) return "  · " + T("tight turn eased");
             return "";
         }
 
@@ -1052,7 +1059,7 @@ namespace ChairliftCo.Runtime.Construction
         void Notify(int versionBefore)
         {
             if (Draft.Version == versionBefore) return;
-            if (LastConfirmMessage.StartsWith("can't", StringComparison.Ordinal)) LastConfirmMessage = "";
+            if (WasRefused) (LastConfirmMessage, WasRefused) = ("", false);
             DraftChanged?.Invoke(this);
         }
     }

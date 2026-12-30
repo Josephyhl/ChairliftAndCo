@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
+using ChairliftCo.Core.Languages;
 using ChairliftCo.Core.Seasons;
 
 namespace ChairliftCo.Core.Economy
@@ -24,7 +24,7 @@ namespace ChairliftCo.Core.Economy
         public DateTime FirstDate { get; }
 
         /// <summary>"November".</summary>
-        public string Name => FirstDate.ToString("MMMM", CultureInfo.InvariantCulture);
+        public string Name => Dates.Month(FirstDate);
 
         public IReadOnlyList<BusinessDay> Days { get; }
         public FinancialReport Report { get; }

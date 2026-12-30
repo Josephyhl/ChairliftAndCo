@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using ChairliftCo.Core.Buildings;
 using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Guests;
+using ChairliftCo.Core.Languages;
 using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Overview;
 using ChairliftCo.Core.Saves;
@@ -19,6 +20,7 @@ using ChairliftCo.Runtime.Winter;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -94,6 +96,7 @@ namespace ChairliftCo.Runtime.Interface
         Func<Vector2, bool> _covers;
         float _sinceRefresh = float.PositiveInfinity, _untilWelcome = WelcomeSeconds;
         bool _pausedByMenu;
+        Language _spoken;
 
         public ResortBusiness Business { get => business; set => business = value; }
         public GuestTraffic Traffic { get => traffic; set => traffic = value; }
@@ -129,6 +132,7 @@ namespace ChairliftCo.Runtime.Interface
         void Update()
         {
             if (_ui == null && !Build()) return;
+            if (_spoken != Speech.Spoken) SayAgain();
             var pixels = _ui.View.pixelRect;
             _options.Step(pixels.width, pixels.height);
             _menus.Step(Time.unscaledDeltaTime);
@@ -160,7 +164,8 @@ namespace ChairliftCo.Runtime.Interface
             _pointer.Step(frame);
         }
 
-        bool Build()
+        /// <param name="known">The alerts of the interface before this one, when it is put up anew in the middle of a game.</param>
+        bool Build(AlertBoard known = null)
         {
             var document = GetComponent<UIDocument>();
             if (business == null || traffic == null || cameraController == null || document.rootVisualElement == null) return false;
@@ -188,6 +193,7 @@ namespace ChairliftCo.Runtime.Interface
             _root.pickingMode = PickingMode.Ignore;
             if (sound != null) _root.panel.visualTree.RegisterCallback<CueEvent>(e => sound.Ask(e.Cue, e.Step));
             UiFonts.ApplyTo(_root);
+            LearnNames();
             VisualElement hud = Kit.Box("layer"), tips = Kit.Box("layer");
             ui.Selection = new Selection();
             ui.Moves = new CameraMoves(cameraController);
@@ -220,7 +226,7 @@ namespace ChairliftCo.Runtime.Interface
             _status.TimeChosen += () => _guide.ChosePace();
             _goal = new GoalCard(ui);
             _sign = new ResortSign(ui);
-            _alerts = new AlertFeed(ui, ShowAlert);
+            _alerts = new AlertFeed(ui, ShowAlert, known);
             _beacon = new Beacon(() => _options.ReducedMotion);
             _guide = new GuideCard(ui, new GuidePlaces(this), _beacon);
             _guide.Ended += GuideEnded;
@@ -240,7 +246,7 @@ namespace ChairliftCo.Runtime.Interface
                 [MainPanel.Money] = _money,
                 [MainPanel.Season] = new SeasonWindow(ui, () => Shut(MainPanel.Season)),
             };
-            _menus = new GameMenus(ui, _root, Open, Shut, ShowWelcome, () => _question.IsOpen ? _question : null);
+            _menus = new GameMenus(ui, _root, Open, Shut, ShowWelcome, () => _question.IsOpen ? _question : null, known != null);
             _report = new DayReportWindow(ui, () => _report.Close(), NextDay, ShowAccounts);
             _report.Read += () => _guide.SawReport();
             _winter = new SeasonReportWindow(ui, () => _winter.Close(), () => ShowAccounts(0), NextWinter);
@@ -267,11 +273,46 @@ namespace ChairliftCo.Runtime.Interface
             UiFocus.Covers = _covers = Covers;
             ShowReadouts(false);
             TakeLetters(true);
-            if (business.Days.Count == 0) ui.Clock.SetSpeed(GameSpeeds.All[GameSpeeds.Start]);
+            if (business.Days.Count == 0 && known == null) ui.Clock.SetSpeed(GameSpeeds.All[GameSpeeds.Start]);
+            _spoken = Speech.Spoken;
             _guide.Resume();
             MakeRoom();
             Refresh();
             return true;
+        }
+
+        /// <summary>Names that players gave are drawn as clearly as the game's own words.</summary>
+        void LearnNames()
+        {
+            string names = Campaign == null ? "" : Campaign.Current?.ResortName + Campaign.Current?.CompanyName + SaveWords.Names(Campaign.Saves);
+            foreach (var trail in _ui.Trails.Network.Trails) names += trail.Name;
+            UiFonts.Learn(_root, names);
+        }
+
+        /// <summary>
+        /// Another language was chosen: the whole interface is put up anew in it and goes on where it was, with the window that was open and its page,
+        /// what was picked, the colored map, the tour and what was put away. Time stands still as long as the settings are open.
+        /// </summary>
+        void SayAgain()
+        {
+            var panel = _panel;
+            int page = _windows.TryGetValue(panel, out var window) ? Mathf.Max(0, window.Current) : 0;
+            object picked = _ui.Selection.Guest ?? _ui.Selection.Lift ?? _ui.Selection.Trail ?? (object)_ui.Selection.Building;
+            var step = _guide.Steps?.Current;
+            var map = _ui.Views.Current;
+            bool following = _ui.Moves.Following, readouts = _options.Readouts, folded = _goal.Folded;
+            var known = _alerts.Board;
+            TakeDown();
+            if (!Build(known)) return;
+            _goal.Fold(folded);
+            if (step.HasValue && !_guide.IsOpen) _guide.Begin(step.Value); // a game that is not saved
+            _ui.Views.Show(map);
+            _ui.Selection.Select(picked);
+            if (following && picked is Guest guest) _ui.Moves.Follow(() => _ui.Places.Of(guest), Places.GuestDistance);
+            if (readouts) _options.Readouts = true;
+            if (_windows.ContainsKey(panel)) OpenAt(panel, page);
+            else if (panel != MainPanel.None) Open(panel);
+            MakeRoom();
         }
 
         void TakeDown()
@@ -299,7 +340,12 @@ namespace ChairliftCo.Runtime.Interface
                 business.MorningCame -= TellTheNight;
             }
 
-            if (_after != null) Destroy(_after);
+            if (_after != null)
+            {
+                _after.Step = null; // it is gone only at the end of the frame
+                Destroy(_after);
+            }
+
             ShowReadouts(true);
             TakeLetters(false);
             _menus.Dispose();
@@ -350,7 +396,7 @@ namespace ChairliftCo.Runtime.Interface
         void Keys()
         {
             var keyboard = Keyboard.current;
-            if (keyboard == null || !Application.isFocused) return;
+            if (keyboard == null || !Application.isFocused || Typing.Composes) return;
             if (_question.IsOpen)
             {
                 if (keyboard.escapeKey.wasPressedThisFrame) _question.Close();
@@ -463,7 +509,8 @@ namespace ChairliftCo.Runtime.Interface
             if (!business.ContinueToNextSeason()) return;
             _root.Sound(Cue.NewWinter);
             _winter.Close();
-            _ui.Say("Winter " + business.Calendar.NameOf(business.Season) + ": " + _ui.DateName(business.Day) + (business.Preparing ? ". Get ready, then open when you like." : ". Plan it, then open the resort."), ToastKind.Good);
+            string winter = business.Calendar.NameOf(business.Season), day = _ui.DateName(business.Day);
+            _ui.Say(business.Preparing ? T("Winter {0}: {1}. Get ready, then open when you like.", winter, day) : T("Winter {0}: {1}. Plan it, then open the resort.", winter, day), ToastKind.Good);
             Refresh();
         }
 
@@ -547,7 +594,7 @@ namespace ChairliftCo.Runtime.Interface
             if (b.Waits)
             {
                 _report.Close(); // that of a day before; for one the player lets go by a word will do
-                _ui.Say(_ui.DateName(day.Day) + ": " + Kit.Change(day.Report.OperatingProfitCents) + ", " + WindWords.ClosedBy(day) + ".", ToastKind.Info);
+                _ui.Say(T("{0}: {1}, {2}.", _ui.DateName(day.Day), Kit.Change(day.Report.OperatingProfitCents), WindWords.ClosedBy(day)), ToastKind.Info);
                 return;
             }
 
@@ -555,7 +602,11 @@ namespace ChairliftCo.Runtime.Interface
             if (b.OpensByItself)
             {
                 long profit = day.Report.OperatingProfitCents;
-                _ui.Say(_ui.DateName(day.Day) + ": " + Kit.Change(profit) + ", " + (day.Closed ? WindWords.ClosedBy(day) + ", " : "") + Kit.Count(day.Visitors.Admitted, "guest") + (double.IsNaN(day.Visitors.AverageSatisfaction) ? "" : ", mood " + Kit.Number(day.Visitors.AverageSatisfaction)) + ".", profit < 0 ? ToastKind.Bad : ToastKind.Good);
+                var said = new List<string> { Kit.Change(profit) };
+                if (day.Closed) said.Add(WindWords.ClosedBy(day));
+                said.Add(Kit.Count(day.Visitors.Admitted, "guest"));
+                if (!double.IsNaN(day.Visitors.AverageSatisfaction)) said.Add(T("mood {0}", Kit.Number(day.Visitors.AverageSatisfaction)));
+                _ui.Say(T("{0}: {1}.", _ui.DateName(day.Day), Clauses(said)), profit < 0 ? ToastKind.Bad : ToastKind.Good);
                 return;
             }
 
@@ -573,7 +624,7 @@ namespace ChairliftCo.Runtime.Interface
         void TellTheNight(ResortBusiness b)
         {
             _root.Sound(Cue.Morning);
-            _ui.Say(_ui.DateName(b.Day) + ", " + Kit.TimeOfDay(b.Hour) + ". " + SnowWords.Night(b), ToastKind.Info);
+            _ui.Say(T("{0}, {1}. {2}", _ui.DateName(b.Day), Kit.TimeOfDay(b.Hour), SnowWords.Night(b)), ToastKind.Info);
             Refresh();
         }
 
@@ -627,7 +678,7 @@ namespace ChairliftCo.Runtime.Interface
             _goal.Fold(false);
             MakeRoom();
             if (through) _root.Sound(Cue.Goal);
-            _ui.Say(!through ? "The tour is over. You find it again in the menu, under How to Play." : business.GoalCounts && business.GoalMetOnDay == 0 ? "You know the ropes! Your first goal is at the top right: a good week." : "You know the ropes! The mountain is yours.", through ? ToastKind.Good : ToastKind.Info);
+            _ui.Say(!through ? T("The tour is over. You find it again in the menu, under How to Play.") : business.GoalCounts && business.GoalMetOnDay == 0 ? T("You know the ropes! Your first goal is at the top right: a good week.") : T("You know the ropes! The mountain is yours."), through ? ToastKind.Good : ToastKind.Info);
         }
 
         /// <summary>Tells the guide where things are.</summary>
@@ -712,9 +763,9 @@ namespace ChairliftCo.Runtime.Interface
         }
 
         void Built(LiftPlacementTool tool, BuiltLift lift) =>
-            _ui.Say(LiftLoops.Find(lift, _ui.Trails.Network, _ui.Traffic.Graph) != null ? lift.Name + " is up and running." : lift.Name + " is up and running. Now give it a trail back down.", ToastKind.Good);
+            _ui.Say(LiftLoops.Find(lift, _ui.Trails.Network, _ui.Traffic.Graph) != null ? T("{0} is up and running.", Named(lift.Name)) : T("{0} is up and running. Now give it a trail back down.", Named(lift.Name)), ToastKind.Good);
 
-        void Built(TrailDrawingTool tool, BuiltTrail trail) => _ui.Say(trail.Name + " is groomed and ready.", ToastKind.Good);
+        void Built(TrailDrawingTool tool, BuiltTrail trail) => _ui.Say(T("{0} is groomed and ready.", trail.Name), ToastKind.Good);
 
         void Gone(LiftPlacementTool tool, BuiltLift lift)
         {

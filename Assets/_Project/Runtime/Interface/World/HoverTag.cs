@@ -4,6 +4,7 @@ using ChairliftCo.Core.Lifts;
 using ChairliftCo.Core.Trails;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -51,8 +52,8 @@ namespace ChairliftCo.Runtime.Interface
                     break;
                 case BuiltLift lift:
                     _icon.Show("lift").Tint(Palette.Hex(0xFFC04A));
-                    Say(lift.Name + " · " + lift.Preset.Name, lift.Operation.State == LiftState.WindHold ? "On wind hold" : lift.Operation.State != LiftState.Open ? "Not running"
-                        : _ui.Planning || lift.Operation.Queue.Count == 0 ? "No line" : Kit.Number(lift.Operation.Queue.Count) + " in line, about " + Kit.Span(ResortWatch.WaitOf(lift)));
+                    Say(Named(lift.Name) + " · " + T(lift.Preset.Name), lift.Operation.State == LiftState.WindHold ? T("On wind hold") : lift.Operation.State != LiftState.Open ? T("Not running")
+                        : _ui.Planning || lift.Operation.Queue.Count == 0 ? T("No line") : T("{0} in line, about {1}", Kit.Number(lift.Operation.Queue.Count), Kit.Span(ResortWatch.WaitOf(lift))));
                     break;
                 case BuiltTrail trail:
                     _mark.Set(trail.Difficulty.Level);
@@ -60,7 +61,7 @@ namespace ChairliftCo.Runtime.Interface
                     break;
                 case FacilitySite site:
                     _icon.Show(FacilityBuildPanel.IconOf(site.Kind)).Tint(Palette.Hex(0xFF9580));
-                    Say(site.Name, Busy(site));
+                    Say(Named(site.Name), Busy(site));
                     break;
             }
 
@@ -77,14 +78,14 @@ namespace ChairliftCo.Runtime.Interface
         string Busy(FacilitySite site)
         {
             var tool = _ui.Buildings;
-            if (!site.IsOpen) return "Closed today";
+            if (!site.IsOpen) return T("Closed today");
             var lot = tool.Parking.Of(site.Id);
-            if (lot != null) return Kit.Number(lot.Used) + " of " + Kit.Number(lot.Spaces) + " spaces taken";
+            if (lot != null) return T("{0} of {1} spaces taken", Kit.Number(lot.Used), Kit.Number(lot.Spaces));
             var desk = tool.Rentals.Of(site.Id);
             var food = tool.Restaurants.Of(site.Id);
             var point = tool.TicketWindows.PointOf(site.Id);
             int waiting = (point?.Queue.Waiting ?? 0) + (desk?.Queue.Waiting ?? 0) + (food?.Waiting ?? 0);
-            return waiting > 0 ? Kit.Number(waiting) + " in line" : food != null ? Kit.Number(food.Room.InUse) + " of " + Kit.Number(food.Seats) + " seats taken" : "No line";
+            return waiting > 0 ? T("{0} in line", Kit.Number(waiting)) : food != null ? T("{0} of {1} seats taken", Kit.Number(food.Room.InUse), Kit.Number(food.Seats)) : T("No line");
         }
     }
 }

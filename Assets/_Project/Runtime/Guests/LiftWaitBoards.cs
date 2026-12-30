@@ -9,6 +9,7 @@ using ChairliftCo.Runtime.Vegetation;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Guests
 {
@@ -101,11 +102,11 @@ namespace ChairliftCo.Runtime.Guests
         public static string WaitText(LiftOperation op)
         {
             if (op == null) return "";
-            if (op.State != LiftState.Open) return op.State == LiftState.WindHold ? "Wind hold" : op.State.ToString();
+            if (op.State != LiftState.Open) return op.State == LiftState.WindHold ? T("Wind hold") : op.State == LiftState.Stopped ? T("Stopped") : op.State == LiftState.Closing ? T("Closing") : T("Closed");
             double seconds = LiftWaits.Seconds(op.Queue.Count, op.SeatsPerChair, op.IntervalSeconds);
-            if (seconds < 60.0) return "Wait < 1 min";
-            if (seconds < 3570.0) return "Wait ~" + Math.Round(seconds / 60.0).ToString(System.Globalization.CultureInfo.InvariantCulture) + " min";
-            return "Wait " + LiftWaits.Label(seconds);
+            if (seconds < 60.0) return T("Wait < 1 min");
+            if (seconds < 3570.0) return T("Wait ~{0} min", Math.Round(seconds / 60.0));
+            return T("Wait {0}", Retell(LiftWaits.Label(seconds)));
         }
 
         /// <summary>
@@ -126,7 +127,7 @@ namespace ChairliftCo.Runtime.Guests
                     _boards[lift] = board;
                 }
 
-                string name = lift.Name ?? "";
+                string name = Named(lift.Name) ?? "";
                 string wait = waitText != null ? waitText(lift) ?? "" : "";
                 if (board.Panel == null || board.Name != name || board.Wait != wait) Build(board, name, wait);
             }

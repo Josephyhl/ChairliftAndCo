@@ -4,6 +4,7 @@ using ChairliftCo.Core.Economy;
 using ChairliftCo.Core.Trails;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -24,10 +25,10 @@ namespace ChairliftCo.Runtime.Interface
 
         public AppealPage(UiContext ui) : base(ui)
         {
-            _worth = new DemandStep("What the resort is worth", Palette.Blue.Main);
-            _known = new DemandStep("Who comes for it by now", Palette.Teal.Main);
-            ui.Tips.On(_worth, "What the resort is worth", "How many guests an ordinary day would have if everybody in the region knew what there is here, against the best resort there could be.");
-            ui.Tips.On(_known, () => ("Word gets around", "Every evening the guests of an ordinary day come " + Kit.Percent(Ui.Business.Economy.Region.Appeal.AwarenessShare) + " closer to what the resort is worth, after building as after tearing down. Prices, the date and closed lifts count at once."));
+            _worth = new DemandStep(T("What the resort is worth"), Palette.Blue.Main);
+            _known = new DemandStep(T("Who comes for it by now"), Palette.Teal.Main);
+            ui.Tips.On(_worth, T("What the resort is worth"), T("How many guests an ordinary day would have if everybody in the region knew what there is here, against the best resort there could be."));
+            ui.Tips.On(_known, () => (T("Word gets around"), T("Every evening the guests of an ordinary day come {0} closer to what the resort is worth, after building as after tearing down. Prices, the date and closed lifts count at once.", Kit.Percent(Ui.Business.Economy.Region.Appeal.AwarenessShare))));
             var card = new Plate(PlateLook.Card, 18f).Class("forecast").With(_worth, _known.Margin(top: 14f));
             var factors = new Plate(PlateLook.Card, 16f).Class("appeal__factors");
             for (int i = 0; i < _factors.Length; i++)
@@ -38,16 +39,16 @@ namespace ChairliftCo.Runtime.Interface
                 factors.Add(_factors[i]);
             }
 
-            var left = Kit.Column(card, Heading("WHAT DRAWS THEM, IN GUESTS A DAY").Margin(top: 14f), factors).Wide(560f);
+            var left = Kit.Column(card, Heading(T("WHAT DRAWS THEM, IN GUESTS A DAY")).Margin(top: 14f), factors).Wide(560f);
 
             var advice = Kit.Column();
             for (int i = 0; i < _advice.Length; i++) advice.Add(_advice[i] = new AdviceRow(ui));
             var changes = new Plate(PlateLook.Card, 16f).Class("appeal__changes");
             for (int i = 0; i < _changes.Length; i++) changes.Add(_changes[i] = new Line(""));
-            _nothing = Kit.Text("The resort is as it was.", "soft");
+            _nothing = Kit.Text(T("The resort is as it was."), "soft");
             changes.Add(_nothing);
             _since = Heading("");
-            var right = Kit.Column(Heading("WHAT WOULD BRING MORE"), advice, _since.Margin(top: 14f), changes, _notes.Margin(top: 12f)).Grow().Margin(left: 22f);
+            var right = Kit.Column(Heading(T("WHAT WOULD BRING MORE")), advice, _since.Margin(top: 14f), changes, _notes.Margin(top: 12f)).Grow().Margin(left: 22f);
             var sides = Kit.Row(left, right).Grow();
             sides.style.alignItems = Align.FlexStart;
             Add(sides);
@@ -60,10 +61,10 @@ namespace ChairliftCo.Runtime.Interface
             var market = region.Market;
             var now = b.Appeal;
             var known = b.Awareness;
-            _worth.Set(Kit.Number(now.Target) + " a day", Kit.Percent(market.Penetration(now.Target)) + " of the " + Kit.Number(market.MatureDemand) + " there are at best", market.Penetration(now.Target));
+            _worth.Set(T("{0} a day", Kit.Number(now.Target)), T("{0} of the {1} there are at best", Kit.Percent(market.Penetration(now.Target)), Kit.Number(market.MatureDemand)), market.Penetration(now.Target));
             double tomorrow = known.Next(now.Target) - known.Demand, share = known.Of(now.Target);
-            _known.Set(Kit.Number(known.Demand) + " a day", Math.Abs(tomorrow) < 0.5 ? "Everybody knows what there is." : tomorrow > 0.0 ? Kit.Percent(share) + " of what it is worth; " + MarketPage.Signed(tomorrow) + " by tomorrow, as word gets around"
-                : "More than it is worth by now; " + MarketPage.Signed(tomorrow) + " by tomorrow, as word gets around", market.Penetration(known.Demand));
+            _known.Set(T("{0} a day", Kit.Number(known.Demand)), Math.Abs(tomorrow) < 0.5 ? T("Everybody knows what there is.") : tomorrow > 0.0 ? T("{0} of what it is worth; {1} by tomorrow, as word gets around", Kit.Percent(share), MarketPage.Signed(tomorrow))
+                : T("More than it is worth by now; {0} by tomorrow, as word gets around", MarketPage.Signed(tomorrow)), market.Penetration(known.Demand));
 
             double most = 1.0;
             foreach (var part in now.Parts) most = Math.Max(most, part.Guests);
@@ -73,7 +74,7 @@ namespace ChairliftCo.Runtime.Interface
             for (int i = 0; i < _advice.Length; i++) _advice[i].Set(i < advice.Count ? advice[i] : (AppealAdvice?)null);
 
             int from = Math.Max(0, b.Day - 1 - DaysBack);
-            _since.text = from == 0 ? "WHAT CHANGED SINCE YOU TOOK OVER" : "WHAT CHANGED IN THE LAST " + DaysBack + " DAYS";
+            _since.text = from == 0 ? T("WHAT CHANGED SINCE YOU TOOK OVER") : T("WHAT CHANGED IN THE LAST {0} DAYS", DaysBack);
             var changes = now.ChangesSince(b.AppealAfter(from));
             for (int i = 0; i < _changes.Length; i++)
             {
@@ -84,27 +85,27 @@ namespace ChairliftCo.Runtime.Interface
                 {
                     by = 0.0;
                     for (int k = i; k < changes.Count; k++) by += changes[k].Guests;
-                    _changes[i].Set("Everything else", MarketPage.Signed(by), MarketPage.Tint(by));
+                    _changes[i].Set(T("Everything else"), MarketPage.Signed(by), MarketPage.Tint(by));
                 }
                 else _changes[i].Set(Words.Change(changes[i].Factor, by > 0.0), MarketPage.Signed(by), MarketPage.Tint(by));
             }
 
             _nothing.Show(changes.Count == 0);
             _notes.Begin();
-            if (b.OpenShare < 0.995) _notes.Say(NoteKind.Warning, "Some of it is closed: only " + Kit.Percent(b.OpenShare) + " of them come until it opens again.");
-            _notes.Say(NoteKind.Info, "What guests say counts on top of this: reputation " + Kit.Number(b.Reputation.Score) + ", " + Kit.Of("×{0:0.00}", DemandModel.ReputationFactor(b.Reputation.Score, b.Economy.Demand)) + " for day guests.");
+            if (b.OpenShare < 0.995) _notes.Say(NoteKind.Warning, T("Some of it is closed: only {0} of them come until it opens again.", Kit.Percent(b.OpenShare)));
+            _notes.Say(NoteKind.Info, T("What guests say counts on top of this: reputation {0}, {1} for day guests.", Kit.Number(b.Reputation.Score), Kit.Of("×{0:0.00}", DemandModel.ReputationFactor(b.Reputation.Score, b.Economy.Demand))));
             _notes.End();
         }
 
         static string AmountOf(AppealPart part) => part.Factor switch
         {
-            AppealFactor.Terrain => Kit.Of("{0:0.0} ha", part.Amount),
-            AppealFactor.RunLength => Kit.Of("{0:0.0} km", part.Amount),
-            AppealFactor.Vertical => Kit.Number(part.Amount) + " m",
-            AppealFactor.Variety => Kit.Of("{0:0.#} of 4", part.Amount),
-            AppealFactor.LiftCapacity => Kit.Number(part.Amount) + " an hour",
+            AppealFactor.Terrain => T("{0:0.0} ha", part.Amount),
+            AppealFactor.RunLength => T("{0:0.0} km", part.Amount),
+            AppealFactor.Vertical => T("{0} m", Kit.Number(part.Amount)),
+            AppealFactor.Variety => T("{0:0.#} of 4", part.Amount),
+            AppealFactor.LiftCapacity => T("{0} an hour", Kit.Number(part.Amount)),
             AppealFactor.LiftNetwork => Kit.Of("{0:0.#}", part.Amount),
-            _ => part.Amount >= 0.995 ? "enough" : "for " + Kit.Percent(part.Amount),
+            _ => part.Amount >= 0.995 ? T("enough") : T("for {0}", Kit.Percent(part.Amount)),
         };
 
         /// <summary>One reason to come: how much of it there is and the guests it brings.</summary>
@@ -149,20 +150,28 @@ namespace ChairliftCo.Runtime.Interface
                 _step = a.Step;
                 var (icon, what, how) = a.Step switch
                 {
-                    AppealStep.Run => ("trail", "Another run", Kit.Number(AppealAdvice.RunMeters) + " m on ground of its own, say."),
-                    AppealStep.NewDifficulty => ("steep", "A first " + (a.Level == DifficultyLevel.DoubleBlack ? "double black" : a.Level.ToString().ToLowerInvariant()) + " run", a.Level == DifficultyLevel.Green ? "Nothing for beginners yet." : "Nothing for better skiers yet."),
-                    AppealStep.Lift => ("lift", "Another lift", "With a run that no other lift leads to."),
-                    AppealStep.StrongerLift => ("riders", "A stronger lift", "The runs have room for more riders."),
-                    AppealStep.Tickets => ("ticket", Kit.Count((long)a.Amount, "more ticket window", "more ticket windows"), "A ticket office, or a larger lodge."),
-                    AppealStep.Food => ("meal", Kit.Count((long)a.Amount, "more seat", "more seats"), "A restaurant, or a larger lodge."),
-                    AppealStep.Rental => ("rental", Kit.Count((long)a.Amount, "more rental set", "more rental sets"), "A rental shop, or a larger lodge."),
-                    _ => ("parking", Kit.Count((long)a.Amount, "more parking space", "more parking spaces"), "Another lot, or a larger one."),
+                    AppealStep.Run => ("trail", T("Another run"), T("{0} m on ground of its own, say.", Kit.Number(AppealAdvice.RunMeters))),
+                    AppealStep.NewDifficulty => ("steep", FirstOf(a.Level), a.Level == DifficultyLevel.Green ? T("Nothing for beginners yet.") : T("Nothing for better skiers yet.")),
+                    AppealStep.Lift => ("lift", T("Another lift"), T("With a run that no other lift leads to.")),
+                    AppealStep.StrongerLift => ("riders", T("A stronger lift"), T("The runs have room for more riders.")),
+                    AppealStep.Tickets => ("ticket", Kit.Count((long)a.Amount, "more ticket window", "more ticket windows"), T("A ticket office, or a larger lodge.")),
+                    AppealStep.Food => ("meal", Kit.Count((long)a.Amount, "more seat", "more seats"), T("A restaurant, or a larger lodge.")),
+                    AppealStep.Rental => ("rental", Kit.Count((long)a.Amount, "more rental set", "more rental sets"), T("A rental shop, or a larger lodge.")),
+                    _ => ("parking", Kit.Count((long)a.Amount, "more parking space", "more parking spaces"), T("Another lot, or a larger one.")),
                 };
                 _icon.Show(icon);
                 _what.text = what;
                 _how.text = how;
-                _guests.text = "+" + Kit.Number(a.Guests) + " a day";
+                _guests.text = T("+{0} a day", Kit.Number(a.Guests));
             }
+
+            static string FirstOf(DifficultyLevel level) => level switch
+            {
+                DifficultyLevel.Green => T("A first green run"),
+                DifficultyLevel.Blue => T("A first blue run"),
+                DifficultyLevel.Black => T("A first black run"),
+                _ => T("A first double black run"),
+            };
         }
     }
 

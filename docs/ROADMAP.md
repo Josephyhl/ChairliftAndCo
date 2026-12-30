@@ -42,6 +42,9 @@ evening or to the next morning, and *Wait a day* after the season's opening too 
 **Lifts and trails join by themselves (owner, 2026-12-29, D121), outside the numbered steps:** a station and a trail end near each other are joined whichever
 was built first, and drawn together while building — **Verified 2026-12-29 (batch), not yet played by the owner; in the packages of 0.3.0-alpha**
 
+**Simplified Chinese (owner, 2026-12-30, D128), outside the numbered steps:** the whole game in 简体中文 beside English, chosen at the title or in the settings at any moment, in words a Chinese game would
+use; names of trails and the signs beside them stay English — **Verified 2026-12-30 (batch and in the built game), not yet played by the owner** (see PROGRESS.md)
+
 ## M0 · Project foundation
 
 Milestone status: **Verified** (gate checked 2026-12-25, see PROGRESS.md) · estimate 2–4 h

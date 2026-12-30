@@ -4,6 +4,7 @@ using ChairliftCo.Core.Saves;
 using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -26,7 +27,7 @@ namespace ChairliftCo.Runtime.Interface
         SaveTask _task;
         bool _asNew = true;
 
-        public SaveGameWindow(UiContext ui, GamePicture camera, Action close) : base("save", "Save Game", Palette.Blue, 1180f, 780f, close)
+        public SaveGameWindow(UiContext ui, GamePicture camera, Action close) : base("save", T("Save Game"), Palette.Blue, 1180f, 780f, close)
         {
             _ui = ui;
             _camera = camera;
@@ -37,18 +38,18 @@ namespace ChairliftCo.Runtime.Interface
             Typing.Watch(_name, Save);
             _name.RegisterValueChangedCallback(e => Refresh());
             _wrong = Kit.Text("", "soft small save__wrong");
-            _new = new ListRow(() => Choose(null), new Badge("plus", Palette.Green, 48f, 15f), Kit.Column(Kit.Text("New save", "bold save__name"), Kit.Text("The ones you have stay as they are.", "soft small")).Class("save__what").Margin(left: 16f)).Class("save__row");
-            _replaces = Kit.Text("OR IN PLACE OF ONE YOU HAVE", "caps page__heading").Margin(top: 12f);
+            _new = new ListRow(() => Choose(null), new Badge("plus", Palette.Green, 48f, 15f), Kit.Column(Kit.Text(T("New save"), "bold save__name"), Kit.Text(T("The ones you have stay as they are."), "soft small")).Class("save__what").Margin(left: 16f)).Class("save__row");
+            _replaces = Kit.Text(T("OR IN PLACE OF ONE YOU HAVE"), "caps page__heading").Margin(top: 12f);
             _list = new SaveList(_pictures);
             _card = new SaveCard(ui, null, _pictures);
-            var left = Kit.Column(Kit.Text("NAME", "caps page__heading"), _name, _wrong, _new, _replaces, _list).Grow().Margin(right: 18f);
+            var left = Kit.Column(Kit.Text(T("NAME"), "caps page__heading"), _name, _wrong, _new, _replaces, _list).Grow().Margin(right: 18f);
             left.style.flexBasis = 0f;
             var both = Kit.Row(left, _card).Class("stretch").Grow();
             both.style.flexBasis = 0f;
             _last = Kit.Text("", "soft wrap menu__summary");
-            _save = Kit.Push(Palette.Green, "save", "Save", Save, 54f).Class("menu__foot");
+            _save = Kit.Push(Palette.Green, "save", T("Save"), Save, 54f).Class("menu__foot");
             ui.Tips.On(_save, () => (null, null)); // only why it cannot be used
-            Body.With(both, Kit.Row(Kit.Push(Palette.Snow, "left", "Back", close, 54f).Class("menu__foot"), _last, _save).Class("menu__footrow"));
+            Body.With(both, Kit.Row(Kit.Push(Palette.Snow, "left", T("Back"), close, 54f).Class("menu__foot"), _last, _save).Class("menu__footrow"));
             _shelf.Changed += Fill;
             _reading = schedule.Execute(_pictures.Step).Every(0);
             _reading.Pause();
@@ -107,10 +108,10 @@ namespace ChairliftCo.Runtime.Interface
             _list.Mark(old?.Id);
             _name.SetEnabled(old == null);
             string wrong = old == null ? NewCompany.ProblemWithName(name, "save") : null;
-            _wrong.text = old != null ? "It keeps the name it has: " + old.Name : wrong ?? " ";
+            _wrong.text = old != null ? T("It keeps the name it has: {0}", SaveWords.NameOf(old)) : wrong ?? " ";
             if (old != null) _card.Show(old);
-            else _card.Show(now, name.Length > 0 ? name : "New save", _now);
-            _save.Say(old != null ? "Replace it" : "Save");
+            else _card.Show(now, name.Length > 0 ? name : T("New save"), _now);
+            _save.Say(old != null ? T("Replace it") : T("Save"));
             _save.Tone = old != null ? Palette.Amber : Palette.Green;
             _save.Blocked = _task is { IsDone: false } ? SaveWords.Doing(SaveTaskKind.Save) : wrong;
             _last.text = _task is { IsDone: false } ? SaveWords.Doing(SaveTaskKind.Save) : SaveWords.Last(Departure.LastOf(_ui.Campaign));
@@ -128,8 +129,8 @@ namespace ChairliftCo.Runtime.Interface
             var old = _shelf.Chosen;
             _ui.Ask(new Question
             {
-                Icon = "save", Title = "Replace “" + old.Name + "”?", Text = "It holds " + SaveWords.GameDate(old) + ", saved " + SaveWords.Ago(old.SavedAtUtc, DateTime.UtcNow) + ". The game as it is now takes its place.",
-                Yes = "Replace it", Do = () => Follow(_ui.Campaign.Overwrite(old.Id)),
+                Icon = "save", Title = T("Replace “{0}”?", SaveWords.NameOf(old)), Text = T("It holds {0}, saved {1}. The game as it is now takes its place.", SaveWords.GameDate(old), SaveWords.Ago(old.SavedAtUtc, DateTime.UtcNow)),
+                Yes = T("Replace it"), Do = () => Follow(_ui.Campaign.Overwrite(old.Id)),
             });
         }
 

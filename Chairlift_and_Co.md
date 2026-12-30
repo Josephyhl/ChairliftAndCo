@@ -2,7 +2,7 @@
 ## Game design and development plan
 
 **Working title · Design baseline 1.0 · December 2026**  
-Single-player ski resort management simulation · Desktop · English
+Single-player ski resort management simulation · Desktop · English and Simplified Chinese (owner, 2026-12-30)
 
 > Build a mountain people want to ski. Watch where they get stuck. Spend the next dollar where it will make the biggest difference.
 

@@ -2,6 +2,7 @@ using System;
 using ChairliftCo.Runtime.Audio;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -9,7 +10,7 @@ namespace ChairliftCo.Runtime.Interface
     public sealed class Question
     {
         public string Icon, Title, Text, Yes;
-        public string No = "Keep it";
+        public string No = T("Keep it");
         public Tone Tone = Palette.Red;
         public Action Do;
 

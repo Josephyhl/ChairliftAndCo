@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using ChairliftCo.Core.Languages;
 using ChairliftCo.Core.Seasons;
 using ChairliftCo.Core.Weather;
 using ChairliftCo.Runtime.Audio;
 using ChairliftCo.Runtime.Simulation;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -32,13 +34,13 @@ namespace ChairliftCo.Runtime.Interface
         public CalendarPage(UiContext ui) : base(ui)
         {
             _month = Kit.Text("", "big calendar__month");
-            _earlier = ui.Tips.On(new PuffButton(Palette.Blue, () => Turn(-1), 11f, 4f).Size(40f, 42f).Holding(new Icon("left", 22f)), "The month before");
-            _later = ui.Tips.On(new PuffButton(Palette.Blue, () => Turn(1), 11f, 4f).Size(40f, 42f).Holding(new Icon("right", 22f)), "The month after");
-            var today = Kit.Push(Palette.Snow, "calendar", "Today", () => Choose(Ui.Business.PlannedDay), 40f);
+            _earlier = ui.Tips.On(new PuffButton(Palette.Blue, () => Turn(-1), 11f, 4f).Size(40f, 42f).Holding(new Icon("left", 22f)), T("The month before"));
+            _later = ui.Tips.On(new PuffButton(Palette.Blue, () => Turn(1), 11f, 4f).Size(40f, 42f).Holding(new Icon("right", 22f)), T("The month after"));
+            var today = Kit.Push(Palette.Snow, "calendar", T("Today"), () => Choose(Ui.Business.PlannedDay), 40f);
             var head = Kit.Row(_earlier, _month, _later, Kit.Spring(), today).Margin(bottom: 8f);
             var names = Kit.Row();
             var grid = Kit.Column();
-            for (int i = 0; i < 7; i++) names.Add(Kit.Text(((DayOfWeek)i).ToString().Substring(0, 3), "soft small calendar__weekday").Wide(CellWidth).Margin(right: CellGap));
+            for (int i = 0; i < 7; i++) names.Add(Kit.Text(Dates.Weekday((DayOfWeek)i), "soft small calendar__weekday").Wide(CellWidth).Margin(right: CellGap));
             for (int week = 0; week < Weeks; week++)
             {
                 var row = Kit.Row();
@@ -68,7 +70,7 @@ namespace ChairliftCo.Runtime.Interface
                 _ahead.Add(row);
             }
 
-            var right = Kit.Column(card, Heading("HOLIDAYS AHEAD").Margin(top: 18f), _ahead).Grow().Margin(left: 18f);
+            var right = Kit.Column(card, Heading(T("HOLIDAYS AHEAD")).Margin(top: 18f), _ahead).Grow().Margin(left: 18f);
             var sides = Kit.Row(left, right).Grow();
             sides.style.alignItems = Align.FlexStart;
             Add(sides);
@@ -112,9 +114,9 @@ namespace ChairliftCo.Runtime.Interface
 
             int season = calendar.SeasonOf(_chosen);
             DateTime opens = calendar.OpeningOf(season), closes = calendar.ClosingOf(season);
-            _month.text = _shown.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
-            _earlier.Blocked = _shown <= opens ? "The winter begins on " + Long(opens) + "." : null;
-            _later.Blocked = _shown.AddMonths(1) > closes ? "The winter ends on " + Long(closes) + "." : null;
+            _month.text = Dates.MonthAndYear(_shown);
+            _earlier.Blocked = _shown <= opens ? T("The winter begins on {0}.", Dates.LongDay(opens)) : null;
+            _later.Blocked = _shown.AddMonths(1) > closes ? T("The winter ends on {0}.", Dates.LongDay(closes)) : null;
             var first = _shown.AddDays(-(int)_shown.DayOfWeek);
             for (int i = 0; i < _cells.Length; i++)
             {
@@ -144,55 +146,61 @@ namespace ChairliftCo.Runtime.Interface
         {
             var kind = b.BusyDay(day);
             _date.text = Ui.DateName(day);
-            _kind.text = kind.Holiday != null ? kind.Name : kind.IsWeekend ? "Weekend" : "Weekday";
+            _kind.text = kind.Holiday != null ? T(kind.Name) : kind.IsWeekend ? T("Weekend") : T("Weekday");
             _badge.Show(kind.Holiday != null ? "star" : "calendar", kind.Holiday != null ? Palette.Gold : kind.IsWeekend ? Palette.Teal : Palette.Blue);
-            _factor.text = Kit.Of("×{0:0.00} of an ordinary day", kind.Factor);
+            _factor.text = T("×{0:0.00} of an ordinary day", kind.Factor);
             _notes.Begin();
             if (BeforeOpening(b, day))
             {
-                _guests.text = "Getting ready";
-                _guestsAbout.text = "The resort was not open for the season yet.";
+                _guests.text = T("Getting ready");
+                _guestsAbout.text = T("The resort was not open for the season yet.");
                 _notes.Say(NoteKind.Info, Weather(b.Days[day - 1].Weather));
-                _notes.Say(NoteKind.Info, "It cost " + Kit.Dollars(b.Days[day - 1].Report.ExpenseCents) + ".");
+                _notes.Say(NoteKind.Info, T("It cost {0}.", Kit.Dollars(b.Days[day - 1].Report.ExpenseCents)));
             }
             else if (day < b.Day)
             {
                 var done = b.Days[day - 1];
                 var v = done.Visitors;
                 _guests.text = Kit.Count(v.Admitted, "guest");
-                _guestsAbout.text = "got in" + (v.LostTotal > 0 ? "; " + Kit.Number(v.LostTotal) + " more did not." : ", and nobody was turned away.");
+                _guestsAbout.text = v.LostTotal > 0 ? T("got in; {0} more did not.", Kit.Number(v.LostTotal)) : T("got in, and nobody was turned away.");
                 long profit = done.Report.OperatingProfitCents;
-                if (done.Closure == Core.Economy.DayClosure.NoTrail) _notes.Say(NoteKind.Warning, "Closed: no trail was open.");
-                else if (done.Closure == Core.Economy.DayClosure.ByChoice) _notes.Say(NoteKind.Info, "Closed, as you decided. " + Weather(done.Weather));
-                else if (done.Closed) _notes.Say(NoteKind.Warning, "Closed: " + WindWords.Closure(done.Impact.Closure, done.Weather) + ". The weather kept about " + Kit.Number(done.KeptAway) + " guests away.");
-                else if (done.Weather != null) _notes.Say(NoteKind.Info, Weather(done.Weather) + (done.HeldHours >= 0.1 ? Kit.Of(" The lifts stood on wind hold for {0:0.0} hours.", done.HeldHours) : ""));
-                _notes.Say(profit < 0 ? NoteKind.Warning : NoteKind.Good, "The day " + (profit < 0 ? "lost " : "earned ") + Kit.Dollars(Math.Abs(profit)) + ".");
-                if (!double.IsNaN(v.AverageSatisfaction)) _notes.Say(NoteKind.Info, "Mood on the way home: " + Kit.Number(v.AverageSatisfaction) + " of 100.");
+                if (done.Closure == Core.Economy.DayClosure.NoTrail) _notes.Say(NoteKind.Warning, T("Closed: no trail was open."));
+                else if (done.Closure == Core.Economy.DayClosure.ByChoice) _notes.Say(NoteKind.Info, Together(T("Closed, as you decided."), Weather(done.Weather)));
+                else if (done.Closed) _notes.Say(NoteKind.Warning, T("Closed: {0}. The weather kept about {1} guests away.", WindWords.Closure(done.Impact.Closure, done.Weather), Kit.Number(done.KeptAway)));
+                else if (done.Weather != null) _notes.Say(NoteKind.Info, Together(Weather(done.Weather), done.HeldHours >= 0.1 ? T("The lifts stood on wind hold for {0:0.0} hours.", done.HeldHours) : ""));
+                _notes.Say(profit < 0 ? NoteKind.Warning : NoteKind.Good, profit < 0 ? T("The day lost {0}.", Kit.Dollars(-profit)) : T("The day earned {0}.", Kit.Dollars(profit)));
+                if (!double.IsNaN(v.AverageSatisfaction)) _notes.Say(NoteKind.Info, T("Mood on the way home: {0} of 100.", Kit.Number(v.AverageSatisfaction)));
             }
             else
             {
                 bool running = day == b.Day && !Ui.Planning;
                 var f = running ? b.TodaysForecast : b.ForecastFor(day);
-                _guests.text = "About " + Kit.Count((long)Math.Round(f.Total), "guest");
-                _guestsAbout.text = running ? "were expected this morning." : day == b.Day ? b.Preparing ? "if the resort were open for the season." : "with what is open now, at the prices you have set." : "if the resort, its prices and its reputation were as today.";
+                _guests.text = T("About {0}", Kit.Count((long)Math.Round(f.Total), "guest"));
+                _guestsAbout.text = running ? T("were expected this morning.") : day == b.Day ? b.Preparing ? T("if the resort were open for the season.") : T("with what is open now, at the prices you have set.") : T("if the resort, its prices and its reputation were as today.");
                 if (day == b.Day)
                 {
                     string shut = WindWords.Shut(Ui);
-                    _notes.Say(shut != null ? NoteKind.Warning : NoteKind.Info, shut != null ? "Closed: " + shut + "." : Weather(b.WeatherOn(day)));
+                    _notes.Say(shut != null ? NoteKind.Warning : NoteKind.Info, shut != null ? T("Closed: {0}.", shut) : Weather(b.WeatherOn(day)));
                 }
 
                 int ahead = day - b.Day;
-                if (ahead > 0) _notes.Say(NoteKind.Info, ahead == 1 ? "Tomorrow." : "In " + Kit.Number(ahead) + " days.");
+                if (ahead > 0) _notes.Say(NoteKind.Info, ahead == 1 ? T("Tomorrow.") : T("In {0} days.", Kit.Number(ahead)));
                 var said = b.ExpectedOn(day);
-                if (said != null) _notes.Say(said.CloseChance >= 0.2 ? NoteKind.Warning : NoteKind.Info, "Forecast: " + Words.Weather(said.Likely.Kind).ToLowerInvariant() + ", " + Words.Degrees(said.Likely.MinC) + " to " + Words.Degrees(said.Likely.MaxC) + (said.CloseChance >= 0.05 ? ". The weather may close the resort: " + ForecastPage.Chance(said.CloseChance) : "") + ".");
+                if (said != null) _notes.Say(said.CloseChance >= 0.2 ? NoteKind.Warning : NoteKind.Info, Together(T("Forecast: {0}, {1} to {2}.", Words.Weather(said.Likely.Kind).ToLowerInvariant(), Words.Degrees(said.Likely.MinC), Words.Degrees(said.Likely.MaxC)), said.CloseChance >= 0.05 ? T("The weather may close the resort: {0}.", ForecastPage.Chance(said.CloseChance)) : ""));
             }
 
-            if (b.Calendar.IsLastOfSeason(day)) _notes.Say(NoteKind.Info, "The last day of the winter.");
+            if (b.Calendar.IsLastOfSeason(day)) _notes.Say(NoteKind.Info, T("The last day of the winter."));
             _notes.End();
         }
 
         /// <summary>"Snow, −6° to −1°, 12 cm of snow."</summary>
-        static string Weather(DayWeather w) => Words.Weather(w.Kind) + ", " + Words.Degrees(w.MinC) + " to " + Words.Degrees(w.MaxC) + (w.SnowCm > 0 ? ", " + Kit.Number(w.SnowCm) + " cm of snow" : "") + (w.RainMm > 0 ? ", " + Kit.Number(w.RainMm) + " mm of rain" : "") + ".";
+        static string Weather(DayWeather w)
+        {
+            string text = T("{0}, {1} to {2}", Words.Weather(w.Kind), Words.Degrees(w.MinC), Words.Degrees(w.MaxC));
+            if (w.SnowCm > 0) text = T("{0}, {1}", text, T("{0} cm of snow", Kit.Number(w.SnowCm)));
+            if (w.RainMm > 0) text = T("{0}, {1}", text, T("{0} mm of rain", Kit.Number(w.RainMm)));
+            return T("{0}.", text);
+        }
 
         void ShowHolidays(ResortBusiness b, int season)
         {
@@ -213,8 +221,6 @@ namespace ChairliftCo.Runtime.Interface
 
             for (int i = n; i < _holidays.Count; i++) _holidays[i].Show(false);
         }
-
-        static string Long(DateTime date) => date.ToString("MMMM d", CultureInfo.InvariantCulture);
 
         /// <summary>One day of the month: its number and its guests; a click looks at it.</summary>
         sealed class DayCell : Button, IIdleButton
@@ -290,8 +296,8 @@ namespace ChairliftCo.Runtime.Interface
             public void Set(HolidayPeriod holiday, int day, string when, int ahead)
             {
                 _day = day;
-                _name.text = holiday.Name;
-                _when.text = when + (ahead <= 0 ? ", now" : ahead == 1 ? ", tomorrow" : ", in " + Kit.Number(ahead) + " days");
+                _name.text = T(holiday.Name);
+                _when.text = ahead <= 0 ? T("{0}, now", when) : ahead == 1 ? T("{0}, tomorrow", when) : T("{0}, in {1} days", when, Kit.Number(ahead));
                 _factor.text = Kit.Of("×{0:0.00}", holiday.Factor);
                 this.Show(true);
             }

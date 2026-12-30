@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using ChairliftCo.Core.Languages;
 
 namespace ChairliftCo.Core.Seasons
 {
@@ -117,6 +118,6 @@ namespace ChairliftCo.Core.Seasons
         }
 
         /// <summary>"Thu, Nov 26": the date in words, with the year when <paramref name="year"/> is asked for.</summary>
-        public string Describe(int day, bool year = false) => DateOf(day).ToString(year ? "ddd, MMM d, yyyy" : "ddd, MMM d", CultureInfo.InvariantCulture);
+        public string Describe(int day, bool year = false) => Dates.WeekdayAndDay(DateOf(day), year);
     }
 }

@@ -69,6 +69,9 @@ namespace ChairliftCo.Core.Snow
         /// <summary>The hour of the evening from which the daily limit counts anew.</summary>
         public const int EveningHour = 16;
 
+        /// <summary>Written into the books instead of the name of a trail that is gone when its snow is paid for.</summary>
+        public const string GivenUp = "A trail given up";
+
         readonly MountainSnow _snow;
         readonly SortedDictionary<int, SnowBill> _bills = new SortedDictionary<int, SnowBill>();
         readonly List<Gun> _guns = new List<Gun>();
@@ -335,7 +338,7 @@ namespace ChairliftCo.Core.Snow
                 var bill = _bills[id];
                 long dollars = (long)Math.Floor(bill.Cents(s) / 100.0 + 1e-6);
                 if (dollars <= 0) continue;
-                string name = _snow.Of(id)?.Trail.Name ?? "A trail given up";
+                string name = _snow.Of(id)?.Trail.Name ?? GivenUp;
                 string Of(double cents) => Funds.Format((long)Math.Round(dollars * cents / s.CentsPerCubicMeter));
                 if (!funds.Charge(LedgerCategory.Snowmaking, dollars, LedgerSource.Trail(id, name), string.Format(CultureInfo.InvariantCulture, "{0}: {1:#,0} m³ of snow (electricity {2}, water {3}, maintenance {4}, labour {5})",
                         name, bill.CubicMeters, Of(s.ElectricityCents), Of(s.WaterCents), Of(s.MaintenanceCents), Of(s.LabourCents)), funds.Ledger.Today("snowmaking:" + part + ":" + id.ToString(CultureInfo.InvariantCulture)), seconds)) continue;

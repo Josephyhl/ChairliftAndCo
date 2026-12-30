@@ -45,7 +45,7 @@ namespace ChairliftCo.Runtime.Interface
         {
             _root.focusController?.IgnoreEvent(e);
             var scope = _scope();
-            if (scope == null)
+            if (scope == null || Typing.Composes)
             {
                 e.StopPropagation();
                 return;

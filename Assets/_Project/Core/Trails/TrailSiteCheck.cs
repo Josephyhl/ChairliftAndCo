@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using ChairliftCo.Core.Spatial;
 using ChairliftCo.Core.Terrain;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Trails
 {
@@ -40,7 +41,7 @@ namespace ChairliftCo.Core.Trails
             {
                 if (zone.Name == StarterSites.ReservoirZone)
                     foreach (var point in centerline)
-                        if (zone.Contains(point)) return new TrailSiteReport("runs into the " + zone.Name, null, null);
+                        if (zone.Contains(point)) return new TrailSiteReport(T("runs into the {0}", zone.Said), null, null);
                 if (zone.Kind != ExclusionKind.Protected || zone.IsCorridor || zone.IsPath) continue;
                 int firstOut = -1, lastOut = -1;
                 bool any = false;
@@ -58,9 +59,9 @@ namespace ChairliftCo.Core.Trails
                 }
 
                 if (!any) continue;
-                if (firstOut < 0) return new TrailSiteReport("lies inside the " + zone.Name, null, null);
+                if (firstOut < 0) return new TrailSiteReport(T("lies inside the {0}", zone.Said), null, null);
                 for (int i = firstOut + 1; i < lastOut; i++)
-                    if (zone.Contains(centerline[i])) return new TrailSiteReport("runs through the " + zone.Name, null, null);
+                    if (zone.Contains(centerline[i])) return new TrailSiteReport(T("runs through the {0}", zone.Said), null, null);
                 if (firstOut > 0) startsAt ??= zone.Name;
                 if (lastOut < n - 1) endsAt ??= zone.Name;
             }

@@ -7,23 +7,24 @@ using ChairliftCo.Runtime.Terrain;
 using ChairliftCo.Runtime.Winter;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
     /// <summary>The map views over the main bar (Steps 11.5–11.7, D96): one button for each, and what its colors mean.</summary>
     public sealed class MapPanel : VisualElement
     {
-        static readonly (MapView View, string Icon, string Name, string About)[] Choices =
+        static (MapView View, string Icon, string Name, string About)[] Choices => new[]
         {
-            (MapView.Waits, "wait", "Waiting times", "How long the lines at lifts and counters are."),
-            (MapView.Crowding, "guests", "Crowding", "How full every trail is, by its own room."),
-            (MapView.Connections, "line", "Connections", "Where guests cannot get to, or not away from."),
-            (MapView.Difficulty, "trail", "Difficulty", "Every trail in the color of its rating."),
-            (MapView.Steepness, "steep", "Steepness", "How steep the whole mountain is."),
-            (MapView.Snow, "snow", "Snow", "What every stretch of trail is like to ski on."),
-            (MapView.SnowDepth, "snow-depth", "Snow depth", "How deep the snow lies. The thinnest stretch decides whether a trail can open."),
-            (MapView.Snowmaking, "snowgun", "Snow guns", "Where snow guns stand, how good they are and which ones run."),
-            (MapView.Grooming, "snowcat", "Grooming", "What the snowcats have groomed since the last evening, and what is due the next night."),
+            (MapView.Waits, "wait", T("Waiting times"), T("How long the lines at lifts and counters are.")),
+            (MapView.Crowding, "guests", T("Crowding"), T("How full every trail is, by its own room.")),
+            (MapView.Connections, "line", T("Connections"), T("Where guests cannot get to, or not away from.")),
+            (MapView.Difficulty, "trail", T("Difficulty"), T("Every trail in the color of its rating.")),
+            (MapView.Steepness, "steep", T("Steepness"), T("How steep the whole mountain is.")),
+            (MapView.Snow, "snow", T("Snow|its surface"), T("What every stretch of trail is like to ski on.")),
+            (MapView.SnowDepth, "snow-depth", T("Snow depth"), T("How deep the snow lies. The thinnest stretch decides whether a trail can open.")),
+            (MapView.Snowmaking, "snowgun", T("Snow guns"), T("Where snow guns stand, how good they are and which ones run.")),
+            (MapView.Grooming, "snowcat", T("Grooming"), T("What the snowcats have groomed since the last evening, and what is due the next night.")),
         };
 
         readonly UiContext _ui;
@@ -40,7 +41,7 @@ namespace ChairliftCo.Runtime.Interface
             this.Class("build pop");
             var plate = new Plate(PlateLook.Snow, 22f, true, 61).Header(Palette.Purple, 58f).Class("build__plate").Solid();
             _boards = new Switch(on => ui.Traffic.WaitBoardsEnabled = on);
-            var head = Kit.Box("build__head", new Icon("map", 38f), Kit.Text("Map views", "build__title"), Kit.Spring(), new PuffButton(Palette.Red, close, 12f, 4f).Size(38f, 40f).Margin(left: 24f).Holding(new Icon("cross", 23f)));
+            var head = Kit.Box("build__head", new Icon("map", 38f), Kit.Text(T("Map views"), "build__title"), Kit.Spring(), new PuffButton(Palette.Red, close, 12f, 4f).Size(38f, 40f).Margin(left: 24f).Holding(new Icon("cross", 23f)));
             var row = Kit.Row().Margin(top: 16f, left: 16f, right: 8f);
             var snow = Kit.Row().Margin(top: 9f, left: 16f, right: 8f);
             snow.Show(ui.Business.SimulateSnow);
@@ -56,7 +57,7 @@ namespace ChairliftCo.Runtime.Interface
 
             _about = Kit.Text("", "soft");
             _legend = Kit.Row().Class("legend");
-            _boardsRow = Kit.Row(Kit.Text("Boards at the lifts", "small").Margin(right: 10f), _boards);
+            _boardsRow = Kit.Row(Kit.Text(T("Boards at the lifts"), "small").Margin(right: 10f), _boards);
             plate.With(head, row, snow, new Plate(PlateLook.Ice, 14f).Class("row legendbox").With(Kit.Column(_about, _legend).Grow(), _boardsRow));
             Add(plate);
             this.Show(false);
@@ -93,9 +94,10 @@ namespace ChairliftCo.Runtime.Interface
         public void Refresh()
         {
             var view = _ui.Views.Current;
-            for (int i = 0; i < Choices.Length; i++)
+            var choices = Choices;
+            for (int i = 0; i < choices.Length; i++)
             {
-                bool on = Choices[i].View == view;
+                bool on = choices[i].View == view;
                 _buttons[i].Tone = on ? Palette.Purple : Palette.Snow;
                 _buttons[i].Selected = on;
                 foreach (var child in _buttons[i].Face.Children())
@@ -115,7 +117,7 @@ namespace ChairliftCo.Runtime.Interface
         void Explain(MapView view)
         {
             _legend.Clear();
-            _about.text = "Choose what to see.";
+            _about.text = T("Choose what to see.");
             foreach (var choice in Choices) if (choice.View == view) _about.text = choice.About;
             void Key(Color color, string text, VisualElement on = null) => _legend.Add(Kit.Row(new Swatch(color, on), Kit.Text(text, "small").Margin(left: 8f)).Class("legend__key"));
             void Mark(DifficultyLevel level, string text) => _legend.Add(Kit.Row(new DifficultyMark(24f, level), Kit.Text(text, "small").Margin(left: 8f)).Class("legend__key"));
@@ -123,53 +125,53 @@ namespace ChairliftCo.Runtime.Interface
             switch (view)
             {
                 case MapView.Waits:
-                    Key(MapViews.Fine, "under " + Kit.Span(MapViews.ShortWaitSeconds));
-                    Key(MapViews.Careful, "up to " + Kit.Span(MapViews.LongWaitSeconds));
-                    Key(MapViews.Trouble, "longer");
-                    Key(MapViews.Nothing, "not running");
+                    Key(MapViews.Fine, T("under {0}", Kit.Span(MapViews.ShortWaitSeconds)));
+                    Key(MapViews.Careful, T("up to {0}", Kit.Span(MapViews.LongWaitSeconds)));
+                    Key(MapViews.Trouble, T("longer"));
+                    Key(MapViews.Nothing, T("not running"));
                     break;
                 case MapView.Crowding:
-                    Key(MapViews.Nothing, "empty");
-                    Key(MapViews.Fine, "plenty of room");
-                    Key(MapViews.Careful, Kit.Of("busy: {0:0} a hectare", TrailCrowds.BusyPerHectare));
-                    Key(MapViews.Trouble, Kit.Of("crowded: {0:0}", TrailCrowds.CrowdedPerHectare));
+                    Key(MapViews.Nothing, T("empty"));
+                    Key(MapViews.Fine, T("plenty of room"));
+                    Key(MapViews.Careful, T("busy: {0:0} a hectare", TrailCrowds.BusyPerHectare));
+                    Key(MapViews.Trouble, T("crowded: {0:0}", TrailCrowds.CrowdedPerHectare));
                     break;
                 case MapView.Connections:
-                    Key(MapViews.Fine, "guests ski and ride it");
-                    Key(MapViews.Careful, "nobody gets there");
-                    Key(MapViews.Trouble, "no way on from it");
+                    Key(MapViews.Fine, T("guests ski and ride it"));
+                    Key(MapViews.Careful, T("nobody gets there"));
+                    Key(MapViews.Trouble, T("no way on from it"));
                     break;
                 case MapView.Difficulty:
-                    Mark(DifficultyLevel.Green, "easy");
-                    Mark(DifficultyLevel.Blue, "medium");
-                    Mark(DifficultyLevel.Black, "hard");
-                    Mark(DifficultyLevel.DoubleBlack, "experts");
+                    Mark(DifficultyLevel.Green, T("easy"));
+                    Mark(DifficultyLevel.Blue, T("medium"));
+                    Mark(DifficultyLevel.Black, T("hard"));
+                    Mark(DifficultyLevel.DoubleBlack, T("experts"));
                     break;
                 case MapView.Snow:
                     foreach (SnowCondition condition in Enum.GetValues(typeof(SnowCondition))) Key(MapViews.ColorOf(condition), Words.Condition(condition).ToLowerInvariant(), new Icon(SnowStyle.IconOf(condition), 19f, SnowStyle.InkOf(condition)));
                     break;
                 case MapView.SnowDepth:
-                    Key(MapViews.Trouble, "too little to open");
-                    Key(MapViews.ColorOf(SnowCondition.Moguls), "thin");
-                    Key(MapViews.ColorOf(SnowCondition.Slush), "fair");
-                    Key(MapViews.Fine, "good");
+                    Key(MapViews.Trouble, T("too little to open"));
+                    Key(MapViews.ColorOf(SnowCondition.Moguls), T("thin"));
+                    Key(MapViews.ColorOf(SnowCondition.Slush), T("fair"));
+                    Key(MapViews.Fine, T("good"));
                     break;
                 case MapView.Snowmaking:
-                    Key(MapViews.ColorOfGun(0), "none");
-                    for (int level = 1; level <= 3; level++) Key(MapViews.ColorOfGun(level), "level " + level);
+                    Key(MapViews.ColorOfGun(0), T("none|a snow gun"));
+                    for (int level = 1; level <= 3; level++) Key(MapViews.ColorOfGun(level), T("level {0}", level));
                     break;
                 case MapView.Grooming:
-                    Key(MapViews.Fine, "groomed");
-                    Key(MapViews.Careful, "due next night");
-                    Key(MapViews.Trouble, "no time for it");
-                    Key(MapViews.Nothing, "not due");
+                    Key(MapViews.Fine, T("groomed"));
+                    Key(MapViews.Careful, T("due next night"));
+                    Key(MapViews.Trouble, T("no time for it"));
+                    Key(MapViews.Nothing, T("not due"));
                     break;
                 case MapView.Steepness:
                     var bands = TerrainView.BandColors;
-                    Key(bands[0], Kit.Of("under {0:0}°", s.BlueFromDegrees));
-                    Key(bands[1], Kit.Of("from {0:0}°", s.BlueFromDegrees));
-                    Key(bands[2], Kit.Of("from {0:0}°", s.BlackFromDegrees));
-                    Key(bands[3], Kit.Of("from {0:0}°", s.DoubleBlackFromDegrees));
+                    Key(bands[0], T("under {0:0}°", s.BlueFromDegrees));
+                    Key(bands[1], T("from {0:0}°", s.BlueFromDegrees));
+                    Key(bands[2], T("from {0:0}°", s.BlackFromDegrees));
+                    Key(bands[3], T("from {0:0}°", s.DoubleBlackFromDegrees));
                     break;
             }
         }

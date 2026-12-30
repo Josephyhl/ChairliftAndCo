@@ -12,6 +12,7 @@ using ChairliftCo.Runtime.Demo;
 using ChairliftCo.Runtime.Viewing;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Simulation
 {
@@ -142,7 +143,7 @@ namespace ChairliftCo.Runtime.Simulation
                 {
                     Debug.LogException(e);
                     _business.enabled = _business.Traffic.enabled = false;
-                    Loading.Fail(SaveProblem.Failed, "This game could not be put back together (" + e.Message + "). The save is still there, unchanged.");
+                    Loading.Fail(SaveProblem.Failed, T("This game could not be put back together ({0}). The save is still there, unchanged.", e.Message));
                     Go(new Handover { Title = true, Task = Loading });
                     AtTitle = true;
                     return;
@@ -221,7 +222,7 @@ namespace ChairliftCo.Runtime.Simulation
         public SaveTask Load(string id)
         {
             var task = new SaveTask(SaveTaskKind.Load);
-            if (Loading is { IsDone: false }) return task.Fail(SaveProblem.Busy, "A game is being loaded already.");
+            if (Loading is { IsDone: false }) return task.Fail(SaveProblem.Busy, T("A game is being loaded already."));
             Loading = task;
             task.Finished += t =>
             {
@@ -311,7 +312,7 @@ namespace ChairliftCo.Runtime.Simulation
         public SaveTask Overwrite(string id)
         {
             var old = Saves.FirstOrDefault(s => s.Id == id && s.Kind == SaveKind.Manual);
-            return old == null ? new SaveTask(SaveTaskKind.Save).Fail(SaveProblem.Missing, "This save is not there any more.") : Ask(old.Name, SaveKind.Manual, id);
+            return old == null ? new SaveTask(SaveTaskKind.Save).Fail(SaveProblem.Missing, T("This save is not there any more.")) : Ask(old.Name, SaveKind.Manual, id);
         }
 
         public SaveTask SaveAutomatically() => Ask("On leaving", SaveKind.Automatic);
@@ -335,8 +336,8 @@ namespace ChairliftCo.Runtime.Simulation
         SaveTask Ask(string name, SaveKind kind, string id = null)
         {
             var task = new SaveTask(SaveTaskKind.Save, kind != SaveKind.Manual);
-            if (!_ready || AtTitle) return task.Fail(SaveProblem.Busy, "There is no game to save.");
-            if (Loading != null) return task.Fail(SaveProblem.Busy, "Another game is being loaded.");
+            if (!_ready || AtTitle) return task.Fail(SaveProblem.Busy, T("There is no game to save."));
+            if (Loading != null) return task.Fail(SaveProblem.Busy, T("Another game is being loaded."));
             _asked.Enqueue(new Request { Task = task, Name = name, Kind = kind, Id = id });
             SaveStarted?.Invoke(task);
             return task;
@@ -367,7 +368,7 @@ namespace ChairliftCo.Runtime.Simulation
                 catch (Exception e)
                 {
                     Debug.LogException(e);
-                    r.Task.Fail(SaveProblem.Failed, "The game could not be saved (" + e.Message + "). It goes on; try it again.");
+                    r.Task.Fail(SaveProblem.Failed, T("The game could not be saved ({0}). It goes on; try it again.", e.Message));
                 }
             }
         }
@@ -384,7 +385,7 @@ namespace ChairliftCo.Runtime.Simulation
             _library.Save(r.Task, summary, Picture(), () =>
             {
                 state.Finance.Ledger = books.ToState();
-                if (CompanyFile.ProblemWith(state) is string problem) throw new SaveException(SaveProblem.Failed, "The game could not be saved as it is just now: " + problem); // better told than found out when it is loaded
+                if (CompanyFile.ProblemWith(state) is string problem) throw new SaveException(SaveProblem.Failed, T("The game could not be saved as it is just now: {0}", Retell(problem))); // better told than found out when it is loaded
                 byte[] game = CompanyFile.Write(state);
                 print = CompanyFile.Print(game);
                 return game;

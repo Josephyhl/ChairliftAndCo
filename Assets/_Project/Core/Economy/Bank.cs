@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Core.Economy
 {
@@ -132,13 +133,13 @@ namespace ChairliftCo.Core.Economy
         /// <summary>What the player should know and can do, or null while all is well.</summary>
         public string Describe(long cashCents, long reachDollars, FinancingSettings settings)
         {
-            string missing = Money.Format(Math.Max(0, -cashCents)), rate = string.Format(CultureInfo.InvariantCulture, "{0:0.##} %", settings.OverdraftInterest * 100.0);
-            const string ways = "borrow, sell a building, close what does not pay, or change prices";
-            if (State == SolvencyState.Bankrupt) return "Bankrupt: " + missing + " of bills cannot be paid, and there is nothing left to borrow or sell. Start over, or go on in the sandbox.";
+            string missing = Money.Format(Math.Max(0, -cashCents));
+            if (State == SolvencyState.Bankrupt) return T("Bankrupt: {0} of bills cannot be paid, and there is nothing left to borrow or sell. Start over, or go on in the sandbox.", missing);
             if (cashCents >= 0) return null;
             return State == SolvencyState.MustSettle
-                ? missing + " of bills must be paid before the next day opens. Up to " + Funds.Format(reachDollars) + " can be borrowed or had for buildings."
-                : missing + " short, at " + rate + " interest a day. Bring cash above zero by the end of the next day: " + ways + ". Up to " + Funds.Format(reachDollars) + " is within reach.";
+                ? T("{0} of bills must be paid before the next day opens. Up to {1} can be borrowed or had for buildings.", missing, Funds.Format(reachDollars))
+                : T("{0} short, at {1:0.##} % interest a day. Bring cash above zero by the end of the next day: borrow, sell a building, close what does not pay, or change prices. Up to {2} is within reach.",
+                    missing, settings.OverdraftInterest * 100.0, Funds.Format(reachDollars));
         }
     }
 }

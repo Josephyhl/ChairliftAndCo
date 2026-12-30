@@ -7,6 +7,7 @@ using ChairliftCo.Core.Trails;
 using ChairliftCo.Runtime.Construction;
 using UnityEngine;
 using UnityEngine.UIElements;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Interface
 {
@@ -34,9 +35,9 @@ namespace ChairliftCo.Runtime.Interface
             var grid = Kit.Box("facts");
             string[] icons = { "length", "drop", "speed", "guests", "steep", "wait" };
             for (int i = 0; i < _facts.Length; i++) grid.Add(_facts[i] = new Fact(icons[i], ""));
-            _costHead = Heading("COST");
-            _total = new Line("Total", "", "line--total");
-            _daily = new Line("Every day after that");
+            _costHead = Heading(T("COST"));
+            _total = new Line(T("Total"), "", "line--total");
+            _daily = new Line(T("Every day after that"));
             _costBox = Kit.Box("draft__costs");
             for (int i = 0; i < 5; i++)
             {
@@ -53,13 +54,13 @@ namespace ChairliftCo.Runtime.Interface
         static VisualElement Guide()
         {
             var guide = new Plate(PlateLook.Ice, 14f).Class("draft__guide");
-            guide.Add(Kit.Text("HOW STEEP, MOSTLY?", "caps"));
+            guide.Add(Kit.Text(T("HOW STEEP, MOSTLY?"), "caps"));
             void Row(DifficultyLevel level, string pitch) => guide.Add(Kit.Row(new DifficultyMark(23f, level), Kit.Text(DifficultyMark.NameOf(level), "bold").Margin(left: 9f), Kit.Spring(), Kit.Text(pitch, "soft").Margin(left: 14f)).Margin(top: 5f));
             var s = new DifficultySettings();
-            Row(DifficultyLevel.Green, Kit.Of("under {0:0}°", s.BlueFromDegrees));
+            Row(DifficultyLevel.Green, T("under {0:0}°", s.BlueFromDegrees));
             Row(DifficultyLevel.Blue, Kit.Of("{0:0}–{1:0}°", s.BlueFromDegrees, s.BlackFromDegrees));
             Row(DifficultyLevel.Black, Kit.Of("{0:0}–{1:0}°", s.BlackFromDegrees, s.DoubleBlackFromDegrees));
-            Row(DifficultyLevel.DoubleBlack, Kit.Of("over {0:0}°", s.DoubleBlackFromDegrees));
+            Row(DifficultyLevel.DoubleBlack, T("over {0:0}°", s.DoubleBlackFromDegrees));
             return guide;
         }
 
@@ -106,8 +107,8 @@ namespace ChairliftCo.Runtime.Interface
         void Total(long dollars, string daily)
         {
             bool enough = _ui.Funds.CanAfford(dollars);
-            _total.Set("Total", Funds.Format(dollars), enough ? Palette.Ink : Palette.Bad);
-            _daily.Set("Every day after that", daily);
+            _total.Set(T("Total"), Funds.Format(dollars), enough ? Palette.Ink : Palette.Bad);
+            _daily.Set(T("Every day after that"), daily);
         }
 
         void Lift()
@@ -115,24 +116,24 @@ namespace ChairliftCo.Runtime.Interface
             var tool = _ui.Lifts;
             var report = tool.Report;
             var preset = tool.Preset;
-            Name("lift", Palette.Amber, preset.Name, Words.Sentence(preset.RoleLabel));
+            Name("lift", Palette.Amber, T(preset.Name), Words.Sentence(T(preset.RoleLabel)));
             _ratingBox.Show(false);
             var a = report?.Alignment;
             _chart.Show(report?.Profile != null);
             if (report?.Profile != null) _chart.Lift(report);
             var capacity = tool.Capacity;
-            _facts[0].Named("Length", "length").Set(a.HasValue ? Kit.Meters(a.Value.InclinedMeters) : "—");
-            _facts[1].Named("Climb", "up").Set(a.HasValue ? Kit.Meters(a.Value.RiseMeters) : "—");
-            _facts[2].Named("Ride", "wait").Set(capacity != null ? Kit.Span(capacity.RideSeconds) : "—");
-            _facts[3].Named("Guests an hour", "guests").Set(Kit.Number(capacity?.IdealRidersPerHour ?? preset.IdealRidersPerHour));
-            _facts[4].Named("Steepness", "steep").Set(a.HasValue ? Kit.Of("{0:0}°", a.Value.InclinationDegrees) : "—");
-            _facts[5].Named(preset.Carrier == LiftCarrier.Cabin ? "Cabins" : "Chairs", "seat").Set(tool.Chairs != null ? Kit.Number(tool.Chairs.Count) : "—");
+            _facts[0].Named(T("Length"), "length").Set(a.HasValue ? Kit.Meters(a.Value.InclinedMeters) : "—");
+            _facts[1].Named(T("Climb"), "up").Set(a.HasValue ? Kit.Meters(a.Value.RiseMeters) : "—");
+            _facts[2].Named(T("Ride"), "wait").Set(capacity != null ? Kit.Span(capacity.RideSeconds) : "—");
+            _facts[3].Named(T("Guests an hour"), "guests").Set(Kit.Number(capacity?.IdealRidersPerHour ?? preset.IdealRidersPerHour));
+            _facts[4].Named(T("Steepness"), "steep").Set(a.HasValue ? Kit.Of("{0:0}°", a.Value.InclinationDegrees) : "—");
+            _facts[5].Named(preset.Carrier == LiftCarrier.Cabin ? T("Cabins") : T("Chairs"), "seat").Set(tool.Chairs != null ? Kit.Number(tool.Chairs.Count) : "—");
             _notes.Begin();
             var quote = tool.Quote;
             if (tool.Proposal == null || tool.Proposal.IsEmpty)
             {
-                _notes.Say(NoteKind.Info, "Every lift needs a trail from its top back to its bottom.");
-                _notes.Say(NoteKind.Info, "Start near the base, where the guests are.");
+                _notes.Say(NoteKind.Info, T("Every lift needs a trail from its top back to its bottom."));
+                _notes.Say(NoteKind.Info, T("Start near the base, where the guests are."));
                 _notes.Say(NoteKind.Info, WindWords.Limits(_ui, preset));
             }
             else if (report != null)
@@ -151,9 +152,9 @@ namespace ChairliftCo.Runtime.Interface
             ShowCosts(quote.HasValue);
             if (!quote.HasValue) return;
             var q = quote.Value;
-            Cost(("Two stations", q.Terminals), (Kit.Count(q.TowerCount, "tower"), q.Towers), (Kit.Number(q.RopeMeters) + " m of rope", q.Rope),
-                (Kit.Count(q.ChairCount, preset.CarrierName), q.Chairs), ("Felling " + Kit.Count(q.Trees, "tree"), q.Clearing));
-            Total(q.Total, Kit.Of("{0} + {1}/h", Funds.Format(q.DailyUpkeep), Funds.Format((long)Math.Round(q.HourlyRunning))));
+            Cost((T("Two stations"), q.Terminals), (Kit.Count(q.TowerCount, "tower"), q.Towers), (T("{0} m of rope", Kit.Number(q.RopeMeters)), q.Rope),
+                (Kit.Count(q.ChairCount, preset.CarrierName), q.Chairs), (T("Felling {0}", Kit.Count(q.Trees, "tree")), q.Clearing));
+            Total(q.Total, T("{0} + {1}/h", Funds.Format(q.DailyUpkeep), Funds.Format((long)Math.Round(q.HourlyRunning))));
         }
 
         /// <summary>Which trails a station of the lift will be joined to (D121).</summary>
@@ -164,8 +165,8 @@ namespace ChairliftCo.Runtime.Interface
             bool upper = end == TerminalEnd.Upper;
             var names = new List<string>();
             foreach (var trail in tool.TrailsAt(end)) names.Add(trail.Name);
-            if (names.Count > 0) _notes.Say(NoteKind.Good, (upper ? "Joins the top of " : "Joins the bottom of ") + string.Join(", ", names) + ".");
-            else if (upper) _notes.Say(NoteKind.Info, "No trail starts here yet: draw one from the top station.");
+            if (names.Count > 0) _notes.Say(NoteKind.Good, upper ? T("Joins the top of {0}.", InARow(names)) : T("Joins the bottom of {0}.", InARow(names)));
+            else if (upper) _notes.Say(NoteKind.Info, T("No trail starts here yet: draw one from the top station."));
         }
 
         void Trail()
@@ -173,7 +174,7 @@ namespace ChairliftCo.Runtime.Interface
             var tool = _ui.Trails;
             var m = tool.Metrics;
             bool valid = m != null && m.IsValid;
-            Name("trail", Palette.Blue, tool.EffectiveDraftName, valid ? null : "Not drawn yet");
+            Name("trail", Palette.Blue, tool.EffectiveDraftName, valid ? null : T("Not drawn yet"));
             var rating = tool.Rating;
             _ratingBox.Show(rating.HasValue);
             if (rating.HasValue)
@@ -185,18 +186,18 @@ namespace ChairliftCo.Runtime.Interface
 
             _chart.Show(valid);
             if (valid) _chart.Trail(tool.Draft, tool.Path, m.Pitches, _ui.Terrain.Query);
-            _facts[0].Named("Length", "length").Set(valid ? Kit.Meters(m.SurfaceLengthMeters) : "—");
-            _facts[1].Named("Drop", "drop").Set(valid ? Kit.Meters(m.VerticalDropMeters) : "—");
-            _facts[2].Named("Width", "width").Set(Kit.Number(tool.Draft?.WidthMeters ?? 0.0) + " m");
-            _facts[3].Named("Trees to fell", "tree").Set(valid ? Kit.Number(tool.ClearingPreview.Count) : "—");
-            _facts[4].Named("Steepest", "steep").Set(valid ? Kit.Of("{0:0}°", m.SteepestSustainedDegrees) : "—");
-            _facts[5].Named("Average", "ski").Set(valid ? Kit.Of("{0:0}°", m.AverageAngleDegrees) : "—");
+            _facts[0].Named(T("Length"), "length").Set(valid ? Kit.Meters(m.SurfaceLengthMeters) : "—");
+            _facts[1].Named(T("Drop"), "drop").Set(valid ? Kit.Meters(m.VerticalDropMeters) : "—");
+            _facts[2].Named(T("Width"), "width").Set(T("{0} m", Kit.Number(tool.Draft?.WidthMeters ?? 0.0)));
+            _facts[3].Named(T("Trees to fell"), "tree").Set(valid ? Kit.Number(tool.ClearingPreview.Count) : "—");
+            _facts[4].Named(T("Steepest"), "steep").Set(valid ? Kit.Of("{0:0}°", m.SteepestSustainedDegrees) : "—");
+            _facts[5].Named(T("Average|a slope"), "ski").Set(valid ? Kit.Of("{0:0}°", m.AverageAngleDegrees) : "—");
             _notes.Begin();
             TrailEnd? start = tool.DraftStart, end = tool.DraftFinish;
             if (!valid)
             {
-                _notes.Say(NoteKind.Info, "Lift stations and trails are magnets: end a trail on them and they connect.");
-                _notes.Say(NoteKind.Info, "Drag a point to bend the trail.");
+                _notes.Say(NoteKind.Info, T("Lift stations and trails are magnets: end a trail on them and they connect."));
+                _notes.Say(NoteKind.Info, T("Drag a point to bend the trail."));
             }
             else
             {
@@ -204,7 +205,7 @@ namespace ChairliftCo.Runtime.Interface
                 if (blocker != null) _notes.Say(NoteKind.Error, blocker);
                 Connection(start, true);
                 Connection(end, false);
-                if (m.HasSustainedUphill) _notes.Say(NoteKind.Warning, Kit.Of("Guests have to push uphill in {0}.", Kit.Count(m.UphillStretchCount, "place")));
+                if (m.HasSustainedUphill) _notes.Say(NoteKind.Warning, T("Guests have to push uphill in {0}.", Kit.Count(m.UphillStretchCount, "place")));
             }
 
             _notes.End();
@@ -212,7 +213,7 @@ namespace ChairliftCo.Runtime.Interface
             ShowCosts(quote.HasValue);
             if (!quote.HasValue) return;
             var q = quote.Value;
-            Cost(("Survey and signs", q.BaseCost), ("Shaping the snow", q.Grading), ("Felling " + Kit.Count(q.Trees, "tree"), q.Clearing));
+            Cost((T("Survey and signs"), q.BaseCost), (T("Shaping the snow"), q.Grading), (T("Felling {0}", Kit.Count(q.Trees, "tree")), q.Clearing));
             Total(q.Total, Funds.Format(q.DailyMaintenance + (_ui.Operations == null ? q.NightlyGrooming : 0)));
         }
 
@@ -220,10 +221,10 @@ namespace ChairliftCo.Runtime.Interface
         {
             if (!end.HasValue) return;
             var e = end.Value;
-            string where = start ? "Starts" : "Ends";
-            if (e.Kind == TrailEndKind.Trail) _notes.Say(NoteKind.Good, where + " on " + (_ui.Trails.Network.Find(e.TrailId)?.Name ?? "another trail") + ".");
-            else if (e.Kind == TrailEndKind.Open) _notes.Say(NoteKind.Warning, start ? "Starts in the open: no lift brings guests here." : "Ends in the open: guests need a lift or a trail from here.");
-            else _notes.Say(NoteKind.Good, where + " at " + e.StationName + ".");
+            string onTrail = e.Kind == TrailEndKind.Trail ? _ui.Trails.Network.Find(e.TrailId)?.Name ?? T("another trail") : null;
+            if (e.Kind == TrailEndKind.Trail) _notes.Say(NoteKind.Good, start ? T("Starts on {0}.", onTrail) : T("Ends on {0}.", onTrail));
+            else if (e.Kind == TrailEndKind.Open) _notes.Say(NoteKind.Warning, start ? T("Starts in the open: no lift brings guests here.") : T("Ends in the open: guests need a lift or a trail from here."));
+            else _notes.Say(NoteKind.Good, start ? T("Starts at {0}.", Retell(e.StationName)) : T("Ends at {0}.", Retell(e.StationName)));
         }
 
         void Building()
@@ -232,18 +233,18 @@ namespace ChairliftCo.Runtime.Interface
             var spec = tool.Draft.Spec;
             var ops = tool.TicketWindows.Operations;
             var food = tool.Restaurants.Settings;
-            Name(FacilityBuildPanel.IconOf(spec.Kind), Palette.Coral, spec.Name, "Size " + Kit.Of("{0:0} × {1:0} m", spec.WidthMeters, spec.DepthMeters));
+            Name(FacilityBuildPanel.IconOf(spec.Kind), Palette.Coral, T(spec.Name), T("Size {0:0} × {1:0} m", spec.WidthMeters, spec.DepthMeters));
             _ratingBox.Show(false);
             _chart.Show(false);
             var c = FacilityLevels.Base(spec, ops, food);
             var day = FacilityUpgrades.DayCost(spec, _ui.Funds.Settings, ops, food);
             var figures = new List<(string Icon, string Name, string Value)>();
-            if (c.Seats > 0) figures.Add(("seat", "Seats", Kit.Number(c.Seats)));
-            if (c.KitchenStations > 0) figures.Add(("meal", "Kitchen", Kit.Count(c.KitchenStations, "station")));
-            if (c.TicketServers > 0) figures.Add(("ticket", spec.Kind == FacilityKind.Lodge ? "Ticket windows" : "Ticket machines", Kit.Number(c.TicketServers)));
-            if (c.RentalSets > 0) figures.Add(("rental", "Rental sets", Kit.Number(c.RentalSets)));
-            if (c.RentalCounters > 0) figures.Add(("riders", "Counters", Kit.Number(c.RentalCounters)));
-            if (c.ParkingSpaces > 0) figures.Add(("parking", "Spaces", Kit.Number(c.ParkingSpaces)));
+            if (c.Seats > 0) figures.Add(("seat", T("Seats"), Kit.Number(c.Seats)));
+            if (c.KitchenStations > 0) figures.Add(("meal", T("Kitchen"), Kit.Count(c.KitchenStations, "station")));
+            if (c.TicketServers > 0) figures.Add(("ticket", spec.Kind == FacilityKind.Lodge ? T("Ticket windows") : T("Ticket machines"), Kit.Number(c.TicketServers)));
+            if (c.RentalSets > 0) figures.Add(("rental", T("Rental sets"), Kit.Number(c.RentalSets)));
+            if (c.RentalCounters > 0) figures.Add(("riders", T("Counters"), Kit.Number(c.RentalCounters)));
+            if (c.ParkingSpaces > 0) figures.Add(("parking", T("Spaces"), Kit.Number(c.ParkingSpaces)));
             for (int i = 0; i < _facts.Length; i++)
             {
                 _facts[i].Show(i < figures.Count);
@@ -252,14 +253,14 @@ namespace ChairliftCo.Runtime.Interface
 
             _notes.Begin();
             var report = tool.Report;
-            if (report == null) _notes.Say(NoteKind.Info, "Guests walk from the base: the closer, the better.");
+            if (report == null) _notes.Say(NoteKind.Info, T("Guests walk from the base: the closer, the better."));
             else
             {
                 foreach (var issue in report.Issues) _notes.Say(issue.Severity == FacilityIssueSeverity.Error ? NoteKind.Error : issue.Severity == FacilityIssueSeverity.Warning ? NoteKind.Warning : NoteKind.Info, issue.Message);
-                if (!report.HasErrors && report.Issues.Count == 0) _notes.Say(NoteKind.Good, "A good place.");
+                if (!report.HasErrors && report.Issues.Count == 0) _notes.Say(NoteKind.Good, T("A good place."));
             }
 
-            if (!tool.DraftAffordable) _notes.Say(NoteKind.Error, "Not enough cash: you have " + Kit.Dollars(_ui.Funds.BalanceCents) + ".");
+            if (!tool.DraftAffordable) _notes.Say(NoteKind.Error, T("Not enough cash: you have {0}.", Kit.Dollars(_ui.Funds.BalanceCents)));
             _notes.End();
             ShowCosts(true);
             Cost();

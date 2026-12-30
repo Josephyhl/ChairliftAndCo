@@ -89,6 +89,80 @@
     justify-content: center;
 }
 
+/* The languages, in the corner opposite to the name: large, because whoever looks for them may not be able to read anything else. It ends above the windows. */
+.title__language {
+    position: absolute;
+    right: 28px;
+    top: 13px;
+    padding: 6px 9px 6px 16px;
+}
+
+.title__language > .icon {
+    margin-right: 14px;
+}
+
+.title__language > .pills {
+    border-radius: 28px;
+    background-color: rgba(9, 21, 45, 0.55);
+}
+
+.title__language .pill {
+    height: 45px;
+    padding: 0 25px;
+    border-radius: 23px;
+    color: rgb(222, 234, 248);
+    font-size: 23px;
+}
+
+.title__language .pill:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.title__language .pill--on,
+.title__language .pill--on:hover {
+    background-color: rgb(255, 255, 255);
+    color: rgb(27, 46, 75);
+}
+
+/* ---- the languages in the settings ---- */
+.languages {
+    align-items: stretch;
+    margin-top: 12px;
+}
+
+.languages__card {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 8px;
+    padding: 12px 12px 20px 12px;
+}
+
+.languages__card > .card__picture {
+    height: 214px;
+}
+
+.languages__card > .card__name {
+    margin: 14px 8px 0 10px;
+    font-size: 36px;
+}
+
+.languages__sample {
+    color: rgb(28, 88, 158);
+    font-size: 112px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+}
+
+.languages__about {
+    margin: 3px 8px 0 10px;
+    font-size: 19px;
+}
+
+.languages__note {
+    margin: 26px 8px 0 8px;
+    padding: 16px 22px;
+}
+
 /* ---- the curtain ---- */
 .curtain {
     position: absolute;

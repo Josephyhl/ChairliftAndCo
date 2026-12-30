@@ -15,6 +15,7 @@ using ChairliftCo.Runtime.Simulation;
 using ChairliftCo.Runtime.Terrain;
 using ChairliftCo.Runtime.Vegetation;
 using UnityEngine;
+using static ChairliftCo.Core.Languages.Speech;
 
 namespace ChairliftCo.Runtime.Guests
 {
@@ -2283,21 +2284,22 @@ namespace ChairliftCo.Runtime.Guests
             {
                 case GuestState.Expected:
                     return timedArrivals && !guest.Needs.Arrived
-                        ? ("expected at " + day.TimeOfDay(guest.ArrivalSeconds), "the base")
+                        ? (T("expected at {0}", day.TimeOfDay(guest.ArrivalSeconds)), T("the base"))
                         : ("in the expected pool (development loop)", "—");
                 case GuestState.Departed:
                     for (int i = _departures.Count - 1; i >= 0; i--)
-                        if (_departures[i].GuestId == guest.Id) return ("gone: " + _departures[i].Describe(day), "home");
-                    return ("gone", "home");
+                        if (_departures[i].GuestId == guest.Id)
+                            return (IsChinese ? T("gone at {0}: {1}", day.TimeOfDay(_departures[i].Seconds), Retell(_departures[i].Reason)) : "gone: " + _departures[i].Describe(day), T("home"));
+                    return (T("gone"), T("home"));
                 case GuestState.Queueing:
                     foreach (var lift in liftTool.Lifts.Lifts)
                     {
                         var queue = lift.Operation.Queue;
                         int at = queue.PositionOf(guest.Id);
                         if (at < 0) continue;
-                        string joined = _joinedAt.TryGetValue(guest.Id, out double j) ? "; joined " + day.TimeOfDay(j) : "";
-                        return (string.Format(CultureInfo.InvariantCulture, "queueing for {0} ({1} of {2}{3})", lift.Name, Ordinal(at + 1), queue.Count, joined),
-                            graph?.LiftTop(lift.Id)?.Name ?? lift.Name + " top station");
+                        string name = Named(lift.Name), place = Ordinal(at + 1);
+                        return (_joinedAt.TryGetValue(guest.Id, out double j) ? T("queueing for {0} ({1} of {2}; joined {3})", name, place, queue.Count, day.TimeOfDay(j)) : T("queueing for {0} ({1} of {2})", name, place, queue.Count),
+                            Retell(graph?.LiftTop(lift.Id)?.Name ?? LiftStationReach.StationName(lift, true)));
                     }
 
                     break;
@@ -2308,7 +2310,8 @@ namespace ChairliftCo.Runtime.Guests
                         for (int c = 0; c < op.Chairs.Count; c++)
                         for (int seat = 0; seat < op.SeatsPerChair; seat++)
                             if (op.GuestOnSeat(c, seat) == guest.Id)
-                                return ("riding " + lift.Name + " (" + lift.Preset.CarrierName + " " + (c + 1).ToString(CultureInfo.InvariantCulture) + ")", graph?.LiftTop(lift.Id)?.Name ?? lift.Name + " top station");
+                                return (lift.Preset.Carrier == LiftCarrier.Cabin ? T("riding {0} (cabin {1})", Named(lift.Name), c + 1) : T("riding {0} (chair {1})", Named(lift.Name), c + 1),
+                                    Retell(graph?.LiftTop(lift.Id)?.Name ?? LiftStationReach.StationName(lift, true)));
                     }
 
                     break;
@@ -2316,35 +2319,37 @@ namespace ChairliftCo.Runtime.Guests
                 {
                     var eating = EatingAt(guest.Id);
                     if (eating != null)
-                        return (eating.IsSeated(guest.Id) ? "eating at " + eating.Name : "in line for a meal at " + eating.Name, "back to the slopes");
+                        return (eating.IsSeated(guest.Id) ? T("eating at {0}", Named(eating.Name)) : T("in line for a meal at {0}", Named(eating.Name)), T("back to the slopes"));
                     var point = TicketWindows?.InLineAt(guest.Id);
                     if (point != null)
-                        return ((point.Queue.IsWaiting(guest.Id) ? "in line for a ticket at " : "buying a ticket at ") + point.Name + " (" + point.Queue.Waiting + " waiting)", "the rental desk or the slopes");
+                        return (point.Queue.IsWaiting(guest.Id) ? T("in line for a ticket at {0} ({1} waiting)", Named(point.Name), point.Queue.Waiting) : T("buying a ticket at {0} ({1} waiting)", Named(point.Name), point.Queue.Waiting),
+                            T("the rental desk or the slopes"));
                     var desk = Rentals?.InLineAt(guest.Id);
                     if (desk != null)
-                        return ((desk.Queue.IsWaiting(guest.Id) ? "in line for rental gear at " : "being fitted at ") + desk.Name + " (" + desk.Queue.Waiting + " waiting)", "the slopes");
+                        return (desk.Queue.IsWaiting(guest.Id) ? T("in line for rental gear at {0} ({1} waiting)", Named(desk.Name), desk.Queue.Waiting) : T("being fitted at {0} ({1} waiting)", Named(desk.Name), desk.Queue.Waiting),
+                            T("the slopes"));
                     break;
                 }
                 case GuestState.Skiing:
                 case GuestState.Walking:
                     if (_movement == null || !_movement.TryGetProgress(guest.Id, out var p)) break;
                     double left = System.Math.Max(0.0, p.Route.LengthMeters - p.DistanceMeters);
-                    string how = guest.State == GuestState.Walking ? "walking" : "skiing";
+                    bool walks = guest.State == GuestState.Walking;
                     if (_descents.TryGetValue(p.Route, out var descent))
-                        return (string.Format(CultureInfo.InvariantCulture, "skiing a run ({0:0} % of {1:0} m)", 100.0 * p.DistanceMeters / System.Math.Max(1e-6, p.Route.LengthMeters), p.Route.LengthMeters),
-                            descent.ToLift == null ? "the base" : graph?.LiftBottom(descent.ToLift.Id)?.Name ?? descent.ToLift.Name + " bottom station");
+                        return (T("skiing a run ({0:0} % of {1:0} m)", 100.0 * p.DistanceMeters / System.Math.Max(1e-6, p.Route.LengthMeters), p.Route.LengthMeters),
+                            descent.ToLift == null ? T("the base") : Retell(graph?.LiftBottom(descent.ToLift.Id)?.Name ?? LiftStationReach.StationName(descent.ToLift, false)));
                     if (_trips.TryGetValue(p.Route, out var trip))
                     {
                         left += trip.MetersAfterCurrent;
-                        return trip.Home
-                            ? (string.Format(CultureInfo.InvariantCulture, "{0} home ({1:0} m to go)", how, left), "the base")
-                            : (string.Format(CultureInfo.InvariantCulture, "{0} to {1} ({2:0} m to go)", how, trip.ToLift.Name, left), trip.ToLift.Name + " queue");
+                        if (trip.Home) return (walks ? T("walking home ({0:0} m to go)", left) : T("skiing home ({0:0} m to go)", left), T("the base"));
+                        string lift = Named(trip.ToLift.Name);
+                        return (walks ? T("walking to {0} ({1:0} m to go)", lift, left) : T("skiing to {0} ({1:0} m to go)", lift, left), T("{0} queue", lift));
                     }
 
                     return ("skiing a trail (development loop)", "the end of the trail");
             }
 
-            return (guest.State.ToString().ToLowerInvariant(), "—");
+            return (T(guest.State.ToString().ToLowerInvariant() + "|a guest"), "—");
         }
 
         /// <summary>
@@ -2395,6 +2400,7 @@ namespace ChairliftCo.Runtime.Guests
 
         static string Ordinal(int n)
         {
+            if (IsChinese) return n.ToString(CultureInfo.InvariantCulture);
             int tens = n % 100;
             string suffix = tens >= 11 && tens <= 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
             return n.ToString(CultureInfo.InvariantCulture) + suffix;
